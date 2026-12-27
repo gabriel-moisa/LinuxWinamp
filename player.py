@@ -10,7 +10,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMainWindow
 
 from languages import LANGS
-from media import AUDIO, DEMO, Engine, Scanner, ext, metadata, web
+from media import AUDIO, DEMO, Engine, Scanner, basic_info, ext, metadata, web
 
 
 def clock(value):
@@ -68,8 +68,13 @@ class Player(QMainWindow):
         self.serial = 0
         self.streaming = ""
         self.stop_after = False
+        self.library_paths = set(self.s["library"])
+        self.cache_path = self.config.with_name("metadata.sqlite3")
+        self.restorer = None
+        self.pending_tags = set()
         self.lookup = {}
         self.workers = []
+        self.import_generation = 0
         self.backward = []
         self.remaining = []
         self.mpris = None
@@ -81,7 +86,7 @@ class Player(QMainWindow):
         self.engine.stream.connect(self.stream)
         self.redraw = QTimer(self)
         self.redraw.setSingleShot(True)
-        self.redraw.timeout.connect(self.refresh)
+        self.redraw.timeout.connect(self.refresh_background)
         self.saver = QTimer(self)
         self.saver.setSingleShot(True)
         self.saver.timeout.connect(self.save)
@@ -106,9 +111,49 @@ class Player(QMainWindow):
     def dirty(self):
         self.saver.start(400)
 
+    def restore_metadata(self):
+        # The current item is already loaded by the player. Avoid blocking first paint
+        # on file access for every other row, including library-only tracks.
+        sources = dict.fromkeys(
+            src
+            for key in ("queue", "library", "history", "favorites")
+            for src in self.s[key]
+            if src not in self.lookup
+        )
+        if not sources:
+            return
+        self.pending_tags = set(sources)
+        self.restorer = Scanner(sources, self.cache_path, restore=True)
+        self.restorer.batch.connect(self.restored_batch)
+        self.restorer.finished.connect(self.restored_all)
+        self.restorer.finished.connect(self.restorer.deleteLater)
+        self.restorer.start()
+
+    def restored_batch(self, rows):
+        for src, info in rows:
+            if src in self.pending_tags:
+                self.lookup[src] = info
+                self.pending_tags.remove(src)
+        if not self.redraw.isActive():
+            self.redraw.start(200)
+
+    def restored_all(self):
+        self.restorer = None
+        self.pending_tags.clear()
+        self.redraw.stop()
+        self.refresh_background()
+
+    def row_info(self, src):
+        if src in self.pending_tags:
+            if src not in self.lookup:
+                self.lookup[src] = basic_info(src)
+            return self.lookup[src]
+        return self.info(src)
+
     def info(self, src=None):
         src = self.src if src is None else src
-        if src not in self.lookup:
+        if src not in self.lookup or src in self.pending_tags:
+            self.pending_tags.discard(src)
             self.lookup[src] = metadata(src)
         return self.lookup[src]
 
@@ -140,14 +185,16 @@ class Player(QMainWindow):
         if not items:
             return
         if replace:
+            self.import_generation += 1
             for worker in self.workers:
                 worker.requestInterruption()
-        scanner = Scanner(items)
+        generation = self.import_generation
+        scanner = Scanner(items, self.cache_path)
         self.workers.append(scanner)
 
         def batch(rows):
             nonlocal autoplay, replace
-            if scanner.isInterruptionRequested():
+            if generation != self.import_generation:
                 return
             if replace:
                 replace = False
@@ -157,8 +204,12 @@ class Player(QMainWindow):
                 self.switch("Queue")
             first = len(self.queue)
             self.lookup.update(rows)
-            self.queue.extend(src for src, _ in rows)
-            self.s["library"] = list(dict.fromkeys(self.s["library"] + [src for src, _ in rows]))
+            for src, _ in rows:
+                self.pending_tags.discard(src)
+                self.queue.append(src)
+                if src not in self.library_paths:
+                    self.library_paths.add(src)
+                    self.s["library"].append(src)
             self.reset_shuffle()
             if autoplay:
                 autoplay = False
@@ -166,15 +217,24 @@ class Player(QMainWindow):
             elif not first:
                 self.index = 0
                 self.track_changed()
-            if len(rows) < 80 or not first:
+            if not first:
                 self.refresh()
-            else:
+            elif not self.redraw.isActive():
                 self.redraw.start(200)
             self.dirty()
 
         scanner.batch.connect(batch)
-        scanner.failed.connect(self.error)
-        scanner.finished.connect(lambda: self.workers.remove(scanner))
+        scanner.failed.connect(
+            lambda msg: self.error(msg) if generation == self.import_generation else None
+        )
+
+        def completed():
+            self.workers.remove(scanner)
+            if self.redraw.isActive():
+                self.redraw.stop()
+                self.refresh_background()
+
+        scanner.finished.connect(completed)
         scanner.finished.connect(scanner.deleteLater)
         scanner.start()
 
@@ -332,6 +392,8 @@ class Player(QMainWindow):
         if playing:
             self.engine.stop()
         rows[:] = [src for i, src in enumerate(rows) if i not in removed]
+        if self.view == "Library":
+            self.library_paths = set(rows)
         if self.view == "Queue":
             self.index = max(
                 0, min(len(rows) - 1, self.index - sum(i < self.index for i in removed))

@@ -20,6 +20,10 @@ Run `./install.sh` to add Unda to the current user's application menu and regist
 
 Settings and collections live in `$XDG_CONFIG_HOME/unda/state.json` or `~/.config/unda/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
 
+### Large libraries
+
+Unda displays saved paths immediately and loads tags for the remaining tracks in the background. The scanner stores local file paths, sizes, modification times and tags in `metadata.sqlite3` next to `state.json`. It rechecks files when reopening the player or importing them again. Stream URLs are excluded from this index. Removing entries from the library may leave cached tags. To clear the index, close Unda and remove `metadata.sqlite3`. Unda rebuilds it from the saved collections.
+
 ## Playback and library
 
 * Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** loads an M3U, M3U8 or PLS file. Windows relative paths are supported. For a Windows drive-letter path, the player tries the same filename beside the playlist.

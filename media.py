@@ -1,7 +1,10 @@
 """Media discovery, playlist I/O and two independent GStreamer playback pipelines."""
 
+import json
+import math
 import os
 import re
+import sqlite3
 import sys
 import time
 from pathlib import Path
@@ -133,20 +136,21 @@ def export_list(path, rows):
     Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
-def metadata(src):
+def basic_info(src):
     if web(src):
         try:
             title = urlparse(src).hostname or src
         except ValueError:
             title = src
         return {"title": title, "artist": "", "album": "", "length": 0, "fmt": "RADIO"}
-    data = {
-        "title": Path(src).stem,
-        "artist": "",
-        "album": "",
-        "length": 0,
-        "fmt": ext(src).upper(),
-    }
+    title, suffix = os.path.splitext(os.path.basename(src))
+    return {"title": title, "artist": "", "album": "", "length": 0, "fmt": suffix[1:].upper()}
+
+
+def metadata(src):
+    data = basic_info(src)
+    if web(src):
+        return data
     try:
         tag = mutagen.File(src, easy=True)
         if tag is not None:
@@ -182,29 +186,100 @@ def cover(src):
         return None
 
 
+class TagCache:
+    """Disposable metadata index. Only the scanner thread owns its connection."""
+
+    def __init__(self, path):
+        self.db = None
+        self.pending = []
+        try:
+            path.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            self.db = sqlite3.connect(path, timeout=0.15)
+            self.db.execute("""CREATE TABLE IF NOT EXISTS tags (
+                path TEXT PRIMARY KEY, mtime INTEGER, size INTEGER, data TEXT)""")
+        except (OSError, sqlite3.Error):
+            self.close()
+
+    def read(self, src):
+        if web(src) or self.db is None:
+            return metadata(src)
+        try:
+            stat = os.stat(src)
+        except OSError:
+            return basic_info(src)
+        key = (src, stat.st_mtime_ns, stat.st_size)
+        try:
+            row = self.db.execute(
+                "SELECT data FROM tags WHERE path=? AND mtime=? AND size=?", key
+            ).fetchone()
+            if row:
+                try:
+                    cached = json.loads(row[0])
+                except (ValueError, TypeError):
+                    cached = None
+                if (
+                    isinstance(cached, dict)
+                    and all(
+                        isinstance(cached.get(k), str) for k in ("title", "artist", "album", "fmt")
+                    )
+                    and isinstance(cached.get("length"), (int, float))
+                    and math.isfinite(cached["length"])
+                    and cached["length"] >= 0
+                ):
+                    return cached
+        except (sqlite3.Error, OverflowError, UnicodeError):
+            return metadata(src)
+        info = metadata(src)
+        self.pending.append((*key, json.dumps(info)))
+        return info
+
+    def flush(self):
+        if self.pending and self.db is not None:
+            try:
+                with self.db:
+                    self.db.executemany("INSERT OR REPLACE INTO tags VALUES(?,?,?,?)", self.pending)
+            except sqlite3.Error:
+                self.close()
+            self.pending.clear()
+
+    def close(self):
+        if self.db is not None:
+            self.db.close()
+            self.db = None
+
+
 class Scanner(QThread):
     batch = pyqtSignal(list)
     failed = pyqtSignal(str)
 
-    def __init__(self, items):
+    def __init__(self, items, cache_path, *, restore=False):
         super().__init__()
         self.items = items
+        self.cache_path = cache_path
+        self.restore = restore
 
     def run(self):
+        cache = TagCache(self.cache_path)
         batch = []
-        for item in self.items:
-            try:
-                for src in expand([item]):
-                    if self.isInterruptionRequested():
-                        return
-                    batch.append((src, metadata(src)))
-                    if len(batch) >= 80:
-                        self.batch.emit(batch)
-                        batch = []
-            except (OSError, ValueError) as err:
-                self.failed.emit(str(err))
-        if batch:
-            self.batch.emit(batch)
+        try:
+            for item in self.items:
+                try:
+                    # Saved rows are already expanded, including any moved/missing files.
+                    for src in [item] if self.restore else expand([item]):
+                        if self.isInterruptionRequested():
+                            return
+                        batch.append((src, cache.read(src)))
+                        if len(batch) >= 256:
+                            self.batch.emit(batch)
+                            batch = []
+                            cache.flush()
+                except (OSError, ValueError) as err:
+                    self.failed.emit(str(err))
+            if batch:
+                self.batch.emit(batch)
+            cache.flush()
+        finally:
+            cache.close()
 
 
 class Deck:

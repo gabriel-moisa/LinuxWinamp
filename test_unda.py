@@ -11,7 +11,7 @@ from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QComboBox
 
-from media import DEMO, expand, export_list
+from media import DEMO, expand, export_list, metadata, mutagen
 from unda import LANGS, PRESETS, Window, application
 
 
@@ -82,6 +82,107 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(other.engine.state, "Stopped")
         other.shutdown()
         other.deleteLater()
+
+    def reopen(self):
+        self.w.shutdown()
+        self.w.hide()
+        self.w.deleteLater()
+        QTest.qWait(20)
+        self.w = Window()
+        self.w.show()
+        return self.w
+
+    def test_persistent_library_and_cache(self):
+        album = self.root / "Muzică"
+        album.mkdir()
+        original = self.root / "sample.mp3"
+        original.write_bytes(Path(DEMO).read_bytes())
+        tracks = [str(album / f"Înregistrare {i:04d}.mp3") for i in range(1024)]
+        for src in tracks:
+            os.link(original, src)
+        w = self.w
+        w.add([str(album), tracks[0]])
+        wait_for(lambda: not w.workers, 8000)
+        self.assertEqual(w.queue, [DEMO, *tracks, tracks[0]])
+        self.assertEqual(w.s["library"], [DEMO, *tracks])
+        self.assertTrue(w.cache_path.exists())
+        w.favorite(tracks[127])
+        w.remove([128])
+        w.switch("Library")
+        w.remove([5])
+        self.assertNotIn(tracks[4], w.s["library"])
+        w.add([tracks[4]])
+        wait_for(lambda: not w.workers)
+        self.assertEqual(w.s["library"][-1], tracks[4])
+        self.assertEqual(len(w.s["library"]), 1025)
+        expected_queue = list(w.queue)
+        with patch("media.metadata", wraps=metadata) as tagged:
+            w = self.reopen()
+            w.switch("Library")
+            w.select_rows([7, 9])
+            wait_for(lambda: w.restorer is None)
+            self.assertEqual(w.selected(), [7, 9])
+            tagged.assert_not_called()
+        self.assertEqual(w.queue, expected_queue)
+        self.assertEqual(w.s["favorites"], [tracks[127]])
+        self.assertEqual(w.lookup[tracks[127]]["title"], "Midnight Circuit")
+        self.assertGreater(w.lookup[tracks[0]]["length"], 35)
+        self.assertEqual(len(w.s["library"]), 1025)
+        # Replace one link without altering its siblings.
+        src = tracks[1]
+        Path(src).unlink()
+        Path(src).write_bytes(original.read_bytes())
+        tags = mutagen.File(src, easy=True)
+        tags["title"] = ["Schimbat după import"]
+        tags.save()
+        Path(tracks[2]).unlink()
+        with patch("media.metadata", wraps=metadata) as tagged:
+            w = self.reopen()
+            wait_for(lambda: w.restorer is None)
+            tagged.assert_called_once_with(src)
+        self.assertEqual(w.lookup[src]["title"], "Schimbat după import")
+        self.assertEqual(w.lookup[tracks[2]]["title"], Path(tracks[2]).stem)
+        self.assertEqual(w.queue, expected_queue)
+
+    def test_missing_index_and_background_restore(self):
+        import threading
+
+        src = str(self.root / "sample.mp3")
+        Path(src).write_bytes(Path(DEMO).read_bytes())
+        self.w.add([src])
+        wait_for(lambda: not self.w.workers)
+        self.w.cache_path.write_bytes(b"damaged")
+        started = threading.Event()
+        resume = threading.Event()
+
+        def slow_tag_read(path):
+            started.set()
+            resume.wait(2)
+            return metadata(path)
+
+        with patch("media.metadata", side_effect=slow_tag_read):
+            w = self.reopen()
+            try:
+                wait_for(started.is_set)
+                w.switch("Library")
+                self.assertEqual(w.table.model().index(1, 1).data(), "sample")
+                w.search.setText("circuit")
+                self.assertEqual(w.visible, [0])
+            finally:
+                resume.set()
+            wait_for(lambda: w.restorer is None)
+        self.assertEqual(w.visible, [0, 1])
+        self.assertEqual(w.info(src)["title"], "Midnight Circuit")
+        self.assertEqual(w.s["library"], [DEMO, src])
+
+    def test_replacing_a_finished_import_discards_queued_results(self):
+        w = self.w
+        w.add(["https://example.org/cancelled"] * 300)
+        self.assertTrue(w.workers[0].wait(5000))
+        w.add([DEMO], replace=True)
+        wait_for(lambda: not w.workers)
+        self.assertEqual(w.queue, [DEMO])
+        self.assertEqual(w.s["library"], [DEMO])
 
     def test_large_queue_filter_and_sort(self):
         w = self.w

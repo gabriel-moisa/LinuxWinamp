@@ -87,6 +87,8 @@ class Window(Player):
         self.tray_menu = QMenu(self)
         self.tray.setContextMenu(self.tray_menu)
         self.tray.show()
+        self.info()
+        self.restore_metadata()
         self.build()
         self.shortcuts()
         self.engine.visual.connect(self.visual)
@@ -423,6 +425,16 @@ class Window(Player):
         self.search.clear()
         self.refresh()
 
+    def refresh_background(self):
+        # A scanner may finish while the user is browsing or selecting tracks.
+        selected = set(self.selected())
+        scroll = self.table.verticalScrollBar()
+        offset = scroll.value()
+        self.refresh()
+        if selected:
+            self.select_rows(selected)
+        scroll.setValue(offset)
+
     def refresh(self):
         for key, btn in self.tabs.items():
             btn.setCheckable(True)
@@ -435,7 +447,7 @@ class Window(Player):
         active_row = None
         current = self.src
         for i, src in enumerate(rows):
-            info = self.info(src)
+            info = self.row_info(src)
             if (
                 query
                 and query
@@ -497,7 +509,7 @@ class Window(Player):
         field = ["", "title", "artist", "album", "length"][col]
 
         def value(i):
-            v = self.info(self.collection()[i])[field]
+            v = self.row_info(self.collection()[i])[field]
             return v.casefold() if isinstance(v, str) else v
 
         reverse = self.sorted_by == (col, False)
@@ -1090,6 +1102,11 @@ class Window(Player):
         self.scope.cancel()
         self.tray.hide()
         self.engine.stop()
+        self.import_generation += 1
+        self.redraw.stop()
+        if self.restorer:
+            self.restorer.requestInterruption()
+            self.restorer.wait()
         for worker in self.workers:
             worker.requestInterruption()
             worker.wait()
