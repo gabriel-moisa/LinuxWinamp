@@ -449,6 +449,45 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(w.queue, [DEMO])
         self.assertEqual(w.s["library"], [DEMO])
 
+    def test_select_all_uses_row_ranges_and_keeps_header_sortable(self):
+        w = self.w
+        names = [f"/sample/{i}.mp3" for i in range(5000)]
+        for i, src in enumerate(names):
+            w.lookup[src] = {**w.info(), "title": f"Selection {i:05d}"}
+        w.queue.extend(reversed(names))
+        w.refresh()
+        w.table.setFocus()
+        model = w.table.model()
+        flags = type(model).flags
+        calls = 0
+
+        def counted_flags(model, index):
+            nonlocal calls
+            calls += 1
+            return flags(model, index)
+
+        with patch.object(type(model), "flags", counted_flags):
+            QTest.keyClick(w.table, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+            self.app.processEvents()
+            self.assertEqual(w.selected(), list(range(5001)))
+            self.assertLess(calls, 2000)  # Only visible cells should be inspected.
+        w.invert_selection()
+        self.assertEqual(w.selected(), [])
+        w.select_rows([2, 4, 5, 6, 8])
+        self.assertEqual(w.selected(), [2, 4, 5, 6, 8])
+        w.invert_selection()
+        self.assertEqual(w.selected()[:5], [0, 1, 3, 7, 9])
+        w.invert_selection()
+        self.assertEqual(w.selected(), [2, 4, 5, 6, 8])
+        w.search.setText("Selection 0000")
+        w.table.selectAll()
+        self.assertEqual(w.selected(), list(range(4991, 5001)))
+        header = w.table.horizontalHeader()
+        center = QPoint(header.sectionViewportPosition(1) + 10, header.height() // 2)
+        QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=center)
+        self.assertEqual(model.index(0, 1).data(), "Selection 00000")
+        self.assertEqual(w.src, DEMO)
+
     def test_large_queue_filter_and_sort(self):
         w = self.w
         original = w.info()

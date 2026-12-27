@@ -321,6 +321,10 @@ class Window(Player):
         table.verticalHeader().hide()
         table.verticalHeader().setDefaultSectionSize(38)
         header = table.horizontalHeader()
+        # This header sorts columns, while selection is by row. Sharing the table
+        # selection makes Qt check every selected cell whenever the header paints.
+        header.setSelectionModel(QItemSelectionModel(table.model(), header))
+        header.setHighlightSections(False)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
         header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for col, width in [(0, 48), (4, 84)]:
@@ -595,9 +599,22 @@ class Window(Player):
         self.table.selectRow(row)
 
     def selected(self):
-        return sorted(self.visible[i.row()] for i in self.table.selectionModel().selectedRows())
+        # SelectRows always includes the first column. Use the contiguous
+        # ranges instead of asking Qt to materialize and inspect every cell.
+        ranges = sorted(
+            (span.top(), span.bottom() + 1)
+            for span in self.table.selectionModel().selection()
+            if span.left() == 0
+        )
+        result = []
+        for start, end in ranges:
+            result.extend(self.visible[start:end])
+        return result
 
     def select_rows(self, indices):
+        indices = set(indices)
+        if not indices:
+            return
         selection = QItemSelection()
         model = self.table.model()
         start = None
@@ -613,9 +630,10 @@ class Window(Player):
         self.table.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.Select)
 
     def invert_selection(self):
-        selected = set(self.selected())
-        self.table.clearSelection()
-        self.select_rows(set(self.visible) - selected)
+        if self.visible:
+            model = self.table.model()
+            all_rows = QItemSelection(model.index(0, 0), model.index(len(self.visible) - 1, 4))
+            self.table.selectionModel().select(all_rows, QItemSelectionModel.SelectionFlag.Toggle)
 
     def remove_selected(self):
         indices = self.selected()
