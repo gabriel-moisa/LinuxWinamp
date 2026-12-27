@@ -4,7 +4,7 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
-from PyQt6.QtCore import QProcess, QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import QAbstractTableModel, QProcess, QRectF, Qt, pyqtSignal
 from PyQt6.QtGui import (
     QColor,
     QIcon,
@@ -24,12 +24,13 @@ from PyQt6.QtWidgets import (
     QSizePolicy,
     QSlider,
     QStyle,
-    QTableWidget,
+    QTableView,
     QVBoxLayout,
     QWidget,
 )
 
 from media import ROOT, cover
+from player import clock
 
 DARK = {
     "bg": "#20202b",
@@ -95,10 +96,10 @@ def stylesheet(c):
     QLineEdit {{background:{field}; padding:6px 9px; border:1px solid {rim};
       border-radius:8px; selection-background-color:{accent}; selection-color:{ink};}}
     QLineEdit:focus {{border:1px solid {accent};}}
-    QTableWidget {{background:transparent; border:none; outline:none;
+    QTableView {{background:transparent; border:none; outline:none;
       selection-background-color:{selected}; selection-color:{text};}}
-    QTableWidget::item {{border:0; padding:0 6px;}}
-    QTableWidget::item:hover {{background:{hover};}}
+    QTableView::item {{border:0; padding:0 6px;}}
+    QTableView::item:hover {{background:{hover};}}
     QHeaderView, QHeaderView::section {{background:transparent; color:{muted};
       border:none; font-size:12px; font-weight:600; padding:6px; }}
     QHeaderView::section {{border-bottom:1px solid rgba(140,140,158,66);}}
@@ -525,11 +526,71 @@ class Traffic(QWidget):
             btn.setText("")
 
 
-class Playlist(QTableWidget):
+class TrackModel(QAbstractTableModel):
+    """Provide display data only for cells Qt asks for, preserving duplicate tracks."""
+
+    def __init__(self, parent, headers, colors):
+        super().__init__(parent)
+        self.headers = headers
+        self.accent = QColor(colors["accent"])
+        self.muted = QColor(colors["muted"])
+        self.current_icon = icon("audio-lines", colors["accent"])
+        self.rows = []
+
+    def replace(self, rows):
+        self.beginResetModel()
+        self.rows = rows
+        self.endResetModel()
+
+    def rowCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else len(self.rows)
+
+    def columnCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else len(self.headers)
+
+    def headerData(self, section, orientation, role):
+        if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
+            return self.headers[section]
+        return None
+
+    def data(self, index, role):
+        if not index.isValid() or index.row() >= len(self.rows):
+            return None
+        col = index.column()
+        i, src, info, active = self.rows[index.row()]
+        if role == Qt.ItemDataRole.DecorationRole and active and col == 0:
+            return self.current_icon
+        if role == Qt.ItemDataRole.ForegroundRole:
+            if active and col < 2:
+                return self.accent
+            if col != 1:
+                return self.muted
+        if role == Qt.ItemDataRole.ToolTipRole and col == 1:
+            return src
+        if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
+            if col == 0:
+                return "" if active else str(i + 1)
+            if col == 4:
+                return clock(info["length"]) if info["length"] else "–:––"
+            return info[("title", "artist", "album")[col - 1]]
+        return None
+
+    def flags(self, index):
+        flags = super().flags(index) | Qt.ItemFlag.ItemIsDropEnabled
+        if index.isValid():
+            flags |= Qt.ItemFlag.ItemIsDragEnabled
+        return flags
+
+    def supportedDropActions(self):
+        return Qt.DropAction.MoveAction
+
+
+class Playlist(QTableView):
     dropped = pyqtSignal(int)
 
-    def __init__(self):
-        super().__init__(0, 5)
+    def __init__(self, headers, colors):
+        super().__init__()
+        self.setModel(TrackModel(self, headers, colors))
         self.setDragDropMode(self.DragDropMode.InternalMove)
         self.setDragDropOverwriteMode(False)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
@@ -540,7 +601,7 @@ class Playlist(QTableWidget):
             return
         row = self.rowAt(int(event.position().y()))
         if row < 0:
-            row = self.rowCount()
+            row = self.model().rowCount()
         elif event.position().y() > self.rowViewportPosition(row) + self.rowHeight(row) / 2:
             row += 1
         # The data source moves whole tracks. Prevent Qt removing the source cells again.

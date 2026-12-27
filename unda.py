@@ -5,7 +5,7 @@ import sys
 from pathlib import Path
 
 from PyQt6.QtCore import QEvent, QItemSelectionModel, QProcess, QSignalBlocker, QSize, Qt, QTimer
-from PyQt6.QtGui import QColor, QCursor, QIcon, QKeySequence, QShortcut
+from PyQt6.QtGui import QCursor, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -257,11 +257,9 @@ class Window(Player):
         nav.addWidget(self.search, 1)
         nav.addWidget(self.button("ellipsis", "Sort", self.list_menu))
         bottom.addLayout(nav)
-        self.table = Playlist()
+        headers = ["#"] + [self.t(key) for key in ["Title", "Artist", "Album", "Time"]]
+        self.table = Playlist(headers, self.c)
         table = self.table
-        table.setHorizontalHeaderLabels(
-            ["#"] + [self.t(key) for key in ["Title", "Artist", "Album", "Time"]]
-        )
         table.setShowGrid(False)
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
@@ -269,7 +267,7 @@ class Window(Player):
         table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         table.customContextMenuRequested.connect(self.context_menu)
         table.dropped.connect(self.drop_rows)
-        table.cellDoubleClicked.connect(lambda row, col: self.play_selection(self.visible[row]))
+        table.doubleClicked.connect(lambda index: self.play_selection(self.visible[index.row()]))
         table.verticalHeader().hide()
         table.verticalHeader().setDefaultSectionSize(38)
         header = table.horizontalHeader()
@@ -433,6 +431,9 @@ class Window(Player):
         self.visible = []
         rows = self.collection()
         seconds = 0
+        displayed = []
+        active_row = None
+        current = self.src
         for i, src in enumerate(rows):
             info = self.info(src)
             if (
@@ -441,38 +442,17 @@ class Window(Player):
                 not in " ".join([info["title"], info["artist"], info["album"], src]).casefold()
             ):
                 continue
+            active = i == self.index if self.view == "Queue" else src == current
+            if active and self.view == "Queue":
+                active_row = len(displayed)
+            displayed.append((i, src, info, active))
             self.visible.append(i)
             seconds += info["length"]
         self.table.setDragEnabled(self.view == "Queue")
-        self.table.setUpdatesEnabled(False)
-        self.table.clearContents()
-        self.table.setRowCount(len(self.visible))
-        for row, i in enumerate(self.visible):
-            src = rows[i]
-            info = self.info(src)
-            active = i == self.index if self.view == "Queue" else src == self.src
-            for col, text in enumerate(
-                [
-                    str(i + 1),
-                    info["title"],
-                    info["artist"],
-                    info["album"],
-                    clock(info["length"]) if info["length"] else "–:––",
-                ]
-            ):
-                item = QTableWidgetItem(text)
-                item.setToolTip(src if col == 1 else text)
-                if active and col < 2:
-                    item.setForeground(QColor(self.c["accent"]))
-                    if col == 0:
-                        item.setText("")
-                        item.setIcon(icon("audio-lines", self.c["accent"]))
-                elif col != 1:
-                    item.setForeground(QColor(self.c["muted"]))
-                self.table.setItem(row, col, item)
-            if active and self.view == "Queue":
-                self.table.scrollToItem(self.table.item(row, 1))
-        self.table.setUpdatesEnabled(True)
+        model = self.table.model()
+        model.replace(displayed)
+        if active_row is not None:
+            self.table.scrollTo(model.index(active_row, 1))
         self.empty.setText(
             self.t(
                 "No results"

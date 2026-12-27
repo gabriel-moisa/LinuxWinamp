@@ -83,6 +83,30 @@ class TestUnda(unittest.TestCase):
         other.shutdown()
         other.deleteLater()
 
+    def test_large_queue_filter_and_sort(self):
+        w = self.w
+        original = w.info()
+        for i in range(10000):
+            src = f"/sample/{i}.mp3"
+            w.queue.append(src)
+            w.lookup[src] = {**original, "title": f"Song {i:05d}"}
+        w.refresh()
+        model = w.table.model()
+        self.assertEqual(model.rowCount(), 10001)
+        self.assertEqual(model.index(10000, 1).data(), "Song 09999")
+        w.search.setText("Song 0999")
+        self.assertEqual(model.rowCount(), 10)
+        self.assertEqual(model.index(9, 1).data(), "Song 09999")
+        w.select_rows([10000])
+        self.assertEqual(w.selected(), [10000])
+        w.sort(1)
+        w.sort(1)
+        self.assertEqual(model.index(0, 1).data(), "Song 09999")
+        self.assertEqual(w.src, DEMO)
+        w.search.clear()
+        self.assertEqual(model.rowCount(), 10001)
+        self.assertIsNotNone(model.index(w.index, 0).data(Qt.ItemDataRole.DecorationRole))
+
     def test_hotkeys_and_seek(self):
         w = self.w
         self.assertEqual(w.s["lang"], "en")
