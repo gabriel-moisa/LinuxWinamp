@@ -9,8 +9,9 @@ from pathlib import Path
 
 from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
 
+from equalizer import PRESETS, valid_gains
 from languages import LANGS
-from media import DEMO, PRESETS
+from media import DEMO
 
 
 def defaults():
@@ -23,6 +24,7 @@ def defaults():
         "mute": False,
         "enabled": True,
         "eq": [0] * 11,
+        "eq_layout": "Classic",
         "presets": {},
         "shuffle": False,
         "repeat": "None",
@@ -51,14 +53,6 @@ def valid_text(value):
     return True
 
 
-def valid_gains(values):
-    return (
-        isinstance(values, list)
-        and len(values) == 11
-        and all(type(value) is int and -12 <= value <= 12 for value in values)
-    )
-
-
 def validate(raw):
     state = defaults()
     if not isinstance(raw, dict) or not raw.keys() & state.keys():
@@ -70,6 +64,7 @@ def validate(raw):
     for key, choices, fallback in (
         ("lang", LANGS, "en"),
         ("theme", ("System", "Light", "Dark"), "System"),
+        ("eq_layout", ("Classic", "ISO"), "Classic"),
         ("repeat", ("None", "Track", "Playlist"), "None"),
     ):
         if state[key] not in choices:

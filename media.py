@@ -16,6 +16,7 @@ import gi
 from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
+from equalizer import PRESETS, frequencies
 from playlists import LISTS, ext, normalize, read_playlist, web
 from radio import StreamSession, configure_http
 
@@ -36,17 +37,6 @@ from gi.repository import GLib, Gst
 
 Gst.init(None)
 
-BANDS = [70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000, 16000]
-PRESETS = {
-    "Flat": [0] * 11,
-    "Rock": [-3, 5, 3, -2, -3, -1, 2, 4, 5, 4, 3],
-    "Pop": [-2, -1, 2, 4, 5, 3, 0, -1, -1, 0, 1],
-    "Jazz": [-2, 3, 2, 1, 2, -1, -1, 0, 2, 3, 4],
-    "Electronic": [-4, 6, 4, 2, 0, -2, 1, 1, 4, 4, 5],
-    "Classical": [-2, 3, 2, 1, 0, 0, 0, -1, -3, -3, -4],
-    "Bass +": [-5, 7, 5, 3, 1, 0, 0, 0, 0, 0, 0],
-    "Podcast": [-3, -5, -3, 1, 3, 4, 4, 2, 0, -2, -3],
-}
 VIDEO = {"mp4", "mkv", "m4v", "webm", "mpg", "mpeg", "avi", "mov", "wmv", "ogv", "flv", "ts"}
 AUDIO = {
     "mp3",
@@ -419,15 +409,20 @@ class Deck:
         self.pipe.props.uri = src if web(src) else Path(src).as_uri()
         self.bus = self.pipe.get_bus()
         self.bands = [self.audio.get_by_name("eq").get_child_by_index(i) for i in range(10)]
-        for band, hz in zip(self.bands, BANDS):
-            # GStreamer defaults to shelves on the two end bands. Peaks
-            # produce the requested dB change at all ten marked frequencies.
+        # Peaks produce the specified dB change at both ends of the bank.
+        for band in self.bands:
             band.props.type = "peak"
-            band.props.freq = hz
-            band.props.bandwidth = min(hz * 0.75, 2400)
+        self.layout = None
         self.configure(settings)
 
     def configure(self, s):
+        if self.layout != s["eq_layout"]:
+            self.layout = s["eq_layout"]
+            for band, hz in zip(self.bands, frequencies(self.layout), strict=True):
+                band.props.freq = hz
+                band.props.bandwidth = (
+                    hz / math.sqrt(2) if self.layout == "ISO" else min(hz * 0.75, 2400)
+                )
         values = s["eq"] if s["enabled"] else PRESETS["Flat"]
         for band, gain in zip(self.bands, values[1:]):
             band.props.gain = gain

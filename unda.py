@@ -43,13 +43,12 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+from eq_dialog import EqualizerDialog
 from languages import LANGS
 from media import (
     AUDIO,
-    BANDS,
     DEMO,
     LISTS,
-    PRESETS,
     ROOT,
     VIDEO,
     ext,
@@ -1036,82 +1035,7 @@ class Window(Player):
         dlg.deleteLater()
 
     def eq_dialog(self):
-        dlg, layout = self.dialog("Equalizer")
-        dlg.setMinimumWidth(625)
-        bar = box()
-        enabled = QCheckBox(self.t("Equalizer"))
-        enabled.setChecked(self.s["enabled"])
-        enabled.toggled.connect(lambda v: self.option("enabled", v))
-        bar.addWidget(enabled)
-        bar.addStretch()
-        preset = QComboBox()
-        presets = {**PRESETS, **self.s["presets"]}
-        preset.addItems(list(presets) + [self.t("Custom")])
-        bar.addWidget(preset)
-        sliders = []
-        values = []
-
-        def update():
-            gains = [sl.value() for sl in sliders]
-            for value, gain in zip(values, gains):
-                value.setText(f"{gain:+d}")
-            preset.setCurrentText(
-                next((name for name, eq in presets.items() if eq == gains), self.t("Custom"))
-            )
-            self.option("eq", gains)
-
-        def apply(name):
-            if name in presets:
-                for slider, v in zip(sliders, presets[name]):
-                    with QSignalBlocker(slider):
-                        slider.setValue(v)
-                enabled.setChecked(True)
-                update()
-
-        def save():
-            name, ok = QInputDialog.getText(dlg, self.t("Save preset"), self.t("Name"))
-            name = name.strip()
-            if ok and name and name not in PRESETS and name != self.t("Custom"):
-                if name not in presets:
-                    preset.insertItem(preset.count() - 1, name)
-                self.s["presets"][name] = presets[name] = list(self.s["eq"])
-                preset.setCurrentText(name)
-                self.dirty()
-
-        bar.addWidget(self.button("save", "Save preset", save))
-        bar.addWidget(self.button("rotate-ccw", "Reset", lambda: apply("Flat")))
-        layout.addLayout(bar)
-        bands = box()
-        bands.setDirection(bands.Direction.LeftToRight)
-        for hz, v in zip([0] + BANDS, self.s["eq"]):
-            col = box(vertical=True)
-            value = label("", "accent")
-            values.append(value)
-            value.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            col.addWidget(value)
-            slider = Slider(-12, 12, v, True)
-            slider.setFixedHeight(154)
-            slider.setAccessibleName(f"{hz} Hz" if hz else "Preamp")
-            sliders.append(slider)
-            col.addWidget(slider, 0, Qt.AlignmentFlag.AlignHCenter)
-            freq = label("Pre" if not hz else str(hz) if hz < 1000 else str(hz // 1000) + "k")
-            freq.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            col.addWidget(freq)
-            bands.addLayout(col, 1)
-            slider.valueChanged.connect(update)
-        preset.activated.connect(lambda _: apply(preset.currentText()))
-        update()
-        layout.addLayout(bands)
-        pan = box()
-        pan.addWidget(label(self.t("Balance")))
-        pan.addWidget(label("L"))
-        balance = Slider(-100, 100, self.s["balance"])
-        balance.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        balance.valueChanged.connect(lambda v: self.option("balance", v))
-        pan.addWidget(balance, 1)
-        pan.addWidget(label("R"))
-        pan.addWidget(self.button("rotate-ccw", "Reset", lambda: balance.setValue(0)))
-        layout.addLayout(pan)
+        dlg = EqualizerDialog(self)
         dlg.exec()
         dlg.deleteLater()
 

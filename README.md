@@ -36,6 +36,12 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 
+### Equalizer and Windows presets
+
+Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies in each layout follow the [Winamp playback settings](https://support.winamp.com/winamp-desktop-player-for-windows). Adjust sliders with the arrow keys in 0.1 dB steps or enter a value from −12 to +12 in the field above a slider. Double-click a slider to reset that band. The balance control always follows physical left and right.
+
+Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing adds presets without changing playback and gives repeated names a numbered suffix. Select a preset to hear it. Export writes the current curve to a single EQF. The [EQF format](https://www.npmjs.com/package/winamp-eqf) has 64 positions per control. Export rounds to the nearest supported position and uses UTF-8 for names. Older software may display non-ASCII names differently. The file stores the slider settings, so choose the matching frequency layout in the other player.
+
 ### Internet radio
 
 Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls. When a live ICY connection drops or setup encounters a temporary server error, Unda retries up to three times with increasing delays. Pause suspends a pending reconnect. Stop or changing tracks cancels it. Disable **Reconnect to interrupted streams** in Settings to switch off automatic retries. Ordinary HTTP files finish like local tracks.

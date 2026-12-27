@@ -184,7 +184,7 @@ class Player(QMainWindow):
         self.s[key] = value
         if key in ["volume", "mute"]:
             self.engine.volume()
-        elif key in ["balance", "eq", "enabled"]:
+        elif key in ["balance", "eq", "enabled", "eq_layout"]:
             for deck in (self.engine.current, self.engine.outgoing):
                 if deck:
                     deck.configure(self.s)

@@ -17,13 +17,15 @@ from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QComboBox
 
-from media import BANDS, DEMO, Deck, Gst, cover, expand, metadata, mutagen
+from eq_dialog import EqualizerDialog
+from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
+from media import DEMO, Deck, Gst, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
 from playlists import export_list
 from radio import StreamSession
 from state import StateStore, defaults, validate
 from tag_editor import signature, write_tags
-from unda import LANGS, PRESETS, Window, application
+from unda import LANGS, Window, application
 
 
 def wait_for(predicate, timeout=3000):
@@ -108,6 +110,51 @@ class TestPlaylistFormats(unittest.TestCase):
             self.assertEqual(list(expand([path])), tracks)
 
 
+class TestPresets(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.path = Path(temp.name) / "winamp.q1"
+
+    def test_external_layout_names_and_import_collisions(self):
+        header = b"Winamp EQ library file v1.1\x1a!--"
+        first = b"Rock".ljust(257, b"\0") + bytes([0] + [31] * 8 + [63, 31])
+        second = b"caf\xe9".ljust(257, b"\0") + bytes([31] * 10 + [63])
+        self.path.write_bytes(header + first + second + first)
+        target = {"Café": [1] * 11}
+        names = import_presets(target, read_presets(self.path), "Custom")
+        self.assertEqual(names, ["Rock (2)", "café (2)", "Rock (3)"])
+        self.assertEqual(target["Rock (2)"], [0, 12] + [0] * 8 + [-12])
+        self.assertEqual(target["café (2)"], [-12] + [0] * 10)
+        self.assertEqual(target["Café"], [1] * 11)
+        self.assertEqual(self.path.read_bytes(), header + first + second + first)
+
+    def test_roundtrip_all_64_steps_and_unicode(self):
+        header = b"Winamp EQ library file v1.1\x1a!--"
+        name = "Студио 🎧"
+        for level in range(64):
+            raw = header + name.encode().ljust(257, b"\0") + bytes([level] * 11)
+            self.path.write_bytes(raw)
+            ((imported, gains),) = read_presets(self.path)
+            self.assertEqual(imported, name)
+            export_preset(self.path, imported, gains)
+            self.assertEqual(self.path.read_bytes(), raw)
+        export_preset(self.path, name, [-12, 12] + [0] * 9)
+        self.assertEqual(self.path.read_bytes()[-11:], bytes([0] + [31] * 9 + [63]))
+
+    def test_reject_invalid_legacy_data_and_unsafe_export(self):
+        header = b"Winamp EQ library file v1.1\x1a!--"
+        for content in (b"", header, b"other", header + b"A" * 267, header + b"A" * 268):
+            self.path.write_bytes(content)
+            with self.assertRaises(ValueError):
+                read_presets(self.path)
+        before = self.path.read_bytes()
+        for name, gains in (("x" * 257, [0] * 11), ("A", [15] * 11), ("B", [float("nan")] * 11)):
+            with self.assertRaises(ValueError):
+                export_preset(self.path, name, gains)
+            self.assertEqual(self.path.read_bytes(), before)
+
+
 class TestSignalPath(unittest.TestCase):
     """Measure samples after the EQ, balance, limiter and application volume."""
 
@@ -166,16 +213,19 @@ class TestSignalPath(unittest.TestCase):
             pad.remove_probe(probe)
 
     def test_equalizer_center_frequencies(self):
-        for i, frequency in enumerate(BANDS, 1):
-            path = self.tone(frequency)
-            reference, _ = self.measure(path)
-            for gain in (-6, 6):
-                with self.subTest(frequency=frequency, gain=gain):
-                    settings = [0] * 11
-                    settings[i] = gain
-                    rms, _ = self.measure(path, eq=settings)
-                    for output, initial in zip(rms, reference, strict=True):
-                        self.assertAlmostEqual(20 * math.log10(output / initial), gain, delta=0.1)
+        for layout, bands in (("Classic", BANDS), ("ISO", ISO_BANDS)):
+            for i, frequency in enumerate(bands, 1):
+                path = self.tone(frequency)
+                reference, _ = self.measure(path, eq_layout=layout)
+                for gain in (-6, 6):
+                    with self.subTest(frequency=frequency, gain=gain):
+                        settings = [0] * 11
+                        settings[i] = gain
+                        rms, _ = self.measure(path, eq=settings, eq_layout=layout)
+                        for output, initial in zip(rms, reference, strict=True):
+                            self.assertAlmostEqual(
+                                20 * math.log10(output / initial), gain, delta=0.1
+                            )
 
     def test_preamp_balance_and_limiter_obey_master_level(self):
         path = self.tone()
@@ -1138,6 +1188,62 @@ class TestUnda(unittest.TestCase):
             wait_for(lambda: error.called)
         self.assertEqual(w.engine.state, "Stopped")
         self.assertEqual(w.s["history"], [])
+
+    def test_equalizer_precision_import_and_persistence(self):
+        w = self.w
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        dialog = EqualizerDialog(w)
+        dialog.show()
+        QTest.qWait(20)
+        dialog.layout_choice.setCurrentIndex(1)
+        dialog.layout_choice.activated.emit(1)
+        self.assertEqual([band.props.freq for band in w.engine.current.bands], ISO_BANDS)
+        self.assertEqual(dialog.labels[1].text(), "31.5")
+        dialog.values[2].setValue(2.4)
+        self.assertEqual(dialog.sliders[2].value(), 24)
+        QTest.keyClick(dialog.sliders[2], Qt.Key.Key_Down)
+        self.assertEqual(w.s["eq"][2], 2.3)
+        self.assertAlmostEqual(w.engine.current.bands[1].props.gain, 2.3)
+        with patch("eq_dialog.QInputDialog.getText", return_value=("Studioul meu", True)):
+            dialog.save_preset()
+        self.assertEqual(dialog.preset.currentText(), "Studioul meu")
+        file = self.root / "preset.eqf"
+        with patch("eq_dialog.QFileDialog.getSaveFileName", return_value=(str(file), "")):
+            dialog.export_current()
+        self.assertTrue(file.is_file())
+        dialog.apply("Flat")
+        with patch("eq_dialog.QFileDialog.getOpenFileNames", return_value=([str(file)], "")):
+            dialog.load_presets()
+            dialog.preset.hidePopup()
+        self.assertIn("Studioul meu (2)", w.s["presets"])
+        self.assertEqual(w.s["eq"], PRESETS["Flat"])
+        dialog.apply("Studioul meu (2)")
+        with patch.object(dialog, "confirm", return_value=True):
+            dialog.delete_preset()
+        self.assertNotIn("Studioul meu (2)", w.s["presets"])
+        dialog.apply("Studioul meu")
+        dialog.close()
+        dialog.deleteLater()
+        w = self.reopen()
+        self.assertEqual(w.s["eq_layout"], "ISO")
+        self.assertEqual(w.s["eq"][2], 2.3)
+        self.assertEqual(w.s["presets"]["Studioul meu"], w.s["eq"])
+
+    def test_rtl_frequency_order_and_balance_remain_physical(self):
+        w = self.w
+        w.s["lang"] = "ar"
+        w.build()
+        dialog = EqualizerDialog(w)
+        dialog.show()
+        QTest.qWait(20)
+        self.assertTrue(dialog.isRightToLeft())
+        self.assertFalse(dialog.balance.isRightToLeft())
+        left = dialog.sliders[1].mapTo(dialog, QPoint()).x()
+        right = dialog.sliders[10].mapTo(dialog, QPoint()).x()
+        self.assertLess(left, right)
+        dialog.close()
+        dialog.deleteLater()
 
     def test_equalizer_and_crossfade(self):
         w = self.w

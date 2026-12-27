@@ -221,3 +221,20 @@ extend(
         "hi": "बाधित स्ट्रीम से फिर जुड़ें|जुड़ रहा है|बफ़र हो रहा है|फिर जुड़ रहा है|स्ट्रीम बाधित हुई",
     }
 )
+
+extend(
+    {
+        "en": "Enabled|Preset|Frequency bands|Classic|Preamp|Import presets|Export preset|Delete preset|Replace existing preset?|Invalid EQF preset",
+        "ro": "Activat|Presetare|Benzi de frecvență|Clasic|Preamplificare|Importă presetări|Exportă presetarea|Șterge presetarea|Înlocuiești presetarea existentă?|Presetare EQF nevalidă",
+        "de": "Aktiviert|Voreinstellung|Frequenzbänder|Klassisch|Vorverstärkung|Voreinstellungen importieren|Voreinstellung exportieren|Voreinstellung löschen|Vorhandene Voreinstellung ersetzen?|Ungültige EQF-Voreinstellung",
+        "es": "Activado|Preajuste|Bandas de frecuencia|Clásico|Preamplificador|Importar preajustes|Exportar preajuste|Eliminar preajuste|¿Reemplazar preajuste existente?|Preajuste EQF no válido",
+        "fr": "Activé|Préréglage|Bandes de fréquences|Classique|Préampli|Importer des préréglages|Exporter le préréglage|Supprimer le préréglage|Remplacer le préréglage existant ?|Préréglage EQF non valide",
+        "it": "Attivo|Preimpostazione|Bande di frequenza|Classico|Preamplificatore|Importa preimpostazioni|Esporta preimpostazione|Elimina preimpostazione|Sostituire la preimpostazione esistente?|Preimpostazione EQF non valida",
+        "pt": "Ativado|Predefinição|Bandas de frequência|Clássico|Pré-amplificador|Importar predefinições|Exportar predefinição|Eliminar predefinição|Substituir a predefinição existente?|Predefinição EQF inválida",
+        "ru": "Включено|Предустановка|Полосы частот|Классика|Предусилитель|Импорт предустановок|Экспорт предустановки|Удалить предустановку|Заменить существующую предустановку?|Неверная предустановка EQF",
+        "zh": "启用|预设|频段|经典|前置放大|导入预设|导出预设|删除预设|替换已有预设？|无效的 EQF 预设",
+        "ja": "有効|プリセット|周波数帯|クラシック|プリアンプ|プリセットを読み込む|プリセットを書き出す|プリセットを削除|既存のプリセットを置き換えますか？|無効な EQF プリセット",
+        "ar": "مفعّل|إعداد مسبق|نطاقات التردد|كلاسيكي|مضخم أولي|استيراد إعدادات مسبقة|تصدير الإعداد المسبق|حذف الإعداد المسبق|استبدال الإعداد المسبق الحالي؟|إعداد EQF غير صالح",
+        "hi": "सक्षम|प्रीसेट|फ़्रीक्वेंसी बैंड|क्लासिक|प्रीएम्प|प्रीसेट आयात करें|प्रीसेट निर्यात करें|प्रीसेट हटाएँ|मौजूदा प्रीसेट बदलें?|अमान्य EQF प्रीसेट",
+    }
+)

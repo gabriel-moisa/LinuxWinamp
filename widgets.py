@@ -92,6 +92,9 @@ def stylesheet(c):
     QPushButton {{border:none; border-radius:8px; padding: 0 8px; background:transparent;}}
     QPushButton#icon {{padding:0;}}
     QPushButton#chip {{background:{panel}; border:1px solid {rim}; border-radius:10px; padding:0 12px;}}
+    QDoubleSpinBox#gain {{background:{field}; color:{accent}; font-size:12px;
+      border:1px solid {rim}; border-radius:6px; padding:4px 0;}}
+    QDoubleSpinBox#gain:focus {{border:1px solid {accent};}}
     QComboBox, QSpinBox {{border:1px solid {border};
       background:{card}; border-radius:8px; padding:5px 10px;}}
     QPushButton:hover, QPushButton#chip:hover, QPushButton:pressed {{background:{hover};}}
