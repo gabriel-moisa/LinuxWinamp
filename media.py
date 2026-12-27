@@ -383,17 +383,27 @@ class Deck:
     def __init__(self, src, settings):
         self.src = src
         self.pipe = Gst.ElementFactory.make("playbin")
-        sink = "fakesink sync=true" if os.getenv("UNDA_TEST_SINK") else "autoaudiosink"
+        sink = (
+            "fakesink name=test-output sync=true"
+            if os.getenv("UNDA_TEST_SINK")
+            else "autoaudiosink"
+        )
         self.audio = Gst.parse_bin_from_description(
             "audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate=48000 ! "
-            "volume name=pre ! equalizer-nbands name=eq num-bands=10 ! "
+            "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
             "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
+            "audioamplify name=master amplification=0 ! "
             "spectrum bands=256 threshold=-80 interval=40000000 ! tee name=tee "
             "tee. ! queue max-size-time=90000000 ! audioconvert ! audioresample ! " + sink + " "
             "tee. ! queue max-size-time=90000000 ! audioconvert ! "
             "audio/x-raw,format=S16LE,channels=1 ! appsink name=wave wait-on-eos=false sync=true async=false drop=true max-buffers=1",
             True,
         )
+        # Playbin takes ownership of a child exposing a volume property.
+        # Keep both gains private, with the master after the limiter so the
+        # user's volume, mute and fades always bound the outgoing samples.
+        self.master = self.audio.get_by_name("master")
+        self.pre = self.audio.get_by_name("pre")
         self.wave = self.audio.get_by_name("wave")
         self.video = Gst.ElementFactory.make("appsink")
         self.video.props.caps = Gst.Caps.from_string(
@@ -410,6 +420,9 @@ class Deck:
         self.bus = self.pipe.get_bus()
         self.bands = [self.audio.get_by_name("eq").get_child_by_index(i) for i in range(10)]
         for band, hz in zip(self.bands, BANDS):
+            # GStreamer defaults to shelves on the two end bands. Peaks
+            # produce the requested dB change at all ten marked frequencies.
+            band.props.type = "peak"
             band.props.freq = hz
             band.props.bandwidth = min(hz * 0.75, 2400)
         self.configure(settings)
@@ -418,7 +431,7 @@ class Deck:
         values = s["eq"] if s["enabled"] else PRESETS["Flat"]
         for band, gain in zip(self.bands, values[1:]):
             band.props.gain = gain
-        self.audio.get_by_name("pre").props.volume = 10 ** (values[0] / 20)
+        self.pre.props.amplification = 10 ** (values[0] / 20)
         self.audio.get_by_name("pan").props.panorama = s["balance"] / 100
 
     def close(self):
@@ -492,9 +505,9 @@ class Engine(QObject):
             if self.fade_out_at is not None:
                 v *= max(0, 1 - (time.monotonic() - self.fade_out_at) / self.fade_out_seconds)
             t = min(1, (time.monotonic() - self.began) / self.fade) if self.outgoing else 1
-            self.current.pipe.props.volume = v * t
+            self.current.master.props.amplification = v * t
             if self.outgoing:
-                self.outgoing.pipe.props.volume = v * (1 - t)
+                self.outgoing.master.props.amplification = v * (1 - t)
                 if t >= 1:
                     self.drop_old()
 

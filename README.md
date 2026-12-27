@@ -32,7 +32,7 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
 * Right-click tracks to reorder, play next, edit tags or convert audio. Drag selected rows to rearrange the queue. Click a column heading to sort. The library collects opened tracks. Favorites and the 500 most recent distinct plays survive restart. Tracks enter History after playback begins.
 * Shuffle plays each queue entry once per pass, including duplicate entries. **Play next** moves selected tracks behind the current entry and gives them priority in shuffle. Repeat track keeps playing the current track until you advance or change the repeat mode. Previous retraces the shuffle order, including across queue edits.
-* Use the ten-band equalizer, preamp, balance, built-in presets and custom presets. Crossfade supports sequential local audio tracks long enough for the selected overlap. Shuffle and single-track repeat disable automatic crossfading.
+* Use the ten-band equalizer, preamp, balance, built-in presets and custom presets. The application volume, mute and fades apply after the equalizer and peak limiter. Crossfade supports sequential local audio tracks long enough for the selected overlap. Shuffle and single-track repeat disable automatic crossfading.
 * Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 
@@ -87,7 +87,7 @@ python3 -m unittest -v test_unda
 dbus-run-session -- ./soak.py --seconds 120
 ```
 
-Tests use temporary profiles and silent audio sinks. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding. The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Headless Qt may report missing desktop capabilities during the tests.
+Tests use temporary profiles and silent audio sinks. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding. The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Headless Qt may report missing desktop capabilities during the tests.
 
 ## Scope and credits
 

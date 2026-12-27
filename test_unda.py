@@ -2,11 +2,14 @@
 
 import base64
 import json
+import math
 import os
 import random
 import subprocess
 import tempfile
 import unittest
+import wave
+from array import array
 from pathlib import Path
 from unittest.mock import patch
 
@@ -14,11 +17,11 @@ from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QComboBox
 
-from media import DEMO, cover, expand, metadata, mutagen
+from media import BANDS, DEMO, Deck, Gst, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
 from playlists import export_list
 from radio import StreamSession
-from state import StateStore, validate
+from state import StateStore, defaults, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, PRESETS, Window, application
 
@@ -103,6 +106,93 @@ class TestPlaylistFormats(unittest.TestCase):
             path = str(self.root / ("list." + kind))
             export_list(path, tracks)
             self.assertEqual(list(expand([path])), tracks)
+
+
+class TestSignalPath(unittest.TestCase):
+    """Measure samples after the EQ, balance, limiter and application volume."""
+
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, UNDA_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def tone(self, frequency=1000, amplitude=0.1):
+        path = self.root / "calibration.wav"
+        samples = array("h")
+        for i in range(12000):
+            sample = round(32767 * amplitude * math.sin(2 * math.pi * frequency * i / 48000))
+            samples.extend([sample, sample])
+        with wave.open(str(path), "wb") as file:
+            file.setnchannels(2)
+            file.setsampwidth(2)
+            file.setframerate(48000)
+            file.writeframes(samples.tobytes())
+        return path
+
+    def measure(self, path, level=1, **options):
+        deck = Deck(str(path), {**defaults(), **options})
+        sink = deck.audio.get_by_name("test-output")
+        self.assertIsNotNone(sink)
+        sink.props.sync = False
+        deck.wave.props.sync = False
+        deck.master.props.amplification = level
+        samples = array("f")
+
+        def capture(_pad, info):
+            data = info.get_buffer()
+            samples.frombytes(data.extract_dup(0, data.get_size()))
+            return Gst.PadProbeReturn.OK
+
+        pad = deck.audio.get_by_name("tee").get_static_pad("sink")
+        probe = pad.add_probe(Gst.PadProbeType.BUFFER, capture)
+        try:
+            deck.pipe.set_state(Gst.State.PLAYING)
+            msg = deck.bus.timed_pop_filtered(
+                3 * Gst.SECOND, Gst.MessageType.ERROR | Gst.MessageType.EOS
+            )
+            self.assertIsNotNone(msg)
+            if msg.type == Gst.MessageType.ERROR:
+                self.fail(str(msg.parse_error()))
+            self.assertGreater(len(samples), 12000)
+            # Ignore the filter startup and measure the final eighth of a second.
+            channels = [samples[-12000 + offset :: 2] for offset in range(2)]
+            rms = [math.sqrt(sum(x * x for x in channel) / len(channel)) for channel in channels]
+            return rms, max(map(abs, samples))
+        finally:
+            deck.close()
+            pad.remove_probe(probe)
+
+    def test_equalizer_center_frequencies(self):
+        for i, frequency in enumerate(BANDS, 1):
+            path = self.tone(frequency)
+            reference, _ = self.measure(path)
+            for gain in (-6, 6):
+                with self.subTest(frequency=frequency, gain=gain):
+                    settings = [0] * 11
+                    settings[i] = gain
+                    rms, _ = self.measure(path, eq=settings)
+                    for output, initial in zip(rms, reference, strict=True):
+                        self.assertAlmostEqual(20 * math.log10(output / initial), gain, delta=0.1)
+
+    def test_preamp_balance_and_limiter_obey_master_level(self):
+        path = self.tone()
+        reference, _ = self.measure(path)
+        boosted, _ = self.measure(path, eq=[6] + [0] * 10, level=0.5)
+        self.assertAlmostEqual(boosted[0] / reference[0], 10 ** (6 / 20) / 2, delta=0.001)
+        bypass, _ = self.measure(path, eq=[6] * 11, enabled=False)
+        self.assertAlmostEqual(bypass[0], reference[0], delta=0.0001)
+        for pan, silent in ((-100, 1), (100, 0)):
+            rms, _ = self.measure(path, balance=pan)
+            self.assertEqual(rms[silent], 0)
+            self.assertAlmostEqual(rms[1 - silent], reference[0], delta=0.0001)
+        path = self.tone(amplitude=0.8)
+        _, peak = self.measure(path, eq=[12] + [0] * 10, level=0.03)
+        self.assertAlmostEqual(peak, 0.03 * 0.98, delta=0.00001)
+        _, muted_peak = self.measure(path, eq=[12] * 11, level=0.0)
+        self.assertEqual(muted_peak, 0)
 
 
 class TestStreamSession(unittest.TestCase):
@@ -725,6 +815,25 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(model.rowCount(), 10001)
         self.assertIsNotNone(model.index(w.index, 0).data(Qt.ItemDataRole.DecorationRole))
 
+    def test_live_equalizer_never_changes_master_volume_or_mute(self):
+        w = self.w
+        w.set_volume(3)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        w.option("balance", 50)
+        self.assertAlmostEqual(deck.master.props.amplification, 0.03, places=5)
+        w.option("mute", True)
+        w.option("eq", [6] + [0] * 10)
+        self.assertEqual(deck.master.props.amplification, 0)
+        self.assertAlmostEqual(deck.pre.props.amplification, 10 ** (6 / 20), places=5)
+        w.option("mute", False)
+        self.assertAlmostEqual(deck.master.props.amplification, 0.03, places=5)
+        self.assertAlmostEqual(deck.pre.props.amplification, 10 ** (6 / 20), places=5)
+        w.option("enabled", False)
+        self.assertEqual(deck.pre.props.amplification, 1)
+        self.assertAlmostEqual(deck.master.props.amplification, 0.03, places=5)
+
     def test_fade_stop_shortcuts_and_search_paste(self):
         w = self.w
         w.play()
@@ -742,15 +851,15 @@ class TestUnda(unittest.TestCase):
         self.assertLess(w.engine.position, 0.4)
         QTest.keyClick(w, Qt.Key.Key_V, Qt.KeyboardModifier.ShiftModifier)
         self.assertIsNotNone(w.engine.fade_out_at)
-        initial = w.engine.current.pipe.props.volume
+        initial = w.engine.current.master.props.amplification
         QTest.qWait(260)
-        self.assertGreater(w.engine.current.pipe.props.volume, 0)
-        self.assertLess(w.engine.current.pipe.props.volume, initial)
+        self.assertGreater(w.engine.current.master.props.amplification, 0)
+        self.assertLess(w.engine.current.master.props.amplification, initial)
         wait_for(lambda: w.engine.state == "Stopped")
         self.assertEqual(w.s["volume"], 55)
         w.play()
         wait_for(lambda: w.engine.position > 0.1)
-        self.assertAlmostEqual(w.engine.current.pipe.props.volume, 0.55, delta=0.001)
+        self.assertAlmostEqual(w.engine.current.master.props.amplification, 0.55, delta=0.001)
 
     def test_fade_stop_at_end_and_seek_cancellation(self):
         w = self.w
