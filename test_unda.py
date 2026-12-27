@@ -17,6 +17,7 @@ from PyQt6.QtWidgets import QComboBox
 from media import DEMO, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
 from playlists import export_list
+from radio import StreamSession
 from state import StateStore, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, PRESETS, Window, application
@@ -102,6 +103,39 @@ class TestPlaylistFormats(unittest.TestCase):
             path = str(self.root / ("list." + kind))
             export_list(path, tracks)
             self.assertEqual(list(expand([path])), tracks)
+
+
+class TestStreamSession(unittest.TestCase):
+    def test_retry_after_limits_and_stable_playback(self):
+        stream = StreamSession("https://example.org/station")
+        stream.http_status = 503
+        stream.server_delay = 9
+        with patch("radio.time.monotonic", return_value=100):
+            self.assertTrue(stream.schedule())
+            self.assertEqual(stream.retry_at, 109)
+        stream.begin()
+        stream.live = True
+        self.assertTrue(stream.schedule(disconnected=True))
+        stream.begin()
+        self.assertTrue(stream.schedule(disconnected=True))
+        stream.begin()
+        self.assertFalse(stream.schedule(disconnected=True))
+        stream.progress(30, 29)
+        self.assertTrue(stream.schedule(disconnected=True))
+        stream.begin()
+        stream.server_delay = 600
+        self.assertFalse(stream.schedule(disconnected=True))
+
+    def test_retry_after_parsing_and_non_radio_disconnect(self):
+        from radio import retry_after
+
+        self.assertEqual(retry_after("5"), 5)
+        self.assertEqual(retry_after("Sun, 06 Nov 1994 08:49:37 GMT"), 0)
+        self.assertIsNone(retry_after("unknown"))
+        stream = StreamSession("https://example.org/sample.mp3")
+        stream.progress(2, 1)
+        self.assertFalse(stream.schedule(disconnected=True))
+        self.assertFalse(stream.schedule(network_error=True))
 
 
 class TestState(unittest.TestCase):
@@ -1147,31 +1181,181 @@ class TestUnda(unittest.TestCase):
         wait_for(lambda: target in w.queue, 8000)
         self.assertAlmostEqual(w.info(target)["length"], 36, delta=0.1)
 
-    def test_http_stream(self):
+    def radio(self, *answers):
         import threading
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-        class LocalDemo(BaseHTTPRequestHandler):
+        # A local, finite stream without ID3 metadata or an MP3 duration header.
+        audio = subprocess.check_output(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                DEMO,
+                "-t",
+                "4",
+                "-map_metadata",
+                "-1",
+                "-c:a",
+                "copy",
+                "-id3v2_version",
+                "0",
+                "-write_xing",
+                "0",
+                "-f",
+                "mp3",
+                "pipe:1",
+            ]
+        )
+        requests = []
+        close = threading.Event()
+
+        class Station(BaseHTTPRequestHandler):
             def log_message(self, *args):
                 pass
 
             def do_GET(self):
+                reply = answers[min(len(requests), len(answers) - 1)]
+                requests.append(self.headers.get("Icy-MetaData"))
+                if isinstance(reply, int):
+                    self.send_error(reply)
+                    return
+                if reply == "stall":
+                    close.wait(8)
+                    return
                 self.send_response(200)
                 self.send_header("Content-Type", "audio/mpeg")
+                interval = 8192
+                if reply == "file":
+                    self.send_header("Content-Length", str(interval * 2))
+                else:
+                    self.send_header("Icy-Name", "Radio Unda")
+                    self.send_header("Icy-Genre", "Test")
+                    self.send_header("Icy-MetaInt", str(interval))
                 self.end_headers()
                 try:
-                    self.wfile.write(Path(DEMO).read_bytes())
+                    if reply == "file":
+                        self.wfile.write(audio[: interval * 2])
+                        return
+                    for i in range(2 if reply == "drop" else 7):
+                        self.wfile.write(audio[i * interval : (i + 1) * interval])
+                        title = "Țară în soare" if i < 2 else "Next track"
+                        tag = f"StreamTitle='Artista - {title}';StreamUrl='';".encode()
+                        size = (len(tag) + 15) // 16
+                        self.wfile.write(bytes([size]) + tag.ljust(16 * size, b"\x00"))
+                        self.wfile.flush()
+                    if reply == "live":
+                        close.wait(8)
                 except ConnectionError:
                     pass
 
-        server = ThreadingHTTPServer(("127.0.0.1", 0), LocalDemo)
-        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        server = ThreadingHTTPServer(("127.0.0.1", 0), Station)
+        thread = threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True)
         thread.start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        self.w.add([f"http://127.0.0.1:{server.server_port}/listen"], True)
-        wait_for(lambda: self.w.engine.position > 0.2)
-        self.assertEqual(self.w.info()["fmt"], "RADIO")
+        self.addCleanup(close.set)
+        return f"http://127.0.0.1:{server.server_port}/listen", requests
+
+    def test_radio_metadata_and_artist_changes(self):
+        w = self.w
+        url, requests = self.radio("live")
+        titles = []
+        w.engine.stream.connect(lambda: titles.append(w.now_info()["title"]))
+        w.add([url], True)
+        wait_for(lambda: w.title.full == "Țară în soare")
+        self.assertEqual(w.info()["title"], "Radio Unda")
+        self.assertEqual(w.now_info()["artist"], "Artista")
+        self.assertEqual(w.now_info()["genre"], "Test")
+        self.assertEqual(w.now_info()["album"], "Radio Unda")
+        self.assertIn("Radio Unda", w.artist.full)
+        self.assertFalse(w.seek.isEnabled())
+        self.assertEqual(w.table.model().index(1, 1).data(), "Radio Unda")
+        wait_for(lambda: w.title.full == "Next track")
+        self.assertEqual(titles.count("Țară în soare"), 1)
+        self.assertEqual(titles.count("Next track"), 1)
+        self.assertEqual(requests, ["1"])
+        w.engine.stop()
+        self.assertEqual(w.title.full, "Radio Unda")
+        w.step(-1, keep=True)
+        self.assertEqual(w.title.full, "Midnight Circuit")
+
+    def test_stream_retry_pause_stop_and_recovery(self):
+        w = self.w
+        url, requests = self.radio(503, "drop", "live")
+        errors = []
+        with (
+            patch.object(StreamSession, "delays", (0.18, 0.18, 0.18)),
+            patch.object(w, "error", side_effect=errors.append),
+        ):
+            w.add([url], True)
+            wait_for(lambda: "RECONNECTING" in w.status.full)
+            self.assertIn("1/3", w.status.full)
+            w.toggle()
+            self.assertEqual(w.engine.state, "Paused")
+            QTest.qWait(240)
+            self.assertEqual(len(requests), 1)
+            w.play()
+            wait_for(lambda: "2/3" in w.status.full)
+            wait_for(lambda: w.title.full == "Next track")
+            self.assertEqual(w.queue, [DEMO, url])
+            self.assertEqual(w.s["history"], [url])
+            self.assertEqual(len(requests), 3)
+            self.assertEqual(errors, [])
+            self.assertEqual(w.engine.network.attempts, 2)
+            w.engine.stop()
+            self.assertIsNone(w.engine.network)
+
+    def test_stop_cancels_pending_or_stalled_stream(self):
+        w = self.w
+        url, requests = self.radio(503)
+        with patch.object(StreamSession, "delays", (0.15,)):
+            w.add([url], True)
+            wait_for(lambda: "RECONNECTING" in w.status.full)
+            w.engine.stop()
+            QTest.qWait(240)
+            self.assertEqual(len(requests), 1)
+            self.assertFalse(w.engine.timer.isActive())
+        url, requests = self.radio("stall")
+        w.add([url], True)
+        wait_for(lambda: "BUFFERING" in w.status.full)
+        w.engine.stop()
+        self.assertEqual(requests, ["1"])
+        self.assertEqual(w.engine.state, "Stopped")
+
+    def test_http_errors_and_bounded_retries(self):
+        w = self.w
+        for status, enabled, total in ((404, True, 1), (503, False, 1), (503, True, 4)):
+            with self.subTest(status=status, enabled=enabled):
+                url, requests = self.radio(status)
+                errors = []
+                w.option("reconnect", enabled)
+                with (
+                    patch.object(StreamSession, "delays", (0.04, 0.04, 0.04)),
+                    patch.object(w, "error", side_effect=errors.append),
+                ):
+                    w.add([url], True)
+                    wait_for(lambda errors=errors: bool(errors))
+                self.assertEqual(len(errors), 1)
+                self.assertIn(f"HTTP {status}", errors[0])
+                self.assertEqual(len(requests), total)
+                self.assertEqual(w.engine.state, "Stopped")
+
+    def test_regular_http_eos_and_stop_after_radio_do_not_reconnect(self):
+        w = self.w
+        for answer in ("file", "drop"):
+            with self.subTest(answer=answer):
+                url, requests = self.radio(answer)
+                w.add([url], True)
+                wait_for(lambda: w.engine.position > 0.1)
+                if answer == "drop":
+                    w.stop_later()
+                wait_for(lambda: w.engine.state == "Stopped")
+                self.assertEqual(len(requests), 1)
+                self.assertFalse(w.stop_after)
+                self.assertIsNone(w.engine.network)
 
 
 if __name__ == "__main__":

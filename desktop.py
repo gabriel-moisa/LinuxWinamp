@@ -156,13 +156,13 @@ class Mpris(service.Object):
         w = self.w
         s = w.s
         e = w.engine
-        info = w.info()
+        info = w.now_info()
         meta = dbus.Dictionary(signature="sv")
         if w.src:
             meta.update(
                 {
                     "mpris:trackid": self.track_id(),
-                    "xesam:title": w.streaming or info["title"],
+                    "xesam:title": info["title"],
                     "xesam:artist": dbus.Array([info["artist"]], signature="s"),
                     "xesam:album": info["album"],
                     "xesam:url": w.src if web(w.src) else Path(w.src).as_uri(),

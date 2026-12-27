@@ -76,8 +76,6 @@ class Player(QMainWindow):
         self.view = "Queue"
         self.serial = 0
         self.recorded_serial = None
-        self.streaming = ""
-        self.stop_after = False
         self.library_paths = set(self.s["library"])
         self.cache_path = self.config.with_name("metadata.sqlite3")
         self.restorer = None
@@ -89,7 +87,7 @@ class Player(QMainWindow):
         self.mpris = None
         self.engine = Engine(self.s)
         self.engine.finished.connect(self.finish)
-        self.engine.error.connect(self.error)
+        self.engine.error.connect(lambda detail: self.error(self.t(detail)))
         self.engine.changed.connect(self.sync)
         self.engine.progress.connect(self.progress)
         self.engine.stream.connect(self.stream)
@@ -106,6 +104,10 @@ class Player(QMainWindow):
     @property
     def src(self):
         return self.queue[self.index] if self.queue else ""
+
+    @property
+    def stop_after(self):
+        return self.engine.stop_after
 
     def t(self, key):
         return LANGS[self.s["lang"]][1].get(key, key)
@@ -276,7 +278,6 @@ class Player(QMainWindow):
         if not 0 <= index < len(self.queue):
             return
         self.index = index
-        self.stop_after = False
         src = self.src
         self.track_changed()
         try:
@@ -290,7 +291,7 @@ class Player(QMainWindow):
     def play(self):
         if not self.queue:
             self.files(True)
-        elif self.engine.current:
+        elif self.engine.current or self.engine.network:
             self.engine.set_state("Playing")
         else:
             self.start(self.index)
@@ -339,10 +340,6 @@ class Player(QMainWindow):
             self.engine.set_state("Paused")
 
     def finish(self):
-        if self.stop_after:
-            self.stop_after = False
-            self.sync()
-            return
         self.step(1, automatic=True)
 
     def record_playback(self):
@@ -388,10 +385,22 @@ class Player(QMainWindow):
             if nxt < len(self.queue) and not web(self.queue[nxt]) and ext(self.queue[nxt]) in AUDIO:
                 self.step(1, automatic=True, fade=fade)
 
-    def stream(self, title):
-        self.streaming = title
-        self.show_track()
-        self.sync()
+    def now_info(self):
+        session = self.engine.network
+        if session and session.src == self.src:
+            return session.display(self.info())
+        return self.info()
+
+    def stream(self):
+        session = self.engine.network
+        if not session or session.src != self.src:
+            return
+        station = session.tags.get("station")
+        if station and self.info()["title"] != station:
+            self.lookup[self.src] = {**self.info(), "title": station}
+            self.refresh_background()
+        else:
+            self.sync()
 
     def relocate(self, src, replacement):
         """Update saved references while leaving all media and original playlists alone."""

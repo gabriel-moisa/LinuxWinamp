@@ -204,3 +204,20 @@ extend(
         "hi": "बैकअप से सत्र बहाल किया गया|सेटिंग्स पढ़ी नहीं जा सकीं। डिफ़ॉल्ट मान उपयोग में हैं।",
     }
 )
+
+extend(
+    {
+        "en": "Reconnect to interrupted streams|Connecting|Buffering|Reconnecting|Stream disconnected",
+        "ro": "Reconectare la fluxurile întrerupte|Conectare|Se încarcă|Reconectare|Flux întrerupt",
+        "de": "Unterbrochene Streams erneut verbinden|Verbindung wird aufgebaut|Puffern|Erneut verbinden|Stream getrennt",
+        "es": "Reconectar transmisiones interrumpidas|Conectando|Cargando|Reconectando|Transmisión interrumpida",
+        "fr": "Se reconnecter aux flux interrompus|Connexion|Mise en mémoire tampon|Reconnexion|Flux interrompu",
+        "it": "Riconnetti i flussi interrotti|Connessione|Caricamento|Riconnessione|Flusso interrotto",
+        "pt": "Voltar a ligar a transmissões interrompidas|A ligar|A carregar|A restabelecer ligação|Transmissão interrompida",
+        "ru": "Переподключаться при обрыве потока|Подключение|Буферизация|Повторное подключение|Поток прерван",
+        "zh": "自动重连中断的媒体流|正在连接|正在缓冲|正在重新连接|媒体流已断开",
+        "ja": "中断したストリームに再接続|接続中|バッファリング中|再接続中|ストリームが切断されました",
+        "ar": "إعادة الاتصال عند انقطاع البث|جارٍ الاتصال|تخزين مؤقت|إعادة الاتصال|انقطع البث",
+        "hi": "बाधित स्ट्रीम से फिर जुड़ें|जुड़ रहा है|बफ़र हो रहा है|फिर जुड़ रहा है|स्ट्रीम बाधित हुई",
+    }
+)

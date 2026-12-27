@@ -17,6 +17,7 @@ from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
 from playlists import LISTS, ext, normalize, read_playlist, web
+from radio import StreamSession, configure_http
 
 ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
@@ -31,7 +32,7 @@ from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
 
 gi.require_version("Gst", "1.0")
-from gi.repository import Gst
+from gi.repository import GLib, Gst
 
 Gst.init(None)
 
@@ -403,6 +404,8 @@ class Deck:
         self.video.props.max_buffers = 1
         self.pipe.props.video_sink = self.video
         self.pipe.props.audio_sink = self.audio
+        if web(src):
+            self.pipe.connect("source-setup", configure_http)
         self.pipe.props.uri = src if web(src) else Path(src).as_uri()
         self.bus = self.pipe.get_bus()
         self.bands = [self.audio.get_by_name("eq").get_child_by_index(i) for i in range(10)]
@@ -430,19 +433,26 @@ class Engine(QObject):
     seeked = pyqtSignal(float)
     visual = pyqtSignal(list, object)
     frame = pyqtSignal(QImage)
-    stream = pyqtSignal(str)
+    stream = pyqtSignal()
 
     def __init__(self, settings):
         super().__init__()
         self.s = settings
         self.current = self.outgoing = None
+        self.network = None
+        self.stop_after = False
         self.fade_out_at = None
         self.position = self.duration = 0
         self.state = "Stopped"
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
 
-    def start(self, src, fade=0):
+    def start(self, src, fade=0, *, reconnect=False):
+        if reconnect:
+            self.network.begin()
+        else:
+            self.network = StreamSession(src) if web(src) else None
+        self.stop_after = False
         self.fade_out_at = None
         self.drop_old()
         if self.current:
@@ -464,7 +474,12 @@ class Engine(QObject):
             self.outgoing = None
 
     def fade_stop(self, seconds=1.2):
-        if self.state != "Playing" or seconds <= 0 or self.fade_out_at is not None:
+        if (
+            not self.current
+            or self.state != "Playing"
+            or seconds <= 0
+            or self.fade_out_at is not None
+        ):
             self.stop()
             return
         self.fade_out_at = time.monotonic()
@@ -485,6 +500,9 @@ class Engine(QObject):
 
     def set_state(self, state):
         if not self.current:
+            if self.network and self.network.retry_at is not None:
+                self.state = state
+                self.changed.emit()
             return
         self.fade_out_at = None
         if state == "Paused":
@@ -495,6 +513,8 @@ class Engine(QObject):
         self.changed.emit()
 
     def stop(self):
+        self.network = None
+        self.stop_after = False
         self.fade_out_at = None
         self.timer.stop()
         self.drop_old()
@@ -521,9 +541,41 @@ class Engine(QObject):
                 self.position = seconds
                 self.seeked.emit(seconds)
 
+    def reconnect(self, **reason):
+        if not (
+            self.network
+            and self.s["reconnect"]
+            and not self.stop_after
+            and self.fade_out_at is None
+            and self.network.schedule(**reason)
+        ):
+            return False
+        self.current.close()
+        self.current = None
+        self.position = self.duration = 0
+        self.changed.emit()
+        return True
+
     def tick(self):
         d = self.current
+        network = self.network
         if not d:
+            if network and self.state == "Playing" and network.retry_at is not None:
+                if not self.s["reconnect"] or self.stop_after:
+                    self.stop()
+                elif time.monotonic() >= network.retry_at:
+                    try:
+                        self.start(network.src, reconnect=True)
+                    except (
+                        GLib.Error,
+                        ValueError,
+                        TypeError,
+                        AttributeError,
+                        RuntimeError,
+                        OSError,
+                    ) as err:
+                        self.stop()
+                        self.error.emit(str(err))
             return
         if (
             self.fade_out_at is not None
@@ -534,27 +586,49 @@ class Engine(QObject):
         if self.outgoing or self.fade_out_at is not None:
             self.volume()
         spectrum = None
+        stream_changed = False
         while (msg := d.bus.pop()) is not None:
             if msg.type == Gst.MessageType.ERROR:
                 err, _ = msg.parse_error()
+                if network and self.reconnect(
+                    network_error=any(
+                        err.matches(Gst.ResourceError.quark(), code)
+                        for code in (Gst.ResourceError.OPEN_READ, Gst.ResourceError.READ)
+                    )
+                ):
+                    return
+                prefix = (
+                    f"HTTP {network.http_status} · "
+                    if network and network.http_status >= 400
+                    else ""
+                )
                 self.stop()
-                self.error.emit(err.message)
+                self.error.emit(prefix + err.message)
                 return
             if msg.type == Gst.MessageType.EOS:
-                advance = self.fade_out_at is None
+                if network and self.reconnect(disconnected=True):
+                    return
+                advance = self.fade_out_at is None and not self.stop_after
+                interrupted = network and network.live and self.s["reconnect"] and advance
                 self.stop()
-                if advance:
+                if interrupted:
+                    self.error.emit("Stream disconnected")
+                elif advance:
                     self.finished.emit()
                 return
-            if msg.type == Gst.MessageType.TAG and web(d.src):
-                ok, title = msg.parse_tag().get_string("title")
-                if ok:
-                    self.stream.emit(title)
+            if network and msg.type == Gst.MessageType.TAG:
+                stream_changed |= network.read_tags(msg.parse_tag())
+            if network and msg.type == Gst.MessageType.BUFFERING:
+                network.percent = msg.parse_buffering()
             if msg.type == Gst.MessageType.ELEMENT:
                 st = msg.get_structure()
+                if network and st and st.get_name() == "http-headers":
+                    stream_changed |= network.headers(st)
                 if st and st.get_name() == "spectrum":
                     # GI without python3-gst does not expose GstValueList.
                     spectrum = st.to_string().split("{", 1)[1].split("}", 1)[0]
+        if stream_changed:
+            self.stream.emit()
         if spectrum:
             sample = d.wave.emit("try-pull-sample", 0)
             wave = []
@@ -573,6 +647,14 @@ class Engine(QObject):
         if ok and dur > 0:
             self.duration = dur / Gst.SECOND
         ok, pos = d.pipe.query_position(Gst.Format.TIME)
+        if (
+            network
+            and self.state == "Playing"
+            and network.progress(
+                pos / Gst.SECOND if ok and pos >= 0 else self.position, self.position
+            )
+        ):
+            self.changed.emit()
         if ok and pos >= 0:
             self.position = pos / Gst.SECOND
             self.progress.emit(self.position, self.duration)

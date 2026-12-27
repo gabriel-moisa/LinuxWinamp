@@ -36,6 +36,10 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 
+### Internet radio
+
+Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls. When a live ICY connection drops or setup encounters a temporary server error, Unda retries up to three times with increasing delays. Pause suspends a pending reconnect. Stop or changing tracks cancels it. Disable **Reconnect to interrupted streams** in Settings to switch off automatic retries. Ordinary HTTP files finish like local tracks.
+
 ### File details and cover art
 
 Select a track and press **Alt+3**. Edit title, artist, album, album artist, genre, date, track number and disc number on MP3, FLAC, M4A/M4B, Ogg Vorbis and Opus files. Other formats open in a read-only view. Search includes album artist, genre and date.

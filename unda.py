@@ -396,7 +396,6 @@ class Window(Player):
 
     def track_changed(self):
         self.serial += 1
-        self.streaming = ""
         self.video_seen = False
         self.video.hide()
         self.video.frame = type(self.video.frame)()
@@ -407,8 +406,8 @@ class Window(Player):
         self.draw_time(0, 0)
 
     def show_track(self):
-        info = self.info()
-        self.title.show_text(self.streaming or info["title"] or self.t("Drop files here"))
+        info = self.now_info()
+        self.title.show_text(info["title"] or self.t("Drop files here"))
         self.artist.show_text("  ·  ".join(filter(None, [info["artist"], info["album"]])))
         attrs = [info["fmt"]]
         if info.get("missing") and self.src:
@@ -462,13 +461,20 @@ class Window(Player):
         )
         if self.engine.fade_out_at is not None:
             caption = "Fade out and stop"
-        self.status.show_text("●  " + self.t(caption).upper())
+        status = self.t(caption)
+        network = self.engine.network
+        if web(self.src):
+            self.show_track()
+        if playing and network and network.status and caption == "Playing":
+            key, detail = network.status
+            status = (self.t(key) + " " + detail).rstrip()
+        self.status.show_text("●  " + status.upper())
         action = self.t("Pause" if playing else "Play")
         self.play_btn.setIcon(icon("pause" if playing else "play", self.c["ink"]))
         self.play_btn.setToolTip(action + "   Space")
         self.play_btn.setAccessibleName(action)
         self.tray_play.setText(action)
-        self.tray.setToolTip("Unda — " + (self.streaming or self.info()["title"]))
+        self.tray.setToolTip("Unda — " + self.now_info()["title"])
         self.tray_show.setText(self.t("Hide" if self.isVisible() else "Show player"))
         for btn, img, active in [
             (self.heart, "heart", self.src in self.s["favorites"]),
@@ -1013,6 +1019,9 @@ class Window(Player):
         enqueue = QCheckBox(self.t("Enqueue on double-click"))
         enqueue.setChecked(self.s["enqueue"])
         layout.addWidget(enqueue)
+        reconnect = QCheckBox(self.t("Reconnect to interrupted streams"))
+        reconnect.setChecked(self.s["reconnect"])
+        layout.addWidget(reconnect)
         if self.accept_dialog(dlg, layout):
             self.s.update(
                 lang=lang.currentData(),
@@ -1020,6 +1029,7 @@ class Window(Player):
                 fade=fade.value(),
                 tray=tray.isChecked(),
                 enqueue=enqueue.isChecked(),
+                reconnect=reconnect.isChecked(),
             )
             self.dirty()
             self.build()
@@ -1384,8 +1394,10 @@ class Window(Player):
 
     def stop_later(self):
         if self.engine.current:
-            self.stop_after = not self.stop_after
+            self.engine.stop_after = not self.stop_after
             self.sync()
+        elif self.engine.network:
+            self.engine.stop()
 
     def toggle_video(self):
         if self.video_seen:

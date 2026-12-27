@@ -29,6 +29,7 @@ def defaults():
         "fade": 0,
         "remaining_time": False,
         "enqueue": False,
+        "reconnect": True,
         "waveform": False,
         "queue": [DEMO],
         "library": [DEMO],
