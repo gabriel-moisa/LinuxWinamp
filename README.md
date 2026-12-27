@@ -56,8 +56,14 @@ The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-wi
 | L, Shift+L, Ctrl+L | Open files, folder, stream |
 | Alt+E, Alt+L, Alt+P, Ctrl+H | Queue, library, playlists, history |
 | Alt+G, Alt+3, Alt+V | Equalizer, file tags, video window |
-| Shift+V | Stop after the current track |
+| Ctrl+V, Shift+V | Stop after the current track, fade out and stop |
+| Q, Del, Shift+F10 | Play selection next, remove from list, open the row menu |
+| Ctrl+I, Ctrl+Del | Invert visible selection, keep selected visible tracks after confirmation |
+| Ctrl+R, Ctrl+Shift+R | Reverse or randomize visible tracks in the queue or named playlist |
+| Keypad 1 and 3 | Jump ten queue positions backward or forward |
 | Ctrl+W, Ctrl+P, F1 | Compact view, settings, all shortcuts |
+
+While playing a seekable track, X restarts it. In Search, use Up or Down to focus the last or first result and Enter to play. Ctrl+V pastes into text fields. Search and table navigation follow the [playlist keyboard reference](https://www.mywinamp.com/winamp-5-shortcuts-hotkeys/) and [queue controls](https://winampheritage.com/help).
 
 ## Verify
 

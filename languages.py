@@ -153,3 +153,20 @@ extend(
         "hi": "फ़ाइल ढूँढें|फ़ाइल नहीं मिली|मौजूदा फ़ाइल बदलें?",
     }
 )
+
+extend(
+    {
+        "en": "Fade out and stop|Invert selection|Reverse order|Randomize order|Menu|Keep selected tracks",
+        "ro": "Oprire treptată|Inversează selecția|Inversează ordinea|Amestecă lista|Meniu|Păstrează piesele selectate",
+        "de": "Ausblenden und stoppen|Auswahl umkehren|Reihenfolge umkehren|Liste mischen|Menü|Auswahl behalten",
+        "es": "Atenuar y parar|Invertir selección|Invertir orden|Mezclar lista|Menú|Conservar selección",
+        "fr": "Arrêt en fondu|Inverser la sélection|Inverser l’ordre|Mélanger la liste|Menu|Garder la sélection",
+        "it": "Arresta in dissolvenza|Inverti selezione|Inverti ordine|Mescola elenco|Menu|Mantieni selezione",
+        "pt": "Parar gradualmente|Inverter seleção|Inverter ordem|Embaralhar lista|Menu|Manter seleção",
+        "ru": "Плавная остановка|Обратить выделение|В обратном порядке|Перемешать список|Меню|Оставить выделенные",
+        "zh": "淡出并停止|反向选择|反转顺序|随机排序|菜单|保留所选曲目",
+        "ja": "フェードアウトして停止|選択を反転|逆順にする|順序をシャッフル|メニュー|選択曲のみ残す",
+        "ar": "خفض الصوت ثم الإيقاف|عكس التحديد|عكس الترتيب|ترتيب عشوائي|القائمة|الاحتفاظ بالمحدد",
+        "hi": "धीरे बंद करें|चयन उलटें|क्रम उलटें|क्रम मिलाएँ|मेनू|चयनित ट्रैक रखें",
+    }
+)

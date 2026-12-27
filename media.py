@@ -293,12 +293,14 @@ class Engine(QObject):
         super().__init__()
         self.s = settings
         self.current = self.outgoing = None
+        self.fade_out_at = None
         self.position = self.duration = 0
         self.state = "Stopped"
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
 
     def start(self, src, fade=0):
+        self.fade_out_at = None
         self.drop_old()
         if self.current:
             if fade:
@@ -318,9 +320,19 @@ class Engine(QObject):
             self.outgoing.close()
             self.outgoing = None
 
+    def fade_stop(self, seconds=1.2):
+        if self.state != "Playing" or seconds <= 0 or self.fade_out_at is not None:
+            self.stop()
+            return
+        self.fade_out_at = time.monotonic()
+        self.fade_out_seconds = seconds
+        self.changed.emit()
+
     def volume(self):
         if self.current:
             v = 0 if self.s["mute"] else self.s["volume"] / 100
+            if self.fade_out_at is not None:
+                v *= max(0, 1 - (time.monotonic() - self.fade_out_at) / self.fade_out_seconds)
             t = min(1, (time.monotonic() - self.began) / self.fade) if self.outgoing else 1
             self.current.pipe.props.volume = v * t
             if self.outgoing:
@@ -331,14 +343,16 @@ class Engine(QObject):
     def set_state(self, state):
         if not self.current:
             return
+        self.fade_out_at = None
         if state == "Paused":
             self.drop_old()
-            self.volume()
+        self.volume()
         self.state = state
         self.current.pipe.set_state(Gst.State.PLAYING if state == "Playing" else Gst.State.PAUSED)
         self.changed.emit()
 
     def stop(self):
+        self.fade_out_at = None
         self.timer.stop()
         self.drop_old()
         if self.current:
@@ -350,6 +364,9 @@ class Engine(QObject):
 
     def seek(self, seconds):
         if self.current and self.duration:
+            if self.fade_out_at is not None:
+                self.fade_out_at = None
+                self.changed.emit()
             self.drop_old()
             self.volume()
             seconds = max(0, min(self.duration, seconds))
@@ -365,7 +382,13 @@ class Engine(QObject):
         d = self.current
         if not d:
             return
-        if self.outgoing:
+        if (
+            self.fade_out_at is not None
+            and time.monotonic() - self.fade_out_at >= self.fade_out_seconds
+        ):
+            self.stop()
+            return
+        if self.outgoing or self.fade_out_at is not None:
             self.volume()
         spectrum = None
         while (msg := d.bus.pop()) is not None:
@@ -375,8 +398,10 @@ class Engine(QObject):
                 self.error.emit(err.message)
                 return
             if msg.type == Gst.MessageType.EOS:
+                advance = self.fade_out_at is None
                 self.stop()
-                self.finished.emit()
+                if advance:
+                    self.finished.emit()
                 return
             if msg.type == Gst.MessageType.TAG and web(d.src):
                 ok, title = msg.parse_tag().get_string("title")

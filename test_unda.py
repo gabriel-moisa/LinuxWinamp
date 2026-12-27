@@ -329,6 +329,76 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(model.rowCount(), 10001)
         self.assertIsNotNone(model.index(w.index, 0).data(Qt.ItemDataRole.DecorationRole))
 
+    def test_fade_stop_shortcuts_and_search_paste(self):
+        w = self.w
+        w.play()
+        wait_for(lambda: w.engine.position > 0.15)
+        self.assertFalse(w.stop_after)
+        if self.app.platformName() == "offscreen":
+            w.find()
+            self.app.clipboard().setText("circuit")
+            QTest.keyClick(w.search, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
+            self.assertEqual(w.search.text(), "circuit")
+            self.assertFalse(w.stop_after)
+            QTest.keyClick(w.search, Qt.Key.Key_Escape)
+        w.engine.seek(12)
+        QTest.keyClick(w, Qt.Key.Key_X)
+        self.assertLess(w.engine.position, 0.4)
+        QTest.keyClick(w, Qt.Key.Key_V, Qt.KeyboardModifier.ShiftModifier)
+        self.assertIsNotNone(w.engine.fade_out_at)
+        initial = w.engine.current.pipe.props.volume
+        QTest.qWait(260)
+        self.assertGreater(w.engine.current.pipe.props.volume, 0)
+        self.assertLess(w.engine.current.pipe.props.volume, initial)
+        wait_for(lambda: w.engine.state == "Stopped")
+        self.assertEqual(w.s["volume"], 55)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        self.assertAlmostEqual(w.engine.current.pipe.props.volume, 0.55, delta=0.001)
+
+    def test_fade_stop_at_end_and_seek_cancellation(self):
+        w = self.w
+        w.queue.append(DEMO)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        w.engine.fade_stop()
+        w.engine.seek(8)
+        self.assertIsNone(w.engine.fade_out_at)
+        w.engine.seek(w.engine.duration - 0.25)
+        w.engine.fade_stop()
+        wait_for(lambda: w.engine.state == "Stopped")
+        self.assertEqual(w.index, 0)
+
+    def test_keyboard_playlist_controls(self):
+        w = self.w
+        w.queue[:] = [DEMO] + [f"/sample/song-{i}.mp3" for i in range(6)]
+        w.refresh()
+        QTest.keyClick(w, Qt.Key.Key_J)
+        QTest.keyClicks(w.search, "song-")
+        QTest.keyClick(w.search, Qt.Key.Key_Down)
+        self.assertEqual(w.selected(), [1])
+        QTest.keyClick(w.table, Qt.Key.Key_Down)
+        self.assertEqual(w.selected(), [2])
+        QTest.keyClick(w.table, Qt.Key.Key_I, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(w.selected(), [1, 3, 4, 5, 6])
+        QTest.keyClick(w.table, Qt.Key.Key_I, Qt.KeyboardModifier.ControlModifier)
+        QTest.keyClick(w.table, Qt.Key.Key_Q)
+        self.assertEqual(w.queue[1], "/sample/song-1.mp3")
+        w.focus_list(0)
+        QTest.keyClick(w.table, Qt.Key.Key_R, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(w.selected(), [6])
+        self.assertEqual(w.queue[0], DEMO)
+        QTest.keyClick(w.table, Qt.Key.Key_Delete)
+        self.assertNotIn("/sample/song-1.mp3", w.queue)
+        self.assertEqual(w.selected(), [5])
+        QTest.keyClick(w.table, Qt.Key.Key_Escape)
+        self.assertEqual(w.search.text(), "")
+        w.toggle_compact()
+        QTest.qWait(50)
+        QTest.keyClick(w, Qt.Key.Key_E, Qt.KeyboardModifier.AltModifier)
+        self.assertFalse(w.compact)
+        self.assertEqual(w.selected(), [0])
+
     def test_hotkeys_and_seek(self):
         w = self.w
         self.assertEqual(w.s["lang"], "en")
@@ -629,7 +699,7 @@ class TestUnda(unittest.TestCase):
         self.assertAlmostEqual(w.engine.position, 12, delta=0.3)
         QTest.keyClick(w, Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
         self.assertTrue(w.elapsed.text().startswith("−"))
-        QTest.keyClick(w, Qt.Key.Key_V, Qt.KeyboardModifier.ShiftModifier)
+        QTest.keyClick(w, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
         self.assertTrue(w.stop_after)
         w.engine.seek(w.engine.duration - 0.25)
         wait_for(lambda: w.engine.state == "Stopped")

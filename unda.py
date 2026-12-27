@@ -1,10 +1,21 @@
 #!/usr/bin/python3
 """Unda for Linux."""
 
+import random
 import sys
 from pathlib import Path
 
-from PyQt6.QtCore import QEvent, QItemSelectionModel, QProcess, QSignalBlocker, QSize, Qt, QTimer
+from PyQt6.QtCore import (
+    QEvent,
+    QItemSelection,
+    QItemSelectionModel,
+    QPoint,
+    QProcess,
+    QSignalBlocker,
+    QSize,
+    Qt,
+    QTimer,
+)
 from PyQt6.QtGui import QCursor, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
@@ -144,7 +155,7 @@ class Window(Player):
             )
         )
         top.addWidget(self.button("settings", "Settings", self.preferences))
-        top.addWidget(self.button("menu", "Shortcuts", self.main_menu))
+        top.addWidget(self.button("menu", "Menu", self.main_menu))
         layout.addLayout(top)
         player = QFrame()
         player.setObjectName("card")
@@ -428,6 +439,8 @@ class Window(Player):
             if self.stop_after and state != "Stopped"
             else (state if state != "Stopped" else "Ready")
         )
+        if self.engine.fade_out_at is not None:
+            caption = "Fade out and stop"
         self.status.show_text("●  " + self.t(caption).upper())
         action = self.t("Pause" if playing else "Play")
         self.play_btn.setIcon(icon("pause" if playing else "play", self.c["ink"]))
@@ -556,22 +569,97 @@ class Window(Player):
 
     def first_result(self):
         if self.visible:
-            self.activate(self.visible[0])
+            self.play_selection(self.visible[0])
             self.table.setFocus()
+
+    def focus_list(self, row):
+        if not self.visible:
+            return
+        row = min(max(0, row), len(self.visible) - 1)
+        self.table.setFocus()
+        self.table.setCurrentIndex(self.table.model().index(row, 1))
+        self.table.selectRow(row)
 
     def selected(self):
         return sorted(self.visible[i.row()] for i in self.table.selectionModel().selectedRows())
 
     def select_rows(self, indices):
+        selection = QItemSelection()
+        model = self.table.model()
+        start = None
         for row, i in enumerate(self.visible):
             if i in indices:
-                flags = QItemSelectionModel.SelectionFlag
-                self.table.selectionModel().select(
-                    self.table.model().index(row, 0), flags.Select | flags.Rows
-                )
+                if start is None:
+                    start = row
+            elif start is not None:
+                selection.select(model.index(start, 0), model.index(row - 1, 4))
+                start = None
+        if start is not None:
+            selection.select(model.index(start, 0), model.index(len(self.visible) - 1, 4))
+        self.table.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.Select)
+
+    def invert_selection(self):
+        selected = set(self.selected())
+        self.table.clearSelection()
+        self.select_rows(set(self.visible) - selected)
 
     def remove_selected(self):
-        self.remove(self.selected())
+        indices = self.selected()
+        if indices and not self.compact:
+            first = self.visible.index(indices[0])
+            self.remove(indices)
+            self.focus_list(first)
+
+    def crop_selection(self):
+        if self.view not in ("Queue", "Playlists") or self.compact:
+            return
+        selected = set(self.selected())
+        unwanted = set(self.visible) - selected
+        if (
+            selected
+            and unwanted
+            and QMessageBox.question(
+                self,
+                self.t("Keep selected tracks"),
+                self.t("Remove") + f" · {len(unwanted)}?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            == QMessageBox.StandardButton.Yes
+        ):
+            self.remove(unwanted)
+
+    def arrange(self, shuffle=False):
+        if self.view not in ("Queue", "Playlists") or self.compact:
+            return
+        order = list(range(len(self.collection())))
+        tracks = list(self.visible)
+        if shuffle:
+            random.shuffle(tracks)
+        else:
+            tracks.reverse()
+        selected = set(self.selected())
+        for i, j in zip(self.visible, tracks, strict=True):
+            order[i] = j
+        self.reorder(order)
+        self.select_rows({j for j, i in enumerate(order) if i in selected})
+
+    def show_collection(self, key):
+        if self.compact:
+            self.toggle_compact()
+        self.switch(key)
+        self.focus_list(
+            self.visible.index(self.index) if key == "Queue" and self.index in self.visible else 0
+        )
+
+    def row_menu(self):
+        if self.compact or not self.visible:
+            return
+        row = self.table.currentIndex().row()
+        row = max(row, 0)
+        self.table.scrollTo(self.table.model().index(row, 1))
+        rect = self.table.visualRect(self.table.model().index(row, 1))
+        self.context_menu(rect.center(), keyboard=True)
 
     def sort(self, col):
         if not col:
@@ -635,11 +723,9 @@ class Window(Player):
     def menu(self, entries, anchor=None):
         menu = QMenu(self)
         self.fill(menu, entries)
-        menu.exec(
-            anchor.mapToGlobal(anchor.rect().bottomLeft())
-            if isinstance(anchor, QWidget)
-            else QCursor.pos()
-        )
+        if isinstance(anchor, QWidget):
+            anchor = anchor.mapToGlobal(anchor.rect().bottomLeft())
+        menu.exec(anchor if isinstance(anchor, QPoint) else QCursor.pos())
         menu.deleteLater()
 
     def fill(self, menu, entries):
@@ -696,7 +782,8 @@ class Window(Player):
                 ("Search", self.jump, "J"),
                 ("Jump to time", self.jump_time, "Ctrl+J"),
                 ("Remaining time", self.toggle_time, "Ctrl+T"),
-                ("Stop after current", self.stop_later, "Shift+V"),
+                ("Stop after current", self.stop_later, "Ctrl+V"),
+                ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
                 None,
                 ("Settings", self.preferences),
                 ("Shortcuts", self.help, "F1"),
@@ -714,13 +801,23 @@ class Window(Player):
                 ("Open playlist", self.open_list),
                 ("Save playlist", self.export, "Ctrl+S"),
                 ("Select all", self.table.selectAll, "Ctrl+A"),
+                ("Invert selection", self.invert_selection, "Ctrl+I"),
+                *(
+                    [
+                        ("Reverse order", self.arrange, "Ctrl+R"),
+                        ("Randomize order", lambda: self.arrange(True), "Ctrl+Shift+R"),
+                        ("Keep selected tracks", self.crop_selection, "Ctrl+Del"),
+                    ]
+                    if self.view in ("Queue", "Playlists")
+                    else []
+                ),
                 ("Remove", self.remove_selected, "Del"),
                 ("Clear", self.clear_list),
             ],
             self.sender(),
         )
 
-    def context_menu(self, point):
+    def context_menu(self, point, keyboard=False):
         row = self.table.rowAt(point.y())
         if row < 0:
             return self.list_menu()
@@ -732,7 +829,7 @@ class Window(Player):
         tracks = [self.collection()[index] for index in indices]
         items = [
             ("Play", lambda: self.activate(i)),
-            ("Play next", lambda: self.enqueue(indices, True)),
+            ("Play next", lambda: self.enqueue(indices, True), "Q"),
             ("Favorites", lambda: self.favorite(src)),
             lambda menu: self.add_to_playlist_menu(menu, tracks),
         ]
@@ -757,7 +854,10 @@ class Window(Player):
                     ("Convert", lambda: self.convert(src)),
                 ]
             )
-        self.menu(items + [None, ("Remove", lambda: self.remove(indices), "Del")])
+        self.menu(
+            items + [None, ("Remove", lambda: self.remove(indices), "Del")],
+            self.table.viewport().mapToGlobal(point) if keyboard else None,
+        )
 
     def clear_list(self):
         if (
@@ -1051,7 +1151,7 @@ class Window(Player):
         self.keys = {
             "Space": ("Play / Pause", self.toggle),
             "Z": ("Previous", lambda: self.step(-1)),
-            "X": ("Play", self.play),
+            "X": ("Play", self.play_from_key),
             "C": ("Pause", self.toggle),
             "V": ("Stop", self.engine.stop),
             "B": ("Next", lambda: self.step(1)),
@@ -1061,18 +1161,28 @@ class Window(Player):
             "F3": ("Search", self.jump),
             "Ctrl+J": ("Jump to time", self.jump_time),
             "Ctrl+T": ("Remaining time", self.toggle_time),
-            "Ctrl+H": ("History", lambda: self.switch("History")),
+            "Ctrl+H": ("History", lambda: self.show_collection("History")),
             "Ctrl+N": ("New playlist", self.prompt_playlist),
-            "Alt+P": ("Playlists", lambda: self.switch("Playlists")),
+            "Alt+P": ("Playlists", lambda: self.show_collection("Playlists")),
             "Alt+M": ("Hide", self.showMinimized),
-            "Shift+V": ("Stop after current", self.stop_later),
+            "Ctrl+V": ("Stop after current", self.stop_later),
+            "Shift+V": ("Fade out and stop", self.engine.fade_stop),
+            "Q": (
+                "Play next",
+                lambda: self.enqueue(self.selected(), True) if not self.compact else None,
+            ),
+            "Ctrl+I": ("Invert selection", self.invert_selection),
+            "Ctrl+R": ("Reverse order", self.arrange),
+            "Ctrl+Shift+R": ("Randomize order", lambda: self.arrange(True)),
+            "Ctrl+Del": ("Keep selected tracks", self.crop_selection),
+            "Shift+F10": ("Menu", self.row_menu),
             "Ctrl+Alt+Home": ("Move to top", lambda: self.place(self.selected(), 0)),
             "Ctrl+Alt+End": (
                 "Move to bottom",
                 lambda: self.place(self.selected(), len(self.collection())),
             ),
             "Alt+V": ("Video", self.toggle_video),
-            "Alt+F": ("Settings", self.main_menu),
+            "Alt+F": ("Menu", self.main_menu),
             "Alt+3": ("Edit tags", self.tag_selected),
             "Left": ("−5 s", lambda: self.engine.seek(self.engine.position - 5)),
             "Right": ("+5 s", lambda: self.engine.seek(self.engine.position + 5)),
@@ -1084,8 +1194,8 @@ class Window(Player):
             "Ctrl+L": ("Open URL", self.url),
             "Ctrl+S": ("Save playlist", self.export),
             "Ctrl+F": ("Search", self.find),
-            "Alt+L": ("Library", lambda: self.switch("Library")),
-            "Alt+E": ("Queue", lambda: self.switch("Queue")),
+            "Alt+L": ("Library", lambda: self.show_collection("Library")),
+            "Alt+E": ("Queue", lambda: self.show_collection("Queue")),
             "Alt+G": ("Equalizer", self.eq_dialog),
             "Ctrl+W": ("Compact mode", self.toggle_compact),
             "Ctrl+P": ("Settings", self.preferences),
@@ -1098,15 +1208,20 @@ class Window(Player):
                 "Move down",
                 lambda: self.move(self.selected(), 1),
             ),
-            "Delete": ("Remove", self.remove_selected),
+            "Del": ("Remove", self.remove_selected),
             "F1": ("Shortcuts", self.help),
         }
         # Keep text editing shortcuts and arrows available to Qt input controls.
         for key, (title, fn) in self.keys.items():
             if "+" in key or key in ("F1", "F3"):
                 shortcut = QShortcut(QKeySequence(key), self)
+                shortcut.setAutoRepeat(key in ("Alt+Up", "Alt+Down"))
                 shortcut.activated.connect(fn)
         QApplication.instance().installEventFilter(self)
+
+    def activate_queue_offset(self, offset):
+        self.shuffle_order.reset()
+        self.start(max(0, min(self.index + offset, len(self.queue) - 1)))
 
     def shuffle_click(self):
         self.option("shuffle", not self.s["shuffle"])
@@ -1114,20 +1229,31 @@ class Window(Player):
     def eventFilter(self, obj, event):
         if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
-        if (
-            obj.window() not in (self, self.video)
-            or event.modifiers() != Qt.KeyboardModifier.NoModifier
-        ):
+        if obj.window() not in (self, self.video):
             return False
         key = event.key()
+        if event.modifiers() not in (
+            Qt.KeyboardModifier.NoModifier,
+            Qt.KeyboardModifier.KeypadModifier,
+        ):
+            return False
         if isinstance(obj, QComboBox):
             return False
         if isinstance(obj, QLineEdit):
+            if key in (Qt.Key.Key_Down, Qt.Key.Key_Up) and self.visible:
+                self.focus_list(0 if key == Qt.Key.Key_Down else len(self.visible) - 1)
+                return True
             if key == Qt.Key.Key_Escape:
                 self.search.clear()
                 self.setFocus()
                 return True
             return False
+        if key == Qt.Key.Key_Escape and self.search.text() and obj.window() == self:
+            self.search.clear()
+            return True
+        if key == Qt.Key.Key_Menu and obj == self.table:
+            self.row_menu()
+            return True
         if key in (Qt.Key.Key_Enter, Qt.Key.Key_Return) and obj == self.table and self.selected():
             self.play_selection(self.selected()[0])
             return True
@@ -1137,6 +1263,21 @@ class Window(Player):
         if obj == self.table and key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
             return False
         name = QKeySequence(key).toString()
+        if event.modifiers() == Qt.KeyboardModifier.KeypadModifier:
+            if key in (Qt.Key.Key_1, Qt.Key.Key_3):
+                if self.queue:
+                    self.activate_queue_offset(-10 if key == Qt.Key.Key_1 else 10)
+                return True
+            name = {
+                "0": "L",
+                "2": "Down",
+                "4": "Z",
+                "5": "X",
+                "6": "B",
+                "7": "Left",
+                "8": "Up",
+                "9": "Right",
+            }.get(name, name)
         if name in self.keys:
             if not event.isAutoRepeat() or name in ("Left", "Right", "Up", "Down"):
                 self.keys[name][1]()

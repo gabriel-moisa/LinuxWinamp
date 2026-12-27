@@ -291,6 +291,12 @@ class Player(QMainWindow):
         else:
             self.start(self.index)
 
+    def play_from_key(self):
+        if self.engine.state == "Playing" and self.engine.duration:
+            self.engine.seek(0)
+        else:
+            self.play()
+
     def toggle(self):
         if self.engine.state == "Playing":
             self.engine.set_state("Paused")
@@ -362,6 +368,7 @@ class Player(QMainWindow):
         if (
             fade
             and not self.stop_after
+            and self.engine.fade_out_at is None
             and self.engine.state == "Playing"
             and not self.engine.outgoing
             and duration > 2 * fade
