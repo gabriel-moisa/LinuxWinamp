@@ -109,3 +109,30 @@ more = {
 }
 for code, words in more.items():
     LANGS[code][1].update(zip(more["en"].split("|"), words.split("|"), strict=True))
+
+
+def extend(translations):
+    """Add vocabulary for all supported locales, validating every column."""
+    if set(translations) != set(LANGS):
+        raise ValueError("Missing or unexpected locales")
+    keys = translations["en"].split("|")
+    for code, words in translations.items():
+        LANGS[code][1].update(zip(keys, words.split("|"), strict=True))
+
+
+extend(
+    {
+        "en": "Playlists|New playlist|Rename|Delete playlist|Add to playlist|Save queue as playlist|Name already used|Create a playlist|Add files to playlist",
+        "ro": "Liste de redare|Listă nouă|Redenumește|Șterge lista|Adaugă în listă|Salvează coada ca listă|Numele este deja folosit|Creează o listă de redare|Adaugă fișiere în listă",
+        "de": "Wiedergabelisten|Neue Liste|Umbenennen|Liste löschen|Zur Liste hinzufügen|Warteschlange als Liste speichern|Name bereits vergeben|Wiedergabeliste erstellen|Dateien zur Liste hinzufügen",
+        "es": "Listas|Nueva lista|Renombrar|Eliminar lista|Añadir a lista|Guardar cola como lista|El nombre ya existe|Crear una lista|Añadir archivos a la lista",
+        "fr": "Listes|Nouvelle liste|Renommer|Supprimer la liste|Ajouter à la liste|Enregistrer la file comme liste|Nom déjà utilisé|Créer une liste|Ajouter des fichiers à la liste",
+        "it": "Playlist|Nuova playlist|Rinomina|Elimina playlist|Aggiungi alla playlist|Salva coda come playlist|Nome già in uso|Crea una playlist|Aggiungi file alla playlist",
+        "pt": "Listas|Nova lista|Renomear|Excluir lista|Adicionar à lista|Salvar fila como lista|Nome já usado|Criar uma lista|Adicionar arquivos à lista",
+        "ru": "Плейлисты|Новый плейлист|Переименовать|Удалить плейлист|В плейлист|Сохранить очередь как плейлист|Это имя уже занято|Создать плейлист|Добавить файлы в плейлист",
+        "zh": "播放列表|新建播放列表|重命名|删除播放列表|添加到播放列表|将队列另存为播放列表|名称已被使用|创建播放列表|将文件添加到播放列表",
+        "ja": "プレイリスト|新規プレイリスト|名前を変更|プレイリストを削除|プレイリストに追加|キューをプレイリストとして保存|使用済みの名前です|プレイリストを作成|プレイリストにファイルを追加",
+        "ar": "قوائم التشغيل|قائمة جديدة|إعادة تسمية|حذف القائمة|إضافة إلى قائمة|حفظ طابور التشغيل كقائمة|الاسم مستخدم بالفعل|إنشاء قائمة تشغيل|إضافة ملفات إلى القائمة",
+        "hi": "प्लेलिस्ट|नई प्लेलिस्ट|नाम बदलें|प्लेलिस्ट हटाएँ|प्लेलिस्ट में जोड़ें|कतार को प्लेलिस्ट के रूप में सहेजें|नाम पहले से मौजूद है|प्लेलिस्ट बनाएँ|प्लेलिस्ट में फ़ाइलें जोड़ें",
+    }
+)

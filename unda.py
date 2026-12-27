@@ -22,6 +22,7 @@ from PyQt6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QSizePolicy,
     QSpinBox,
     QSystemTrayIcon,
     QTableWidget,
@@ -72,7 +73,8 @@ class Window(Player):
         self.setWindowTitle("Unda")
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
-        self.resize(902, 572)
+        available = self.screen().availableGeometry()
+        self.resize(min(902, available.width() - 32), min(700, available.height() - 52))
         self.setAcceptDrops(True)
         self.compact = False
         self.large_size = self.size()
@@ -238,11 +240,14 @@ class Window(Player):
         for key, image in [
             ("Queue", "list-music"),
             ("Library", "library"),
+            ("Playlists", "list-end"),
             ("Favorites", "heart"),
             ("History", "history"),
         ]:
             btn = self.button(image, key, lambda k=key: self.switch(k), True)
             btn.setObjectName("tab")
+            btn.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
+            btn.setMinimumWidth(38)
             self.tabs[key] = btn
             nav.addWidget(btn)
         nav.addStretch()
@@ -259,6 +264,34 @@ class Window(Player):
         nav.addWidget(self.search, 1)
         nav.addWidget(self.button("ellipsis", "Sort", self.list_menu))
         bottom.addLayout(nav)
+        self.fit_tabs()
+        self.playlist_bar = QWidget()
+        playlist_row = box(self.playlist_bar, gap=5)
+        self.playlist_combo = QComboBox()
+        self.playlist_combo.setAccessibleName(self.t("Playlists"))
+        self.playlist_combo.setPlaceholderText(self.t("Playlists"))
+        self.playlist_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.playlist_combo.setMinimumContentsLength(8)
+        self.playlist_combo.textActivated.connect(self.select_playlist)
+        playlist_row.addWidget(self.playlist_combo, 1)
+        playlist_row.addWidget(self.button("plus", "New playlist", self.prompt_playlist, True))
+        self.list_actions = []
+        for image, key, action in [
+            (
+                "file-plus-2",
+                "Add files to playlist",
+                lambda: self.files(playlist=self.s["playlist"]),
+            ),
+            ("play", "Play", self.play_playlist),
+            ("list-plus", "Add to queue", lambda: self.enqueue(range(len(self.collection())))),
+            ("ellipsis", "Settings", self.playlist_menu),
+        ]:
+            button = self.button(image, key, action)
+            self.list_actions.append(button)
+            playlist_row.addWidget(button)
+        bottom.addWidget(self.playlist_bar)
         headers = ["#"] + [self.t(key) for key in ["Title", "Artist", "Album", "Time"]]
         self.table = Playlist(headers, self.c)
         table = self.table
@@ -298,6 +331,22 @@ class Window(Player):
         self.scope.preview(self.src, self.info())
         self.show_track()
         self.refresh()
+
+    def fit_tabs(self):
+        if not hasattr(self, "tabs"):
+            return
+        widths = {
+            key: btn.fontMetrics().horizontalAdvance("  " + self.t(key)) + 50
+            for key, btn in self.tabs.items()
+        }
+        narrow = sum(widths.values()) + 230 > self.width()
+        for key, btn in self.tabs.items():
+            btn.setText("" if narrow else "  " + self.t(key))
+            btn.setMaximumWidth(38 if narrow else widths[key])
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_tabs()
 
     def button(self, image, key, fn, caption=False, size=18):
         btn = QPushButton("  " + self.t(key) if caption else "")
@@ -438,6 +487,18 @@ class Window(Player):
         scroll.setValue(offset)
 
     def refresh(self):
+        named = self.view == "Playlists"
+        self.playlist_bar.setVisible(named)
+        if named:
+            combo = self.playlist_combo
+            if list(self.s["playlists"]) != [combo.itemText(i) for i in range(combo.count())]:
+                combo.clear()
+                combo.addItems(list(self.s["playlists"]))
+            combo.setCurrentText(self.s["playlist"])
+            combo.setToolTip(self.s["playlist"])
+            combo.setEnabled(bool(combo.count()))
+            for i, button in enumerate(self.list_actions):
+                button.setEnabled(bool(self.collection()) if i in (1, 2) else bool(combo.count()))
         for key, btn in self.tabs.items():
             btn.setCheckable(True)
             btn.setChecked(key == self.view)
@@ -448,6 +509,9 @@ class Window(Player):
         displayed = []
         active_row = None
         current = self.src
+        current_occurrence = self.index
+        if named and (self.index >= len(rows) or rows[self.index] != current):
+            current_occurrence = rows.index(current) if current in rows else None
         for i, src in enumerate(rows):
             info = self.row_info(src)
             if (
@@ -456,20 +520,22 @@ class Window(Player):
                 not in " ".join([info["title"], info["artist"], info["album"], src]).casefold()
             ):
                 continue
-            active = i == self.index if self.view == "Queue" else src == current
+            active = i == current_occurrence if named or self.view == "Queue" else src == current
             if active and self.view == "Queue":
                 active_row = len(displayed)
             displayed.append((i, src, info, active))
             self.visible.append(i)
             seconds += info["length"]
-        self.table.setDragEnabled(self.view == "Queue")
+        self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
         model.replace(displayed)
         if active_row is not None:
             self.table.scrollTo(model.index(active_row, 1))
         self.empty.setText(
             self.t(
-                "No results"
+                "Create a playlist"
+                if named and not self.s["playlist"]
+                else "No results"
                 if query or self.view in ["Favorites", "History"]
                 else "Drop files here"
             )
@@ -483,7 +549,7 @@ class Window(Player):
         self.sync()
 
     def drop_rows(self, row):
-        at = self.visible[row] if row < len(self.visible) else len(self.queue)
+        at = self.visible[row] if row < len(self.visible) else len(self.collection())
         self.place(self.selected(), at)
 
     def first_result(self):
@@ -518,6 +584,52 @@ class Window(Player):
         self.sorted_by = (col, reverse)
         self.reorder(sorted(range(len(self.collection())), key=value, reverse=reverse))
 
+    def prompt_playlist(self, tracks=(), rename=False):
+        initial = self.s["playlist"] if rename else ""
+        name, ok = QInputDialog.getText(
+            self, self.t("Rename" if rename else "New playlist"), self.t("Name"), text=initial
+        )
+        if ok and name.strip():
+            if self.name_playlist(name, tracks, rename):
+                if self.compact:
+                    self.toggle_compact()
+                return True
+            self.error(self.t("Name already used"))
+        return False
+
+    def confirm_delete_playlist(self):
+        name = self.s["playlist"]
+        if not name:
+            return
+        dlg = QMessageBox(QMessageBox.Icon.Question, self.t("Delete playlist"), "", parent=self)
+        dlg.setTextFormat(Qt.TextFormat.PlainText)
+        dlg.setText(self.t("Delete playlist") + " · " + name + "?")
+        dlg.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        dlg.setDefaultButton(QMessageBox.StandardButton.No)
+        if dlg.exec() == QMessageBox.StandardButton.Yes:
+            self.delete_playlist(name)
+        dlg.deleteLater()
+
+    def playlist_menu(self):
+        self.menu(
+            [
+                ("Rename", lambda: self.prompt_playlist(rename=True)),
+                ("Save playlist", self.export),
+                None,
+                ("Delete playlist", self.confirm_delete_playlist),
+            ],
+            self.sender(),
+        )
+
+    def add_to_playlist_menu(self, menu, tracks):
+        submenu = menu.addMenu(self.t("Add to playlist"))
+        submenu.addAction(self.t("New playlist"), lambda: self.prompt_playlist(tracks))
+        if self.s["playlists"]:
+            submenu.addSeparator()
+        for name in self.s["playlists"]:
+            action = submenu.addAction(name.replace("&", "&&"))
+            action.triggered.connect(lambda checked=False, n=name: self.append_playlist(n, tracks))
+
     def menu(self, entries, anchor=None):
         menu = QMenu(self)
         self.fill(menu, entries)
@@ -532,6 +644,9 @@ class Window(Player):
         for entry in entries:
             if entry is None:
                 menu.addSeparator()
+                continue
+            if callable(entry):
+                entry(menu)
                 continue
             key, fn, *suffix = entry
             action = menu.addAction(self.t(key) + ("\t" + suffix[0] if suffix else ""))
@@ -592,6 +707,8 @@ class Window(Player):
     def list_menu(self):
         self.menu(
             [
+                ("New playlist", self.prompt_playlist, "Ctrl+N"),
+                ("Save queue as playlist", lambda: self.prompt_playlist(list(self.queue))),
                 ("Open playlist", self.open_list),
                 ("Save playlist", self.export, "Ctrl+S"),
                 ("Select all", self.table.selectAll, "Ctrl+A"),
@@ -610,21 +727,23 @@ class Window(Player):
         i = self.visible[row]
         indices = self.selected()
         src = self.collection()[i]
+        tracks = [self.collection()[index] for index in indices]
         items = [
             ("Play", lambda: self.activate(i)),
             ("Play next", lambda: self.enqueue(indices, True)),
             ("Favorites", lambda: self.favorite(src)),
+            lambda menu: self.add_to_playlist_menu(menu, tracks),
         ]
-        if self.view == "Queue":
+        if self.view in ("Queue", "Playlists"):
             items.extend(
                 [
                     ("Move up", lambda: self.move(indices, -1), "Alt+↑"),
                     ("Move down", lambda: self.move(indices, 1), "Alt+↓"),
                     ("Move to top", lambda: self.place(indices, 0)),
-                    ("Move to bottom", lambda: self.place(indices, len(self.queue))),
+                    ("Move to bottom", lambda: self.place(indices, len(self.collection()))),
                 ]
             )
-        else:
+        if self.view != "Queue":
             items.append(("Add to queue", lambda: self.enqueue(indices)))
         if not web(src):
             items.extend(
@@ -646,12 +765,12 @@ class Window(Player):
         ):
             self.remove(range(len(self.collection())))
 
-    def files(self, replace=False):
+    def files(self, replace=False, *, playlist=None):
         formats = " ".join("*." + x for x in sorted(AUDIO | VIDEO | LISTS))
         paths, _ = QFileDialog.getOpenFileNames(
             self, self.t("Files"), "", f"Unda ({formats});;* (*)"
         )
-        self.add(paths, replace, replace)
+        self.add(paths, replace, replace, playlist=playlist)
 
     def folder(self, replace=False):
         path = QFileDialog.getExistingDirectory(self, self.t("Folder"))
@@ -690,12 +809,18 @@ class Window(Player):
             event.acceptProposedAction()
 
     def dropEvent(self, event):
+        if self.view == "Playlists" and not self.s["playlist"] and not self.prompt_playlist():
+            event.ignore()
+            return
         self.add(
             [
                 u.toString()
                 for u in event.mimeData().urls()
                 if u.scheme() in ["file", "http", "https"]
-            ]
+            ],
+            playlist=self.s["playlist"]
+            if self.view == "Playlists" and self.s["playlist"]
+            else None,
         )
         event.acceptProposedAction()
 
@@ -909,12 +1034,14 @@ class Window(Player):
             "Ctrl+J": ("Jump to time", self.jump_time),
             "Ctrl+T": ("Remaining time", self.toggle_time),
             "Ctrl+H": ("History", lambda: self.switch("History")),
+            "Ctrl+N": ("New playlist", self.prompt_playlist),
+            "Alt+P": ("Playlists", lambda: self.switch("Playlists")),
             "Alt+M": ("Hide", self.showMinimized),
             "Shift+V": ("Stop after current", self.stop_later),
             "Ctrl+Alt+Home": ("Move to top", lambda: self.place(self.selected(), 0)),
             "Ctrl+Alt+End": (
                 "Move to bottom",
-                lambda: self.place(self.selected(), len(self.queue)),
+                lambda: self.place(self.selected(), len(self.collection())),
             ),
             "Alt+V": ("Video", self.toggle_video),
             "Alt+F": ("Settings", self.main_menu),
@@ -937,11 +1064,11 @@ class Window(Player):
             "Ctrl+Q": ("Quit", self.exit_app),
             "Alt+Up": (
                 "Move up",
-                lambda: self.move(self.selected(), -1) if self.view == "Queue" else None,
+                lambda: self.move(self.selected(), -1),
             ),
             "Alt+Down": (
                 "Move down",
-                lambda: self.move(self.selected(), 1) if self.view == "Queue" else None,
+                lambda: self.move(self.selected(), 1),
             ),
             "Delete": ("Remove", self.remove_selected),
             "F1": ("Shortcuts", self.help),
@@ -965,6 +1092,8 @@ class Window(Player):
         ):
             return False
         key = event.key()
+        if isinstance(obj, QComboBox):
+            return False
         if isinstance(obj, QLineEdit):
             if key == Qt.Key.Key_Escape:
                 self.search.clear()

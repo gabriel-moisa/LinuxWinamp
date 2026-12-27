@@ -46,6 +46,8 @@ class Player(QMainWindow):
             "waveform": False,
             "queue": [DEMO],
             "library": [DEMO],
+            "playlists": {},
+            "playlist": "",
             "history": [],
             "favorites": [],
             "index": 0,
@@ -62,6 +64,14 @@ class Player(QMainWindow):
             self.s["lang"] = "en"
         if len(self.s["eq"]) != 11:
             self.s["eq"] = [0] * 11
+        lists = self.s["playlists"]
+        self.s["playlists"] = {
+            name: rows
+            for name, rows in lists.items()
+            if name.strip() and isinstance(rows, list) and all(isinstance(src, str) for src in rows)
+        }
+        if self.s["playlist"] not in self.s["playlists"]:
+            self.s["playlist"] = next(iter(self.s["playlists"]), "")
         self.queue = self.s["queue"]
         self.index = max(0, min(self.s["index"], len(self.queue) - 1))
         self.view = "Queue"
@@ -116,8 +126,14 @@ class Player(QMainWindow):
         # on file access for every other row, including library-only tracks.
         sources = dict.fromkeys(
             src
-            for key in ("queue", "library", "history", "favorites")
-            for src in self.s[key]
+            for rows in (
+                self.queue,
+                self.s["library"],
+                self.s["history"],
+                self.s["favorites"],
+                *self.s["playlists"].values(),
+            )
+            for src in rows
             if src not in self.lookup
         )
         if not sources:
@@ -178,20 +194,31 @@ class Player(QMainWindow):
     def open_items(self, items):
         self.add(items, not self.s["enqueue"], replace=not self.s["enqueue"])
 
-    def add(self, items, autoplay=False, replace=False):
+    def cancel_queue_imports(self):
+        self.import_generation += 1
+        for worker in self.workers:
+            if worker.destination is self.queue:
+                worker.requestInterruption()
+
+    def add(self, items, autoplay=False, replace=False, *, playlist=None):
         if not items:
             return
+        destination = self.queue if playlist is None else self.s["playlists"][playlist]
         if replace:
-            self.import_generation += 1
-            for worker in self.workers:
-                worker.requestInterruption()
+            self.cancel_queue_imports()
         generation = self.import_generation
         scanner = Scanner(items, self.cache_path)
+        scanner.destination = destination
         self.workers.append(scanner)
+
+        def valid():
+            if destination is self.queue:
+                return generation == self.import_generation
+            return any(value is destination for value in self.s["playlists"].values())
 
         def batch(rows):
             nonlocal autoplay, replace
-            if generation != self.import_generation:
+            if not valid():
                 return
             if replace:
                 replace = False
@@ -199,14 +226,19 @@ class Player(QMainWindow):
                 self.queue.clear()
                 self.index = 0
                 self.switch("Queue")
-            first = len(self.queue)
+            first = len(destination)
             self.lookup.update(rows)
             for src, _ in rows:
                 self.pending_tags.discard(src)
-                self.queue.append(src)
+                destination.append(src)
                 if src not in self.library_paths:
                     self.library_paths.add(src)
                     self.s["library"].append(src)
+            if destination is not self.queue:
+                if not self.redraw.isActive():
+                    self.redraw.start(200)
+                self.dirty()
+                return
             if autoplay or not first:
                 self.shuffle_order.reset()
             else:
@@ -224,9 +256,7 @@ class Player(QMainWindow):
             self.dirty()
 
         scanner.batch.connect(batch)
-        scanner.failed.connect(
-            lambda msg: self.error(msg) if generation == self.import_generation else None
-        )
+        scanner.failed.connect(lambda msg: self.error(msg) if valid() else None)
 
         def completed():
             self.workers.remove(scanner)
@@ -364,7 +394,58 @@ class Player(QMainWindow):
         self.refresh()
 
     def collection(self):
+        if self.view == "Playlists":
+            return self.s["playlists"].get(self.s["playlist"], [])
         return self.s[self.view.lower()]
+
+    def name_playlist(self, name, tracks=(), rename=False):
+        name = name.strip()
+        current = self.s["playlist"]
+        playlists = self.s["playlists"]
+        if not name or (rename and current not in playlists):
+            return False
+        if any(
+            key.casefold() == name.casefold() and not (rename and key == current)
+            for key in playlists
+        ):
+            return False
+        if rename:
+            self.s["playlists"] = {
+                name if key == current else key: rows for key, rows in playlists.items()
+            }
+        else:
+            playlists[name] = list(tracks)
+        self.select_playlist(name)
+        return True
+
+    def select_playlist(self, name):
+        if name in self.s["playlists"]:
+            self.s["playlist"] = name
+            self.switch("Playlists")
+            self.dirty()
+
+    def delete_playlist(self, name):
+        target = self.s["playlists"].pop(name)
+        for scanner in self.workers:
+            if scanner.destination is target:
+                scanner.requestInterruption()
+        if self.s["playlist"] == name:
+            self.s["playlist"] = next(iter(self.s["playlists"]), "")
+        self.switch("Playlists")
+        self.dirty()
+
+    def append_playlist(self, name, tracks):
+        self.s["playlists"][name].extend(list(tracks))
+        self.dirty()
+        self.refresh_background()
+
+    def play_playlist(self, i=0):
+        rows = self.s["playlists"].get(self.s["playlist"], [])
+        if 0 <= i < len(rows):
+            self.cancel_queue_imports()
+            self.queue[:] = rows
+            self.shuffle_order.reset()
+            self.start(i)
 
     def play_selection(self, i):
         if self.view != "Queue" and self.s["enqueue"]:
@@ -373,15 +454,18 @@ class Player(QMainWindow):
             self.activate(i)
 
     def place(self, indices, at):
-        if self.view != "Queue" or not indices:
+        if self.view not in ("Queue", "Playlists") or not indices:
             return
         picked = set(indices)
-        rest = [i for i in range(len(self.queue)) if i not in picked]
+        rest = [i for i in range(len(self.collection())) if i not in picked]
         dest = sum(i < at for i in rest)
         self.reorder(rest[:dest] + sorted(picked) + rest[dest:])
         self.select_rows(set(range(dest, dest + len(picked))))
 
     def activate(self, i):
+        if self.view == "Playlists":
+            self.play_playlist(i)
+            return
         if self.view != "Queue":
             src = self.collection()[i]
             if src not in self.queue:
@@ -426,7 +510,9 @@ class Player(QMainWindow):
         self.dirty()
 
     def move(self, indices, delta):
-        order = list(range(len(self.queue)))
+        if self.view not in ("Queue", "Playlists"):
+            return
+        order = list(range(len(self.collection())))
         selected = set(indices)
         for i in sorted(indices, reverse=delta > 0):
             j = i + delta

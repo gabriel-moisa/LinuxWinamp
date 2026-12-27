@@ -34,6 +34,10 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 
+## Saved playlists
+
+Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
+
 ## Familiar controls
 
 | Keys | Action |
@@ -44,7 +48,7 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 | Up, Down | Volume, or row navigation when the table has focus |
 | J or F3, Ctrl+J, Ctrl+T | Search the queue, jump to a time, show remaining time |
 | L, Shift+L, Ctrl+L | Open files, folder, stream |
-| Alt+E, Alt+L, Ctrl+H | Queue, library, history |
+| Alt+E, Alt+L, Alt+P, Ctrl+H | Queue, library, playlists, history |
 | Alt+G, Alt+3, Alt+V | Equalizer, file tags, video window |
 | Shift+V | Stop after the current track |
 | Ctrl+W, Ctrl+P, F1 | Compact view, settings, all shortcuts |

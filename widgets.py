@@ -84,7 +84,7 @@ def stylesheet(c):
     QComboBox, QSpinBox {{border:1px solid {border};
       background:{card}; border-radius:8px; padding:5px 10px;}}
     QPushButton:hover, QPushButton#chip:hover, QPushButton:pressed {{background:{hover};}}
-    QPushButton:checked {{background:{selected}; color:{accent}; font-weight:600;}}
+    QPushButton:checked {{background:{selected}; color:{accent};}}
     QPushButton:focus {{border:1px solid {accent};}}
     QPushButton#play {{background:{accent}; border-radius:25px; padding:0;}}
     QPushButton#play:hover {{background:#f58142;}}

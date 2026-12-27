@@ -279,6 +279,7 @@ class TestUnda(unittest.TestCase):
 
     def test_language_and_theme(self):
         w = self.w
+        w.resize(1150, 720)
         for code in LANGS:
             w.s.update(lang=code, theme="Light" if code == "ro" else "Dark")
             w.build()
@@ -289,6 +290,84 @@ class TestUnda(unittest.TestCase):
         w.s.update(lang="ro")
         w.save()
         self.assertIn('"ro"', w.config.read_text())
+
+    def test_named_playlist_storage_and_queue_independence(self):
+        w = self.w
+        copy = self.root / "Muzică.mp3"
+        copy.write_bytes(Path(DEMO).read_bytes())
+        src = str(copy)
+        self.assertTrue(w.name_playlist("  Cafea & Ceai  ", [DEMO, src, DEMO]))
+        self.assertEqual(w.s["playlist"], "Cafea & Ceai")
+        self.assertFalse(w.name_playlist("CAFEA & CEAI"))
+        self.assertFalse(w.name_playlist("   "))
+        self.assertEqual(w.queue, [DEMO])
+        w.activate(1)
+        self.assertEqual(w.queue, [DEMO, src, DEMO])
+        self.assertEqual(w.index, 1)
+        wait_for(lambda: w.engine.position > 0.1)
+        w.move([1], -1)
+        self.assertEqual(w.collection(), [src, DEMO, DEMO])
+        w.remove([0])
+        self.assertEqual(w.queue, [DEMO, src, DEMO])
+        self.assertEqual(w.src, src)
+        self.assertTrue(w.name_playlist("Seară", rename=True))
+        self.assertEqual(w.collection(), [DEMO, DEMO])
+        self.assertTrue(w.name_playlist("夜", [src]))
+        w.select_playlist("Seară")
+        self.assertEqual(w.engine.state, "Playing")
+        w = self.reopen()
+        self.assertEqual(w.s["playlist"], "Seară")
+        self.assertEqual(w.queue, [DEMO, src, DEMO])
+        self.assertEqual(w.src, src)
+        w.switch("Playlists")
+        self.assertEqual(w.playlist_combo.currentText(), "Seară")
+        w.delete_playlist("Seară")
+        self.assertEqual(w.collection(), [src])
+        w.delete_playlist("夜")
+        self.assertEqual(w.collection(), [])
+        self.assertTrue(copy.is_file())
+        self.assertEqual(w.queue, [DEMO, src, DEMO])
+
+    def test_playlist_import_follows_rename_and_ignores_deleted_target(self):
+        w = self.w
+        w.name_playlist("One")
+        w.add([DEMO] * 300, playlist="One")
+        w.name_playlist("Two", rename=True)
+        w.add([DEMO], replace=True)
+        wait_for(lambda: not w.workers)
+        self.assertEqual(len(w.s["playlists"]["Two"]), 300)
+        self.assertEqual(w.queue, [DEMO])
+        w.add([DEMO], playlist="Two")
+        w.delete_playlist("Two")
+        w.name_playlist("Two")
+        wait_for(lambda: not w.workers)
+        self.assertEqual(w.collection(), [])
+        self.assertEqual(w.queue, [DEMO])
+
+    def test_playlist_menus_and_compact_tabs(self):
+        from PyQt6.QtWidgets import QMenu
+
+        w = self.w
+        with patch("unda.QInputDialog.getText", return_value=("Rock & Roll", True)):
+            QTest.keyClick(w, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
+        self.assertEqual(w.view, "Playlists")
+        self.assertEqual(w.collection(), [])
+        m = QMenu(w)
+        w.add_to_playlist_menu(m, [DEMO, DEMO])
+        submenu = m.actions()[0].menu()
+        self.assertEqual(submenu.actions()[-1].text(), "Rock && Roll")
+        submenu.actions()[-1].trigger()
+        self.assertEqual(w.collection(), [DEMO, DEMO])
+        w.resize(595, 620)
+        QTest.qWait(40)
+        self.assertLessEqual(w.width(), 620)
+        for key, btn in w.tabs.items():
+            self.assertEqual(btn.accessibleName(), w.t(key))
+            self.assertTrue(btn.isVisible())
+        self.assertEqual(w.tabs["Playlists"].text(), "")
+        w.resize(1060, 620)
+        QTest.qWait(40)
+        self.assertEqual(w.tabs["Playlists"].text().strip(), "Playlists")
 
     def test_playlist_and_scanner(self):
         w = self.w
