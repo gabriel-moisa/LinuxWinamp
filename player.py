@@ -1,6 +1,5 @@
 """Playback, collection and queue state. All changes to the queue run on Qt's GUI thread."""
 
-import json
 import os
 from collections import UserDict
 from pathlib import Path
@@ -10,8 +9,9 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMainWindow
 
 from languages import LANGS
-from media import AUDIO, DEMO, Engine, Scanner, basic_info, ext, metadata, web
+from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
+from state import StateStore, StateWriter
 
 
 def clock(value):
@@ -67,52 +67,12 @@ class Player(QMainWindow):
             / "unda"
             / "state.json"
         )
-        self.s = {
-            "lang": "en",
-            "theme": "System",
-            "tray": True,
-            "volume": 55,
-            "balance": 0,
-            "mute": False,
-            "enabled": True,
-            "eq": [0] * 11,
-            "presets": {},
-            "shuffle": False,
-            "repeat": "None",
-            "fade": 0,
-            "remaining_time": False,
-            "enqueue": False,
-            "waveform": False,
-            "queue": [DEMO],
-            "library": [DEMO],
-            "playlists": {},
-            "playlist": "",
-            "history": [],
-            "favorites": [],
-            "index": 0,
-        }
-        if self.config.is_file():
-            try:
-                data = json.loads(self.config.read_text())
-                self.s.update(
-                    {k: v for k, v in data.items() if k in self.s and type(v) == type(self.s[k])}
-                )
-            except (ValueError, OSError, AttributeError):
-                pass
-        if self.s["lang"] not in LANGS:
-            self.s["lang"] = "en"
-        if len(self.s["eq"]) != 11:
-            self.s["eq"] = [0] * 11
-        lists = self.s["playlists"]
-        self.s["playlists"] = {
-            name: rows
-            for name, rows in lists.items()
-            if name.strip() and isinstance(rows, list) and all(isinstance(src, str) for src in rows)
-        }
-        if self.s["playlist"] not in self.s["playlists"]:
-            self.s["playlist"] = next(iter(self.s["playlists"]), "")
+        store = StateStore(self.config)
+        self.s = store.load()
+        self.state_writer = StateWriter(store, self)
+        self.state_writer.failed.connect(self.error)
         self.queue = self.s["queue"]
-        self.index = max(0, min(self.s["index"], len(self.queue) - 1))
+        self.index = self.s["index"]
         self.view = "Queue"
         self.serial = 0
         self.recorded_serial = None
@@ -138,7 +98,10 @@ class Player(QMainWindow):
         self.redraw.timeout.connect(self.refresh_background)
         self.saver = QTimer(self)
         self.saver.setSingleShot(True)
-        self.saver.timeout.connect(self.save)
+        self.saver.timeout.connect(self.autosave)
+        self.checkpoint = QTimer(self)
+        self.checkpoint.setSingleShot(True)
+        self.checkpoint.timeout.connect(self.autosave)
 
     @property
     def src(self):
@@ -147,18 +110,20 @@ class Player(QMainWindow):
     def t(self, key):
         return LANGS[self.s["lang"]][1].get(key, key)
 
-    def save(self):
+    def autosave(self, *, wait=False):
+        self.saver.stop()
+        self.checkpoint.stop()
         self.s["index"] = self.index
-        try:
-            self.config.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-            tmp = self.config.with_suffix(".tmp")
-            tmp.write_text(json.dumps(self.s, ensure_ascii=False))
-            tmp.replace(self.config)
-        except OSError as err:
-            self.error(str(err))
+        self.state_writer.submit(self.s, wait=wait)
+
+    def save(self):
+        self.autosave(wait=True)
 
     def dirty(self):
         self.saver.start(400)
+        # A long folder import can keep restarting the short debounce timer.
+        if not self.checkpoint.isActive():
+            self.checkpoint.start(10000)
 
     def restore_metadata(self):
         # The current item is already loaded by the player. Avoid blocking first paint

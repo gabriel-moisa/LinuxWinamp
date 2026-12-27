@@ -1,0 +1,204 @@
+"""Validated local settings, atomic snapshots and recovery of saved collections."""
+
+import json
+import os
+import shutil
+import tempfile
+from functools import partial
+from pathlib import Path
+
+from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
+
+from languages import LANGS
+from media import DEMO, PRESETS
+
+
+def defaults():
+    return {
+        "lang": "en",
+        "theme": "System",
+        "tray": True,
+        "volume": 55,
+        "balance": 0,
+        "mute": False,
+        "enabled": True,
+        "eq": [0] * 11,
+        "presets": {},
+        "shuffle": False,
+        "repeat": "None",
+        "fade": 0,
+        "remaining_time": False,
+        "enqueue": False,
+        "waveform": False,
+        "queue": [DEMO],
+        "library": [DEMO],
+        "playlists": {},
+        "playlist": "",
+        "history": [],
+        "favorites": [],
+        "index": 0,
+    }
+
+
+def valid_text(value):
+    if not isinstance(value, str) or not value or "\x00" in value:
+        return False
+    try:
+        value.encode("utf-8")
+    except UnicodeError:
+        return False
+    return True
+
+
+def valid_gains(values):
+    return (
+        isinstance(values, list)
+        and len(values) == 11
+        and all(type(value) is int and -12 <= value <= 12 for value in values)
+    )
+
+
+def validate(raw):
+    state = defaults()
+    if not isinstance(raw, dict) or not raw.keys() & state.keys():
+        raise ValueError("Unrecognized settings")
+    for key, default in state.items():
+        value = raw.get(key)
+        if type(value) is type(default):
+            state[key] = value
+    for key, choices, fallback in (
+        ("lang", LANGS, "en"),
+        ("theme", ("System", "Light", "Dark"), "System"),
+        ("repeat", ("None", "Track", "Playlist"), "None"),
+    ):
+        if state[key] not in choices:
+            state[key] = fallback
+    for key, low, high in (("volume", 0, 100), ("balance", -100, 100), ("fade", 0, 12)):
+        state[key] = min(high, max(low, state[key]))
+    if not valid_gains(state["eq"]):
+        state["eq"] = [0] * 11
+    state["presets"] = {
+        name: values
+        for name, values in state["presets"].items()
+        if valid_text(name) and name.strip() and name not in PRESETS and valid_gains(values)
+    }
+    # Keep duplicate queue positions and named playlist entries. The other
+    # collections contain each source at most once.
+    state["queue"] = list(filter(valid_text, state["queue"]))
+    state["index"] = max(0, min(state["index"], len(state["queue"]) - 1))
+    for key in ("library", "history", "favorites"):
+        state[key] = list(dict.fromkeys(filter(valid_text, state[key])))
+    del state["history"][500:]
+    state["playlists"] = {
+        name: list(filter(valid_text, rows))
+        for name, rows in state["playlists"].items()
+        if valid_text(name) and name.strip() and isinstance(rows, list)
+    }
+    if state["playlist"] not in state["playlists"]:
+        state["playlist"] = next(iter(state["playlists"]), "")
+    return state
+
+
+def snapshot(state):
+    """Own mutable lists while sharing the immutable paths and numeric values."""
+    result = state.copy()
+    for key, value in state.items():
+        if isinstance(value, list):
+            result[key] = value.copy()
+        elif isinstance(value, dict):
+            result[key] = {name: rows.copy() for name, rows in value.items()}
+    return result
+
+
+class StateStore:
+    def __init__(self, path):
+        self.path = path
+        self.backup = path.with_suffix(".json.bak")
+        self.damaged = False
+        self.recovered = False
+
+    def load(self):
+        self.damaged = self.recovered = False
+        for path in (self.path, self.backup):
+            try:
+                state = validate(json.loads(path.read_bytes()))
+            except FileNotFoundError:
+                continue
+            except (OSError, ValueError, RecursionError):
+                if path == self.path:
+                    self.damaged = True
+                continue
+            self.recovered = path == self.backup
+            return state
+        return defaults()
+
+    def write(self, state):
+        parent = self.path.parent
+        parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent, prefix=".saving-") as directory:
+            tmp = Path(directory) / "snapshot"
+            with tmp.open("w", encoding="utf-8") as file:
+                os.fchmod(file.fileno(), 0o600)
+                # The incremental encoder yields the GIL between chunks, unlike
+                # building a single large JSON string during playback.
+                json.dump(state, file, ensure_ascii=False, allow_nan=False)
+                file.flush()
+                os.fsync(file.fileno())
+            if self.damaged and self.path.is_file():
+                with tempfile.NamedTemporaryFile(
+                    dir=parent, prefix="state-damaged-", suffix=".json", delete=False
+                ) as copy:
+                    with self.path.open("rb") as source:
+                        shutil.copyfileobj(source, copy)
+                    copy.flush()
+                    os.fsync(copy.fileno())
+            if not self.damaged and self.path.is_file():
+                # Once the new snapshot replaces the current file, this link
+                # keeps the previous inode as the last known good version.
+                previous = Path(directory) / "previous"
+                try:
+                    os.link(self.path, previous)
+                except OSError:
+                    shutil.copyfile(self.path, previous)
+                    previous.chmod(0o600)
+                previous.replace(self.backup)
+            elif not self.backup.is_file():
+                previous = Path(directory) / "initial"
+                shutil.copyfile(tmp, previous)
+                previous.chmod(0o600)
+                previous.replace(self.backup)
+            tmp.replace(self.path)
+            self.damaged = False
+            fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
+            try:
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+
+
+class StateWriter(QObject):
+    """Serialize writes, discarding only snapshots that have not yet started."""
+
+    failed = pyqtSignal(str)
+
+    def __init__(self, store, parent):
+        super().__init__(parent)
+        self.store = store
+        self.pool = QThreadPool(self)
+        self.pool.setMaxThreadCount(1)
+
+    @property
+    def busy(self):
+        return bool(self.pool.activeThreadCount())
+
+    def submit(self, state, *, wait=False):
+        self.pool.clear()
+        self.pool.start(partial(self.write, snapshot(state)))
+        if wait:
+            self.pool.waitForDone()
+
+    def write(self, state):
+        try:
+            self.store.write(state)
+        except (OSError, ValueError, TypeError, RecursionError) as err:
+            self.failed.emit(str(err))

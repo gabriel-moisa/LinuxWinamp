@@ -1,6 +1,7 @@
 """Integration checks with an isolated state directory and a silent audio sink."""
 
 import base64
+import json
 import os
 import random
 import subprocess
@@ -16,6 +17,7 @@ from PyQt6.QtWidgets import QComboBox
 from media import DEMO, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
 from playlists import export_list
+from state import StateStore, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, PRESETS, Window, application
 
@@ -102,6 +104,95 @@ class TestPlaylistFormats(unittest.TestCase):
             self.assertEqual(list(expand([path])), tracks)
 
 
+class TestState(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.path = self.root / "unda" / "state.json"
+        self.store = StateStore(self.path)
+        self.initial = self.store.load()
+
+    def test_validate_nested_settings_and_preserve_order(self):
+        data = {
+            "lang": "bogus",
+            "repeat": "bogus",
+            "theme": "bogus",
+            "volume": True,
+            "fade": -10,
+            "balance": 500,
+            "shuffle": 1,
+            "eq": [None] * 11,
+            "presets": {"valid": [1] * 11, "wrong": [10] * 10, "bad": [""] * 11},
+            "queue": [DEMO, 15, DEMO, "\x00", None, {}, [], "", "one", "\ud800"],
+            "library": [None, "two", "one", "two"],
+            "index": 200,
+            "playlist": "missing",
+            "playlists": {"Valid": [DEMO, None, DEMO], "bad": {}, " ": []},
+            "history": list(map(str, range(550))),
+        }
+        state = validate(data)
+        for key in ("lang", "theme", "repeat", "shuffle", "eq", "volume"):
+            self.assertEqual(state[key], self.initial[key])
+        self.assertEqual(state["balance"], 100)
+        self.assertEqual(state["fade"], 0)
+        self.assertEqual(state["presets"], {"valid": [1] * 11})
+        self.assertEqual(state["queue"], [DEMO, DEMO, "one"])
+        self.assertEqual(state["library"], ["two", "one"])
+        self.assertEqual(state["index"], 2)
+        self.assertEqual(state["playlist"], "Valid")
+        self.assertEqual(state["playlists"], {"Valid": [DEMO, DEMO]})
+        self.assertEqual(len(state["history"]), 500)
+
+    def test_recover_backup_without_losing_damaged_file(self):
+        self.initial["queue"] = [DEMO, DEMO, "你好"]
+        self.store.write(self.initial)
+        newer = {**self.initial, "queue": [DEMO]}
+        self.store.write(newer)
+        self.assertEqual(self.path.stat().st_mode & 0o077, 0)
+        self.assertEqual(self.store.backup.stat().st_mode & 0o077, 0)
+        self.assertEqual(json.loads(self.store.backup.read_bytes()), self.initial)
+        self.path.write_bytes(b'{"queue":[')
+        recovered = StateStore(self.path)
+        self.assertEqual(recovered.load(), self.initial)
+        self.assertTrue(recovered.recovered)
+        self.assertTrue(recovered.damaged)
+        recovered.write(newer)
+        self.assertEqual(json.loads(recovered.backup.read_bytes()), self.initial)
+        (damaged,) = self.path.parent.glob("state-damaged-*.json")
+        self.assertEqual(damaged.read_bytes(), b'{"queue":[')
+        self.assertEqual(StateStore(self.path).load(), newer)
+
+    def test_first_save_and_missing_or_invalid_files(self):
+        self.path.parent.mkdir()
+        self.path.write_bytes(b"not valid JSON")
+        self.assertEqual(self.store.load(), self.initial)
+        self.assertTrue(self.store.damaged)
+        self.assertFalse(self.store.recovered)
+        self.store.write(self.initial)
+        self.path.unlink()
+        fresh = StateStore(self.path)
+        self.assertEqual(fresh.load(), self.initial)
+        self.assertTrue(fresh.recovered)
+        self.assertFalse(fresh.damaged)
+
+    def test_interrupted_replace_leaves_complete_session(self):
+        self.store.write(self.initial)
+        before = self.path.read_bytes()
+        original = os.replace
+
+        def fail_final_replace(src, dest):
+            if Path(dest) == self.path:
+                raise OSError("disk full")
+            return original(src, dest)
+
+        with patch("os.replace", side_effect=fail_final_replace), self.assertRaises(OSError):
+            self.store.write({**self.initial, "queue": ["another"]})
+        self.assertEqual(self.path.read_bytes(), before)
+        self.assertEqual(StateStore(self.path).load(), self.initial)
+        self.assertFalse(list(self.path.parent.glob(".saving-*")))
+
+
 class TestTags(unittest.TestCase):
     def setUp(self):
         temp = tempfile.TemporaryDirectory()
@@ -163,7 +254,6 @@ class TestTags(unittest.TestCase):
                 self.assertEqual(info["album"], fields["album"])
 
     def test_malformed_cache_records_are_rebuilt(self):
-        import json
 
         from media import TagCache
 
@@ -378,6 +468,49 @@ class TestUnda(unittest.TestCase):
         self.w = Window()
         self.w.show()
         return self.w
+
+    def test_background_save_coalesces_pending_updates_and_flushes_on_exit(self):
+        from threading import Event
+
+        w = self.w
+        store = w.state_writer.store
+        write = store.write
+        entered, release = Event(), Event()
+        snapshots = []
+
+        def slow_writer(state):
+            snapshots.append(state)
+            entered.set()
+            release.wait(5)
+            write(state)
+
+        w.s["playlists"] = {"Commuting": [DEMO]}
+        w.s["presets"] = {"Gentle": [0] * 11}
+        with patch.object(store, "write", side_effect=slow_writer):
+            try:
+                w.autosave()
+                wait_for(entered.is_set)
+                w.queue.append(DEMO)
+                w.s["presets"]["Gentle"][1] = -3
+                w.s["playlists"]["Commuting"].append(DEMO)
+                for i in range(10):
+                    w.set_volume(i)
+                    w.autosave()
+                self.assertEqual(w.volume.value(), 9)
+                self.assertEqual(snapshots[0]["queue"], [DEMO])
+                self.assertEqual(snapshots[0]["playlists"]["Commuting"], [DEMO])
+                self.assertEqual(snapshots[0]["presets"]["Gentle"][1], 0)
+            finally:
+                release.set()
+            wait_for(lambda: not w.state_writer.busy)
+        self.assertEqual(len(snapshots), 2)
+        self.assertEqual(json.loads(w.config.read_bytes()), snapshots[1])
+        w.set_volume(11)
+        w = self.reopen()
+        self.assertEqual(w.s["volume"], 11)
+        self.assertEqual(w.queue, [DEMO, DEMO])
+        self.assertEqual(w.s["presets"]["Gentle"][1], -3)
+        self.assertEqual(w.s["playlists"]["Commuting"], [DEMO, DEMO])
 
     def test_persistent_library_and_cache(self):
         album = self.root / "Muzică"

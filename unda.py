@@ -92,6 +92,10 @@ class Window(Player):
         self.large_size = self.size()
         self.convert_job = None
         self.tag_jobs = {}
+        self.notice = QTimer(self)
+        self.notice.setSingleShot(True)
+        self.notice.timeout.connect(lambda: self.count.show_text(self.totals))
+        self.notice_text = ""
         self.art_pool = QThreadPool(self)
         self.art_pool.setMaxThreadCount(2)
         self.video = Video()
@@ -113,6 +117,15 @@ class Window(Player):
         if name:
             self.mpris = desktop.Mpris(name, self)
         self.sync()
+        if self.state_writer.store.recovered:
+            self.show_notice(self.t("Restored the backup session"))
+        elif self.state_writer.store.damaged:
+            self.show_notice(self.t("Unreadable settings. Using defaults."))
+
+    def show_notice(self, message):
+        self.notice_text = message
+        self.count.show_text(message)
+        self.notice.start(10000)
 
     def system_changed(self):
         if self.s["theme"] == "System":
@@ -550,9 +563,8 @@ class Window(Player):
         self.empty.setVisible(not self.visible)
         self.table.setVisible(bool(self.visible))
         n = len(self.visible)
-        self.count.show_text(
-            f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
-        )
+        self.totals = f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
+        self.count.show_text(self.notice_text if self.notice.isActive() else self.totals)
         self.sync()
 
     def drop_rows(self, row):
@@ -1467,6 +1479,7 @@ class Window(Player):
         self.engine.stop()
         self.import_generation += 1
         self.redraw.stop()
+        self.notice.stop()
         if self.restorer:
             self.restorer.requestInterruption()
             self.restorer.wait()

@@ -187,3 +187,20 @@ extend(
         "hi": "एल्बम कलाकार|शैली|तारीख|ट्रैक संख्या|डिस्क संख्या|फ़ाइल बदल गई|फ़ाइल जानकारी|सहेजा जा रहा है",
     }
 )
+
+extend(
+    {
+        "en": "Restored the backup session|Unreadable settings. Using defaults.",
+        "ro": "Sesiune restaurată din copia de siguranță|Setările nu pot fi citite. Se folosesc valorile implicite.",
+        "de": "Sitzung aus Sicherung wiederhergestellt|Einstellungen nicht lesbar. Standardwerte werden verwendet.",
+        "es": "Sesión restaurada desde la copia de seguridad|No se pudieron leer los ajustes. Se usarán los predeterminados.",
+        "fr": "Session restaurée depuis la sauvegarde|Réglages illisibles. Utilisation des valeurs par défaut.",
+        "it": "Sessione ripristinata dal backup|Impostazioni illeggibili. Uso dei valori predefiniti.",
+        "pt": "Sessão restaurada da cópia de segurança|Não foi possível ler as definições. Serão usados os valores padrão.",
+        "ru": "Сеанс восстановлен из резервной копии|Не удалось прочитать настройки. Используются исходные значения.",
+        "zh": "已从备份恢复会话|无法读取设置。将使用默认值。",
+        "ja": "バックアップからセッションを復元しました|設定を読み込めません。初期値を使用します。",
+        "ar": "تمت استعادة الجلسة من النسخة الاحتياطية|تعذرت قراءة الإعدادات. ستُستخدم القيم الافتراضية.",
+        "hi": "बैकअप से सत्र बहाल किया गया|सेटिंग्स पढ़ी नहीं जा सकीं। डिफ़ॉल्ट मान उपयोग में हैं।",
+    }
+)
