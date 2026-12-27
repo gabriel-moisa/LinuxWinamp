@@ -25,6 +25,7 @@ from PyQt6.QtWidgets import (
     QComboBox,
     QDialog,
     QDialogButtonBox,
+    QDoubleSpinBox,
     QFileDialog,
     QFormLayout,
     QFrame,
@@ -415,6 +416,10 @@ class Window(Player):
             attrs.append(f"{info['bitrate']} kbps")
         if info.get("rate"):
             attrs.append(f"{info['rate'] / 1000:g} kHz")
+        deck = self.engine.current
+        if deck and deck.src == self.src and self.s["replaygain"] != "Off":
+            gain = deck.adjustment
+            attrs.insert(1, f"RG {gain.applied:+.1f} dB · {self.t(gain.source)}")
         self.audio_info.show_text("   /   ".join(attrs))
 
     def visual(self, bins, wave):
@@ -462,8 +467,7 @@ class Window(Player):
             caption = "Fade out and stop"
         status = self.t(caption)
         network = self.engine.network
-        if web(self.src):
-            self.show_track()
+        self.show_track()
         if playing and network and network.status and caption == "Playing":
             key, detail = network.status
             status = (self.t(key) + " " + detail).rstrip()
@@ -994,6 +998,7 @@ class Window(Player):
 
     def preferences(self):
         dlg, layout = self.dialog("Settings")
+        layout.setSpacing(10)
         form = QFormLayout()
         layout.addLayout(form)
         lang, theme = QComboBox(), QComboBox()
@@ -1021,6 +1026,41 @@ class Window(Player):
         reconnect = QCheckBox(self.t("Reconnect to interrupted streams"))
         reconnect.setChecked(self.s["reconnect"])
         layout.addWidget(reconnect)
+        gain_form = QFormLayout()
+        layout.addLayout(gain_form)
+        mode = QComboBox()
+        for key in ("Off", "Track", "Album"):
+            mode.addItem(self.t(key), key)
+        mode.setCurrentIndex(mode.findData(self.s["replaygain"]))
+        gain_form.addRow("ReplayGain", mode)
+
+        def gain_field(key, caption):
+            field = QDoubleSpinBox()
+            field.setRange(-12, 12)
+            field.setDecimals(1)
+            field.setSingleStep(0.1)
+            field.setSuffix(" dB")
+            field.setValue(self.s[key])
+            gain_form.addRow(self.t(caption), field)
+            return field
+
+        preamp = gain_field("rg_preamp", "Preamp")
+        untagged = gain_field("rg_untagged", "Untagged")
+        protect = QCheckBox(self.t("Prevent clipping"))
+        protect.setChecked(self.s["rg_protect"])
+        strict = QCheckBox(self.t("Use only the selected gain type"))
+        strict.setChecked(self.s["rg_strict"])
+        gain_form.addRow(protect)
+        gain_form.addRow(strict)
+
+        def update_gain_controls():
+            enabled = mode.currentData() != "Off"
+            for control in (preamp, untagged, protect, strict):
+                gain_form.setRowVisible(control, enabled)
+            dlg.adjustSize()
+
+        mode.currentIndexChanged.connect(update_gain_controls)
+        update_gain_controls()
         if self.accept_dialog(dlg, layout):
             self.s.update(
                 lang=lang.currentData(),
@@ -1029,8 +1069,12 @@ class Window(Player):
                 tray=tray.isChecked(),
                 enqueue=enqueue.isChecked(),
                 reconnect=reconnect.isChecked(),
+                rg_preamp=preamp.value(),
+                rg_untagged=untagged.value(),
+                rg_protect=protect.isChecked(),
+                rg_strict=strict.isChecked(),
             )
-            self.dirty()
+            self.option("replaygain", mode.currentData())
             self.build()
         dlg.deleteLater()
 

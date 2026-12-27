@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import QMainWindow
 from languages import LANGS
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
+from replaygain import OPTIONS as GAIN_OPTIONS
 from state import StateStore, StateWriter
 
 
@@ -184,7 +185,7 @@ class Player(QMainWindow):
         self.s[key] = value
         if key in ["volume", "mute"]:
             self.engine.volume()
-        elif key in ["balance", "eq", "enabled", "eq_layout"]:
+        elif key in ("balance", "eq", "enabled", "eq_layout", *GAIN_OPTIONS):
             for deck in (self.engine.current, self.engine.outgoing):
                 if deck:
                     deck.configure(self.s)
@@ -281,7 +282,7 @@ class Player(QMainWindow):
         src = self.src
         self.track_changed()
         try:
-            self.engine.start(src, fade)
+            self.engine.start(src, fade, gain_tags=self.info().get("replaygain"))
         except (GLib.Error, ValueError, TypeError, AttributeError, RuntimeError, OSError) as err:
             self.engine.stop()
             self.error(str(err))

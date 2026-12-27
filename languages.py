@@ -238,3 +238,20 @@ extend(
         "hi": "सक्षम|प्रीसेट|फ़्रीक्वेंसी बैंड|क्लासिक|प्रीएम्प|प्रीसेट आयात करें|प्रीसेट निर्यात करें|प्रीसेट हटाएँ|मौजूदा प्रीसेट बदलें?|अमान्य EQF प्रीसेट",
     }
 )
+
+extend(
+    {
+        "en": "Untagged|Prevent clipping|Use only the selected gain type",
+        "ro": "Fără etichete|Previne distorsiunile de vârf|Folosește doar tipul de ajustare selectat",
+        "de": "Ohne Tags|Übersteuerung vermeiden|Nur den gewählten Pegeltyp verwenden",
+        "es": "Sin etiquetas|Evitar la saturación|Usar solo el tipo de ajuste seleccionado",
+        "fr": "Sans balises|Éviter l’écrêtage|Utiliser uniquement le type de gain choisi",
+        "it": "Senza tag|Evita la distorsione dei picchi|Usa solo il tipo di guadagno selezionato",
+        "pt": "Sem etiquetas|Evitar saturação|Usar apenas o tipo de ganho selecionado",
+        "ru": "Без тегов|Предотвращать перегрузку|Только выбранный тип усиления",
+        "zh": "无标签|防止削波|仅使用所选的增益类型",
+        "ja": "タグなし|クリッピングを防止|選択した種類のゲインのみ使用",
+        "ar": "بلا وسوم|منع قص الإشارة|استخدام نوع الكسب المحدد فقط",
+        "hi": "बिना टैग|क्लिपिंग रोकें|केवल चुने हुए प्रकार का गेन इस्तेमाल करें",
+    }
+)

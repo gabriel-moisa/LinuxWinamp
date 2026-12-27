@@ -25,6 +25,11 @@ def defaults():
         "enabled": True,
         "eq": [0] * 11,
         "eq_layout": "Classic",
+        "replaygain": "Off",
+        "rg_preamp": 0.0,
+        "rg_untagged": -6.0,
+        "rg_protect": True,
+        "rg_strict": False,
         "presets": {},
         "shuffle": False,
         "repeat": "None",
@@ -65,12 +70,18 @@ def validate(raw):
         ("lang", LANGS, "en"),
         ("theme", ("System", "Light", "Dark"), "System"),
         ("eq_layout", ("Classic", "ISO"), "Classic"),
+        ("replaygain", ("Off", "Track", "Album"), "Off"),
         ("repeat", ("None", "Track", "Playlist"), "None"),
     ):
         if state[key] not in choices:
             state[key] = fallback
     for key, low, high in (("volume", 0, 100), ("balance", -100, 100), ("fade", 0, 12)):
         state[key] = min(high, max(low, state[key]))
+    for key, fallback in (("rg_preamp", 0.0), ("rg_untagged", -6.0)):
+        value = raw.get(key)
+        state[key] = (
+            float(value) if type(value) in (float, int) and -12 <= value <= 12 else fallback
+        )
     if not valid_gains(state["eq"]):
         state["eq"] = [0] * 11
     state["presets"] = {

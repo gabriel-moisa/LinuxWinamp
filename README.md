@@ -49,6 +49,14 @@ Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies
 
 Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing adds presets without changing playback and gives repeated names a numbered suffix. Select a preset to hear it. Export writes the current curve to a single EQF. The [EQF format](https://www.npmjs.com/package/winamp-eqf) has 64 positions per control. Export rounds to the nearest supported position and uses UTF-8 for names. Older software may display non-ASCII names differently. The file stores the slider settings, so choose the matching frequency layout in the other player.
 
+### ReplayGain
+
+Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. Unda reads existing tags during playback. It does not scan loudness or write new ReplayGain tags.
+
+If the selected gain is missing, Unda tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
+
+**Prevent clipping** limits gain using the peak tag for the chosen type. Without a peak tag, it prevents boosts above 0 dB. The equalizer, its separate preamp and the output limiter follow ReplayGain. The master volume and mute remain independent.
+
 ### Internet radio
 
 Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls. When a live ICY connection drops or setup encounters a temporary server error, Unda retries up to three times with increasing delays. Pause suspends a pending reconnect. Stop or changing tracks cancels it. Disable **Reconnect to interrupted streams** in Settings to switch off automatic retries. Ordinary HTTP files finish like local tracks.

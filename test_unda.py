@@ -15,7 +15,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QComboBox
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox
 
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
@@ -23,6 +23,7 @@ from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metada
 from playback_order import ShuffleOrder
 from playlists import export_list
 from radio import StreamSession
+from replaygain import Adjustment, asf_tags, choose_adjustment
 from state import StateStore, defaults, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, Window, application
@@ -246,6 +247,41 @@ class TestCodecs(unittest.TestCase):
         self.decode(path)
 
 
+class TestReplayGain(unittest.TestCase):
+    def test_preference_fallback_and_mixed_tags(self):
+        settings = defaults()
+        tags = {"replaygain-track-gain": -3, "r128-album-gain": -15}
+        self.assertEqual(choose_adjustment(tags, settings), Adjustment("Off", 0, 0))
+        settings.update(replaygain="Track", rg_preamp=-1.5)
+        self.assertEqual(choose_adjustment(tags, settings), Adjustment("Track", -4.5, -4.5))
+        del tags["replaygain-track-gain"]
+        self.assertEqual(choose_adjustment(tags, settings), Adjustment("Album", -11.5, -11.5))
+        settings.update(rg_strict=True, rg_untagged=-8)
+        self.assertEqual(choose_adjustment(tags, settings), Adjustment("Untagged", -9.5, -9.5))
+
+    def test_peak_protection_and_reference(self):
+        settings = dict(defaults(), replaygain="Album")
+        tags = {"replaygain-album-gain": 3, "replaygain-reference-level": 86}
+        self.assertEqual(choose_adjustment(tags, settings), Adjustment("Album", 6, 0))
+        tags["replaygain-album-peak"] = 0.8
+        self.assertAlmostEqual(choose_adjustment(tags, settings).applied, 1.9382, places=4)
+        settings["rg_protect"] = False
+        self.assertEqual(choose_adjustment(tags, settings), Adjustment("Album", 6, 6))
+
+    def test_reject_invalid_settings_and_tags(self):
+        for value in (True, "5", -13, 30, float("nan"), float("inf")):
+            s = validate({"replaygain": "bogus", "rg_preamp": value, "rg_untagged": value})
+            self.assertEqual((s["replaygain"], s["rg_preamp"], s["rg_untagged"]), ("Off", 0, -6))
+        tags = {
+            "WM/REPLAYGAIN_TRACK_GAIN": ["-3.5 dB"],
+            "R128_ALBUM_GAIN": ["-2816"],
+            "REPLAYGAIN_TRACK_PEAK": ["0"],
+            "REPLAYGAIN_ALBUM_PEAK": ["NaN"],
+            "REPLAYGAIN_ALBUM_GAIN": ["invalid"],
+        }
+        self.assertEqual(asf_tags(tags), {"replaygain-track-gain": -3.5, "r128-album-gain": -11})
+
+
 class TestSignalPath(unittest.TestCase):
     """Measure samples after the EQ, balance, limiter and application volume."""
 
@@ -271,7 +307,7 @@ class TestSignalPath(unittest.TestCase):
         return path
 
     def measure(self, path, level=1, **options):
-        deck = Deck(str(path), {**defaults(), **options})
+        deck = Deck(str(path), {**defaults(), **options}, metadata(str(path)).get("replaygain"))
         sink = deck.audio.get_by_name("test-output")
         self.assertIsNotNone(sink)
         sink.props.sync = False
@@ -302,6 +338,52 @@ class TestSignalPath(unittest.TestCase):
         finally:
             deck.close()
             pad.remove_probe(probe)
+
+    def test_replaygain_tagged_audio(self):
+        source = self.tone()
+        tags = {"replaygain_track_gain": "-6 dB", "replaygain_album_gain": "-12 dB"}
+        for fmt in ("mp3", "flac", "ogg", "m4a", "opus", "wma", "wv"):
+            with self.subTest(fmt=fmt):
+                path = self.root / ("tagged." + fmt)
+                args = ["ffmpeg", "-nostdin", "-v", "error", "-i", source]
+                for key, value in tags.items():
+                    args.extend(["-metadata", f"{key.upper()}={value}"])
+                subprocess.run([*args, path], check=True, timeout=10)
+                if fmt == "m4a":
+                    audio = mutagen.File(path)
+                    for key, value in tags.items():
+                        audio["----:com.apple.iTunes:" + key] = [value.encode()]
+                    audio.save()
+                before = path.read_bytes()
+                reference, peak = self.measure(path)
+                for mode, expected in (("Track", -6), ("Album", -12)):
+                    rms, adjusted_peak = self.measure(path, replaygain=mode)
+                    for actual, base in zip([*rms, adjusted_peak], [*reference, peak], strict=True):
+                        self.assertAlmostEqual(20 * math.log10(actual / base), expected, delta=0.1)
+                self.assertEqual(path.read_bytes(), before)
+
+    def test_r128_and_untagged_gain(self):
+        source = self.tone()
+        path = self.root / "r128.flac"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                source,
+                "-metadata",
+                "R128_TRACK_GAIN=-2816",
+                path,
+            ],
+            check=True,
+            timeout=10,
+        )
+        for file, gain in ((path, -6), (source, -9)):
+            base, _ = self.measure(file)
+            rms, _ = self.measure(file, replaygain="Track", rg_untagged=-9, rg_preamp=-1)
+            self.assertAlmostEqual(20 * math.log10(rms[0] / base[0]), gain - 1, delta=0.1)
 
     def test_equalizer_center_frequencies(self):
         for layout, bands in (("Classic", BANDS), ("ISO", ISO_BANDS)):
@@ -520,18 +602,25 @@ class TestTags(unittest.TestCase):
 
     def test_malformed_cache_records_are_rebuilt(self):
 
-        from media import TagCache
+        from media import CACHE_VERSION, TagCache
 
         path = self.sample("mp3")
         cache = TagCache(self.root / "cache.sqlite3")
         self.addCleanup(cache.close)
         expected = cache.read(str(path))
         cache.flush()
-        for bad in [{"genre": [123]}, {"length": "0"}, {"rate": None}, {"bitrate": float("nan")}]:
+        for bad in [
+            {"genre": [123]},
+            {"length": "0"},
+            {"rate": None},
+            {"bitrate": float("nan")},
+            {"replaygain": []},
+            {"replaygain": {"replaygain-track-peak": -1}},
+        ]:
             with self.subTest(bad=bad):
                 cache.db.execute(
                     "UPDATE tags SET data = ?",
-                    (json.dumps({"version": 2, "tags": {**expected, **bad}}),),
+                    (json.dumps({"version": CACHE_VERSION, "tags": {**expected, **bad}}),),
                 )
                 self.assertEqual(cache.read(str(path)), expected)
                 cache.flush()
@@ -705,7 +794,7 @@ class TestUnda(unittest.TestCase):
 
         def apply_settings():
             dialog = self.app.activeModalWidget()
-            language, theme = dialog.findChildren(QComboBox)
+            language, theme, _ = dialog.findChildren(QComboBox)
             language.setCurrentIndex(language.findData("ro"))
             theme.setCurrentIndex(theme.findData("Light"))
             dialog.accept()
@@ -955,6 +1044,93 @@ class TestUnda(unittest.TestCase):
         w.search.clear()
         self.assertEqual(model.rowCount(), 10001)
         self.assertIsNotNone(model.index(w.index, 0).data(Qt.ItemDataRole.DecorationRole))
+
+    def test_replaygain_settings_apply_on_save_and_preserve_mute(self):
+        w = self.w
+        w.option("mute", True)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        visible = []
+
+        def change_settings(save):
+            dialog = self.app.activeModalWidget()
+            mode = dialog.findChildren(QComboBox)[-1]
+            preamp, untagged = dialog.findChildren(QDoubleSpinBox)
+            visible.append(preamp.isVisible())
+            mode.setCurrentIndex(mode.findData("Album"))
+            visible.append(preamp.isVisible())
+            preamp.setValue(-0.5)
+            untagged.setValue(-8)
+            for box in dialog.findChildren(QCheckBox):
+                if box.text() == w.t("Use only the selected gain type"):
+                    box.setChecked(True)
+            dialog.accept() if save else dialog.reject()
+
+        QTimer.singleShot(30, lambda: change_settings(False))
+        w.preferences()
+        self.assertEqual(w.s["replaygain"], "Off")
+        self.assertEqual(deck.normalizer.props.amplification, 1)
+        QTimer.singleShot(30, lambda: change_settings(True))
+        w.preferences()
+        self.assertEqual(visible, [False, True, False, True])
+        self.assertIs(w.engine.current, deck)
+        self.assertEqual(deck.master.props.amplification, 0)
+        self.assertAlmostEqual(deck.normalizer.props.amplification, 10 ** (-8.5 / 20))
+        self.assertIn("RG -8.5 dB", w.audio_info.full)
+        w.save()
+        saved = StateStore(w.config).load()
+        self.assertEqual(saved["replaygain"], "Album")
+        self.assertTrue(saved["rg_strict"])
+        self.assertEqual(saved["rg_preamp"], -0.5)
+        w.engine.stop()
+        self.assertNotIn("RG ", w.audio_info.full)
+
+    def test_crossfade_keeps_replaygain_separate_between_tracks(self):
+        w = self.w
+        path = self.root / "tagged.flac"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                DEMO,
+                "-t",
+                "5",
+                "-metadata",
+                "REPLAYGAIN_TRACK_GAIN=-4 dB",
+                "-metadata",
+                "REPLAYGAIN_ALBUM_GAIN=-11 dB",
+                path,
+            ],
+            check=True,
+            timeout=10,
+        )
+        w.queue.append(str(path))
+        w.set_volume(3)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        first = w.engine.current
+        w.start(1, fade=3)
+        wait_for(lambda: w.engine.position > 0.1)
+        self.assertIs(w.engine.outgoing, first)
+        second = w.engine.current
+        w.option("replaygain", "Track")
+        self.assertEqual(second.adjustment, Adjustment("Track", -4, -4))
+        self.assertEqual(first.adjustment, Adjustment("Untagged", -6, -6))
+        w.option("replaygain", "Album")
+        self.assertEqual(second.adjustment, Adjustment("Album", -11, -11))
+        self.assertIn("RG -11.0 dB", w.audio_info.full)
+        self.assertEqual(first.adjustment, Adjustment("Untagged", -6, -6))
+        self.assertAlmostEqual(
+            first.master.props.amplification + second.master.props.amplification, 0.03
+        )
+        w.option("replaygain", "Off")
+        self.assertEqual(first.normalizer.props.amplification, 1)
+        self.assertEqual(second.normalizer.props.amplification, 1)
+        self.assertNotIn("RG ", w.audio_info.full)
 
     def test_live_equalizer_never_changes_master_volume_or_mute(self):
         w = self.w

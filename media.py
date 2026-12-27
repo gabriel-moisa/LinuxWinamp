@@ -8,6 +8,7 @@ import os
 import sqlite3
 import struct
 import sys
+import threading
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -19,6 +20,9 @@ from PyQt6.QtGui import QImage
 from equalizer import PRESETS, frequencies
 from playlists import LISTS, ext, normalize, read_playlist, web
 from radio import StreamSession, configure_http
+from replaygain import FIELDS as GAIN_FIELDS
+from replaygain import OPTIONS as GAIN_OPTIONS
+from replaygain import asf_tags, choose_adjustment, usable
 
 ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
@@ -207,6 +211,8 @@ def metadata(src):
             )
             if data["fmt"] == "WAV":
                 data.update(wave_info(src))
+            elif data["fmt"] in ("WMA", "WMV"):
+                data["replaygain"] = asf_tags(tag)
             # Easy tags already map all supported fields. Looking up raw aliases
             # for every absent field triggers an expensive wildcard search.
             easy = isinstance(tag.tags, (EasyID3, EasyMP4Tags))
@@ -268,6 +274,9 @@ def cover(src):
     return None
 
 
+CACHE_VERSION = 3
+
+
 class TagCache:
     """Disposable metadata index. Only the scanner thread owns its connection."""
 
@@ -299,7 +308,7 @@ class TagCache:
                     record = json.loads(row[0])
                     cached = (
                         record.get("tags")
-                        if isinstance(record, dict) and record.get("version") == 2
+                        if isinstance(record, dict) and record.get("version") == CACHE_VERSION
                         else None
                     )
                 except (ValueError, TypeError, RecursionError):
@@ -317,12 +326,14 @@ class TagCache:
                         for k in ("length", "rate", "bitrate", "channels")
                     )
                     and "length" in cached
+                    and isinstance(cached.get("replaygain", {}), dict)
+                    and all(usable(k, v) for k, v in cached.get("replaygain", {}).items())
                 ):
                     return cached
         except (sqlite3.Error, OverflowError, UnicodeError):
             return metadata(src)
         info = metadata(src)
-        self.pending.append((*key, json.dumps({"version": 2, "tags": info})))
+        self.pending.append((*key, json.dumps({"version": CACHE_VERSION, "tags": info})))
         return info
 
     def flush(self):
@@ -375,7 +386,7 @@ class Scanner(QThread):
 
 
 class Deck:
-    def __init__(self, src, settings):
+    def __init__(self, src, settings, gain_tags=None):
         self.src = src
         self.pipe = Gst.ElementFactory.make("playbin")
         sink = (
@@ -385,6 +396,7 @@ class Deck:
         )
         self.audio = Gst.parse_bin_from_description(
             "audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate=48000 ! "
+            "audioamplify name=normalizer clipping-method=none ! "
             "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
             "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
@@ -399,6 +411,10 @@ class Deck:
         # user's volume, mute and fades always bound the outgoing samples.
         self.master = self.audio.get_by_name("master")
         self.pre = self.audio.get_by_name("pre")
+        self.normalizer = self.audio.get_by_name("normalizer")
+        self.gain_lock = threading.Lock()
+        self.gain_tags = dict(gain_tags or {})
+        self.adjustment = None
         self.wave = self.audio.get_by_name("wave")
         self.video = Gst.ElementFactory.make("appsink")
         self.video.props.caps = Gst.Caps.from_string(
@@ -419,8 +435,40 @@ class Deck:
             band.props.type = "peak"
         self.layout = None
         self.configure(settings)
+        # Process tags on their way to the gain stage so the first sample
+        # gets the same adjustment as the rest of the track.
+        self.gain_pad = self.normalizer.get_static_pad("sink")
+        self.gain_probe = self.gain_pad.add_probe(
+            Gst.PadProbeType.EVENT_DOWNSTREAM, self.gain_event
+        )
+
+    def gain_event(self, _pad, info):
+        event = info.get_event()
+        if event.type == Gst.EventType.TAG:
+            tags = event.parse_tag()
+            update = {}
+            for i in range(tags.n_tags()):
+                key = tags.nth_tag_name(i)
+                if key in GAIN_FIELDS:
+                    value = tags.get_value_index(key, 0)
+                    if usable(key, value):
+                        update[key] = value
+            if update:
+                with self.gain_lock:
+                    self.gain_tags.update(update)
+                    self.apply_gain()
+        return Gst.PadProbeReturn.OK
+
+    def apply_gain(self):
+        value = choose_adjustment(self.gain_tags, self.gain_options)
+        if value != self.adjustment:
+            self.normalizer.props.amplification = 10 ** (value.applied / 20)
+            self.adjustment = value
 
     def configure(self, s):
+        with self.gain_lock:
+            self.gain_options = {key: s[key] for key in GAIN_OPTIONS}
+            self.apply_gain()
         if self.layout != s["eq_layout"]:
             self.layout = s["eq_layout"]
             for band, hz in zip(self.bands, frequencies(self.layout), strict=True):
@@ -436,6 +484,9 @@ class Deck:
 
     def close(self):
         self.pipe.set_state(Gst.State.NULL)
+        if self.gain_probe:
+            self.gain_pad.remove_probe(self.gain_probe)
+            self.gain_probe = None
 
 
 class Engine(QObject):
@@ -460,7 +511,7 @@ class Engine(QObject):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
 
-    def start(self, src, fade=0, *, reconnect=False):
+    def start(self, src, fade=0, *, reconnect=False, gain_tags=None):
         if reconnect:
             self.network.begin()
         else:
@@ -473,7 +524,8 @@ class Engine(QObject):
                 self.outgoing = self.current
             else:
                 self.current.close()
-        self.current = Deck(src, self.s)
+        self.current = Deck(src, self.s, gain_tags)
+        self.last_adjustment = self.current.adjustment
         self.position = self.duration = 0
         self.fade = fade
         self.began = time.monotonic()
@@ -642,6 +694,9 @@ class Engine(QObject):
                     spectrum = st.to_string().split("{", 1)[1].split("}", 1)[0]
         if stream_changed:
             self.stream.emit()
+        if d.adjustment != self.last_adjustment:
+            self.last_adjustment = d.adjustment
+            self.changed.emit()
         if spectrum:
             sample = d.wave.emit("try-pull-sample", 0)
             wave = []
