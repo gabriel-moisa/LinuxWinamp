@@ -3,7 +3,6 @@
 import json
 import math
 import os
-import re
 import sqlite3
 import sys
 import time
@@ -11,8 +10,10 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import gi
-from PyQt6.QtCore import QObject, QThread, QTimer, QUrl, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
+
+from playlists import LISTS, ext, normalize, read_playlist, web
 
 ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
@@ -61,24 +62,7 @@ AUDIO = {
     "wv",
     "au",
 }
-LISTS = {"m3u", "m3u8", "pls"}
 DEMO = str(ROOT / "demo.mp3")
-
-
-def web(src):
-    return src.lower().startswith(("http://", "https://"))
-
-
-def ext(src):
-    return Path(src).suffix.lstrip(".").lower()
-
-
-def normalize(src, base=None):
-    if web(src):
-        return src
-    if src.startswith("file:"):
-        src = QUrl(src).toLocalFile()
-    return str(((base or Path.cwd()) / Path(src).expanduser()).absolute())
 
 
 def expand(inputs):
@@ -94,46 +78,12 @@ def expand(inputs):
                 for name in sorted(names, key=str.casefold):
                     if ext(name) in AUDIO | VIDEO:
                         yield str(Path(base) / name)
+        elif not Path(src).is_file():
+            raise ValueError(src)
         elif ext(src) in LISTS:
-            raw = Path(src).read_bytes()
-            try:
-                lines = raw.decode("utf-8-sig").splitlines()
-            except UnicodeDecodeError:
-                lines = raw.decode("cp1252", errors="replace").splitlines()
-            if any(line.startswith("#EXT-X-") for line in lines):
-                yield src
-                continue
-            for line in lines:
-                line = line.strip()
-                if ext(src) == "pls":
-                    if not re.match(r"^file\d+=", line, re.IGNORECASE):
-                        continue
-                    line = line.partition("=")[2].strip()
-                if (
-                    line
-                    and not line.startswith("#")
-                    and (web(line) or "://" not in line or line.startswith("file:"))
-                ):
-                    if not web(line) and not line.startswith("file:"):
-                        line = line.replace(chr(92), "/")
-                        # Windows drive letters are unavailable on Linux. Try a portable copy.
-                        if re.match(r"^[A-Za-z]:/", line):
-                            adjacent = Path(src).parent / Path(line).name
-                            if adjacent.is_file():
-                                line = str(adjacent)
-                    yield normalize(line, Path(src).parent)
+            yield from read_playlist(src)
         else:
             yield src
-
-
-def export_list(path, rows):
-    lines = ["[playlist]"] if ext(path) == "pls" else ["#EXTM3U"]
-    for i, src in enumerate(rows, 1):
-        src = src.replace("\n", "").replace("\r", "")
-        lines.append(f"File{i}={src}" if ext(path) == "pls" else src)
-    if ext(path) == "pls":
-        lines.extend([f"NumberOfEntries={len(rows)}", "Version=2"])
-    Path(path).write_text("\n".join(lines) + "\n", encoding="utf-8")
 
 
 def basic_info(src):
@@ -150,6 +100,9 @@ def basic_info(src):
 def metadata(src):
     data = basic_info(src)
     if web(src):
+        return data
+    if not Path(src).is_file():
+        data["missing"] = True
         return data
     try:
         tag = mutagen.File(src, easy=True)
@@ -168,7 +121,7 @@ def metadata(src):
 
 
 def cover(src):
-    if not src or web(src):
+    if not src or web(src) or not Path(src).is_file():
         return
     try:
         media = mutagen.File(src)
@@ -206,7 +159,7 @@ class TagCache:
         try:
             stat = os.stat(src)
         except OSError:
-            return basic_info(src)
+            return {**basic_info(src), "missing": True}
         key = (src, stat.st_mtime_ns, stat.st_size)
         try:
             row = self.db.execute(

@@ -40,7 +40,6 @@ from media import (
     PRESETS,
     ROOT,
     VIDEO,
-    export_list,
     ext,
     metadata,
     mutagen,
@@ -48,6 +47,7 @@ from media import (
     web,
 )
 from player import Player, clock
+from playlists import WRITABLE, export_list
 from widgets import (
     DARK,
     LIGHT,
@@ -379,6 +379,8 @@ class Window(Player):
         self.title.show_text(self.streaming or info["title"] or self.t("Drop files here"))
         self.artist.show_text("  ·  ".join(filter(None, [info["artist"], info["album"]])))
         attrs = [info["fmt"]]
+        if info.get("missing") and self.src:
+            attrs.insert(0, self.t("File missing"))
         if info.get("bitrate"):
             attrs.append(f"{info['bitrate']} kbps")
         if info.get("rate"):
@@ -745,7 +747,9 @@ class Window(Player):
             )
         if self.view != "Queue":
             items.append(("Add to queue", lambda: self.enqueue(indices)))
-        if not web(src):
+        if not web(src) and not Path(src).is_file():
+            items.append(("Locate file", lambda: self.locate_file(src)))
+        elif not web(src):
             items.extend(
                 [
                     None,
@@ -785,23 +789,47 @@ class Window(Player):
             else:
                 self.error("HTTP / HTTPS")
 
-    def open_list(self):
+    def locate_file(self, src):
+        fmt = " ".join("*." + suffix for suffix in sorted(AUDIO | VIDEO))
         path, _ = QFileDialog.getOpenFileName(
-            self, self.t("Open playlist"), "", "M3U / PLS (*.m3u *.m3u8 *.pls)"
+            self, self.t("Locate file"), Path(src).name, f"Unda ({fmt});;* (*)"
+        )
+        if path:
+            self.relocate(src, path)
+
+    def open_list(self):
+        formats = " ".join("*." + suffix for suffix in sorted(LISTS))
+        path, _ = QFileDialog.getOpenFileName(
+            self, self.t("Open playlist"), "", f"{self.t('Playlists')} ({formats});;* (*)"
         )
         if path:
             self.add([path], replace=True)
 
     def export(self):
         path, fmt = QFileDialog.getSaveFileName(
-            self, self.t("Save playlist"), "Unda.m3u8", "M3U8 (*.m3u8);;M3U (*.m3u);;PLS (*.pls)"
+            self,
+            self.t("Save playlist"),
+            "Unda",
+            "M3U8 (*.m3u8);;M3U (*.m3u);;PLS (*.pls);;XSPF (*.xspf)",
         )
         if path:
-            if ext(path) not in LISTS:
-                path += "." + fmt.split()[0].lower()
+            if ext(path) not in WRITABLE:
+                path += "." + (fmt.split()[0].lower() if fmt else "m3u8")
+                if (
+                    Path(path).exists()
+                    and QMessageBox.question(
+                        self,
+                        self.t("Save playlist"),
+                        self.t("Replace existing file?") + "\n" + path,
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                        QMessageBox.StandardButton.No,
+                    )
+                    != QMessageBox.StandardButton.Yes
+                ):
+                    return
             try:
                 export_list(path, self.collection())
-            except OSError as err:
+            except (OSError, ValueError) as err:
                 self.error(str(err))
 
     def dragEnterEvent(self, event):

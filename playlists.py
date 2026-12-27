@@ -1,0 +1,215 @@
+"""Portable playlist formats and path resolution. Imports never rewrite a source list."""
+
+import codecs
+import os
+import re
+import unicodedata
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+from xml.etree import ElementTree as ET
+
+from PyQt6.QtCore import QIODevice, QSaveFile, QUrl
+
+XML_LISTS = {"xspf", "asx", "wpl", "b4s"}
+LISTS = {"m3u", "m3u8", "pls", *XML_LISTS}
+WRITABLE = {"m3u", "m3u8", "pls", "xspf"}
+DRIVE = re.compile(r"^[A-Za-z]:/")
+SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+
+
+def web(src):
+    return src.lower().startswith(("http://", "https://"))
+
+
+def ext(src):
+    return Path(src).suffix.lstrip(".").lower()
+
+
+def normalize(src, base=None):
+    if web(src):
+        return src
+    if src.lower().startswith("file:"):
+        src = QUrl(src).toLocalFile()
+    if not src or "\x00" in src:
+        raise ValueError("Invalid media path")
+    path = Path(src)
+    if base is None:
+        path = path.expanduser()
+    return os.path.abspath((base or Path.cwd()) / path)
+
+
+def key(text):
+    return unicodedata.normalize("NFC", text).casefold()
+
+
+class LocalPaths:
+    """Resolve Windows paths relative to a copied playlist or its music folder."""
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.directories = {}
+
+    def match(self, parts):
+        path = self.parent
+        for part in parts:
+            if part in ("", ".", ".."):
+                path = path / part
+                continue
+            exact = path / part
+            if exact.exists():
+                path = exact
+                continue
+            if path not in self.directories:
+                entries = {}
+                try:
+                    for child in path.iterdir():
+                        folded = key(child.name)
+                        # Avoid guessing between files differing only by case.
+                        entries[folded] = child if folded not in entries else None
+                except OSError:
+                    return None
+                self.directories[path] = entries
+            path = self.directories[path].get(key(part))
+            if path is None:
+                return None
+        return str(path.absolute()) if path.is_file() else None
+
+    def resolve(self, entry, uri=False):
+        entry = entry.strip()
+        if len(entry) >= 2 and entry[0] == entry[-1] == '"':
+            entry = entry[1:-1]
+        if not entry or "\x00" in entry:
+            return None
+        if web(entry):
+            try:
+                return entry if urlsplit(entry).hostname else None
+            except ValueError:
+                return None
+        if entry.lower().startswith("file:"):
+            value = QUrl(entry)
+            if value.host().casefold() == "localhost":
+                value.setHost("")
+            entry = value.toLocalFile()
+            if re.match(r"^/[a-zA-Z]:/", entry):
+                entry = entry[1:]
+        elif uri:
+            entry = unquote(entry)
+        if not entry or "\x00" in entry:
+            return None
+        # A backslash can be a literal filename character on Linux.
+        if "\\" in entry and (self.parent / entry).is_file():
+            return normalize(entry, self.parent)
+        entry = entry.replace("\\", "/")
+        network = entry.startswith("//")
+        if DRIVE.match(entry) or network:
+            parts = [p for p in entry.split("/") if p and p not in (".", "..")][1:]
+            if not parts:
+                return None
+            for i in range(len(parts)):
+                found = self.match(parts[i:])
+                if found:
+                    return found
+            # Keep an unavailable Windows location identifiable for manual relocation.
+            if network:
+                entry = entry.lstrip("/")
+        elif SCHEME.match(entry):
+            return None
+        elif not entry.startswith("/"):
+            found = self.match(Path(entry).parts)
+            if found:
+                return os.path.abspath(found)
+        return normalize(entry, self.parent)
+
+
+def decode(raw):
+    if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
+        return raw.decode("utf-16")
+    try:
+        return raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        hint = re.search(rb"(?im)^#EXTENC:\s*([\w-]+)", raw[:512])
+        if hint:
+            try:
+                return raw.decode(hint[1].decode("ascii"))
+            except (LookupError, UnicodeError):
+                pass
+        return raw.decode("cp1252", errors="replace")
+
+
+def xml_entries(text, kind):
+    if re.search(r"<!\s*(DOCTYPE|ENTITY)\b", text, re.IGNORECASE):
+        raise ValueError("Unsupported playlist declaration")
+    if kind == "asx":
+        # Some Windows exporters put query strings in attributes without escaping &.
+        text = re.sub(r"&(?![\w#]+;)", "&amp;", text)
+    try:
+        root = ET.fromstring(text)
+    except ET.ParseError as exc:
+        raise ValueError(str(exc)) from exc
+    for node in root.iter():
+        tag = node.tag.rsplit("}", 1)[-1].casefold()
+        if kind == "xspf" and tag == "track":
+            for child in node:
+                if child.tag.rsplit("}", 1)[-1] == "location" and child.text:
+                    yield child.text
+                    break
+        elif (kind, tag) in (("asx", "ref"), ("wpl", "media"), ("b4s", "entry")):
+            attr = {"asx": "href", "wpl": "src", "b4s": "playstring"}[kind]
+            for name, value in node.attrib.items():
+                if name.casefold() == attr:
+                    yield value
+
+
+def read_playlist(path):
+    path = Path(path)
+    kind = ext(path)
+    text = decode(path.read_bytes())
+    resolver = LocalPaths(path.parent)
+    if kind in XML_LISTS:
+        entries = xml_entries(text, kind)
+    elif kind == "pls":
+        fields = {}
+        for match in re.finditer(r"(?im)^[ \t]*file(\d+)[ \t]*=(.*)$", text):
+            fields[int(match[1])] = match[2]
+        entries = [fields[n] for n in sorted(fields)]
+    else:
+        if re.search(r"(?im)^#EXT-X-", text):
+            # GStreamer handles adaptive playlists as one stream.
+            yield str(path)
+            return
+        entries = (line for line in text.splitlines() if not line.lstrip().startswith("#"))
+    for entry in entries:
+        src = resolver.resolve(entry, uri=kind == "xspf")
+        if src:
+            yield src
+
+
+def export_list(path, rows):
+    kind = ext(path)
+    if kind not in WRITABLE:
+        raise ValueError("Unsupported playlist format")
+    if kind == "xspf":
+        root = ET.Element("playlist", version="1", xmlns="http://xspf.org/ns/0/")
+        listing = ET.SubElement(root, "trackList")
+        for src in rows:
+            node = ET.SubElement(listing, "track")
+            ET.SubElement(node, "location").text = src if web(src) else Path(src).as_uri()
+        data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
+    else:
+        lines = ["[playlist]"] if kind == "pls" else ["#EXTM3U"]
+        for i, src in enumerate(rows, 1):
+            if "\n" in src or "\r" in src or src.rstrip() != src:
+                if web(src):
+                    raise ValueError("Invalid stream URL")
+                src = Path(src).as_uri()
+            lines.append(f"File{i}={src}" if kind == "pls" else src)
+        if kind == "pls":
+            lines.extend([f"NumberOfEntries={len(lines) - 1}", "Version=2"])
+        data = ("\n".join(lines) + "\n").encode("utf-8")
+    output = QSaveFile(str(path))
+    if (
+        not output.open(QIODevice.OpenModeFlag.WriteOnly)
+        or output.write(data) != len(data)
+        or not output.commit()
+    ):
+        raise OSError(output.errorString())

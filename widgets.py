@@ -535,6 +535,7 @@ class TrackModel(QAbstractTableModel):
         self.accent = QColor(colors["accent"])
         self.muted = QColor(colors["muted"])
         self.current_icon = icon("audio-lines", colors["accent"])
+        self.missing_icon = icon("circle-help", colors["muted"])
         self.rows = []
 
     def replace(self, rows):
@@ -558,8 +559,11 @@ class TrackModel(QAbstractTableModel):
             return None
         col = index.column()
         i, src, info, active = self.rows[index.row()]
-        if role == Qt.ItemDataRole.DecorationRole and active and col == 0:
-            return self.current_icon
+        if role == Qt.ItemDataRole.DecorationRole and col == 0:
+            if info.get("missing"):
+                return self.missing_icon
+            if active:
+                return self.current_icon
         if role == Qt.ItemDataRole.ForegroundRole:
             if active and col < 2:
                 return self.accent
@@ -569,7 +573,7 @@ class TrackModel(QAbstractTableModel):
             return src
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
             if col == 0:
-                return "" if active else str(i + 1)
+                return "" if active or info.get("missing") else str(i + 1)
             if col == 4:
                 return clock(info["length"]) if info["length"] else "–:––"
             return info[("title", "artist", "album")[col - 1]]

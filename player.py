@@ -382,6 +382,28 @@ class Player(QMainWindow):
         self.show_track()
         self.sync()
 
+    def relocate(self, src, replacement):
+        """Update saved references while leaving all media and original playlists alone."""
+        if web(src) or Path(src).is_file() or not Path(replacement).is_file():
+            return
+        current = src == self.src
+        if current and self.engine.current:
+            self.engine.stop()
+        for rows in (self.queue, *self.s["playlists"].values()):
+            rows[:] = [replacement if item == src else item for item in rows]
+        for key in ("library", "favorites", "history"):
+            self.s[key] = list(
+                dict.fromkeys(replacement if item == src else item for item in self.s[key])
+            )
+        self.library_paths = set(self.s["library"])
+        self.pending_tags.difference_update((src, replacement))
+        self.lookup.pop(src, None)
+        self.lookup[replacement] = metadata(replacement)
+        if current:
+            self.track_changed()
+        self.refresh()
+        self.dirty()
+
     def favorite(self, src):
         if not src:
             return

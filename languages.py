@@ -136,3 +136,20 @@ extend(
         "hi": "प्लेलिस्ट|नई प्लेलिस्ट|नाम बदलें|प्लेलिस्ट हटाएँ|प्लेलिस्ट में जोड़ें|कतार को प्लेलिस्ट के रूप में सहेजें|नाम पहले से मौजूद है|प्लेलिस्ट बनाएँ|प्लेलिस्ट में फ़ाइलें जोड़ें",
     }
 )
+
+extend(
+    {
+        "en": "Locate file|File missing|Replace existing file?",
+        "ro": "Localizează fișierul|Fișier lipsă|Înlocuiești fișierul existent?",
+        "de": "Datei suchen|Datei fehlt|Vorhandene Datei ersetzen?",
+        "es": "Localizar archivo|Falta el archivo|¿Reemplazar el archivo existente?",
+        "fr": "Localiser le fichier|Fichier introuvable|Remplacer le fichier existant ?",
+        "it": "Trova file|File mancante|Sostituire il file esistente?",
+        "pt": "Localizar arquivo|Arquivo ausente|Substituir arquivo existente?",
+        "ru": "Найти файл|Файл отсутствует|Заменить существующий файл?",
+        "zh": "定位文件|文件丢失|替换已有文件？",
+        "ja": "ファイルを探す|ファイルが見つかりません|既存のファイルを置き換えますか？",
+        "ar": "تحديد موقع الملف|الملف مفقود|هل تريد استبدال الملف الموجود؟",
+        "hi": "फ़ाइल ढूँढें|फ़ाइल नहीं मिली|मौजूदा फ़ाइल बदलें?",
+    }
+)

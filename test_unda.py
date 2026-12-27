@@ -12,8 +12,9 @@ from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QComboBox
 
-from media import DEMO, expand, export_list, metadata, mutagen
+from media import DEMO, expand, metadata, mutagen
 from playback_order import ShuffleOrder
+from playlists import export_list
 from unda import LANGS, PRESETS, Window, application
 
 
@@ -23,6 +24,80 @@ def wait_for(predicate, timeout=3000):
             return
         QTest.qWait(20)
     raise AssertionError("Timed out waiting for " + str(predicate))
+
+
+class TestPlaylistFormats(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        self.album = self.root / "Muzică" / "Été"
+        self.album.mkdir(parents=True)
+        self.song = self.album / "Un cântec.mp3"
+        self.song.touch()
+
+    def parse(self, suffix, content, encoding="utf-8"):
+        path = self.root / ("list." + suffix)
+        raw = content.encode(encoding)
+        path.write_bytes(raw)
+        tracks = list(expand([str(path)]))
+        self.assertEqual(raw, path.read_bytes())
+        return tracks
+
+    def test_windows_encodings_casing_and_directories(self):
+        variants = [
+            r"C:\Users\Me\muzică\ÉTÉ\un cântec.MP3",
+            r'"Muzică\Été\Un cântec.mp3"',
+            "file:///E:/Archive/Muzic%C4%83/%C3%89t%C3%A9/Un%20c%C3%A2ntec.mp3",
+            r"\\media\share\muzică\été\un cântec.mp3",
+            self.song.as_uri(),
+        ]
+        for enc in ("utf-16", "utf-8-sig", "cp1250"):
+            text = "#EXTM3U\r\n#EXTENC:CP1250\r\n" + "\r\n".join(variants)
+            self.assertEqual(self.parse("M3U", text, enc), [str(self.song)] * len(variants))
+        adjacent = self.root / "Café.mp3"
+        adjacent.touch()
+        self.assertEqual(self.parse("m3u", "Café.mp3", "cp1252"), [str(adjacent)])
+
+    def test_ambiguous_names_and_pls_order(self):
+        for name in ("Test.mp3", "TEST.mp3"):
+            (self.root / name).touch()
+        lines = "[playlist]\n File2 = https://example.com/p?q=3\nFile1=test.mp3\nFile3=Test.mp3\n"
+        self.assertEqual(
+            self.parse("pls", lines),
+            [str(self.root / "test.mp3"), "https://example.com/p?q=3", str(self.root / "Test.mp3")],
+        )
+
+    def test_xml_and_adaptive_playlists(self):
+        wpl = '<smil><body><seq><media src="Muzică\\Été\\Un cântec.mp3"/></seq></body></smil>'
+        b4s = f'<WinampXML><playlist><entry Playstring="{self.song.as_uri()}"/></playlist></WinampXML>'
+        xspf = '<playlist xmlns="http://xspf.org/ns/0/"><trackList><track><location>Muzică/Été/Un%20cântec.mp3</location></track></trackList></playlist>'
+        for suffix, xml in [("wpl", wpl), ("b4s", b4s), ("xspf", xspf)]:
+            self.assertEqual(self.parse(suffix, xml), [str(self.song)])
+        self.assertEqual(
+            self.parse(
+                "asx", '<ASX><Entry><Ref HREF="http://example.org/a?b=1&c=2"/></Entry></ASX>'
+            ),
+            ["http://example.org/a?b=1&c=2"],
+        )
+        self.assertEqual(
+            self.parse("m3u8", "#EXTM3U\n#EXT-X-VERSION:3\nsegment.ts"),
+            [str(self.root / "list.m3u8")],
+        )
+        with self.assertRaises(ValueError):
+            self.parse("asx", "<asx><broken>")
+
+    def test_unicode_and_escaped_paths_roundtrip(self):
+        tracks = [
+            str(self.root / "#1&2 🎧.mp3"),
+            str(self.root / "line\nbreak.flac"),
+            "https://example.com/abc?a=b&c=2",
+            str(self.song),
+        ]
+        for kind in ("xspf", "m3u", "m3u8", "pls"):
+            path = str(self.root / ("list." + kind))
+            export_list(path, tracks)
+            self.assertEqual(list(expand([path])), tracks)
 
 
 class TestShuffleOrder(unittest.TestCase):
@@ -369,12 +444,37 @@ class TestUnda(unittest.TestCase):
         QTest.qWait(40)
         self.assertEqual(w.tabs["Playlists"].text().strip(), "Playlists")
 
+    def test_relocate_missing_song_without_modifying_playlist(self):
+        path = self.root / "old.m3u"
+        path.write_text("missing.mp3\nmissing.mp3\n")
+        original = path.read_bytes()
+        new = self.root / "actual.mp3"
+        new.write_bytes(Path(DEMO).read_bytes())
+        old = str(self.root / "missing.mp3")
+        w = self.w
+        w.add([str(path)], replace=True)
+        wait_for(lambda: not w.workers)
+        self.assertTrue(w.info().get("missing"))
+        w.name_playlist("Saved", w.queue)
+        w.favorite(old)
+        with patch("unda.QFileDialog.getOpenFileName", return_value=(str(new), "")):
+            w.locate_file(old)
+        self.assertEqual(w.queue, [str(new)] * 2)
+        self.assertEqual(w.collection(), w.queue)
+        self.assertNotIn(old, w.s["library"])
+        self.assertEqual(w.s["favorites"], [str(new)])
+        self.assertEqual(w.info()["title"], "Midnight Circuit")
+        self.assertEqual(path.read_bytes(), original)
+        self.assertTrue(new.is_file())
+        self.assertFalse(Path(old).exists())
+        self.assertEqual(w.engine.state, "Stopped")
+
     def test_playlist_and_scanner(self):
         w = self.w
         src = self.root / "Clujean ă.mp3"
         src.write_bytes(Path(DEMO).read_bytes())
         items = [DEMO, str(src), "https://example.org/radio"]
-        for fmt in ["m3u8", "pls", "m3u"]:
+        for fmt in ["m3u8", "pls", "m3u", "xspf"]:
             file = self.root / ("items." + fmt)
             export_list(str(file), items)
             self.assertEqual(list(expand([str(file)])), items)

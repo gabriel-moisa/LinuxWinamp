@@ -26,7 +26,7 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 
 ## Playback and library
 
-* Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** loads an M3U, M3U8 or PLS file. Windows relative paths are supported. For a Windows drive-letter path, the player tries the same filename beside the playlist.
+* Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** accepts M3U, M3U8, PLS, XSPF and common XML-based WPL, ASX and B4S files. Export to M3U, M3U8, PLS or XSPF.
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
 * Right-click tracks to reorder, play next, edit tags or convert audio. Drag selected rows to rearrange the queue. Click a column heading to sort. The library collects opened tracks. Favorites and the 500 most recent distinct plays survive restart. Tracks enter History after playback begins.
 * Shuffle plays each queue entry once per pass, including duplicate entries. **Play next** moves selected tracks behind the current entry and gives them priority in shuffle. Repeat track keeps playing the current track until you advance or change the repeat mode. Previous retraces the shuffle order, including across queue edits.
@@ -37,6 +37,12 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 ## Saved playlists
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
+
+### Moving music from Windows
+
+Keep the music folders beside the playlist. When a Windows drive or share is missing, Unda tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across Unda. This preserves duplicates and does not change the original playlist or music files.
+
+The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-windows) and [XSPF specification](https://xspf.org/spec) guided interoperability. XML import reads media locations. It does not interpret scripts, timing directives, DRM or all vendor extensions.
 
 ## Familiar controls
 
