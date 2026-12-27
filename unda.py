@@ -526,44 +526,18 @@ class Window(Player):
             btn.setCheckable(True)
             btn.setChecked(key == self.view)
         query = self.search.text().strip().casefold()
-        self.visible = []
         rows = self.collection()
-        seconds = 0
-        displayed = []
-        active_row = None
-        current = self.src
-        current_occurrence = self.index
-        if named and (self.index >= len(rows) or rows[self.index] != current):
-            current_occurrence = rows.index(current) if current in rows else None
-        for i, src in enumerate(rows):
-            info = self.row_info(src)
-            if (
-                query
-                and query
-                not in " ".join(
-                    [
-                        info["title"],
-                        info["artist"],
-                        info["album"],
-                        info.get("albumartist", ""),
-                        info.get("genre", ""),
-                        info.get("date", ""),
-                        src,
-                    ]
-                ).casefold()
-            ):
-                continue
-            active = i == current_occurrence if named or self.view == "Queue" else src == current
-            if active and self.view == "Queue":
-                active_row = len(displayed)
-            displayed.append((i, src, info, active))
-            self.visible.append(i)
-            seconds += info["length"]
+        self.visible, seconds = self.lookup.filter_rows(rows, query)
+        active = self.src
+        if self.view == "Queue" or named:
+            active = self.index
+            if named and (self.index >= len(rows) or rows[self.index] != self.src):
+                active = rows.index(self.src) if self.src in rows else None
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
-        model.replace(displayed)
-        if active_row is not None:
-            self.table.scrollTo(model.index(active_row, 1))
+        model.replace(rows, self.visible, self.lookup, active)
+        if self.view == "Queue" and active in self.visible:
+            self.table.scrollTo(model.index(self.visible.index(active), 1))
         self.empty.setText(
             self.t(
                 "Create a playlist"

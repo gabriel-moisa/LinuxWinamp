@@ -27,6 +27,8 @@ if vendor.exists():  # Local, user-only installation on the development machine
             filter(None, [str(folder), os.getenv("GST_PLUGIN_PATH_1_0")])
         )
 import mutagen
+from mutagen.easyid3 import EasyID3
+from mutagen.easymp4 import EasyMP4Tags
 
 gi.require_version("Gst", "1.0")
 from gi.repository import Gst
@@ -209,8 +211,11 @@ def metadata(src):
             )
             if data["fmt"] == "WAV":
                 data.update(wave_info(src))
+            # Easy tags already map all supported fields. Looking up raw aliases
+            # for every absent field triggers an expensive wildcard search.
+            easy = isinstance(tag.tags, (EasyID3, EasyMP4Tags))
             for field, keys in TAG_KEYS.items():
-                text = tag_text(tag, keys)
+                text = tag_text(tag, keys[:1] if easy else keys)
                 if text:
                     data[field] = text
     except TAG_ERRORS:
@@ -301,16 +306,21 @@ class TagCache:
                         if isinstance(record, dict) and record.get("version") == 2
                         else None
                     )
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, RecursionError):
                     cached = None
                 if (
                     isinstance(cached, dict)
                     and all(
                         isinstance(cached.get(k), str) for k in ("title", "artist", "album", "fmt")
                     )
-                    and isinstance(cached.get("length"), (int, float))
-                    and math.isfinite(cached["length"])
-                    and cached["length"] >= 0
+                    and all(isinstance(cached.get(k, ""), str) for k in TAG_KEYS)
+                    and all(
+                        type(cached.get(k, 0)) in (int, float)
+                        and math.isfinite(cached.get(k, 0))
+                        and cached.get(k, 0) >= 0
+                        for k in ("length", "rate", "bitrate", "channels")
+                    )
+                    and "length" in cached
                 ):
                     return cached
         except (sqlite3.Error, OverflowError, UnicodeError):

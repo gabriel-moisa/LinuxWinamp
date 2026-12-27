@@ -40,7 +40,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from media import ROOT, cover
+from media import ROOT, basic_info, cover
 from player import clock
 
 DARK = {
@@ -589,15 +589,20 @@ class TrackModel(QAbstractTableModel):
         self.muted = QColor(colors["muted"])
         self.current_icon = icon("audio-lines", colors["accent"])
         self.missing_icon = icon("circle-help", colors["muted"])
-        self.rows = []
+        self.indices = ()
 
-    def replace(self, rows):
+    def replace(self, sources, indices, lookup, active):
         self.beginResetModel()
-        self.rows = rows
+        # A scanner may append rows before the next refresh. Snapshot the
+        # ordering, and only look up metadata for cells Qt actually paints.
+        self.sources = sources.copy()
+        self.indices = indices
+        self.lookup = lookup
+        self.active = active
         self.endResetModel()
 
     def rowCount(self, parent=None):
-        return 0 if parent is not None and parent.isValid() else len(self.rows)
+        return 0 if parent is not None and parent.isValid() else len(self.indices)
 
     def columnCount(self, parent=None):
         return 0 if parent is not None and parent.isValid() else len(self.headers)
@@ -608,10 +613,13 @@ class TrackModel(QAbstractTableModel):
         return None
 
     def data(self, index, role):
-        if not index.isValid() or index.row() >= len(self.rows):
+        if not index.isValid() or index.row() >= len(self.indices):
             return None
         col = index.column()
-        i, src, info, active = self.rows[index.row()]
+        i = self.indices[index.row()]
+        src = self.sources[i]
+        info = self.lookup.get(src) or basic_info(src)
+        active = i == self.active or src == self.active
         if role == Qt.ItemDataRole.DecorationRole and col == 0:
             if info.get("missing"):
                 return self.missing_icon

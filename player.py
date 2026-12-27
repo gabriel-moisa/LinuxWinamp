@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections import UserDict
 from pathlib import Path
 
 from gi.repository import GLib
@@ -18,6 +19,44 @@ def clock(value):
     if minutes >= 60:
         return f"{minutes // 60}:{minutes % 60:02d}:{seconds:02d}"
     return f"{minutes}:{seconds:02d}"
+
+
+class TrackIndex(UserDict):
+    """Derived search and duration data for each distinct path, independent of queue order."""
+
+    def __init__(self):
+        super().__init__()
+        self.search = {}
+        self.durations = {}
+
+    def __setitem__(self, src, info):
+        self.data[src] = info
+        self.durations[src] = info["length"]
+        self.search[src] = " ".join(
+            (
+                info["title"],
+                info["artist"],
+                info["album"],
+                info.get("albumartist", ""),
+                info.get("genre", ""),
+                info.get("date", ""),
+                src,
+            )
+        ).casefold()
+
+    def __delitem__(self, src):
+        del self.data[src]
+        del self.search[src]
+        del self.durations[src]
+
+    def filter_rows(self, rows, query):
+        if not query:
+            return range(len(rows)), sum(filter(None, map(self.durations.get, rows)))
+        # An entry awaiting a metadata scan can already match by filename.
+        indices = [
+            i for i, src in enumerate(rows) if query in (self.search.get(src) or src.casefold())
+        ]
+        return indices, sum(self.durations.get(rows[i], 0) for i in indices)
 
 
 class Player(QMainWindow):
@@ -83,7 +122,7 @@ class Player(QMainWindow):
         self.cache_path = self.config.with_name("metadata.sqlite3")
         self.restorer = None
         self.pending_tags = set()
-        self.lookup = {}
+        self.lookup = TrackIndex()
         self.workers = []
         self.import_generation = 0
         self.shuffle_order = ShuffleOrder()

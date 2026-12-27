@@ -162,6 +162,28 @@ class TestTags(unittest.TestCase):
                 self.assertFalse(info["artist"])
                 self.assertEqual(info["album"], fields["album"])
 
+    def test_malformed_cache_records_are_rebuilt(self):
+        import json
+
+        from media import TagCache
+
+        path = self.sample("mp3")
+        cache = TagCache(self.root / "cache.sqlite3")
+        self.addCleanup(cache.close)
+        expected = cache.read(str(path))
+        cache.flush()
+        for bad in [{"genre": [123]}, {"length": "0"}, {"rate": None}, {"bitrate": float("nan")}]:
+            with self.subTest(bad=bad):
+                cache.db.execute(
+                    "UPDATE tags SET data = ?",
+                    (json.dumps({"version": 2, "tags": {**expected, **bad}}),),
+                )
+                self.assertEqual(cache.read(str(path)), expected)
+                cache.flush()
+        with patch("media.metadata") as read_tags:
+            self.assertEqual(cache.read(str(path)), expected)
+            read_tags.assert_not_called()
+
     def test_read_only_formats(self):
         for fmt in ("wma", "wav", "wv", "mp4"):
             with self.subTest(fmt=fmt):
@@ -487,6 +509,30 @@ class TestUnda(unittest.TestCase):
         QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=center)
         self.assertEqual(model.index(0, 1).data(), "Selection 00000")
         self.assertEqual(w.src, DEMO)
+
+    def test_index_tracks_new_tags_and_filtered_durations_with_duplicates(self):
+        w = self.w
+        src = "/sample/Sun.mp3"
+        w.queue.extend([src, src])
+        info = {**w.info(), "length": 45, "albumartist": "Muzică din România"}
+        w.lookup[src] = info
+        w.refresh()
+        self.assertIn("2:06", w.count.full)
+        w.search.setText("ROMÂNIA")
+        self.assertEqual(w.visible, [1, 2])
+        self.assertIn("1:30", w.count.full)
+        w.tags_saved(src, {**info, "albumartist": "Other", "genre": "Blues", "length": 5})
+        self.assertFalse(w.visible)
+        w.search.setText("blues")
+        self.assertEqual(w.visible, [1, 2])
+        self.assertIn("0:10", w.count.full)
+        w.lookup.pop(src)
+        w.pending_tags.add(src)
+        w.search.setText("sun")
+        self.assertEqual(w.visible, [1, 2])
+        self.assertIn("0:00", w.count.full)
+        self.assertEqual(w.table.model().index(0, 1).data(), "Sun")
+        self.assertIn(src, w.pending_tags)
 
     def test_large_queue_filter_and_sort(self):
         w = self.w
