@@ -1,0 +1,63 @@
+# Unda
+
+Unda is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows GNOME's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
+
+## Run on Ubuntu
+
+Tested on Ubuntu 26.04.1 LTS with GNOME on Wayland. A normal installation uses Ubuntu packages.
+
+```sh
+sudo apt install python3-pyqt6 python3-pyqt6.qtsvg qt6-wayland python3-gi python3-dbus \
+  python3-mutagen gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-pipewire \
+  gstreamer1.0-tools ffmpeg desktop-file-utils dbus-daemon libglib2.0-bin
+./unda.py
+```
+
+If only Mutagen and the GStreamer libav plugin are missing, run `./prepare-local.sh` to extract those two packages from Ubuntu's public repositories into `vendor/`. This path requires the corresponding shared libraries to be installed already. Run the script again after updating the Ubuntu packages. Use system packages for automatic security updates.
+
+Run `./install.sh` to add Unda to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/unda` with file paths, folders or HTTP(S) URLs.
+
+Settings and collections live in `$XDG_CONFIG_HOME/unda/state.json` or `~/.config/unda/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
+
+## Playback and library
+
+* Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** loads an M3U, M3U8 or PLS file. Windows relative paths are supported. For a Windows drive-letter path, the player tries the same filename beside the playlist.
+* Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
+* Right-click tracks to reorder, play next, edit tags or convert audio. Drag selected rows to rearrange the queue. Click a column heading to sort. The library collects opened tracks. Favorites and the 500 most recent distinct items survive restart.
+* Use the ten-band equalizer, preamp, balance, built-in presets and custom presets. Crossfade supports sequential local audio tracks long enough for the selected overlap. Shuffle and single-track repeat disable automatic crossfading.
+* Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
+* If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
+
+## Familiar controls
+
+| Keys | Action |
+| --- | --- |
+| Z, X, C, V, B | Previous, play, pause/resume, stop, next |
+| Space, S, R | Play/pause, shuffle, cycle repeat |
+| Left, Right | Seek five seconds |
+| Up, Down | Volume, or row navigation when the table has focus |
+| J or F3, Ctrl+J, Ctrl+T | Search the queue, jump to a time, show remaining time |
+| L, Shift+L, Ctrl+L | Open files, folder, stream |
+| Alt+E, Alt+L, Ctrl+H | Queue, library, history |
+| Alt+G, Alt+3, Alt+V | Equalizer, file tags, video window |
+| Shift+V | Stop after the current track |
+| Ctrl+W, Ctrl+P, F1 | Compact view, settings, all shortcuts |
+
+## Verify
+
+```sh
+python3 -m unittest -v test_unda
+./test-mpris.sh
+dbus-run-session -- ./soak.py --seconds 120
+```
+
+Tests use temporary profiles and silent audio sinks. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding. The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Headless Qt may report missing desktop capabilities during the tests.
+
+## Scope and credits
+
+The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. Unda uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
+
+The initial version does not load Winamp Windows DLLs, skins or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
+
+The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](icons/LICENSE).

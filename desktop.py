@@ -1,0 +1,196 @@
+"""Ubuntu desktop integration. D-Bus is optional on minimal desktops."""
+
+from pathlib import Path
+
+import dbus
+from dbus import service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import Gio
+
+from media import web
+
+ROOT = "org.mpris.MediaPlayer2"
+PLAYER = ROOT + ".Player"
+PROPS = "org.freedesktop.DBus.Properties"
+PATH = "/org/mpris/MediaPlayer2"
+NAME = ROOT + ".unda"
+REMOTE = "org.unda.Player"
+DBusGMainLoop(set_as_default=True)
+
+
+def system_theme():
+    source = Gio.SettingsSchemaSource.get_default()
+    if source and source.lookup("org.gnome.desktop.interface", True):
+        return Gio.Settings.new("org.gnome.desktop.interface")
+
+
+def connect(items):
+    try:
+        bus = dbus.SessionBus()
+        if bus.name_has_owner(NAME):
+            obj = bus.get_object(NAME, PATH)
+            dbus.Interface(obj, REMOTE).Activate(items)
+            return True
+        return service.BusName(NAME, bus=bus, do_not_queue=True)
+    except dbus.DBusException:
+        return None
+
+
+class Mpris(service.Object):
+    def __init__(self, name, window):
+        super().__init__(name, PATH)
+        self.w = window
+        self.last = {}
+        self.w.engine.seeked.connect(lambda pos: self.Seeked(int(pos * 1000000)))
+
+    def track_id(self):
+        return dbus.ObjectPath("/org/unda/track/" + str(self.w.serial))
+
+    @service.method(REMOTE, in_signature="as")
+    def Activate(self, items):
+        self.w.reveal()
+        if items:
+            self.w.open_items(list(map(str, items)))
+
+    @service.method(ROOT)
+    def Raise(self):
+        self.w.reveal()
+
+    @service.method(ROOT)
+    def Quit(self):
+        self.w.exit_app()
+
+    @service.method(PLAYER)
+    def Next(self):
+        self.w.step(1, keep=True)
+
+    @service.method(PLAYER)
+    def Previous(self):
+        self.w.step(-1, keep=True)
+
+    @service.method(PLAYER)
+    def PlayPause(self):
+        self.w.toggle()
+
+    @service.method(PLAYER)
+    def Play(self):
+        self.w.play()
+
+    @service.method(PLAYER)
+    def Pause(self):
+        self.w.engine.set_state("Paused")
+
+    @service.method(PLAYER)
+    def Stop(self):
+        self.w.engine.stop()
+
+    @service.method(PLAYER, in_signature="x")
+    def Seek(self, offset):
+        pos = self.w.engine.position + offset / 1000000
+        if self.w.engine.duration and pos > self.w.engine.duration:
+            self.Next()
+        else:
+            self.w.engine.seek(pos)
+
+    @service.method(PLAYER, in_signature="ox")
+    def SetPosition(self, track, position):
+        if track == self.track_id() and 0 <= position <= self.w.engine.duration * 1000000:
+            self.w.engine.seek(position / 1000000)
+
+    @service.method(PLAYER, in_signature="s")
+    def OpenUri(self, uri):
+        if str(uri).startswith(("file:///", "https://", "http://")):
+            self.w.add([str(uri)], True)
+
+    @service.signal(PLAYER, signature="x")
+    def Seeked(self, position):
+        pass
+
+    @service.signal(PROPS, signature="sa{sv}as")
+    def PropertiesChanged(self, interface, changed, invalid):
+        pass
+
+    @service.method(PROPS, in_signature="ss", out_signature="v")
+    def Get(self, interface, key):
+        return self.GetAll(interface)[key]
+
+    @service.method(PROPS, in_signature="ssv")
+    def Set(self, interface, key, value):
+        if interface == PLAYER:
+            if key == "Volume":
+                self.w.set_volume(int(value * 100))
+                return
+            if key == "LoopStatus" and value in ["None", "Track", "Playlist"]:
+                self.w.option("repeat", str(value))
+                return
+            if key == "Shuffle":
+                self.w.option("shuffle", bool(value))
+                return
+            if key == "Rate" and value == 1:
+                return
+        raise dbus.exceptions.DBusException(
+            "Read-only or invalid property", name="org.freedesktop.DBus.Error.InvalidArgs"
+        )
+
+    @service.method(PROPS, in_signature="s", out_signature="a{sv}")
+    def GetAll(self, interface):
+        if interface == ROOT:
+            return {
+                "CanQuit": True,
+                "CanRaise": True,
+                "HasTrackList": False,
+                "Identity": "Unda",
+                "DesktopEntry": "unda",
+                "SupportedUriSchemes": ["file", "http", "https"],
+                "SupportedMimeTypes": [
+                    "audio/mpeg",
+                    "audio/flac",
+                    "audio/ogg",
+                    "audio/x-wav",
+                    "video/mp4",
+                    "video/webm",
+                ],
+            }
+        if interface != PLAYER:
+            return {}
+        w = self.w
+        s = w.s
+        e = w.engine
+        info = w.info()
+        meta = dbus.Dictionary(signature="sv")
+        if w.src:
+            meta.update(
+                {
+                    "mpris:trackid": self.track_id(),
+                    "xesam:title": w.streaming or info["title"],
+                    "xesam:artist": dbus.Array([info["artist"]], signature="s"),
+                    "xesam:album": info["album"],
+                    "xesam:url": w.src if web(w.src) else Path(w.src).as_uri(),
+                }
+            )
+            if e.duration or info["length"]:
+                meta["mpris:length"] = dbus.Int64((e.duration or info["length"]) * 1000000)
+        return {
+            "PlaybackStatus": e.state,
+            "LoopStatus": s["repeat"],
+            "Shuffle": s["shuffle"],
+            "Volume": 0.0 if s["mute"] else s["volume"] / 100,
+            "Metadata": meta,
+            "Position": dbus.Int64(e.position * 1000000),
+            "Rate": 1.0,
+            "MinimumRate": 1.0,
+            "MaximumRate": 1.0,
+            "CanGoNext": len(w.queue) > 1,
+            "CanGoPrevious": len(w.queue) > 1,
+            "CanPlay": bool(w.queue),
+            "CanPause": bool(w.queue),
+            "CanSeek": bool(e.duration),
+            "CanControl": True,
+        }
+
+    def sync(self):
+        props = self.GetAll(PLAYER)
+        changed = {k: v for k, v in props.items() if k != "Position" and self.last.get(k) != v}
+        if changed:
+            self.PropertiesChanged(PLAYER, changed, [])
+        self.last = props

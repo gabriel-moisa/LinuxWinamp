@@ -1,0 +1,382 @@
+"""Playback, collection and queue state. All changes to the queue run on Qt's GUI thread."""
+
+import json
+import os
+import random
+from pathlib import Path
+
+from gi.repository import GLib
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QMainWindow
+
+from languages import LANGS
+from media import AUDIO, DEMO, Engine, Scanner, ext, metadata, web
+
+
+def clock(value):
+    minutes, seconds = divmod(int(value), 60)
+    if minutes >= 60:
+        return f"{minutes // 60}:{minutes % 60:02d}:{seconds:02d}"
+    return f"{minutes}:{seconds:02d}"
+
+
+class Player(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.config = (
+            Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+            / "unda"
+            / "state.json"
+        )
+        self.s = {
+            "lang": "en",
+            "theme": "System",
+            "tray": True,
+            "volume": 55,
+            "balance": 0,
+            "mute": False,
+            "enabled": True,
+            "eq": [0] * 11,
+            "presets": {},
+            "shuffle": False,
+            "repeat": "None",
+            "fade": 0,
+            "remaining_time": False,
+            "enqueue": False,
+            "waveform": False,
+            "queue": [DEMO],
+            "library": [DEMO],
+            "history": [],
+            "favorites": [],
+            "index": 0,
+        }
+        if self.config.is_file():
+            try:
+                data = json.loads(self.config.read_text())
+                self.s.update(
+                    {k: v for k, v in data.items() if k in self.s and type(v) == type(self.s[k])}
+                )
+            except (ValueError, OSError, AttributeError):
+                pass
+        if self.s["lang"] not in LANGS:
+            self.s["lang"] = "en"
+        if len(self.s["eq"]) != 11:
+            self.s["eq"] = [0] * 11
+        self.queue = self.s["queue"]
+        self.index = max(0, min(self.s["index"], len(self.queue) - 1))
+        self.view = "Queue"
+        self.serial = 0
+        self.streaming = ""
+        self.stop_after = False
+        self.lookup = {}
+        self.workers = []
+        self.backward = []
+        self.remaining = []
+        self.mpris = None
+        self.engine = Engine(self.s)
+        self.engine.finished.connect(self.finish)
+        self.engine.error.connect(self.error)
+        self.engine.changed.connect(self.sync)
+        self.engine.progress.connect(self.progress)
+        self.engine.stream.connect(self.stream)
+        self.redraw = QTimer(self)
+        self.redraw.setSingleShot(True)
+        self.redraw.timeout.connect(self.refresh)
+        self.saver = QTimer(self)
+        self.saver.setSingleShot(True)
+        self.saver.timeout.connect(self.save)
+
+    @property
+    def src(self):
+        return self.queue[self.index] if self.queue else ""
+
+    def t(self, key):
+        return LANGS[self.s["lang"]][1].get(key, key)
+
+    def save(self):
+        self.s["index"] = self.index
+        try:
+            self.config.parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+            tmp = self.config.with_suffix(".tmp")
+            tmp.write_text(json.dumps(self.s, ensure_ascii=False))
+            tmp.replace(self.config)
+        except OSError as err:
+            self.error(str(err))
+
+    def dirty(self):
+        self.saver.start(400)
+
+    def info(self, src=None):
+        src = self.src if src is None else src
+        if src not in self.lookup:
+            self.lookup[src] = metadata(src)
+        return self.lookup[src]
+
+    def option(self, key, value):
+        self.s[key] = value
+        if key in ["volume", "mute"]:
+            self.engine.volume()
+        elif key in ["balance", "eq", "enabled"]:
+            for deck in (self.engine.current, self.engine.outgoing):
+                if deck:
+                    deck.configure(self.s)
+        elif key == "shuffle":
+            self.reset_shuffle()
+        self.dirty()
+        self.sync()
+
+    def set_volume(self, value):
+        self.s["mute"] = False
+        self.option("volume", min(100, max(0, value)))
+
+    def reset_shuffle(self):
+        self.backward.clear()
+        self.remaining.clear()
+
+    def open_items(self, items):
+        self.add(items, not self.s["enqueue"], replace=not self.s["enqueue"])
+
+    def add(self, items, autoplay=False, replace=False):
+        if not items:
+            return
+        if replace:
+            for worker in self.workers:
+                worker.requestInterruption()
+        scanner = Scanner(items)
+        self.workers.append(scanner)
+
+        def batch(rows):
+            nonlocal autoplay, replace
+            if scanner.isInterruptionRequested():
+                return
+            if replace:
+                replace = False
+                self.engine.stop()
+                self.queue.clear()
+                self.index = 0
+                self.switch("Queue")
+            first = len(self.queue)
+            self.lookup.update(rows)
+            self.queue.extend(src for src, _ in rows)
+            self.s["library"] = list(dict.fromkeys(self.s["library"] + [src for src, _ in rows]))
+            self.reset_shuffle()
+            if autoplay:
+                autoplay = False
+                self.start(first)
+            elif not first:
+                self.index = 0
+                self.track_changed()
+            if len(rows) < 80 or not first:
+                self.refresh()
+            else:
+                self.redraw.start(200)
+            self.dirty()
+
+        scanner.batch.connect(batch)
+        scanner.failed.connect(self.error)
+        scanner.finished.connect(lambda: self.workers.remove(scanner))
+        scanner.finished.connect(scanner.deleteLater)
+        scanner.start()
+
+    def start(self, index, fade=0):
+        if not 0 <= index < len(self.queue):
+            return
+        self.index = index
+        self.stop_after = False
+        src = self.src
+        history = self.s["history"]
+        if src in history:
+            history.remove(src)
+        history.insert(0, src)
+        del history[500:]
+        self.track_changed()
+        try:
+            self.engine.start(src, fade)
+        except (GLib.Error, ValueError, TypeError, AttributeError, RuntimeError, OSError) as err:
+            self.engine.stop()
+            self.error(str(err))
+        self.refresh()
+        self.dirty()
+
+    def play(self):
+        if not self.queue:
+            self.files(True)
+        elif self.engine.current:
+            self.engine.set_state("Playing")
+        else:
+            self.start(self.index)
+
+    def toggle(self):
+        if self.engine.state == "Playing":
+            self.engine.set_state("Paused")
+        else:
+            self.play()
+
+    def step(self, delta, keep=False, automatic=False, fade=0):
+        n = len(self.queue)
+        if not n:
+            return
+        new = self.index + delta
+        if automatic and self.s["repeat"] == "Track":
+            new = self.index
+        elif self.s["shuffle"] and n > 1:
+            if delta < 0 and self.backward:
+                self.remaining.append(self.index)
+                new = self.backward.pop()
+            else:
+                if not self.remaining:
+                    self.remaining = [i for i in range(n) if i != self.index]
+                    random.shuffle(self.remaining)
+                new = self.remaining.pop()
+                self.backward.append(self.index)
+        elif automatic and new >= n and self.s["repeat"] == "None":
+            return
+        state = self.engine.state
+        if keep and state == "Stopped":
+            self.index = new % n
+            self.track_changed()
+            self.refresh()
+            self.dirty()
+            return
+        self.start(new % n, fade)
+        if keep and state == "Paused":
+            self.engine.set_state("Paused")
+
+    def finish(self):
+        if self.stop_after:
+            self.stop_after = False
+            self.sync()
+            return
+        if (
+            self.s["shuffle"]
+            and self.s["repeat"] == "None"
+            and self.backward
+            and not self.remaining
+        ):
+            self.reset_shuffle()
+            return
+        self.step(1, automatic=True)
+
+    def progress(self, pos, duration):
+        self.draw_time(pos, duration)
+        if self.mpris and duration and not self.mpris.last.get("CanSeek"):
+            self.mpris.sync()
+        fade = self.s["fade"]
+        if (
+            fade
+            and not self.stop_after
+            and self.engine.state == "Playing"
+            and not self.engine.outgoing
+            and duration > 2 * fade
+            and 0 < duration - pos <= fade
+            and ext(self.src) in AUDIO
+            and not web(self.src)
+            and self.s["repeat"] != "Track"
+            and not self.s["shuffle"]
+        ):
+            nxt = self.index + 1
+            if nxt == len(self.queue) and self.s["repeat"] == "Playlist":
+                nxt = 0
+            if nxt < len(self.queue) and not web(self.queue[nxt]) and ext(self.queue[nxt]) in AUDIO:
+                self.step(1, automatic=True, fade=fade)
+
+    def stream(self, title):
+        self.streaming = title
+        self.show_track()
+        self.sync()
+
+    def favorite(self, src):
+        if not src:
+            return
+        fav = self.s["favorites"]
+        if src in fav:
+            fav.remove(src)
+        else:
+            fav.append(src)
+        self.dirty()
+        self.refresh()
+
+    def collection(self):
+        return self.s[self.view.lower()]
+
+    def play_selection(self, i):
+        if self.view != "Queue" and self.s["enqueue"]:
+            self.enqueue(self.selected() or [i])
+        else:
+            self.activate(i)
+
+    def place(self, indices, at):
+        if self.view != "Queue" or not indices:
+            return
+        picked = set(indices)
+        rest = [i for i in range(len(self.queue)) if i not in picked]
+        dest = sum(i < at for i in rest)
+        self.reorder(rest[:dest] + sorted(picked) + rest[dest:])
+        self.select_rows(set(range(dest, dest + len(picked))))
+
+    def activate(self, i):
+        if self.view != "Queue":
+            src = self.collection()[i]
+            if src not in self.queue:
+                self.queue.append(src)
+            i = self.queue.index(src)
+        self.reset_shuffle()
+        self.start(i)
+
+    def remove(self, indices):
+        if not indices:
+            return
+        rows = self.collection()
+        removed = set(indices)
+        playing = self.view == "Queue" and self.index in removed
+        if playing:
+            self.engine.stop()
+        rows[:] = [src for i, src in enumerate(rows) if i not in removed]
+        if self.view == "Queue":
+            self.index = max(
+                0, min(len(rows) - 1, self.index - sum(i < self.index for i in removed))
+            )
+            self.reset_shuffle()
+            if playing:
+                self.track_changed()
+        self.refresh()
+        self.dirty()
+
+    def reorder(self, order):
+        if not order:
+            return
+        rows = self.collection()
+        if self.view == "Queue":
+            self.index = order.index(self.index)
+            self.reset_shuffle()
+        rows[:] = [rows[i] for i in order]
+        self.refresh()
+        self.dirty()
+
+    def move(self, indices, delta):
+        order = list(range(len(self.queue)))
+        selected = set(indices)
+        for i in sorted(indices, reverse=delta > 0):
+            j = i + delta
+            if 0 <= j < len(order) and order[j] not in selected:
+                order[i], order[j] = order[j], order[i]
+        self.reorder(order)
+        self.select_rows({j for j, i in enumerate(order) if i in selected})
+
+    def enqueue(self, indices, next_up=False):
+        if not indices:
+            return
+        if next_up and self.view == "Queue":
+            selected = set(indices) - {self.index}
+            order = [i for i in range(len(self.queue)) if i not in selected]
+            pos = order.index(self.index) + 1
+            self.reorder(order[:pos] + sorted(selected) + order[pos:])
+            return
+        pos = self.index + 1 if next_up else len(self.queue)
+        empty = not self.queue
+        self.queue[pos:pos] = [self.collection()[i] for i in indices]
+        if empty:
+            self.track_changed()
+        self.reset_shuffle()
+        self.refresh()
+        self.dirty()

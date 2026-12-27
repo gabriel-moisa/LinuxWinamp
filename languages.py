@@ -1,0 +1,111 @@
+"""Each translation is aligned with the English string list, validated on import."""
+
+LANGS = {}
+
+
+def language(code, name, words):
+    values = words.split("|")
+    if code == "en":
+        LANGS[code] = (name, dict(zip(values, values)))
+    else:
+        keys = LANGS["en"][1]
+        assert len(values) == len(keys), (code, len(values), len(keys))
+        LANGS[code] = (name, dict(zip(keys, values)))
+
+
+language(
+    "en",
+    "English",
+    "Add|Files|Folder|Open URL|Save playlist|Queue|Library|Favorites|History|Search|Title|Artist|Album|Time|Play|Pause|Stop|Previous|Next|Shuffle|Repeat|Track|Volume|Balance|Mute|Equalizer|Save preset|Reset|Settings|Language|Theme|System|Light|Dark|Close to tray|Show player|Hide|Quit|Compact mode|Shortcuts|Remove|Clear|Move up|Move down|Play next|Crossfade|Add to queue|Drop files here|No results|Error|Spectrum|Waveform|Full screen|Convert|Edit tags|Save|Cancel|Name|Ready|Playing|Paused|Stopped|Off|Tracks|Demo|Custom|Minimize to tray|Open playlist|Video|Sort|Select all",
+)
+language(
+    "ro",
+    "Română",
+    "Adaugă|Fișiere|Dosar|Deschide URL|Salvează lista|Coadă|Bibliotecă|Favorite|Istoric|Caută|Titlu|Artist|Album|Durată|Redă|Pauză|Oprește|Anterior|Următor|Aleatoriu|Repetă|Piesă|Volum|Balans|Mut|Egalizator|Salvează presetarea|Resetează|Setări|Limbă|Temă|Sistem|Deschisă|Închisă|Închide în zona de notificări|Arată playerul|Ascunde|Ieșire|Mod compact|Scurtături|Elimină|Golește|Mută sus|Mută jos|Redă după piesa curentă|Suprapunere|Adaugă în coadă|Trage fișiere aici|Niciun rezultat|Eroare|Spectru|Formă de undă|Ecran complet|Convertește|Editează etichete|Salvează|Anulează|Nume|Pregătit|În redare|În pauză|Oprit|Dezactivat|Piese|Demo|Personalizat|Minimizează în zona de notificări|Deschide lista|Video|Sortează|Selectează tot",
+)
+language(
+    "de",
+    "Deutsch",
+    "Hinzufügen|Dateien|Ordner|URL öffnen|Liste speichern|Warteschlange|Mediathek|Favoriten|Verlauf|Suchen|Titel|Interpret|Album|Dauer|Abspielen|Pause|Stopp|Zurück|Weiter|Zufall|Wiederholen|Titel|Lautstärke|Balance|Stumm|Equalizer|Profil speichern|Zurücksetzen|Einstellungen|Sprache|Design|System|Hell|Dunkel|Beim Schließen ausblenden|Player anzeigen|Ausblenden|Beenden|Kompaktmodus|Tastenkürzel|Entfernen|Leeren|Nach oben|Nach unten|Als Nächstes spielen|Überblenden|Einreihen|Dateien hier ablegen|Keine Ergebnisse|Fehler|Spektrum|Wellenform|Vollbild|Konvertieren|Tags bearbeiten|Speichern|Abbrechen|Name|Bereit|Wiedergabe|Pausiert|Gestoppt|Aus|Titel|Demo|Eigene|In Infobereich minimieren|Liste öffnen|Video|Sortieren|Alle auswählen",
+)
+language(
+    "es",
+    "Español",
+    "Añadir|Archivos|Carpeta|Abrir URL|Guardar lista|Cola|Biblioteca|Favoritos|Historial|Buscar|Título|Artista|Álbum|Duración|Reproducir|Pausa|Detener|Anterior|Siguiente|Aleatorio|Repetir|Pista|Volumen|Balance|Silenciar|Ecualizador|Guardar ajuste|Restablecer|Ajustes|Idioma|Tema|Sistema|Claro|Oscuro|Cerrar a la bandeja|Mostrar reproductor|Ocultar|Salir|Modo compacto|Atajos|Quitar|Vaciar|Subir|Bajar|Reproducir después|Fundido cruzado|Añadir a la cola|Suelta archivos aquí|Sin resultados|Error|Espectro|Forma de onda|Pantalla completa|Convertir|Editar etiquetas|Guardar|Cancelar|Nombre|Listo|Reproduciendo|En pausa|Detenido|Desactivado|Pistas|Demo|Personalizado|Minimizar a la bandeja|Abrir lista|Vídeo|Ordenar|Seleccionar todo",
+)
+language(
+    "fr",
+    "Français",
+    "Ajouter|Fichiers|Dossier|Ouvrir une URL|Enregistrer la liste|File|Bibliothèque|Favoris|Historique|Rechercher|Titre|Artiste|Album|Durée|Lecture|Pause|Arrêt|Précédent|Suivant|Aléatoire|Répéter|Piste|Volume|Balance|Muet|Égaliseur|Enregistrer le profil|Réinitialiser|Paramètres|Langue|Thème|Système|Clair|Sombre|Fermer dans la zone de notification|Afficher le lecteur|Masquer|Quitter|Mode compact|Raccourcis|Retirer|Vider|Monter|Descendre|Lire ensuite|Fondu enchaîné|Ajouter à la file|Déposez des fichiers ici|Aucun résultat|Erreur|Spectre|Forme d’onde|Plein écran|Convertir|Modifier les tags|Enregistrer|Annuler|Nom|Prêt|Lecture|En pause|Arrêté|Désactivé|Pistes|Démo|Personnalisé|Réduire dans la zone de notification|Ouvrir une liste|Vidéo|Trier|Tout sélectionner",
+)
+language(
+    "it",
+    "Italiano",
+    "Aggiungi|File|Cartella|Apri URL|Salva playlist|Coda|Libreria|Preferiti|Cronologia|Cerca|Titolo|Artista|Album|Durata|Riproduci|Pausa|Ferma|Precedente|Successivo|Casuale|Ripeti|Traccia|Volume|Bilanciamento|Muto|Equalizzatore|Salva profilo|Ripristina|Impostazioni|Lingua|Tema|Sistema|Chiaro|Scuro|Chiudi nell’area di notifica|Mostra lettore|Nascondi|Esci|Modalità compatta|Scorciatoie|Rimuovi|Svuota|Sposta su|Sposta giù|Riproduci dopo|Dissolvenza|Aggiungi alla coda|Trascina i file qui|Nessun risultato|Errore|Spettro|Forma d’onda|Schermo intero|Converti|Modifica tag|Salva|Annulla|Nome|Pronto|Riproduzione|In pausa|Fermato|Disattivato|Tracce|Demo|Personalizzato|Riduci nell’area di notifica|Apri playlist|Video|Ordina|Seleziona tutto",
+)
+language(
+    "pt",
+    "Português",
+    "Adicionar|Arquivos|Pasta|Abrir URL|Salvar lista|Fila|Biblioteca|Favoritos|Histórico|Buscar|Título|Artista|Álbum|Duração|Reproduzir|Pausar|Parar|Anterior|Próxima|Aleatório|Repetir|Faixa|Volume|Balanço|Silenciar|Equalizador|Salvar perfil|Redefinir|Configurações|Idioma|Tema|Sistema|Claro|Escuro|Fechar na bandeja|Mostrar reprodutor|Ocultar|Sair|Modo compacto|Atalhos|Remover|Limpar|Mover para cima|Mover para baixo|Reproduzir a seguir|Transição|Adicionar à fila|Solte arquivos aqui|Sem resultados|Erro|Espectro|Forma de onda|Tela cheia|Converter|Editar etiquetas|Salvar|Cancelar|Nome|Pronto|Reproduzindo|Pausado|Parado|Desativado|Faixas|Demo|Personalizado|Minimizar na bandeja|Abrir lista|Vídeo|Ordenar|Selecionar tudo",
+)
+language(
+    "ru",
+    "Русский",
+    "Добавить|Файлы|Папка|Открыть URL|Сохранить список|Очередь|Медиатека|Избранное|История|Поиск|Название|Исполнитель|Альбом|Время|Играть|Пауза|Стоп|Назад|Вперёд|Перемешать|Повтор|Трек|Громкость|Баланс|Без звука|Эквалайзер|Сохранить настройки|Сброс|Настройки|Язык|Тема|Системная|Светлая|Тёмная|Закрывать в трей|Показать плеер|Скрыть|Выход|Компактный режим|Сочетания клавиш|Убрать|Очистить|Выше|Ниже|Играть следующим|Плавный переход|В очередь|Перетащите файлы сюда|Нет результатов|Ошибка|Спектр|Осциллограмма|Во весь экран|Преобразовать|Изменить теги|Сохранить|Отмена|Имя|Готов|Играет|Пауза|Остановлено|Выкл.|Треки|Демо|Свой|Свернуть в трей|Открыть список|Видео|Сортировать|Выбрать всё",
+)
+language(
+    "zh",
+    "简体中文",
+    "添加|文件|文件夹|打开网址|保存播放列表|播放队列|媒体库|收藏|历史|搜索|标题|艺术家|专辑|时长|播放|暂停|停止|上一首|下一首|随机播放|重复|单曲|音量|平衡|静音|均衡器|保存预设|重置|设置|语言|主题|跟随系统|浅色|深色|关闭到托盘|显示播放器|隐藏|退出|迷你模式|快捷键|移除|清空|上移|下移|下一首播放|交叉淡化|加入队列|拖放文件到此处|无结果|错误|频谱|波形|全屏|转换|编辑标签|保存|取消|名称|就绪|播放中|已暂停|已停止|关|曲目|演示|自定义|最小化到托盘|打开播放列表|视频|排序|全选",
+)
+language(
+    "ja",
+    "日本語",
+    "追加|ファイル|フォルダー|URLを開く|リストを保存|キュー|ライブラリ|お気に入り|履歴|検索|タイトル|アーティスト|アルバム|時間|再生|一時停止|停止|前へ|次へ|シャッフル|リピート|曲|音量|バランス|ミュート|イコライザー|設定を保存|リセット|設定|言語|テーマ|システム|ライト|ダーク|閉じてトレイに格納|プレーヤーを表示|隠す|終了|コンパクトモード|ショートカット|削除|クリア|上へ|下へ|次に再生|クロスフェード|キューに追加|ここにファイルをドロップ|結果なし|エラー|スペクトル|波形|全画面|変換|タグを編集|保存|キャンセル|名前|準備完了|再生中|一時停止中|停止中|オフ|曲|デモ|カスタム|トレイに最小化|リストを開く|動画|並べ替え|すべて選択",
+)
+language(
+    "ar",
+    "العربية",
+    "إضافة|ملفات|مجلد|فتح رابط|حفظ القائمة|قائمة التشغيل|المكتبة|المفضلة|السجل|بحث|العنوان|الفنان|الألبوم|المدة|تشغيل|إيقاف مؤقت|إيقاف|السابق|التالي|عشوائي|تكرار|مقطع|الصوت|التوازن|كتم|معادل الصوت|حفظ الإعداد|إعادة ضبط|الإعدادات|اللغة|المظهر|النظام|فاتح|داكن|الإغلاق إلى صينية النظام|إظهار المشغل|إخفاء|خروج|الوضع المصغر|الاختصارات|إزالة|مسح|تحريك لأعلى|تحريك لأسفل|تشغيل تالياً|تلاشي متداخل|إضافة إلى القائمة|أسقط الملفات هنا|لا توجد نتائج|خطأ|الطيف|الموجة|ملء الشاشة|تحويل|تعديل الوسوم|حفظ|إلغاء|الاسم|جاهز|قيد التشغيل|متوقف مؤقتاً|متوقف|معطل|مقاطع|تجريبي|مخصص|تصغير إلى صينية النظام|فتح القائمة|فيديو|ترتيب|تحديد الكل",
+)
+language(
+    "hi",
+    "हिन्दी",
+    "जोड़ें|फ़ाइलें|फ़ोल्डर|URL खोलें|सूची सहेजें|कतार|संग्रह|पसंदीदा|इतिहास|खोजें|शीर्षक|कलाकार|एल्बम|समय|चलाएँ|रोकें|बंद करें|पिछला|अगला|फेरबदल|दोहराएँ|ट्रैक|आवाज़|संतुलन|म्यूट|इक्वलाइज़र|प्रीसेट सहेजें|रीसेट|सेटिंग्स|भाषा|थीम|सिस्टम|हल्का|गहरा|ट्रे में बंद करें|प्लेयर दिखाएँ|छिपाएँ|बाहर निकलें|छोटा मोड|शॉर्टकट|हटाएँ|साफ़ करें|ऊपर|नीचे|इसके बाद चलाएँ|क्रॉसफ़ेड|कतार में जोड़ें|फ़ाइलें यहाँ छोड़ें|कोई परिणाम नहीं|त्रुटि|स्पेक्ट्रम|तरंग|पूर्ण स्क्रीन|बदलें|टैग संपादित करें|सहेजें|रद्द करें|नाम|तैयार|चल रहा है|विराम|बंद|बंद|ट्रैक|डेमो|कस्टम|ट्रे में छोटा करें|सूची खोलें|वीडियो|क्रमबद्ध करें|सभी चुनें",
+)
+
+for code, words in zip(
+    LANGS,
+    [
+        ("Minimize", "Maximize"),
+        ("Minimizează", "Maximizează"),
+        ("Minimieren", "Maximieren"),
+        ("Minimizar", "Maximizar"),
+        ("Réduire", "Agrandir"),
+        ("Riduci", "Ingrandisci"),
+        ("Minimizar", "Maximizar"),
+        ("Свернуть", "Развернуть"),
+        ("最小化", "最大化"),
+        ("最小化", "最大化"),
+        ("تصغير", "تكبير"),
+        ("छोटा करें", "बड़ा करें"),
+    ],
+):
+    LANGS[code][1].update(zip(["Minimize", "Maximize"], words))
+
+more = {
+    "en": "Open files|Jump to time|Remaining time|Move to top|Move to bottom|Stop after current|Enqueue on double-click|Open folder",
+    "ro": "Deschide fișiere|Salt la timp|Timp rămas|Mută la început|Mută la final|Oprește după piesa curentă|Adaugă în coadă la dublu clic|Deschide dosar",
+    "de": "Dateien öffnen|Zu Zeit springen|Restzeit|Ganz nach oben|Ganz nach unten|Nach aktuellem Titel stoppen|Bei Doppelklick einreihen|Ordner öffnen",
+    "es": "Abrir archivos|Ir al tiempo|Tiempo restante|Mover al inicio|Mover al final|Parar después de esta pista|Encolar con doble clic|Abrir carpeta",
+    "fr": "Ouvrir des fichiers|Aller au temps|Temps restant|Déplacer en tête|Déplacer à la fin|Arrêter après ce titre|Ajouter à la file au double-clic|Ouvrir un dossier",
+    "it": "Apri file|Vai al tempo|Tempo rimanente|Sposta in cima|Sposta in fondo|Arresta dopo il brano|Accoda con doppio clic|Apri cartella",
+    "pt": "Abrir arquivos|Ir para tempo|Tempo restante|Mover para o início|Mover para o fim|Parar após a faixa|Enfileirar com clique duplo|Abrir pasta",
+    "ru": "Открыть файлы|Перейти ко времени|Осталось|В начало|В конец|Остановить после трека|В очередь двойным щелчком|Открыть папку",
+    "zh": "打开文件|跳转至时间|剩余时间|移至顶部|移至底部|播完当前曲目后停止|双击加入队列|打开文件夹",
+    "ja": "ファイルを開く|時間を指定|残り時間|先頭へ|末尾へ|この曲の後で停止|ダブルクリックでキューに追加|フォルダーを開く",
+    "ar": "فتح ملفات|انتقال إلى وقت|الوقت المتبقي|نقل إلى الأعلى|نقل إلى الأسفل|إيقاف بعد المقطع الحالي|إضافة إلى القائمة بالنقر المزدوج|فتح مجلد",
+    "hi": "फ़ाइलें खोलें|समय पर जाएँ|शेष समय|शीर्ष पर ले जाएँ|अंत में ले जाएँ|इस ट्रैक के बाद रोकें|डबल क्लिक पर कतार में जोड़ें|फ़ोल्डर खोलें",
+}
+for code, words in more.items():
+    LANGS[code][1].update(zip(more["en"].split("|"), words.split("|"), strict=True))

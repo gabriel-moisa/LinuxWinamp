@@ -1,0 +1,1155 @@
+#!/usr/bin/python3
+"""Unda for Linux."""
+
+import sys
+from pathlib import Path
+
+from PyQt6.QtCore import QEvent, QItemSelectionModel, QProcess, QSignalBlocker, QSize, Qt, QTimer
+from PyQt6.QtGui import QColor, QCursor, QIcon, QKeySequence, QShortcut
+from PyQt6.QtWidgets import (
+    QAbstractItemView,
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDialogButtonBox,
+    QFileDialog,
+    QFormLayout,
+    QFrame,
+    QHeaderView,
+    QInputDialog,
+    QLineEdit,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QSpinBox,
+    QSystemTrayIcon,
+    QTableWidget,
+    QTableWidgetItem,
+    QWidget,
+)
+
+import desktop
+from languages import LANGS
+from media import (
+    AUDIO,
+    BANDS,
+    DEMO,
+    LISTS,
+    PRESETS,
+    ROOT,
+    VIDEO,
+    export_list,
+    ext,
+    metadata,
+    mutagen,
+    normalize,
+    web,
+)
+from player import Player, clock
+from widgets import (
+    DARK,
+    LIGHT,
+    Art,
+    ClockLabel,
+    Elided,
+    Glass,
+    Playlist,
+    Scope,
+    Slider,
+    Traffic,
+    Video,
+    box,
+    icon,
+    label,
+    stylesheet,
+)
+
+
+class Window(Player):
+    def __init__(self, name=None):
+        super().__init__()
+        self.setWindowTitle("Unda")
+        self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.resize(902, 572)
+        self.setAcceptDrops(True)
+        self.compact = False
+        self.large_size = self.size()
+        self.convert_job = None
+        self.video = Video()
+        self.video_seen = False
+        self.settings = desktop.system_theme()
+        if self.settings:
+            self.settings.connect("changed::color-scheme", lambda *_: self.system_changed())
+        self.tray = QSystemTrayIcon(self.windowIcon(), self)
+        self.tray.activated.connect(self.tray_activated)
+        self.tray_menu = QMenu(self)
+        self.tray.setContextMenu(self.tray_menu)
+        self.tray.show()
+        self.build()
+        self.shortcuts()
+        self.engine.visual.connect(self.visual)
+        self.engine.frame.connect(self.show_frame)
+        if name:
+            self.mpris = desktop.Mpris(name, self)
+        self.sync()
+
+    def system_changed(self):
+        if self.s["theme"] == "System":
+            QTimer.singleShot(0, self.build)
+
+    def build(self):
+        theme = self.s["theme"]
+        dark = theme == "Dark" or (
+            theme == "System"
+            and (
+                self.settings.get_string("color-scheme") == "prefer-dark"
+                if self.settings
+                else QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
+            )
+        )
+        self.c = DARK if dark else LIGHT
+        QApplication.instance().setLayoutDirection(
+            Qt.LayoutDirection.RightToLeft
+            if self.s["lang"] == "ar"
+            else Qt.LayoutDirection.LeftToRight
+        )
+        QApplication.instance().setStyleSheet(stylesheet(self.c))
+        if hasattr(self, "scope"):
+            self.scope.cancel()
+        root = Glass(dark)
+        root.setObjectName("main")
+        self.setCentralWidget(root)
+        layout = box(root, True, 13, 16)
+        top = box(gap=6)
+        top.setDirection(top.Direction.LeftToRight)
+        top.addWidget(Traffic(self))
+        top.addSpacing(10)
+        logo = label()
+        logo.setPixmap(self.windowIcon().pixmap(25, 25))
+        top.addWidget(logo)
+        top.addWidget(label("Unda", "brand"))
+        top.addStretch()
+        top.addWidget(self.button("plus", "Add", self.add_menu, True))
+        self.eq_btn = self.button("sliders-vertical", "Equalizer", self.eq_dialog, True)
+        top.addWidget(self.eq_btn)
+        top.addWidget(
+            self.button(
+                "maximize-2" if self.compact else "minimize-2", "Compact mode", self.toggle_compact
+            )
+        )
+        top.addWidget(self.button("settings", "Settings", self.preferences))
+        top.addWidget(self.button("menu", "Shortcuts", self.main_menu))
+        layout.addLayout(top)
+        player = QFrame()
+        player.setObjectName("card")
+        layout.addWidget(player)
+        card = box(player, True, 10, 19)
+        head = box(gap=17)
+        self.art = Art()
+        head.addWidget(self.art)
+        details = box(vertical=True, gap=3)
+        self.status = Elided("accent")
+        self.title = Elided("title")
+        self.artist = Elided("artist")
+        self.audio_info = Elided("minor")
+        details.addStretch()
+        for item in (self.status, self.title, self.artist, self.audio_info):
+            details.addWidget(item)
+        details.addStretch()
+        head.addLayout(details, 4)
+        self.heart = self.button("heart", "Favorites", lambda: self.favorite(self.src))
+        head.addWidget(self.heart)
+        self.scope = Scope()
+        self.scope.live = self.engine.state != "Stopped"
+        self.scope.waveform = self.s["waveform"]
+        self.scope.clicked.connect(self.toggle_visual)
+        self.scope.setToolTip(self.t("Waveform" if not self.s["waveform"] else "Spectrum"))
+        head.addWidget(self.scope, 3)
+        self.scope.setVisible(not self.compact)
+        card.addLayout(head)
+        seek = box(gap=12)
+        seek.setDirection(
+            seek.Direction.RightToLeft if self.isRightToLeft() else seek.Direction.LeftToRight
+        )
+        self.elapsed = ClockLabel("0:00")
+        self.elapsed.setObjectName("clock")
+        self.elapsed.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.elapsed.setToolTip(self.t("Remaining time") + "  Ctrl+T")
+        self.elapsed.clicked.connect(self.toggle_time)
+        self.total = label("0:00", "clock")
+        self.seek = Slider(0, 10000)
+        self.seek.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.seek.setTracking(False)
+        self.seek.valueChanged.connect(lambda v: self.engine.seek(v * self.engine.duration / 10000))
+        self.seek.sliderMoved.connect(
+            lambda v: self.elapsed.setText(clock(v * self.engine.duration / 10000))
+        )
+        for item in (self.elapsed, self.seek, self.total):
+            seek.addWidget(item)
+        card.addLayout(seek)
+        controls = box(gap=4)
+        controls.setDirection(
+            controls.Direction.RightToLeft
+            if self.isRightToLeft()
+            else controls.Direction.LeftToRight
+        )
+        left = box(gap=2)
+        left.setDirection(controls.direction())
+        self.shuffle = self.button(
+            "shuffle", "Shuffle", lambda: self.option("shuffle", not self.s["shuffle"])
+        )
+        self.repeat = self.button("repeat", "Repeat", self.cycle)
+        left.addWidget(self.shuffle)
+        left.addWidget(self.repeat)
+        self.video_button = self.button("monitor", "Video", self.video.show)
+        left.addWidget(self.video_button)
+        left.addStretch()
+        controls.addLayout(left, 1)
+        controls.addWidget(self.button("skip-back", "Previous", lambda: self.step(-1), size=22))
+        self.play_btn = self.button("play", "Play", self.toggle, size=23)
+        self.play_btn.setObjectName("play")
+        self.play_btn.setFixedSize(50, 50)
+        controls.addWidget(self.play_btn)
+        controls.addWidget(self.button("skip-forward", "Next", lambda: self.step(1), size=22))
+        controls.addWidget(self.button("square", "Stop", self.engine.stop, size=15))
+        right = box(gap=4)
+        right.setDirection(controls.direction())
+        right.addStretch()
+        self.mute = self.button("volume-2", "Mute", lambda: self.option("mute", not self.s["mute"]))
+        self.volume = Slider(0, 100, self.s["volume"])
+        self.volume.setFixedWidth(96)
+        self.volume.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.volume.valueChanged.connect(self.set_volume)
+        right.addWidget(self.mute)
+        right.addWidget(self.volume)
+        controls.addLayout(right, 1)
+        card.addLayout(controls)
+
+        self.bottom = QFrame()
+        self.bottom.setObjectName("card")
+        layout.addWidget(self.bottom, 1)
+        bottom = box(self.bottom, True, 7, 12)
+        nav = box(gap=3)
+        self.tabs = {}
+        for key, image in [
+            ("Queue", "list-music"),
+            ("Library", "library"),
+            ("Favorites", "heart"),
+            ("History", "history"),
+        ]:
+            btn = self.button(image, key, lambda k=key: self.switch(k), True)
+            btn.setObjectName("tab")
+            self.tabs[key] = btn
+            nav.addWidget(btn)
+        nav.addStretch()
+        self.search = QLineEdit()
+        self.search.setMinimumWidth(94)
+        self.search.setMaximumWidth(195)
+        self.search.addAction(
+            icon("search", self.c["muted"]), QLineEdit.ActionPosition.LeadingPosition
+        )
+        self.search.setClearButtonEnabled(True)
+        self.search.setPlaceholderText(self.t("Search"))
+        self.search.textChanged.connect(self.refresh)
+        self.search.returnPressed.connect(self.first_result)
+        nav.addWidget(self.search, 1)
+        nav.addWidget(self.button("ellipsis", "Sort", self.list_menu))
+        bottom.addLayout(nav)
+        self.table = Playlist()
+        table = self.table
+        table.setHorizontalHeaderLabels(
+            ["#"] + [self.t(key) for key in ["Title", "Artist", "Album", "Time"]]
+        )
+        table.setShowGrid(False)
+        table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        table.customContextMenuRequested.connect(self.context_menu)
+        table.dropped.connect(self.drop_rows)
+        table.cellDoubleClicked.connect(lambda row, col: self.play_selection(self.visible[row]))
+        table.verticalHeader().hide()
+        table.verticalHeader().setDefaultSectionSize(38)
+        header = table.horizontalHeader()
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for col, width in [(0, 48), (4, 84)]:
+            header.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
+            table.setColumnWidth(col, width)
+        header.setSectionsClickable(True)
+        header.sectionClicked.connect(self.sort)
+        self.sorted_by = None
+        bottom.addWidget(table, 1)
+        self.empty = label()
+        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        bottom.addWidget(self.empty, 1)
+        foot = box(gap=3)
+        self.count = Elided("minor")
+        foot.addWidget(self.count, 1)
+        foot.addWidget(self.button("folder-plus", "Folder", self.folder))
+        foot.addWidget(self.button("save", "Save playlist", self.export))
+        foot.addWidget(self.button("trash-2", "Remove", self.remove_selected))
+        bottom.addLayout(foot)
+        self.bottom.setVisible(not self.compact)
+        self.build_tray()
+        self.art.load(self.src)
+        self.scope.preview(self.src, self.info())
+        self.show_track()
+        self.refresh()
+
+    def button(self, image, key, fn, caption=False, size=18):
+        btn = QPushButton("  " + self.t(key) if caption else "")
+        btn.setObjectName("chip" if caption else "icon")
+        btn.setToolTip(self.t(key))
+        btn.setAccessibleName(self.t(key))
+        btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        btn.setIcon(icon(image, self.c["text"]))
+        btn.setIconSize(QSize(size, size))
+        btn.setFixedHeight(34)
+        if not caption:
+            btn.setFixedWidth(36)
+        btn.clicked.connect(lambda checked=False: fn())
+        return btn
+
+    def track_changed(self):
+        self.serial += 1
+        self.streaming = ""
+        self.video_seen = False
+        self.video.hide()
+        self.video.frame = type(self.video.frame)()
+        self.scope.clear()
+        self.art.load(self.src)
+        self.scope.preview(self.src, self.info())
+        self.show_track()
+        self.draw_time(0, 0)
+
+    def show_track(self):
+        info = self.info()
+        self.title.show_text(self.streaming or info["title"] or self.t("Drop files here"))
+        self.artist.show_text("  ·  ".join(filter(None, [info["artist"], info["album"]])))
+        attrs = [info["fmt"]]
+        if info.get("bitrate"):
+            attrs.append(f"{info['bitrate']} kbps")
+        if info.get("rate"):
+            attrs.append(f"{info['rate'] / 1000:g} kHz")
+        self.audio_info.show_text("   /   ".join(attrs))
+
+    def visual(self, bins, wave):
+        if self.scope.isVisible():
+            self.scope.receive(bins, wave)
+
+    def toggle_visual(self):
+        self.scope.waveform = not self.scope.waveform
+        self.option("waveform", self.scope.waveform)
+        self.scope.setToolTip(self.t("Spectrum" if self.scope.waveform else "Waveform"))
+        self.scope.update()
+
+    def show_frame(self, image):
+        if not self.video_seen:
+            self.video_seen = True
+            self.video.setWindowTitle(self.info()["title"] + " — Unda")
+            self.video.show()
+            self.video_button.show()
+        self.video.display(image)
+
+    def draw_time(self, pos, duration):
+        if not self.seek.isSliderDown():
+            with QSignalBlocker(self.seek):
+                self.seek.setValue(round(10000 * pos / duration) if duration else 0)
+            self.elapsed.setText(
+                "−" + clock(max(0, duration - pos))
+                if self.s["remaining_time"] and duration
+                else clock(pos)
+            )
+        length = duration or self.info()["length"]
+        self.total.setText(clock(length) if length else "–:––")
+        self.seek.setEnabled(bool(duration))
+
+    def sync(self):
+        state = self.engine.state
+        playing = state == "Playing"
+        caption = (
+            "Stop after current"
+            if self.stop_after and state != "Stopped"
+            else (state if state != "Stopped" else "Ready")
+        )
+        self.status.show_text("●  " + self.t(caption).upper())
+        action = self.t("Pause" if playing else "Play")
+        self.play_btn.setIcon(icon("pause" if playing else "play", self.c["ink"]))
+        self.play_btn.setToolTip(action + "   Space")
+        self.play_btn.setAccessibleName(action)
+        self.tray_play.setText(action)
+        self.tray.setToolTip("Unda — " + (self.streaming or self.info()["title"]))
+        self.tray_show.setText(self.t("Hide" if self.isVisible() else "Show player"))
+        for btn, img, active in [
+            (self.heart, "heart", self.src in self.s["favorites"]),
+            (self.shuffle, "shuffle", self.s["shuffle"]),
+            (
+                self.repeat,
+                "repeat-1" if self.s["repeat"] == "Track" else "repeat",
+                self.s["repeat"] != "None",
+            ),
+            (self.mute, "volume-x" if self.s["mute"] else "volume-2", self.s["mute"]),
+        ]:
+            btn.setIcon(icon(img, self.c["accent" if active else "text"]))
+            btn.setCheckable(True)
+            btn.setChecked(active)
+        self.repeat.setToolTip(
+            self.t("Repeat")
+            + " · "
+            + self.t({"None": "Off", "Track": "Track", "Playlist": "Queue"}[self.s["repeat"]])
+        )
+        with QSignalBlocker(self.volume):
+            self.volume.setValue(self.s["volume"])
+        self.volume.setToolTip(f"{self.t('Volume')}  {self.s['volume']}%")
+        self.scope.live = state != "Stopped"
+        if state == "Stopped":
+            self.scope.clear()
+            self.video.hide()
+            self.video_seen = False
+        self.video_button.setVisible(self.video_seen)
+        self.draw_time(self.engine.position, self.engine.duration)
+        if self.mpris:
+            self.mpris.sync()
+
+    def cycle(self):
+        self.option(
+            "repeat", {"None": "Playlist", "Playlist": "Track", "Track": "None"}[self.s["repeat"]]
+        )
+
+    def switch(self, key):
+        self.view = key
+        self.sorted_by = None
+        self.search.clear()
+        self.refresh()
+
+    def refresh(self):
+        for key, btn in self.tabs.items():
+            btn.setCheckable(True)
+            btn.setChecked(key == self.view)
+        query = self.search.text().strip().casefold()
+        self.visible = []
+        rows = self.collection()
+        seconds = 0
+        for i, src in enumerate(rows):
+            info = self.info(src)
+            if (
+                query
+                and query
+                not in " ".join([info["title"], info["artist"], info["album"], src]).casefold()
+            ):
+                continue
+            self.visible.append(i)
+            seconds += info["length"]
+        self.table.setDragEnabled(self.view == "Queue")
+        self.table.setUpdatesEnabled(False)
+        self.table.clearContents()
+        self.table.setRowCount(len(self.visible))
+        for row, i in enumerate(self.visible):
+            src = rows[i]
+            info = self.info(src)
+            active = i == self.index if self.view == "Queue" else src == self.src
+            for col, text in enumerate(
+                [
+                    str(i + 1),
+                    info["title"],
+                    info["artist"],
+                    info["album"],
+                    clock(info["length"]) if info["length"] else "–:––",
+                ]
+            ):
+                item = QTableWidgetItem(text)
+                item.setToolTip(src if col == 1 else text)
+                if active and col < 2:
+                    item.setForeground(QColor(self.c["accent"]))
+                    if col == 0:
+                        item.setText("")
+                        item.setIcon(icon("audio-lines", self.c["accent"]))
+                elif col != 1:
+                    item.setForeground(QColor(self.c["muted"]))
+                self.table.setItem(row, col, item)
+            if active and self.view == "Queue":
+                self.table.scrollToItem(self.table.item(row, 1))
+        self.table.setUpdatesEnabled(True)
+        self.empty.setText(
+            self.t(
+                "No results"
+                if query or self.view in ["Favorites", "History"]
+                else "Drop files here"
+            )
+        )
+        self.empty.setVisible(not self.visible)
+        self.table.setVisible(bool(self.visible))
+        n = len(self.visible)
+        self.count.show_text(
+            f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
+        )
+        self.sync()
+
+    def drop_rows(self, row):
+        at = self.visible[row] if row < len(self.visible) else len(self.queue)
+        self.place(self.selected(), at)
+
+    def first_result(self):
+        if self.visible:
+            self.activate(self.visible[0])
+            self.table.setFocus()
+
+    def selected(self):
+        return sorted(self.visible[i.row()] for i in self.table.selectionModel().selectedRows())
+
+    def select_rows(self, indices):
+        for row, i in enumerate(self.visible):
+            if i in indices:
+                flags = QItemSelectionModel.SelectionFlag
+                self.table.selectionModel().select(
+                    self.table.model().index(row, 0), flags.Select | flags.Rows
+                )
+
+    def remove_selected(self):
+        self.remove(self.selected())
+
+    def sort(self, col):
+        if not col:
+            return
+        field = ["", "title", "artist", "album", "length"][col]
+
+        def value(i):
+            v = self.info(self.collection()[i])[field]
+            return v.casefold() if isinstance(v, str) else v
+
+        reverse = self.sorted_by == (col, False)
+        self.sorted_by = (col, reverse)
+        self.reorder(sorted(range(len(self.collection())), key=value, reverse=reverse))
+
+    def menu(self, entries, anchor=None):
+        menu = QMenu(self)
+        self.fill(menu, entries)
+        menu.exec(
+            anchor.mapToGlobal(anchor.rect().bottomLeft())
+            if isinstance(anchor, QWidget)
+            else QCursor.pos()
+        )
+        menu.deleteLater()
+
+    def fill(self, menu, entries):
+        for entry in entries:
+            if entry is None:
+                menu.addSeparator()
+                continue
+            key, fn, *suffix = entry
+            action = menu.addAction(self.t(key) + ("\t" + suffix[0] if suffix else ""))
+            action.triggered.connect(lambda checked=False, f=fn: f())
+
+    def build_tray(self):
+        menu = self.tray_menu
+        menu.clear()
+        self.tray_show = menu.addAction(self.t("Show player"))
+        self.tray_show.triggered.connect(self.toggle_window)
+        menu.addSeparator()
+        self.tray_play = menu.addAction(self.t("Play"))
+        self.tray_play.triggered.connect(self.toggle)
+        self.fill(
+            menu,
+            [
+                ("Previous", lambda: self.step(-1)),
+                ("Next", lambda: self.step(1)),
+                ("Stop", self.engine.stop),
+                None,
+                ("Files", self.files),
+                ("Settings", self.preferences),
+                ("Quit", self.exit_app),
+            ],
+        )
+
+    def add_menu(self):
+        self.menu(
+            [
+                ("Files", self.files),
+                ("Folder", self.folder),
+                None,
+                ("Open files", lambda: self.files(True), "Ctrl+O"),
+                ("Open folder", lambda: self.folder(True), "Shift+L"),
+                ("Open URL", self.url, "Ctrl+L"),
+                ("Open playlist", self.open_list),
+                ("Demo", lambda: self.add([DEMO])),
+            ],
+            self.sender(),
+        )
+
+    def main_menu(self):
+        self.menu(
+            [
+                ("Search", self.jump, "J"),
+                ("Jump to time", self.jump_time, "Ctrl+J"),
+                ("Remaining time", self.toggle_time, "Ctrl+T"),
+                ("Stop after current", self.stop_later, "Shift+V"),
+                None,
+                ("Settings", self.preferences),
+                ("Shortcuts", self.help, "F1"),
+                ("Minimize to tray", self.minimize),
+                ("Quit", self.exit_app, "Ctrl+Q"),
+            ],
+            self.sender(),
+        )
+
+    def list_menu(self):
+        self.menu(
+            [
+                ("Open playlist", self.open_list),
+                ("Save playlist", self.export, "Ctrl+S"),
+                ("Select all", self.table.selectAll, "Ctrl+A"),
+                ("Remove", self.remove_selected, "Del"),
+                ("Clear", self.clear_list),
+            ],
+            self.sender(),
+        )
+
+    def context_menu(self, point):
+        row = self.table.rowAt(point.y())
+        if row < 0:
+            return self.list_menu()
+        if not self.table.selectionModel().isRowSelected(row):
+            self.table.selectRow(row)
+        i = self.visible[row]
+        indices = self.selected()
+        src = self.collection()[i]
+        items = [
+            ("Play", lambda: self.activate(i)),
+            ("Play next", lambda: self.enqueue(indices, True)),
+            ("Favorites", lambda: self.favorite(src)),
+        ]
+        if self.view == "Queue":
+            items.extend(
+                [
+                    ("Move up", lambda: self.move(indices, -1), "Alt+↑"),
+                    ("Move down", lambda: self.move(indices, 1), "Alt+↓"),
+                    ("Move to top", lambda: self.place(indices, 0)),
+                    ("Move to bottom", lambda: self.place(indices, len(self.queue))),
+                ]
+            )
+        else:
+            items.append(("Add to queue", lambda: self.enqueue(indices)))
+        if not web(src):
+            items.extend(
+                [
+                    None,
+                    ("Edit tags", lambda: self.edit_tags(src)),
+                    ("Convert", lambda: self.convert(src)),
+                ]
+            )
+        self.menu(items + [None, ("Remove", lambda: self.remove(indices), "Del")])
+
+    def clear_list(self):
+        if (
+            self.collection()
+            and QMessageBox.question(
+                self, "Unda", self.t("Clear") + " · " + self.t(self.view) + "?"
+            )
+            == QMessageBox.StandardButton.Yes
+        ):
+            self.remove(range(len(self.collection())))
+
+    def files(self, replace=False):
+        formats = " ".join("*." + x for x in sorted(AUDIO | VIDEO | LISTS))
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, self.t("Files"), "", f"Unda ({formats});;* (*)"
+        )
+        self.add(paths, replace, replace)
+
+    def folder(self, replace=False):
+        path = QFileDialog.getExistingDirectory(self, self.t("Folder"))
+        if path:
+            self.add([path], replace, replace)
+
+    def url(self):
+        url, ok = QInputDialog.getText(self, self.t("Open URL"), "HTTP / HTTPS")
+        if ok and url.strip():
+            if web(url.strip()):
+                self.add([url.strip()], True)
+            else:
+                self.error("HTTP / HTTPS")
+
+    def open_list(self):
+        path, _ = QFileDialog.getOpenFileName(
+            self, self.t("Open playlist"), "", "M3U / PLS (*.m3u *.m3u8 *.pls)"
+        )
+        if path:
+            self.add([path], replace=True)
+
+    def export(self):
+        path, fmt = QFileDialog.getSaveFileName(
+            self, self.t("Save playlist"), "Unda.m3u8", "M3U8 (*.m3u8);;M3U (*.m3u);;PLS (*.pls)"
+        )
+        if path:
+            if ext(path) not in LISTS:
+                path += "." + fmt.split()[0].lower()
+            try:
+                export_list(path, self.collection())
+            except OSError as err:
+                self.error(str(err))
+
+    def dragEnterEvent(self, event):
+        if event.mimeData().hasUrls():
+            event.acceptProposedAction()
+
+    def dropEvent(self, event):
+        self.add(
+            [
+                u.toString()
+                for u in event.mimeData().urls()
+                if u.scheme() in ["file", "http", "https"]
+            ]
+        )
+        event.acceptProposedAction()
+
+    def dialog(self, key):
+        dlg = QDialog(self)
+        dlg.setWindowTitle(self.t(key))
+        dlg.setMinimumWidth(360)
+        layout = box(dlg, True, 16, 20)
+        layout.addWidget(label(self.t(key), "brand"))
+        return dlg, layout
+
+    def accept_dialog(self, dlg, layout):
+        buttons = QDialogButtonBox()
+        buttons.addButton(self.t("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
+        buttons.addButton(self.t("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
+        buttons.accepted.connect(dlg.accept)
+        buttons.rejected.connect(dlg.reject)
+        layout.addWidget(buttons)
+        return dlg.exec()
+
+    def preferences(self):
+        dlg, layout = self.dialog("Settings")
+        form = QFormLayout()
+        layout.addLayout(form)
+        lang, theme = QComboBox(), QComboBox()
+        for code, (name, _) in LANGS.items():
+            lang.addItem(name, code)
+        for key in ["System", "Light", "Dark"]:
+            theme.addItem(self.t(key), key)
+        lang.setCurrentIndex(lang.findData(self.s["lang"]))
+        theme.setCurrentIndex(theme.findData(self.s["theme"]))
+        form.addRow(self.t("Language"), lang)
+        form.addRow(self.t("Theme"), theme)
+        fade = QSpinBox()
+        fade.setRange(0, 12)
+        fade.setValue(self.s["fade"])
+        fade.setSuffix(" s")
+        fade.setSpecialValueText(self.t("Off"))
+        form.addRow(self.t("Crossfade"), fade)
+        tray = QCheckBox(self.t("Close to tray"))
+        tray.setChecked(self.s["tray"])
+        tray.setEnabled(self.has_tray())
+        layout.addWidget(tray)
+        enqueue = QCheckBox(self.t("Enqueue on double-click"))
+        enqueue.setChecked(self.s["enqueue"])
+        layout.addWidget(enqueue)
+        if self.accept_dialog(dlg, layout):
+            self.s.update(
+                lang=lang.currentData(),
+                theme=theme.currentData(),
+                fade=fade.value(),
+                tray=tray.isChecked(),
+                enqueue=enqueue.isChecked(),
+            )
+            self.dirty()
+            self.build()
+        dlg.deleteLater()
+
+    def eq_dialog(self):
+        dlg, layout = self.dialog("Equalizer")
+        dlg.setMinimumWidth(625)
+        bar = box()
+        enabled = QCheckBox(self.t("Equalizer"))
+        enabled.setChecked(self.s["enabled"])
+        enabled.toggled.connect(lambda v: self.option("enabled", v))
+        bar.addWidget(enabled)
+        bar.addStretch()
+        preset = QComboBox()
+        presets = {**PRESETS, **self.s["presets"]}
+        preset.addItems(list(presets) + [self.t("Custom")])
+        bar.addWidget(preset)
+        sliders = []
+        values = []
+
+        def update():
+            gains = [sl.value() for sl in sliders]
+            for value, gain in zip(values, gains):
+                value.setText(f"{gain:+d}")
+            preset.setCurrentText(
+                next((name for name, eq in presets.items() if eq == gains), self.t("Custom"))
+            )
+            self.option("eq", gains)
+
+        def apply(name):
+            if name in presets:
+                for slider, v in zip(sliders, presets[name]):
+                    with QSignalBlocker(slider):
+                        slider.setValue(v)
+                enabled.setChecked(True)
+                update()
+
+        def save():
+            name, ok = QInputDialog.getText(dlg, self.t("Save preset"), self.t("Name"))
+            name = name.strip()
+            if ok and name and name not in PRESETS and name != self.t("Custom"):
+                if name not in presets:
+                    preset.insertItem(preset.count() - 1, name)
+                self.s["presets"][name] = presets[name] = list(self.s["eq"])
+                preset.setCurrentText(name)
+                self.dirty()
+
+        bar.addWidget(self.button("save", "Save preset", save))
+        bar.addWidget(self.button("rotate-ccw", "Reset", lambda: apply("Flat")))
+        layout.addLayout(bar)
+        bands = box()
+        bands.setDirection(bands.Direction.LeftToRight)
+        for hz, v in zip([0] + BANDS, self.s["eq"]):
+            col = box(vertical=True)
+            value = label("", "accent")
+            values.append(value)
+            value.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            col.addWidget(value)
+            slider = Slider(-12, 12, v, True)
+            slider.setFixedHeight(154)
+            slider.setAccessibleName(f"{hz} Hz" if hz else "Preamp")
+            sliders.append(slider)
+            col.addWidget(slider, 0, Qt.AlignmentFlag.AlignHCenter)
+            freq = label("Pre" if not hz else str(hz) if hz < 1000 else str(hz // 1000) + "k")
+            freq.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            col.addWidget(freq)
+            bands.addLayout(col, 1)
+            slider.valueChanged.connect(update)
+        preset.activated.connect(lambda _: apply(preset.currentText()))
+        update()
+        layout.addLayout(bands)
+        pan = box()
+        pan.addWidget(label(self.t("Balance")))
+        pan.addWidget(label("L"))
+        balance = Slider(-100, 100, self.s["balance"])
+        balance.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        balance.valueChanged.connect(lambda v: self.option("balance", v))
+        pan.addWidget(balance, 1)
+        pan.addWidget(label("R"))
+        pan.addWidget(self.button("rotate-ccw", "Reset", lambda: balance.setValue(0)))
+        layout.addLayout(pan)
+        dlg.exec()
+        dlg.deleteLater()
+
+    def edit_tags(self, src):
+        try:
+            audio = mutagen.File(src, easy=True)
+            if audio is None or ext(src) not in {"mp3", "flac", "m4a", "ogg", "opus"}:
+                return self.error(self.t("Edit tags") + " · MP3, FLAC, M4A, OGG, OPUS")
+            dlg, layout = self.dialog("Edit tags")
+            fields = {}
+            form = QFormLayout()
+            for key in ["Title", "Artist", "Album"]:
+                fields[key.lower()] = edit = QLineEdit(self.info(src)[key.lower()])
+                form.addRow(self.t(key), edit)
+            layout.addLayout(form)
+            if self.accept_dialog(dlg, layout):
+                for key, edit in fields.items():
+                    audio[key] = [edit.text()]
+                audio.save()
+                self.lookup[src] = metadata(src)
+                self.show_track()
+                self.refresh()
+            dlg.deleteLater()
+        except (OSError, ValueError, TypeError, KeyError, mutagen.MutagenError) as err:
+            self.error(str(err))
+
+    def convert(self, src):
+        if self.convert_job:
+            return self.error("FFmpeg …")
+        path, fmt = QFileDialog.getSaveFileName(
+            self,
+            self.t("Convert"),
+            str(Path(src).with_suffix("")),
+            "FLAC (*.flac);;MP3 (*.mp3);;WAV (*.wav);;Opus (*.opus);;AAC (*.m4a)",
+        )
+        if not path:
+            return
+        suffix = fmt.split("*")[1].rstrip(")")
+        if not path.lower().endswith(suffix):
+            path += suffix
+        if Path(path).exists():
+            return self.error(path + " · " + self.t("Name") + "?")
+        job = self.convert_job = QProcess(self)
+
+        def done(code):
+            if self.convert_job is None:
+                return
+            self.convert_job = None
+            if code:
+                self.error(
+                    bytes(job.readAllStandardError()).decode(errors="replace") or job.errorString()
+                )
+            else:
+                self.add([path])
+            job.deleteLater()
+
+        job.finished.connect(done)
+        job.errorOccurred.connect(lambda _: done(1))
+        self.count.show_text("FFmpeg …")
+        job.start(
+            "ffmpeg", ["-nostdin", "-v", "error", "-n", "-i", src, "-map", "0:a:0", "-vn", path]
+        )
+
+    def shortcuts(self):
+        self.keys = {
+            "Space": ("Play / Pause", self.toggle),
+            "Z": ("Previous", lambda: self.step(-1)),
+            "X": ("Play", self.play),
+            "C": ("Pause", self.toggle),
+            "V": ("Stop", self.engine.stop),
+            "B": ("Next", lambda: self.step(1)),
+            "S": ("Shuffle", self.shuffle_click),
+            "R": ("Repeat", self.cycle),
+            "J": ("Search", self.jump),
+            "F3": ("Search", self.jump),
+            "Ctrl+J": ("Jump to time", self.jump_time),
+            "Ctrl+T": ("Remaining time", self.toggle_time),
+            "Ctrl+H": ("History", lambda: self.switch("History")),
+            "Alt+M": ("Hide", self.showMinimized),
+            "Shift+V": ("Stop after current", self.stop_later),
+            "Ctrl+Alt+Home": ("Move to top", lambda: self.place(self.selected(), 0)),
+            "Ctrl+Alt+End": (
+                "Move to bottom",
+                lambda: self.place(self.selected(), len(self.queue)),
+            ),
+            "Alt+V": ("Video", self.toggle_video),
+            "Alt+F": ("Settings", self.main_menu),
+            "Alt+3": ("Edit tags", self.tag_selected),
+            "Left": ("−5 s", lambda: self.engine.seek(self.engine.position - 5)),
+            "Right": ("+5 s", lambda: self.engine.seek(self.engine.position + 5)),
+            "Up": ("Volume +", lambda: self.set_volume(self.s["volume"] + 5)),
+            "Down": ("Volume −", lambda: self.set_volume(self.s["volume"] - 5)),
+            "Ctrl+O": ("Open files", lambda: self.files(True)),
+            "L": ("Open files", lambda: self.files(True)),
+            "Shift+L": ("Open folder", lambda: self.folder(True)),
+            "Ctrl+L": ("Open URL", self.url),
+            "Ctrl+S": ("Save playlist", self.export),
+            "Ctrl+F": ("Search", self.find),
+            "Alt+L": ("Library", lambda: self.switch("Library")),
+            "Alt+E": ("Queue", lambda: self.switch("Queue")),
+            "Alt+G": ("Equalizer", self.eq_dialog),
+            "Ctrl+W": ("Compact mode", self.toggle_compact),
+            "Ctrl+P": ("Settings", self.preferences),
+            "Ctrl+Q": ("Quit", self.exit_app),
+            "Alt+Up": (
+                "Move up",
+                lambda: self.move(self.selected(), -1) if self.view == "Queue" else None,
+            ),
+            "Alt+Down": (
+                "Move down",
+                lambda: self.move(self.selected(), 1) if self.view == "Queue" else None,
+            ),
+            "Delete": ("Remove", self.remove_selected),
+            "F1": ("Shortcuts", self.help),
+        }
+        # Keep text editing shortcuts and arrows available to Qt input controls.
+        for key, (title, fn) in self.keys.items():
+            if "+" in key or key in ("F1", "F3"):
+                shortcut = QShortcut(QKeySequence(key), self)
+                shortcut.activated.connect(fn)
+        QApplication.instance().installEventFilter(self)
+
+    def shuffle_click(self):
+        self.option("shuffle", not self.s["shuffle"])
+
+    def eventFilter(self, obj, event):
+        if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
+            return False
+        if (
+            obj.window() not in (self, self.video)
+            or event.modifiers() != Qt.KeyboardModifier.NoModifier
+        ):
+            return False
+        key = event.key()
+        if isinstance(obj, QLineEdit):
+            if key == Qt.Key.Key_Escape:
+                self.search.clear()
+                self.setFocus()
+                return True
+            return False
+        if key in (Qt.Key.Key_Enter, Qt.Key.Key_Return) and obj == self.table and self.selected():
+            self.play_selection(self.selected()[0])
+            return True
+        if key == Qt.Key.Key_F and obj.window() == self.video:
+            self.video.showNormal() if self.video.isFullScreen() else self.video.showFullScreen()
+            return True
+        if obj == self.table and key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
+            return False
+        name = QKeySequence(key).toString()
+        if name in self.keys:
+            if not event.isAutoRepeat() or name in ("Left", "Right", "Up", "Down"):
+                self.keys[name][1]()
+            return True
+        return False
+
+    def help(self):
+        dlg, layout = self.dialog("Shortcuts")
+        table = QTableWidget(len(self.keys), 2)
+        table.setMinimumSize(430, 405)
+        table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        table.horizontalHeader().hide()
+        table.verticalHeader().hide()
+        table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        for row, (key, (title, _)) in enumerate(self.keys.items()):
+            table.setItem(row, 0, QTableWidgetItem(key))
+            text = " / ".join(self.t(part) for part in title.split(" / "))
+            table.setItem(row, 1, QTableWidgetItem(text))
+        layout.addWidget(table)
+        dlg.exec()
+        dlg.deleteLater()
+
+    def jump(self):
+        self.switch("Queue")
+        self.find()
+
+    def toggle_time(self):
+        self.option("remaining_time", not self.s["remaining_time"])
+
+    def stop_later(self):
+        if self.engine.current:
+            self.stop_after = not self.stop_after
+            self.sync()
+
+    def toggle_video(self):
+        if self.video_seen:
+            self.video.setVisible(not self.video.isVisible())
+
+    def tag_selected(self):
+        sel = self.selected()
+        src = self.collection()[sel[0]] if sel else self.src
+        if src and not web(src):
+            self.edit_tags(src)
+
+    def jump_time(self):
+        if not self.engine.duration:
+            return
+        text, ok = QInputDialog.getText(
+            self, self.t("Jump to time"), "[hh:]mm:ss", text=clock(self.engine.position)
+        )
+        if not ok:
+            return
+        parts = text.strip().split(":")
+        if not (
+            1 <= len(parts) <= 3
+            and all(p.isdecimal() and len(p) <= 6 for p in parts)
+            and all(int(p) < 60 for p in parts[1:])
+        ):
+            self.error("[hh:]mm:ss")
+            return
+        self.engine.seek(sum(int(p) * 60**i for i, p in enumerate(reversed(parts))))
+
+    def find(self):
+        if self.compact:
+            self.toggle_compact()
+        self.search.setFocus()
+        self.search.selectAll()
+
+    def zoom(self):
+        self.showNormal() if self.isMaximized() else self.showMaximized()
+
+    def toggle_compact(self):
+        if self.isMaximized():
+            self.showNormal()
+        if not self.compact:
+            self.large_size = self.size()
+        self.compact = not self.compact
+        self.build()
+        self.setMinimumSize(0, 0)
+        self.resize(QSize(550, 340) if self.compact else self.large_size)
+
+    def tray_activated(self, reason):
+        if reason == QSystemTrayIcon.ActivationReason.Trigger:
+            self.toggle_window()
+        if reason == QSystemTrayIcon.ActivationReason.MiddleClick:
+            self.toggle()
+
+    def toggle_window(self):
+        self.minimize() if self.isVisible() and not self.isMinimized() else self.reveal()
+
+    def has_tray(self):
+        return self.tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
+
+    def minimize(self):
+        if self.has_tray():
+            self.hide()
+        else:
+            self.showMinimized()
+        self.sync()
+
+    def reveal(self):
+        if self.isMinimized():
+            self.showNormal()
+        self.show()
+        self.raise_()
+        self.activateWindow()
+        self.sync()
+
+    def closeEvent(self, event):
+        if self.s["tray"] and self.has_tray():
+            event.ignore()
+            self.minimize()
+        else:
+            self.exit_app()
+            event.accept()
+
+    def exit_app(self):
+        QApplication.instance().quit()
+
+    def shutdown(self):
+        QApplication.instance().removeEventFilter(self)
+        self.scope.cancel()
+        self.tray.hide()
+        self.engine.stop()
+        for worker in self.workers:
+            worker.requestInterruption()
+            worker.wait()
+        if self.convert_job:
+            self.convert_job.waitForFinished(-1)
+        self.save()
+
+    def error(self, message):
+        self.reveal()
+        dlg = QMessageBox(QMessageBox.Icon.Warning, self.t("Error"), "", parent=self)
+        dlg.setTextFormat(Qt.TextFormat.PlainText)
+        dlg.setText(message)
+        dlg.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        dlg.open()
+
+
+def application():
+    app = QApplication(["unda"])
+    app.setApplicationName("Unda")
+    app.setDesktopFileName("unda")
+    app.setStyle("Fusion")
+    app.setWindowIcon(QIcon(str(ROOT / "unda.svg")))
+    app.setQuitOnLastWindowClosed(False)
+    return app
+
+
+def main():
+    app = application()
+    items = [normalize(x) for x in sys.argv[1:]]
+    name = desktop.connect(items)
+    if name is True:
+        return 0
+    window = Window(name)
+    app.aboutToQuit.connect(window.shutdown)
+    window.show()
+    window.sync()
+    if items:
+        window.open_items(items)
+    return app.exec()
+
+
+if __name__ == "__main__":
+    sys.exit(main())
