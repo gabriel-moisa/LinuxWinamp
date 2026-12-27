@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import QComboBox
 
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
-from media import DEMO, Deck, Gst, cover, expand, metadata, mutagen
+from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
 from playlists import export_list
 from radio import StreamSession
@@ -153,6 +153,97 @@ class TestPresets(unittest.TestCase):
             with self.assertRaises(ValueError):
                 export_preset(self.path, name, gains)
             self.assertEqual(self.path.read_bytes(), before)
+
+
+class TestCodecs(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+        env = patch.dict(os.environ, UNDA_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
+        env.start()
+        self.addCleanup(env.stop)
+
+    def decode(self, path, *, video=False):
+        deck = Deck(str(path), defaults())
+        try:
+            sink = deck.audio.get_by_name("test-output")
+            self.assertIsNotNone(sink)
+            sink.props.sync = False
+            deck.video.props.sync = False
+            deck.wave.props.sync = False
+            deck.pipe.set_state(Gst.State.PLAYING)
+            msg = deck.bus.timed_pop_filtered(
+                5 * Gst.SECOND, Gst.MessageType.ERROR | Gst.MessageType.EOS
+            )
+            self.assertIsNotNone(msg)
+            if msg.type == Gst.MessageType.ERROR:
+                self.fail(str(msg.parse_error()))
+            sample = deck.wave.emit("try-pull-sample", 0)
+            self.assertIsNotNone(sample)
+            self.assertGreater(sample.get_buffer().get_size(), 0)
+            frame = deck.video.emit("try-pull-sample", 0)
+            self.assertEqual(bool(frame), video)
+            if video:
+                self.assertGreaterEqual(frame.get_buffer().get_size(), 160 * 96 * 4)
+        finally:
+            deck.close()
+
+    def test_audio_and_video_containers(self):
+        # Use the included demo and synthetic video. FFmpeg has no APE encoder.
+        options = {
+            "oga": "-c:a libvorbis",
+            "m4b": "-f ipod",
+            "aac": "-c:a aac",
+            "mka": "-c:a flac",
+            "aif": "-f aiff",
+            "wav": "-c:a pcm_s24le",
+            "m4v": "-f mp4 -c:v mpeg4 -c:a aac",
+            "mpg": "-c:v mpeg1video -c:a mp2",
+            "mpeg": "-c:v mpeg2video -c:a mp2",
+            "webm": "-c:v libvpx-vp9 -c:a libopus",
+            "mp4": "-c:v libx264 -c:a aac",
+            "ogv": "-c:v libtheora -c:a libvorbis",
+            "mov": "-c:v mpeg4 -c:a aac",
+            "avi": "-c:v mpeg4 -c:a mp3",
+            "mkv": "-c:v libx264 -c:a flac",
+            "ts": "-c:v mpeg2video -c:a mp2",
+            "flv": "-c:v flv -c:a mp3",
+        }
+        for fmt in sorted((AUDIO | VIDEO) - TRACKERS - {"ape"}):
+            with self.subTest(fmt=fmt):
+                path = self.root / ("test." + fmt)
+                args = ["ffmpeg", "-nostdin", "-v", "error", "-i", DEMO]
+                if fmt in VIDEO:
+                    args.extend(
+                        [
+                            "-f",
+                            "lavfi",
+                            "-i",
+                            "testsrc2=size=160x96:rate=25",
+                            "-map",
+                            "1:v",
+                            "-map",
+                            "0:a",
+                        ]
+                    )
+                else:
+                    args.append("-vn")
+                subprocess.run(
+                    [*args, "-t", "0.35", "-threads", "1", *options.get(fmt, "").split(), path],
+                    timeout=10,
+                    check=True,
+                )
+                self.decode(path, video=fmt in VIDEO)
+
+    def test_silent_tracker_module(self):
+        path = self.root / "silent.mod"
+        # One empty pattern, with no samples or notes.
+        header = b"Unda silence".ljust(20, b"\x00") + (bytes(29) + b"\x01") * 31
+        order = bytes([1, 0]) + bytes(128)
+        path.write_bytes(header + order + b"M.K." + bytes(1024))
+        self.assertIn(str(path), list(expand([str(self.root)])))
+        self.decode(path)
 
 
 class TestSignalPath(unittest.TestCase):

@@ -4,17 +4,24 @@ Unda is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It 
 
 ## Run on Ubuntu
 
-Tested on Ubuntu 26.04.1 LTS with GNOME on Wayland. A normal installation uses Ubuntu packages.
+Tested on Ubuntu 26.04.1 LTS with GNOME on Wayland. On an Ubuntu desktop that already has Python 3, PyQt6 with QtSvg, GStreamer (base and good plugins), PyGObject, D-Bus, FFmpeg and the C/C++ toolchain, run the following from the checkout.
 
 ```sh
-sudo apt install python3-pyqt6 python3-pyqt6.qtsvg qt6-wayland python3-gi python3-dbus \
-  python3-mutagen gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base \
-  gstreamer1.0-plugins-good gstreamer1.0-libav gstreamer1.0-pipewire \
-  gstreamer1.0-tools ffmpeg desktop-file-utils dbus-daemon libglib2.0-bin
+./prepare-local.sh
 ./unda.py
 ```
 
-If only Mutagen and the GStreamer libav plugin are missing, run `./prepare-local.sh` to extract those two packages from Ubuntu's public repositories into `vendor/`. This path requires the corresponding shared libraries to be installed already. Run the script again after updating the Ubuntu packages. Use system packages for automatic security updates.
+The preparation script checks for Mutagen and the required codecs. Missing dependencies go under `vendor/`. On Ubuntu 26.04, `build-codecs.sh` uses curl, the public Ubuntu package indexes and a temporary build directory. It verifies checksums for three [GStreamer 1.28.10 source archives](https://gstreamer.freedesktop.org/releases/1.28/), builds the libav, ASF, MPEG and OpenMPT plugins and checks that they load against existing runtime libraries. It runs without sudo. Development packages are unpacked only in the temporary directory. The private bundle includes the upstream licenses and is specific to the local architecture and runtime ABI. Run `./build-codecs.sh` again after changing the shared libraries. Close the player before removing an old bundle. Bundled plugins need separate updates when new upstream versions are released.
+
+For a distribution-managed installation, the corresponding Ubuntu package names are below. The private build is optional if all the plugins are already available.
+
+```text
+python3-pyqt6 python3-pyqt6.qtsvg qt6-wayland python3-gi python3-dbus
+python3-mutagen gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base
+gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
+gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-tools ffmpeg
+desktop-file-utils dbus-daemon libglib2.0-bin
+```
 
 Run `./install.sh` to add Unda to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/unda` with file paths, folders or HTTP(S) URLs.
 
@@ -93,7 +100,7 @@ python3 -m unittest -v test_unda
 dbus-run-session -- ./soak.py --seconds 120
 ```
 
-Tests use temporary profiles and silent audio sinks. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding. The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Headless Qt may report missing desktop capabilities during the tests.
+Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding. The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Headless Qt may report missing desktop capabilities during the tests.
 
 ## Scope and credits
 

@@ -25,7 +25,7 @@ Icon=unda
 Terminal=false
 StartupWMClass=unda
 Categories=AudioVideo;Audio;Player;
-MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/x-wav;audio/mp4;audio/aac;audio/x-vorbis+ogg;audio/x-mpegurl;application/x-mpegurl;audio/x-scpls;application/xspf+xml;application/vnd.ms-wpl;audio/x-ms-asx;video/mp4;video/webm;video/x-matroska;video/x-msvideo;video/quicktime;
+MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/x-wav;audio/mp4;audio/aac;audio/x-ms-wma;audio/x-mod;audio/x-xm;audio/x-s3m;audio/x-it;audio/x-vorbis+ogg;audio/x-mpegurl;application/x-mpegurl;audio/x-scpls;application/xspf+xml;application/vnd.ms-wpl;audio/x-ms-asx;video/mp4;video/webm;video/x-matroska;video/x-msvideo;video/quicktime;video/x-ms-wmv;video/mpeg;video/mp2t;
 Keywords=Music;Video;Radio;Playlist;Equalizer;
 EOF
 desktop-file-validate "$apps/unda.desktop"

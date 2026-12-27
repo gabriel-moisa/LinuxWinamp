@@ -22,12 +22,15 @@ from radio import StreamSession, configure_http
 
 ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
-if vendor.exists():  # Local, user-only installation on the development machine
+if vendor.exists():
     sys.path.insert(0, str(vendor / "python3/dist-packages"))
-    for folder in vendor.glob("*/gstreamer-1.0"):
-        os.environ["GST_PLUGIN_PATH_1_0"] = os.pathsep.join(
-            filter(None, [str(folder), os.getenv("GST_PLUGIN_PATH_1_0")])
-        )
+plugins = ROOT / "vendor/unda-gst/plugins"
+# Old checkouts only extracted libav into the development package tree.
+local_plugins = [plugins.resolve()] if plugins.is_dir() else list(vendor.glob("*/gstreamer-1.0"))
+if local_plugins:
+    os.environ["GST_PLUGIN_PATH_1_0"] = os.pathsep.join(
+        filter(None, [*map(str, local_plugins), os.getenv("GST_PLUGIN_PATH_1_0")])
+    )
 import mutagen
 from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
@@ -38,7 +41,9 @@ from gi.repository import GLib, Gst
 Gst.init(None)
 
 VIDEO = {"mp4", "mkv", "m4v", "webm", "mpg", "mpeg", "avi", "mov", "wmv", "ogv", "flv", "ts"}
+TRACKERS = {"mod", "xm", "it", "s3m", "mtm", "669"}
 AUDIO = {
+    *TRACKERS,
     "mp3",
     "ogg",
     "oga",
