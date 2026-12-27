@@ -337,6 +337,7 @@ class Window(Player):
         self.audio_info.show_text("   /   ".join(attrs))
 
     def visual(self, bins, wave):
+        self.record_playback()
         if self.scope.isVisible():
             self.scope.receive(bins, wave)
 
@@ -347,6 +348,7 @@ class Window(Player):
         self.scope.update()
 
     def show_frame(self, image):
+        self.record_playback()
         if not self.video_seen:
             self.video_seen = True
             self.video.setWindowTitle(self.info()["title"] + " — Unda")

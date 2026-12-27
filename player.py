@@ -2,7 +2,6 @@
 
 import json
 import os
-import random
 from pathlib import Path
 
 from gi.repository import GLib
@@ -11,6 +10,7 @@ from PyQt6.QtWidgets import QMainWindow
 
 from languages import LANGS
 from media import AUDIO, DEMO, Engine, Scanner, basic_info, ext, metadata, web
+from playback_order import ShuffleOrder
 
 
 def clock(value):
@@ -66,6 +66,7 @@ class Player(QMainWindow):
         self.index = max(0, min(self.s["index"], len(self.queue) - 1))
         self.view = "Queue"
         self.serial = 0
+        self.recorded_serial = None
         self.streaming = ""
         self.stop_after = False
         self.library_paths = set(self.s["library"])
@@ -75,8 +76,7 @@ class Player(QMainWindow):
         self.lookup = {}
         self.workers = []
         self.import_generation = 0
-        self.backward = []
-        self.remaining = []
+        self.shuffle_order = ShuffleOrder()
         self.mpris = None
         self.engine = Engine(self.s)
         self.engine.finished.connect(self.finish)
@@ -158,6 +158,7 @@ class Player(QMainWindow):
         return self.lookup[src]
 
     def option(self, key, value):
+        changed = self.s.get(key) != value
         self.s[key] = value
         if key in ["volume", "mute"]:
             self.engine.volume()
@@ -165,18 +166,14 @@ class Player(QMainWindow):
             for deck in (self.engine.current, self.engine.outgoing):
                 if deck:
                     deck.configure(self.s)
-        elif key == "shuffle":
-            self.reset_shuffle()
+        elif key == "shuffle" and changed:
+            self.shuffle_order.reset()
         self.dirty()
         self.sync()
 
     def set_volume(self, value):
         self.s["mute"] = False
         self.option("volume", min(100, max(0, value)))
-
-    def reset_shuffle(self):
-        self.backward.clear()
-        self.remaining.clear()
 
     def open_items(self, items):
         self.add(items, not self.s["enqueue"], replace=not self.s["enqueue"])
@@ -210,7 +207,10 @@ class Player(QMainWindow):
                 if src not in self.library_paths:
                     self.library_paths.add(src)
                     self.s["library"].append(src)
-            self.reset_shuffle()
+            if autoplay or not first:
+                self.shuffle_order.reset()
+            else:
+                self.shuffle_order.appended(first, len(rows))
             if autoplay:
                 autoplay = False
                 self.start(first)
@@ -244,11 +244,6 @@ class Player(QMainWindow):
         self.index = index
         self.stop_after = False
         src = self.src
-        history = self.s["history"]
-        if src in history:
-            history.remove(src)
-        history.insert(0, src)
-        del history[500:]
         self.track_changed()
         try:
             self.engine.start(src, fade)
@@ -276,29 +271,30 @@ class Player(QMainWindow):
         n = len(self.queue)
         if not n:
             return
-        new = self.index + delta
         if automatic and self.s["repeat"] == "Track":
             new = self.index
-        elif self.s["shuffle"] and n > 1:
-            if delta < 0 and self.backward:
-                self.remaining.append(self.index)
-                new = self.backward.pop()
+        elif self.s["shuffle"]:
+            if delta < 0:
+                new = self.shuffle_order.previous(self.index)
             else:
-                if not self.remaining:
-                    self.remaining = [i for i in range(n) if i != self.index]
-                    random.shuffle(self.remaining)
-                new = self.remaining.pop()
-                self.backward.append(self.index)
-        elif automatic and new >= n and self.s["repeat"] == "None":
-            return
+                new = self.shuffle_order.next(
+                    self.index, n, wrap=not automatic or self.s["repeat"] == "Playlist"
+                )
+                if new is None:
+                    return
+        else:
+            new = self.index + delta
+            if automatic and new >= n and self.s["repeat"] == "None":
+                return
+            new %= n
         state = self.engine.state
         if keep and state == "Stopped":
-            self.index = new % n
+            self.index = new
             self.track_changed()
             self.refresh()
             self.dirty()
             return
-        self.start(new % n, fade)
+        self.start(new, fade)
         if keep and state == "Paused":
             self.engine.set_state("Paused")
 
@@ -307,17 +303,28 @@ class Player(QMainWindow):
             self.stop_after = False
             self.sync()
             return
-        if (
-            self.s["shuffle"]
-            and self.s["repeat"] == "None"
-            and self.backward
-            and not self.remaining
-        ):
-            self.reset_shuffle()
-            return
         self.step(1, automatic=True)
 
+    def record_playback(self):
+        # A file is not a recent play just because the user selected it or
+        # GStreamer attempted to decode it. Wait for actual playback.
+        if self.recorded_serial == self.serial or self.engine.state != "Playing" or not self.src:
+            return
+        self.recorded_serial = self.serial
+        history = self.s["history"]
+        if history and history[0] == self.src:
+            return
+        if self.src in history:
+            history.remove(self.src)
+        history.insert(0, self.src)
+        del history[500:]
+        if self.view == "History":
+            self.refresh()
+        self.dirty()
+
     def progress(self, pos, duration):
+        if pos > 0:
+            self.record_playback()
         self.draw_time(pos, duration)
         if self.mpris and duration and not self.mpris.last.get("CanSeek"):
             self.mpris.sync()
@@ -380,7 +387,7 @@ class Player(QMainWindow):
             if src not in self.queue:
                 self.queue.append(src)
             i = self.queue.index(src)
-        self.reset_shuffle()
+        self.shuffle_order.reset()
         self.start(i)
 
     def remove(self, indices):
@@ -391,16 +398,19 @@ class Player(QMainWindow):
         playing = self.view == "Queue" and self.index in removed
         if playing:
             self.engine.stop()
-        rows[:] = [src for i, src in enumerate(rows) if i not in removed]
+        survivors = [i for i in range(len(rows)) if i not in removed]
+        rows[:] = [rows[i] for i in survivors]
         if self.view == "Library":
             self.library_paths = set(rows)
         if self.view == "Queue":
             self.index = max(
                 0, min(len(rows) - 1, self.index - sum(i < self.index for i in removed))
             )
-            self.reset_shuffle()
             if playing:
+                self.shuffle_order.reset()
                 self.track_changed()
+            else:
+                self.shuffle_order.remap({old: new for new, old in enumerate(survivors)})
         self.refresh()
         self.dirty()
 
@@ -410,7 +420,7 @@ class Player(QMainWindow):
         rows = self.collection()
         if self.view == "Queue":
             self.index = order.index(self.index)
-            self.reset_shuffle()
+            self.shuffle_order.remap({old: new for new, old in enumerate(order)})
         rows[:] = [rows[i] for i in order]
         self.refresh()
         self.dirty()
@@ -433,12 +443,20 @@ class Player(QMainWindow):
             order = [i for i in range(len(self.queue)) if i not in selected]
             pos = order.index(self.index) + 1
             self.reorder(order[:pos] + sorted(selected) + order[pos:])
+            if self.s["shuffle"]:
+                self.shuffle_order.prioritize(range(pos, pos + len(selected)))
             return
-        pos = self.index + 1 if next_up else len(self.queue)
-        empty = not self.queue
+        size = len(self.queue)
+        pos = self.index + 1 if next_up and size else size
         self.queue[pos:pos] = [self.collection()[i] for i in indices]
-        if empty:
+        if not size:
+            self.shuffle_order.reset()
             self.track_changed()
-        self.reset_shuffle()
+        elif pos < size:
+            self.shuffle_order.remap({i: i if i < pos else i + len(indices) for i in range(size)})
+        if next_up and self.s["shuffle"]:
+            self.shuffle_order.prioritize(range(pos if size else 1, pos + len(indices)))
+        else:
+            self.shuffle_order.appended(pos, len(indices))
         self.refresh()
         self.dirty()

@@ -1,6 +1,7 @@
 """Integration checks with an isolated state directory and a silent audio sink."""
 
 import os
+import random
 import subprocess
 import tempfile
 import unittest
@@ -12,6 +13,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QComboBox
 
 from media import DEMO, expand, export_list, metadata, mutagen
+from playback_order import ShuffleOrder
 from unda import LANGS, PRESETS, Window, application
 
 
@@ -21,6 +23,50 @@ def wait_for(predicate, timeout=3000):
             return
         QTest.qWait(20)
     raise AssertionError("Timed out waiting for " + str(predicate))
+
+
+class TestShuffleOrder(unittest.TestCase):
+    def test_permutations_and_rewind(self):
+        for size in (1, 2, 3, 10, 31):
+            for seed in range(10):
+                order = ShuffleOrder(random.Random(seed))
+                current = seed % size
+                self.assertEqual(order.previous(current), current)
+                for _ in range(6):
+                    sequence = [current]
+                    for _ in range(size - 1):
+                        current = order.next(current, size, wrap=False)
+                        sequence.append(current)
+                    self.assertEqual(sorted(sequence), list(range(size)))
+                    self.assertIsNone(order.next(current, size, wrap=False))
+                    for target in reversed(sequence[:-1]):
+                        current = order.previous(current)
+                        self.assertEqual(current, target)
+                    for target in sequence[1:]:
+                        current = order.next(current, size, wrap=False)
+                        self.assertEqual(current, target)
+                    next_start = order.next(current, size, wrap=True)
+                    if size > 1:
+                        self.assertNotEqual(current, next_start)
+                    current = next_start
+
+    def test_priorities_survive_edits_without_drawing_twice(self):
+        order = ShuffleOrder(random.Random(8))
+        order.prioritize([5, 2])
+        self.assertEqual(order.next(0, 6, wrap=False), 5)
+        order.remap({0: 3, 2: 2, 3: 1, 5: 0})
+        order.appended(4, 2)
+        order.prioritize([5, 4, 5])
+        current = 0
+        remaining = []
+        while (current := order.next(current, 6, wrap=False)) is not None:
+            remaining.append(current)
+        self.assertEqual(remaining, [5, 4, 2, 1])
+        self.assertEqual(order.previous(1), 2)
+        self.assertEqual(order.previous(2), 4)
+        self.assertEqual(order.previous(4), 5)
+        self.assertEqual(order.previous(5), 0)
+        self.assertEqual(order.previous(0), 3)
 
 
 class TestUnda(unittest.TestCase):
@@ -268,6 +314,76 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(w.engine.state, "Stopped")
         w.remove(range(len(w.queue)))
         self.assertFalse(w.src)
+
+    def test_shuffle_play_next_duplicate_occurrences_and_end(self):
+        w = self.w
+        w.queue[:] = [DEMO] * 5
+        w.index = 2
+        w.option("shuffle", True)
+        w.enqueue([0, 2, 4], next_up=True)
+        self.assertEqual(w.index, 1)
+        w.step(1, keep=True)
+        self.assertEqual(w.index, 2)
+        w.step(1, keep=True)
+        self.assertEqual(w.index, 3)
+        w.step(-1, keep=True)
+        self.assertEqual(w.index, 2)
+        w.reorder([4, 3, 2, 1, 0])
+        w.step(1, keep=True)
+        self.assertEqual(w.index, 1)
+        w.remove([0])
+        w.step(1, keep=True)
+        self.assertEqual(w.index, 3)
+        w.finish()
+        self.assertEqual(w.engine.state, "Stopped")
+        self.assertFalse(w.s["history"])
+        w.option("repeat", "Track")
+        w.finish()
+        self.assertEqual(w.index, 3)
+        self.assertEqual(w.engine.state, "Playing")
+        w.engine.stop()
+        w.option("repeat", "Playlist")
+        w.finish()
+        self.assertNotEqual(w.index, 3)
+
+    def test_shuffle_priority_from_library_and_history(self):
+        w = self.w
+        paths = []
+        for i in range(4):
+            path = self.root / f"Song {i}.mp3"
+            path.write_bytes(Path(DEMO).read_bytes())
+            paths.append(str(path))
+        w.add(paths)
+        wait_for(lambda: not w.workers)
+        w.option("shuffle", True)
+        w.start(0)
+        wait_for(lambda: w.s["history"] == [DEMO])
+        w.switch("Library")
+        w.enqueue([3, 1], next_up=True)
+        self.assertEqual(w.queue[1:3], [paths[2], paths[0]])
+        w.step(1)
+        self.assertEqual(w.index, 1)
+        wait_for(lambda: w.s["history"] == [paths[2], DEMO])
+        w.step(1)
+        self.assertEqual(w.index, 2)
+        wait_for(lambda: w.s["history"] == [paths[0], paths[2], DEMO])
+        w.step(-1)
+        wait_for(lambda: w.s["history"] == [paths[2], paths[0], DEMO])
+        w.engine.stop()
+        w.step(1, keep=True)
+        self.assertEqual(w.index, 2)
+        self.assertEqual(w.s["history"], [paths[2], paths[0], DEMO])
+
+    def test_history_excludes_failed_playback(self):
+        w = self.w
+        bad = self.root / "invalid.mp3"
+        bad.write_bytes(b"invalid")
+        with patch.object(w, "error") as error:
+            w.engine.error.connect(error)
+            w.add([str(bad)], True)
+            wait_for(lambda: error.called)
+        self.assertEqual(w.engine.state, "Stopped")
+        self.assertEqual(w.s["history"], [])
 
     def test_equalizer_and_crossfade(self):
         w = self.w
