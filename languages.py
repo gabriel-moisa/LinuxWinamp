@@ -170,3 +170,20 @@ extend(
         "hi": "धीरे बंद करें|चयन उलटें|क्रम उलटें|क्रम मिलाएँ|मेनू|चयनित ट्रैक रखें",
     }
 )
+
+extend(
+    {
+        "en": "Album artist|Genre|Date|Track number|Disc number|File changed|File info|Saving",
+        "ro": "Artistul albumului|Gen|Dată|Numărul piesei|Numărul discului|Fișierul a fost modificat|Informații fișier|Se salvează",
+        "de": "Albuminterpret|Genre|Datum|Titelnummer|CD-Nummer|Datei wurde geändert|Dateiinformationen|Speichern",
+        "es": "Artista del álbum|Género|Fecha|Número de pista|Número de disco|El archivo ha cambiado|Información del archivo|Guardando",
+        "fr": "Artiste de l’album|Genre|Date|Numéro de piste|Numéro du disque|Le fichier a changé|Informations sur le fichier|Enregistrement",
+        "it": "Artista album|Genere|Data|Numero traccia|Numero disco|File modificato|Informazioni file|Salvataggio",
+        "pt": "Artista do álbum|Gênero|Data|Número da faixa|Número do disco|Arquivo alterado|Informações do arquivo|Salvando",
+        "ru": "Исполнитель альбома|Жанр|Дата|Номер трека|Номер диска|Файл изменён|Информация о файле|Сохранение",
+        "zh": "专辑艺术家|流派|日期|曲目编号|唱片编号|文件已更改|文件信息|正在保存",
+        "ja": "アルバムアーティスト|ジャンル|日付|トラック番号|ディスク番号|ファイルが変更されました|ファイル情報|保存中",
+        "ar": "فنان الألبوم|النوع|التاريخ|رقم المقطع|رقم القرص|تم تغيير الملف|معلومات الملف|جارٍ الحفظ",
+        "hi": "एल्बम कलाकार|शैली|तारीख|ट्रैक संख्या|डिस्क संख्या|फ़ाइल बदल गई|फ़ाइल जानकारी|सहेजा जा रहा है",
+    }
+)

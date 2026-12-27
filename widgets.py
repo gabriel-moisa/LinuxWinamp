@@ -4,11 +4,22 @@ import math
 from functools import lru_cache
 from pathlib import Path
 
-from PyQt6.QtCore import QAbstractTableModel, QProcess, QRectF, Qt, pyqtSignal
+from PyQt6.QtCore import (
+    QAbstractTableModel,
+    QBuffer,
+    QIODevice,
+    QObject,
+    QProcess,
+    QRectF,
+    QSize,
+    Qt,
+    pyqtSignal,
+)
 from PyQt6.QtGui import (
     QColor,
     QIcon,
     QImage,
+    QImageReader,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -194,18 +205,60 @@ class Slider(QSlider):
         self.setSliderDown(False)
 
 
+def cover_preview(data):
+    """Decode common raster covers at thumbnail size, away from the GUI thread."""
+    if not data:
+        return QImage()
+    buffer = QBuffer()
+    buffer.setData(data)
+    buffer.open(QIODevice.OpenModeFlag.ReadOnly)
+    reader = QImageReader(buffer)
+    if bytes(reader.format()).lower() not in (b"png", b"jpeg", b"webp", b"bmp", b"gif"):
+        return QImage()
+    size = reader.size()
+    if size.isEmpty() or size.width() * size.height() > 48_000_000:
+        return QImage()
+    if max(size.width(), size.height()) > 512:
+        reader.setScaledSize(size.scaled(QSize(512, 512), Qt.AspectRatioMode.KeepAspectRatio))
+    reader.setAutoTransform(True)
+    return reader.read()
+
+
+class ArtworkRequest(QObject):
+    ready = pyqtSignal(QImage)
+
+    def __init__(self, src):
+        super().__init__()
+        self.src = src
+        self.cancelled = False
+
+    def run(self):
+        if not self.cancelled:
+            self.ready.emit(cover_preview(cover(self.src)))
+
+
 class Art(QWidget):
-    def __init__(self):
+    def __init__(self, pool):
         super().__init__()
         self.setFixedSize(112, 112)
+        self.pool = pool
+        self.request = None
         self.art = QPixmap()
 
     def load(self, src):
-        data = cover(src)
+        if self.request:
+            self.request.cancelled = True
+        self.request = ArtworkRequest(src)
         self.art = QPixmap()
-        if data:
-            self.art.loadFromData(data)
         self.update()
+        if src:
+            self.request.ready.connect(self.display)
+            self.pool.start(self.request.run)
+
+    def display(self, image):
+        if self.sender() is self.request:
+            self.art = QPixmap.fromImage(image)
+            self.update()
 
     def paintEvent(self, event):
         p = QPainter(self)

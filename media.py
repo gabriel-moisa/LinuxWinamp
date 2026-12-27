@@ -1,9 +1,12 @@
 """Media discovery, playlist I/O and two independent GStreamer playback pipelines."""
 
+import base64
+import contextlib
 import json
 import math
 import os
 import sqlite3
+import struct
 import sys
 import time
 from pathlib import Path
@@ -97,6 +100,93 @@ def basic_info(src):
     return {"title": title, "artist": "", "album": "", "length": 0, "fmt": suffix[1:].upper()}
 
 
+TAG_KEYS = {
+    "title": ("title", "Title", "TIT2"),
+    "artist": ("artist", "Author", "TPE1"),
+    "album": ("album", "WM/AlbumTitle", "TALB"),
+    "albumartist": ("albumartist", "album_artist", "WM/AlbumArtist", "TPE2"),
+    "date": ("date", "year", "WM/Year", "TDRC"),
+    "genre": ("genre", "WM/Genre", "TCON"),
+    "tracknumber": ("tracknumber", "track", "WM/TrackNumber", "TRCK"),
+    "discnumber": ("discnumber", "disc", "WM/PartOfSet", "TPOS"),
+}
+INFO_KEYS = {
+    b"INAM": "title",
+    b"IART": "artist",
+    b"IPRD": "album",
+    b"ICRD": "date",
+    b"IGNR": "genre",
+    b"ITRK": "tracknumber",
+}
+MAX_COVER = 16 * 1024 * 1024
+TAG_ERRORS = (
+    mutagen.MutagenError,
+    OSError,
+    LookupError,
+    TypeError,
+    ValueError,
+    AttributeError,
+    OverflowError,
+    struct.error,
+    ZeroDivisionError,
+)
+
+
+def wave_info(src):
+    """Read RIFF INFO text fields without loading the audio chunk into memory."""
+    info = {}
+    with open(src, "rb") as f:
+        header = f.read(12)
+        if header[:4] != b"RIFF" or header[8:] != b"WAVE":
+            return info
+        end = min(os.fstat(f.fileno()).st_size, int.from_bytes(header[4:8], "little") + 8)
+        while f.tell() + 8 <= end:
+            part = f.read(8)
+            if len(part) < 8:
+                break
+            size = int.from_bytes(part[4:], "little")
+            limit = min(end, f.tell() + size)
+            if part[:4] == b"LIST" and limit - f.tell() >= 4 and f.read(4) == b"INFO":
+                while f.tell() + 8 <= limit:
+                    field = f.read(8)
+                    if len(field) < 8:
+                        break
+                    count = int.from_bytes(field[4:], "little")
+                    offset = f.tell()
+                    if offset + count > limit:
+                        break
+                    if field[:4] in INFO_KEYS and count < 65536:
+                        raw = f.read(count).rstrip(b"\x00")
+                        try:
+                            text = raw.decode("utf-8")
+                        except UnicodeDecodeError:
+                            text = raw.decode("cp1252", errors="replace")
+                        if text:
+                            info[INFO_KEYS[field[:4]]] = text
+                    f.seek(offset + count + count % 2)
+            f.seek(limit + size % 2)
+    return info
+
+
+def tag_text(tag, keys):
+    for name in keys:
+        try:
+            values = tag.get(name)
+        except (KeyError, ValueError):
+            continue
+        if not values:
+            continue
+        values = getattr(values, "text", values)
+        if not isinstance(values, (list, tuple)):
+            values = [values]
+        text = " / ".join(
+            dict.fromkeys(str(value).strip() for value in values if str(value).strip())
+        )
+        if text:
+            return text
+    return ""
+
+
 def metadata(src):
     data = basic_info(src)
     if web(src):
@@ -107,36 +197,74 @@ def metadata(src):
     try:
         tag = mutagen.File(src, easy=True)
         if tag is not None:
-            for field in ("title", "artist", "album", "genre"):
-                data[field] = str(tag.get(field, [data.get(field, "")])[0])
+            duration = getattr(tag.info, "length", 0)
+            rate = getattr(tag.info, "sample_rate", 0)
+            if data["fmt"] == "OPUS":
+                rate = 48000
             data.update(
-                length=tag.info.length,
-                rate=getattr(tag.info, "sample_rate", 0),
-                bitrate=round(getattr(tag.info, "bitrate", 0) / 1000),
+                length=duration if duration and math.isfinite(duration) and duration > 0 else 0,
+                rate=rate,
+                bitrate=round((getattr(tag.info, "bitrate", 0) or 0) / 1000),
                 channels=getattr(tag.info, "channels", 0),
             )
-    except (mutagen.MutagenError, OSError, LookupError, TypeError, ValueError, AttributeError):
+            if data["fmt"] == "WAV":
+                data.update(wave_info(src))
+            for field, keys in TAG_KEYS.items():
+                text = tag_text(tag, keys)
+                if text:
+                    data[field] = text
+    except TAG_ERRORS:
         return data  # Some playable containers have no readable tags.
     return data
 
 
+def embedded_art(audio):
+    if audio is None:
+        return None
+    pictures = list(getattr(audio, "pictures", ()))
+    if getattr(audio.tags, "getall", None):
+        pictures.extend(audio.tags.getall("APIC"))
+    if "covr" in audio:
+        for picture in audio["covr"]:
+            if picture and len(picture) <= MAX_COVER:
+                return bytes(picture)
+    if "metadata_block_picture" in audio:
+        from mutagen.flac import Picture
+
+        for encoded in audio["metadata_block_picture"]:
+            if len(encoded) <= MAX_COVER * 2:
+                with contextlib.suppress(mutagen.MutagenError, ValueError):
+                    pictures.append(Picture(base64.b64decode(encoded)))
+    if pictures:
+        # Prefer an explicit front cover over a booklet or back cover.
+        for pic in sorted(pictures, key=lambda p: p.type != 3):
+            if pic.data and len(pic.data) <= MAX_COVER:
+                return pic.data
+    if "coverart" in audio:
+        encoded = audio["coverart"][0]
+        if len(encoded) <= MAX_COVER * 2:
+            return base64.b64decode(encoded)
+    return None
+
+
 def cover(src):
     if not src or web(src) or not Path(src).is_file():
-        return
-    try:
-        media = mutagen.File(src)
-        if getattr(media, "pictures", None):
-            return media.pictures[0].data
-        if media and getattr(media.tags, "getall", None) and media.tags.getall("APIC"):
-            return media.tags.getall("APIC")[0].data
-        if media and "covr" in media:
-            return bytes(media["covr"][0])
-        for name in ["cover.jpg", "folder.jpg", "cover.png", "Folder.jpg"]:
-            f = Path(src).parent / name
-            if f.is_file() and f.stat().st_size < 12000000:
-                return f.read_bytes()
-    except (mutagen.MutagenError, OSError, LookupError, TypeError, ValueError, AttributeError):
         return None
+    with contextlib.suppress(*TAG_ERRORS):
+        data = embedded_art(mutagen.File(src))
+        if data and len(data) <= MAX_COVER:
+            return data
+    location = Path(src)
+    for name in (location.stem, "cover", "Cover", "folder", "Folder", "front", "Front"):
+        for suffix in (".jpg", ".png", ".jpeg", ".JPG", ".PNG"):
+            file = location.parent / (name + suffix)
+            with contextlib.suppress(OSError):
+                if file.is_file() and file.stat().st_size <= MAX_COVER:
+                    with file.open("rb") as stream:
+                        data = stream.read(MAX_COVER + 1)
+                    if data and len(data) <= MAX_COVER:
+                        return data
+    return None
 
 
 class TagCache:
@@ -167,7 +295,12 @@ class TagCache:
             ).fetchone()
             if row:
                 try:
-                    cached = json.loads(row[0])
+                    record = json.loads(row[0])
+                    cached = (
+                        record.get("tags")
+                        if isinstance(record, dict) and record.get("version") == 2
+                        else None
+                    )
                 except (ValueError, TypeError):
                     cached = None
                 if (
@@ -183,7 +316,7 @@ class TagCache:
         except (sqlite3.Error, OverflowError, UnicodeError):
             return metadata(src)
         info = metadata(src)
-        self.pending.append((*key, json.dumps(info)))
+        self.pending.append((*key, json.dumps({"version": 2, "tags": info})))
         return info
 
     def flush(self):

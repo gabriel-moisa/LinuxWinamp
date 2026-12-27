@@ -1,5 +1,6 @@
 """Integration checks with an isolated state directory and a silent audio sink."""
 
+import base64
 import os
 import random
 import subprocess
@@ -12,9 +13,10 @@ from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QComboBox
 
-from media import DEMO, expand, metadata, mutagen
+from media import DEMO, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
 from playlists import export_list
+from tag_editor import signature, write_tags
 from unda import LANGS, PRESETS, Window, application
 
 
@@ -98,6 +100,148 @@ class TestPlaylistFormats(unittest.TestCase):
             path = str(self.root / ("list." + kind))
             export_list(path, tracks)
             self.assertEqual(list(expand([path])), tracks)
+
+
+class TestTags(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.root = Path(temp.name)
+
+    def sample(self, suffix):
+        path = self.root / ("Piesă 🎧." + suffix)
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                DEMO,
+                "-t",
+                "0.35",
+                "-vn",
+                "-metadata",
+                "title=Țară 🎧",
+                "-metadata",
+                "genre=Electronic",
+                "-metadata",
+                "album_artist=Various Artists",
+                "-metadata",
+                "date=2026",
+                str(path),
+            ],
+            check=True,
+        )
+        return path
+
+    def test_unicode_tag_roundtrip(self):
+        fields = {
+            "title": "Cântec 🎧",
+            "artist": "عربي",
+            "album": "東京",
+            "albumartist": "Tiến",
+            "genre": "Jazz",
+            "date": "2026-03-17",
+            "tracknumber": "03/12",
+            "discnumber": "2/2",
+        }
+        for fmt in ("mp3", "flac", "m4a", "ogg", "opus"):
+            with self.subTest(fmt=fmt):
+                path = self.sample(fmt)
+                self.assertEqual(metadata(str(path))["albumartist"], "Various Artists")
+                write_tags(path, fields, signature(path))
+                info = metadata(str(path))
+                for field, value in fields.items():
+                    expected = "3/12" if field == "tracknumber" and fmt == "m4a" else value
+                    self.assertEqual(info[field], expected)
+                self.assertGreater(info["length"], 0.3)
+                write_tags(path, {"genre": "", "artist": ""}, signature(path))
+                info = metadata(str(path))
+                self.assertFalse(info.get("genre"))
+                self.assertFalse(info["artist"])
+                self.assertEqual(info["album"], fields["album"])
+
+    def test_read_only_formats(self):
+        for fmt in ("wma", "wav", "wv", "mp4"):
+            with self.subTest(fmt=fmt):
+                path = self.sample(fmt)
+                info = metadata(str(path))
+                self.assertEqual(info["title"], "Țară 🎧")
+                self.assertEqual(info["artist"], "Unda Studio")
+                self.assertEqual(info["genre"], "Electronic")
+                self.assertEqual(info["date"], "2026")
+                with self.assertRaises(PermissionError):
+                    write_tags(path, {"title": "Changed"}, signature(path))
+
+    def test_artwork_preserved_and_preferred_over_sidecar(self):
+        from mutagen.flac import Picture
+        from mutagen.id3 import APIC
+        from mutagen.mp4 import MP4Cover
+
+        (self.root / "Folder.jpg").write_bytes(b"folder")
+        for fmt in ("mp3", "flac", "m4a", "opus", "ogg"):
+            with self.subTest(fmt=fmt):
+                path = self.sample(fmt)
+                self.assertEqual(cover(str(path)), b"folder")
+                audio = mutagen.File(path)
+                if fmt == "mp3":
+                    audio.tags.add(APIC(mime="image/jpeg", type=4, desc="back", data=b"back"))
+                    audio.tags.add(APIC(mime="image/jpeg", type=3, desc="front", data=b"front"))
+                elif fmt == "m4a":
+                    audio["covr"] = [MP4Cover(b"front")]
+                else:
+                    pic = Picture()
+                    pic.mime, pic.type, pic.data = "image/jpeg", 3, b"front"
+                    if fmt == "flac":
+                        audio.add_picture(pic)
+                    else:
+                        audio["metadata_block_picture"] = [base64.b64encode(pic.write()).decode()]
+                audio.save()
+                self.assertEqual(cover(str(path)), b"front")
+                write_tags(path, {"artist": "New artist"}, signature(path))
+                self.assertEqual(cover(str(path)), b"front")
+
+    def test_original_survives_cancelled_or_conflicting_edits(self):
+        path = self.sample("m4a")
+        original = path.read_bytes()
+        before = signature(path)
+        for changes in ({"invalid": "x"}, {"tracknumber": "10000000"}, {"discnumber": "x"}):
+            with self.assertRaises(ValueError):
+                write_tags(path, changes, before)
+            self.assertEqual(path.read_bytes(), original)
+        alias = self.root / "link.m4a"
+        alias.symlink_to(path)
+        write_tags(alias, {"artist": "Another writer"}, before)
+        self.assertTrue(alias.is_symlink())
+        with self.assertRaises(FileExistsError):
+            write_tags(path, {"title": "Stale edit"}, before)
+        self.assertEqual(metadata(str(path))["artist"], "Another writer")
+        self.assertEqual(metadata(str(path))["title"], "Țară 🎧")
+        self.assertFalse(list(self.root.glob(".unda-*")))
+
+    def test_changed_during_copy_and_no_disk_space(self):
+        path = self.sample("mp3")
+        original = path.read_bytes()
+        with (
+            patch("tag_editor.shutil.copy2", side_effect=OSError("disk full")),
+            self.assertRaises(OSError),
+        ):
+            write_tags(path, {"artist": "new"}, signature(path))
+        self.assertEqual(path.read_bytes(), original)
+        from shutil import copy2
+
+        def edited_by_someone_else(src, dst):
+            copy2(src, dst)
+            path.write_bytes(b"another version")
+
+        with (
+            patch("tag_editor.shutil.copy2", side_effect=edited_by_someone_else),
+            self.assertRaises(FileExistsError),
+        ):
+            write_tags(path, {"artist": "new"}, signature(path))
+        self.assertEqual(path.read_bytes(), b"another version")
+        self.assertFalse(list(self.root.glob(".unda-*")))
 
 
 class TestShuffleOrder(unittest.TestCase):
@@ -728,6 +872,43 @@ class TestUnda(unittest.TestCase):
         w.toggle_compact()
         self.assertFalse(w.bottom.isHidden())
 
+    def test_artwork_switches_without_waiting_for_stale_decode(self):
+        from threading import Event
+
+        from PyQt6.QtGui import QImage
+
+        paths = []
+        for i, color in enumerate((0xFFFF0000, 0xFF00FF00)):
+            path = self.root / f"{i}.mp3"
+            path.touch()
+            image = QImage(1200, 600, QImage.Format.Format_RGB32)
+            image.fill(color)
+            self.assertTrue(image.save(str(path.with_suffix(".png"))))
+            paths.append(str(path))
+
+        loading, release = Event(), Event()
+
+        def slow_cover(src):
+            if src == paths[0]:
+                loading.set()
+                release.wait(5)
+            return cover(src)
+
+        art = self.w.art
+        with patch("widgets.cover", side_effect=slow_cover):
+            try:
+                art.load(paths[0])
+                wait_for(loading.is_set)
+                art.load(paths[1])
+                wait_for(lambda: not art.art.isNull())
+                self.assertEqual(art.art.width(), 512)
+                self.assertEqual(art.art.height(), 256)
+            finally:
+                release.set()
+            wait_for(lambda: not self.w.art_pool.activeThreadCount())
+            QTest.qWait(20)
+            self.assertEqual(art.art.toImage().pixelColor(0, 0).name(), "#00ff00")
+
     def test_tags_conversion(self):
         w = self.w
         copy = self.root / "local.mp3"
@@ -740,6 +921,7 @@ class TestUnda(unittest.TestCase):
 
         with patch.object(w, "accept_dialog", side_effect=edit):
             w.edit_tags(str(copy))
+        wait_for(lambda: not w.tag_jobs)
         self.assertEqual(w.info(str(copy))["title"], "Un titlu nou")
         target = str(self.root / "track.flac")
         with patch("unda.QFileDialog.getSaveFileName", return_value=(target, "FLAC (*.flac)")):

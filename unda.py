@@ -14,6 +14,7 @@ from PyQt6.QtCore import (
     QSignalBlocker,
     QSize,
     Qt,
+    QThreadPool,
     QTimer,
 )
 from PyQt6.QtGui import QCursor, QIcon, QKeySequence, QShortcut
@@ -53,12 +54,12 @@ from media import (
     VIDEO,
     ext,
     metadata,
-    mutagen,
     normalize,
     web,
 )
 from player import Player, clock
 from playlists import WRITABLE, export_list
+from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from widgets import (
     DARK,
     LIGHT,
@@ -90,6 +91,9 @@ class Window(Player):
         self.compact = False
         self.large_size = self.size()
         self.convert_job = None
+        self.tag_jobs = {}
+        self.art_pool = QThreadPool(self)
+        self.art_pool.setMaxThreadCount(2)
         self.video = Video()
         self.video_seen = False
         self.settings = desktop.system_theme()
@@ -162,7 +166,7 @@ class Window(Player):
         layout.addWidget(player)
         card = box(player, True, 10, 19)
         head = box(gap=17)
-        self.art = Art()
+        self.art = Art(self.art_pool)
         head.addWidget(self.art)
         details = box(vertical=True, gap=3)
         self.status = Elided("accent")
@@ -532,7 +536,17 @@ class Window(Player):
             if (
                 query
                 and query
-                not in " ".join([info["title"], info["artist"], info["album"], src]).casefold()
+                not in " ".join(
+                    [
+                        info["title"],
+                        info["artist"],
+                        info["album"],
+                        info.get("albumartist", ""),
+                        info.get("genre", ""),
+                        info.get("date", ""),
+                        src,
+                    ]
+                ).casefold()
             ):
                 continue
             active = i == current_occurrence if named or self.view == "Queue" else src == current
@@ -1088,27 +1102,84 @@ class Window(Player):
         dlg.deleteLater()
 
     def edit_tags(self, src):
+        if src in self.tag_jobs:
+            return
         try:
-            audio = mutagen.File(src, easy=True)
-            if audio is None or ext(src) not in {"mp3", "flac", "m4a", "ogg", "opus"}:
-                return self.error(self.t("Edit tags") + " · MP3, FLAC, M4A, OGG, OPUS")
-            dlg, layout = self.dialog("Edit tags")
-            fields = {}
-            form = QFormLayout()
-            for key in ["Title", "Artist", "Album"]:
-                fields[key.lower()] = edit = QLineEdit(self.info(src)[key.lower()])
-                form.addRow(self.t(key), edit)
-            layout.addLayout(form)
-            if self.accept_dialog(dlg, layout):
-                for key, edit in fields.items():
-                    audio[key] = [edit.text()]
-                audio.save()
-                self.lookup[src] = metadata(src)
-                self.show_track()
-                self.refresh()
-            dlg.deleteLater()
-        except (OSError, ValueError, TypeError, KeyError, mutagen.MutagenError) as err:
+            original = signature(Path(src))
+        except OSError as err:
             self.error(str(err))
+            return
+        info = metadata(src)
+        editable = ext(src) in EDITABLE
+        dlg, layout = self.dialog("Edit tags" if editable else "File info")
+        dlg.setMinimumWidth(495)
+        details = box(gap=16)
+        art = Art(self.art_pool)
+        art.load(src)
+        details.addWidget(art)
+        specs = box(vertical=True, gap=5)
+        filename = Elided("artist")
+        filename.show_text(Path(src).name)
+        filename.setToolTip(src)
+        specs.addWidget(filename)
+        specs.addWidget(
+            label(
+                "  ·  ".join(
+                    filter(
+                        None,
+                        [
+                            info["fmt"],
+                            clock(info["length"]) if info["length"] else "",
+                            f"{info['rate'] / 1000:g} kHz" if info.get("rate") else "",
+                            f"{info['bitrate']} kbps" if info.get("bitrate") else "",
+                        ],
+                    )
+                )
+            )
+        )
+        details.addLayout(specs, 1)
+        layout.addLayout(details)
+        form = QFormLayout()
+        fields = {}
+        for field, title in FIELDS.items():
+            edit = QLineEdit(info.get(field, ""))
+            edit.setReadOnly(not editable)
+            edit.setAccessibleName(self.t(title))
+            fields[field] = edit
+            form.addRow(self.t(title), edit)
+        layout.addLayout(form)
+        if editable and self.accept_dialog(dlg, layout):
+            changes = {
+                key: field.text().strip()
+                for key, field in fields.items()
+                if field.text().strip() != info.get(key, "")
+            }
+            if changes:
+                job = TagWriter(src, changes, original)
+                self.tag_jobs[src] = job
+                job.saved.connect(self.tags_saved)
+                job.failed.connect(self.tag_error)
+                job.finished.connect(lambda: self.tag_jobs.pop(src, None))
+                job.finished.connect(job.deleteLater)
+                self.count.show_text(self.t("Saving") + " …")
+                job.start()
+        elif not editable:
+            close = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
+            close.rejected.connect(dlg.reject)
+            layout.addWidget(close)
+            dlg.exec()
+        dlg.deleteLater()
+
+    def tag_error(self, message):
+        self.refresh_background()
+        self.error(self.t(message))
+
+    def tags_saved(self, src, info):
+        self.pending_tags.discard(src)
+        self.lookup[src] = info
+        if self.src == src:
+            self.show_track()
+        self.refresh_background()
 
     def convert(self, src):
         if self.convert_job:
@@ -1410,6 +1481,10 @@ class Window(Player):
         for worker in self.workers:
             worker.requestInterruption()
             worker.wait()
+        self.art_pool.clear()
+        self.art_pool.waitForDone()
+        for writer in self.tag_jobs.values():
+            writer.wait()
         if self.convert_job:
             self.convert_job.waitForFinished(-1)
         self.save()

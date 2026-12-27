@@ -34,6 +34,14 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 
+### File details and cover art
+
+Select a track and press **Alt+3**. Edit title, artist, album, album artist, genre, date, track number and disc number on MP3, FLAC, M4A/M4B, Ogg Vorbis and Opus files. Other formats open in a read-only view. Search includes album artist, genre and date.
+
+Unda writes edits to a temporary copy beside the original, reads back the changed fields, checks for intervening file changes and replaces the file on success. This needs enough free space for a copy. Editing a symbolic link updates its target. Replacing a file leaves other hard links on the previous version.
+
+Embedded front covers take priority over other embedded pictures. For an external picture, use the same base name as the song or name it cover, folder or front with a JPEG or PNG extension. Previews decode in the background. Unda limits cover data to 16 MiB and previews to 48 megapixels of source image data.
+
 ## Saved playlists
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
