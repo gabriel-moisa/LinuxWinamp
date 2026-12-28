@@ -3194,6 +3194,71 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertIs(w.table, table)
             self.assertIs(w.engine.current, deck)
 
+    def test_theme_preferences_keep_controls_search_and_compact_icon(self):
+        w = self.w
+        w.queue.extend([w.src] * 100)
+        w.search.setText(w.info()["title"][:3])
+        w.focus_list(52)
+        w.select_rows([55, 59])
+        table, search, glass = w.table, w.search, w.centralWidget()
+        selected = w.selected()
+        initial = glass.dark
+
+        def change(dialog, layout):
+            theme = dialog.findChildren(QComboBox)[1]
+            theme.setCurrentIndex(theme.findData("Light" if glass.dark else "Dark"))
+            return True
+
+        with patch.object(w, "accept_dialog", side_effect=change):
+            w.preferences()
+            self.assertIs(w.table, table)
+            self.assertIs(w.search, search)
+            self.assertEqual(w.selected(), selected)
+            self.assertIs(w.centralWidget(), glass)
+            self.assertNotEqual(glass.dark, initial)
+            self.assertEqual(table.model().accent, QColor(w.c["accent"]))
+            w.toggle_compact()
+            w.preferences()
+            self.assertTrue(w.compact)
+            self.assertEqual(w.compact_btn.property("iconSource"), "maximize-2")
+            self.assertEqual(glass.dark, initial)
+            w.toggle_compact()
+            self.assertEqual(w.compact_btn.property("iconSource"), "minimize-2")
+
+    def test_classic_theme_preserves_floating_panels_and_reuses_loaded_skin(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        desk = w.desk
+        desk.detach("playlist")
+        QTest.qWait(70)
+        panel = desk.panels["playlist"]
+        handle, geometry = panel.windowHandle(), panel.geometry()
+        skin = desk.skin
+        initial = desk.root.dark
+
+        def change(dialog, layout):
+            theme = dialog.findChildren(QComboBox)[1]
+            theme.setCurrentIndex(theme.findData("Light" if initial else "Dark"))
+            return True
+
+        with (
+            patch.object(w, "accept_dialog", side_effect=change),
+            patch("linuxwinamp.Skin", side_effect=AssertionError("Reloaded the active skin")),
+        ):
+            w.preferences()
+            self.assertIs(w.desk, desk)
+            self.assertIs(panel.windowHandle(), handle)
+            self.assertEqual(panel.geometry(), geometry)
+            self.assertNotEqual(desk.root.dark, initial)
+            w.s["lang"] = "ro"
+            w.build()
+            self.assertIs(w.desk.skin, skin)
+            self.assertTrue(w.desk.panels["playlist"].isWindow())
+            self.assertEqual(w.search.accessibleName(), w.t("Search"))
+            w.set_skin("")
+            self.assertNotEqual(w.centralWidget().dark, initial)
+            self.assertEqual(w.table.model().accent, QColor(w.c["accent"]))
+
     def test_background_cache_tracks_window_geometry_and_visibility(self):
         w = self.w
         glass = w.centralWidget()

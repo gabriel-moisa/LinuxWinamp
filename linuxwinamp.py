@@ -213,13 +213,24 @@ class Window(Player):
         if self.shutting_down:
             return
         self.preview_transparency(self.transparency)
-        if self.s["theme"] != "System":
-            return
+        if self.s["theme"] == "System":
+            self.apply_theme()
+
+    def dark_theme(self):
+        theme = self.s["theme"]
+        return theme == "Dark" or theme == "System" and self.system_dark()
+
+    def apply_theme(self):
+        # A desktop palette change needs no new widgets or file reads. In
+        # Classic mode only the hidden modern window follows the base theme.
         glass = self.desk.root if self.desk else self.centralWidget()
-        if glass is not None:
-            glass.dark = self.system_dark()
-            if not self.desk and not self.colors:
-                self.preview_colors(None)
+        dark = self.dark_theme()
+        if glass is None or glass.dark == dark:
+            return
+        glass.dark = dark
+        glass.background = None
+        if not self.desk and not self.colors:
+            self.preview_colors(None)
 
     def skins_menu(self, *, keyboard=False):
         menu = QMenu(self)
@@ -235,10 +246,10 @@ class Window(Player):
             return
         super().open_items(items)
 
-    def set_skin(self, path, *, startup=False):
+    def set_skin(self, path, *, startup=False, previous=None):
         if path:
             try:
-                skin = Skin(path)
+                skin = previous if previous and previous.path == str(path) else Skin(path)
             except ValueError as error:
                 message = f"{self.t('Invalid skin')} · {Path(path).name} ({error})"
                 if startup:
@@ -271,6 +282,7 @@ class Window(Player):
         self.sync()
 
     def build(self):
+        previous_skin = self.desk.skin if self.desk else None
         if self.desk:
             desk, self.desk = self.desk, None
             self.s["maximized"] = desk.maximized
@@ -284,8 +296,7 @@ class Window(Player):
             offset = self.table.verticalScrollBar().value()
             focus = self.focusWidget()
             focus_search, focus_table = focus == self.search, focus == self.table
-        theme = self.s["theme"]
-        dark = theme == "Dark" or theme == "System" and self.system_dark()
+        dark = self.dark_theme()
         self.c = (
             themes.palette(self.colors, DARK, LIGHT) if self.colors else DARK if dark else LIGHT
         )
@@ -573,7 +584,7 @@ class Window(Player):
             table.verticalScrollBar().setValue(offset)
 
         if self.s["skin"]:
-            self.set_skin(self.s["skin"], startup=True)
+            self.set_skin(self.s["skin"], startup=True, previous=previous_skin)
 
     def fit_tabs(self):
         if not hasattr(self, "tabs"):
@@ -1731,12 +1742,14 @@ class Window(Player):
                 gain_changed = not changed.isdisjoint(GAIN_OPTIONS)
                 if gain_changed:
                     self.configure_decks()
-                if changed & {"lang", "theme"}:
+                if "lang" in changed:
                     self.build()
-                    if "lang" in changed and self.equalizer:
+                    if self.equalizer:
                         self.equalizer.close()
                         self.eq_dialog()
                 else:
+                    if "theme" in changed:
+                        self.apply_theme()
                     if "tray" in changed:
                         self.update_caption()
                     if gain_changed:
@@ -2399,9 +2412,9 @@ class Window(Player):
             if self.isMaximized():
                 self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMaximized)
             self.compact = not self.compact
-            self.compact_btn.setIcon(
-                icon("maximize-2" if self.compact else "minimize-2", self.c["text"])
-            )
+            symbol = "maximize-2" if self.compact else "minimize-2"
+            self.compact_btn.setProperty("iconSource", symbol)
+            self.compact_btn.setIcon(icon(symbol, self.c["text"]))
             self.bottom.setVisible(not self.compact)
             self.scope.setVisible(not self.compact)
             self.update_visuals()

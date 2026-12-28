@@ -202,6 +202,9 @@ class Classic(QWidget):
         w = self.w
         for panel in self.panels.values():
             panel.hide()
+            # Hit-test callbacks can reference their own panel. Release them
+            # with the old window instead of retaining the high-DPI pixmaps.
+            panel.controls.clear()
         w.takeCentralWidget()
         self.hide()
         w.bottom.setStyleSheet("")
@@ -226,6 +229,7 @@ class Classic(QWidget):
         w.resize(self.normal_size)
         if self.maximized:
             w.setWindowState(w.windowState() | Qt.WindowState.WindowMaximized)
+        self.panels.clear()
         self.deleteLater()
 
     def side_by_side(self):
