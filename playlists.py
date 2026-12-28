@@ -4,11 +4,12 @@ import codecs
 import os
 import re
 import unicodedata
+from html import escape
 from pathlib import Path
 from urllib.parse import quote, unquote, urlsplit
 from xml.etree import ElementTree as ET
 
-from PyQt6.QtCore import QIODevice, QSaveFile, QUrl
+from PyQt6.QtCore import QIODevice, QSaveFile, QThread, QUrl
 
 XML_LISTS = {"xspf", "asx", "wpl", "b4s"}
 LISTS = {"m3u", "m3u8", "pls", *XML_LISTS}
@@ -227,49 +228,98 @@ def export_location(src, parent, *, uri):
     return src
 
 
-def export_list(path, rows, lookup=None):
-    kind = ext(path)
-    if kind not in WRITABLE:
-        raise ValueError("Unsupported playlist format")
-    parent = Path(path).absolute().parent
-    if lookup is None:
-        lookup = {}
+def playlist_lines(kind, parent, rows, lookup):
     if kind == "xspf":
-        root = ET.Element("playlist", version="1", xmlns="http://xspf.org/ns/0/")
-        listing = ET.SubElement(root, "trackList")
+        yield '<?xml version="1.0" encoding="utf-8"?>'
+        yield '<playlist version="1" xmlns="http://xspf.org/ns/0/"><trackList>'
         for src in rows:
-            node = ET.SubElement(listing, "track")
-            ET.SubElement(node, "location").text = export_location(src, parent, uri=True)
+            location = escape(export_location(src, parent, uri=True), quote=False)
+            parts = [f"<track><location>{location}</location>"]
             info = lookup.get(src, {})
             for key, tag in (("title", "title"), ("artist", "creator"), ("album", "album")):
                 if info.get(key):
-                    ET.SubElement(node, tag).text = clean_title(info[key])
+                    value = escape(clean_title(info[key]), quote=False)
+                    parts.append(f"<{tag}>{value}</{tag}>")
             if info.get("length"):
-                ET.SubElement(node, "duration").text = str(round(info["length"] * 1000))
-        data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
-    else:
-        lines = ["[playlist]"] if kind == "pls" else ["#EXTM3U"]
-        i = 0
-        for i, src in enumerate(rows, 1):
-            location = export_location(src, parent, uri=False)
-            info = lookup.get(src, {})
-            title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
-            length = round(info["length"]) if info.get("length") else -1
-            if kind == "pls":
-                lines.append(f"File{i}={location}")
-                if title:
-                    lines.extend([f"Title{i}={title}", f"Length{i}={length}"])
-            else:
-                if title:
-                    lines.append(f"#EXTINF:{length},{title}")
-                lines.append(location)
+                parts.append(f"<duration>{round(info['length'] * 1000)}</duration>")
+            yield "".join(parts) + "</track>"
+        yield "</trackList></playlist>"
+        return
+
+    yield "[playlist]" if kind == "pls" else "#EXTM3U"
+    i = 0
+    for i, src in enumerate(rows, 1):
+        location = export_location(src, parent, uri=False)
+        info = lookup.get(src, {})
+        title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
+        length = round(info["length"]) if info.get("length") else -1
         if kind == "pls":
-            lines.extend([f"NumberOfEntries={i}", "Version=2"])
-        data = ("\n".join(lines) + "\n").encode("utf-8")
+            yield f"File{i}={location}"
+            if title:
+                yield f"Title{i}={title}"
+                yield f"Length{i}={length}"
+        else:
+            if title:
+                yield f"#EXTINF:{length},{title}"
+            yield location
+    if kind == "pls":
+        yield f"NumberOfEntries={i}"
+        yield "Version=2"
+
+
+def destination_state(path):
+    try:
+        stat = Path(path).stat()
+    except FileNotFoundError:
+        return ()
+    return stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+
+
+def export_list(path, rows, lookup=None, *, original=None):
+    kind = ext(path)
+    if kind not in WRITABLE:
+        raise ValueError("Unsupported playlist format")
+    if original is None:
+        original = destination_state(path)
+    parent = Path(path).absolute().parent
     output = QSaveFile(str(path))
-    if (
-        not output.open(QIODevice.OpenModeFlag.WriteOnly)
-        or output.write(data) != len(data)
-        or not output.commit()
-    ):
+    if not output.open(QIODevice.OpenModeFlag.WriteOnly):
         raise OSError(output.errorString())
+    try:
+        block = bytearray()
+        for line in playlist_lines(kind, parent, rows, lookup or {}):
+            block.extend(line.encode("utf-8"))
+            block.append(10)
+            if len(block) >= 65536:
+                if output.write(bytes(block)) != len(block):
+                    raise OSError(output.errorString())
+                block.clear()
+        if block and output.write(bytes(block)) != len(block):
+            raise OSError(output.errorString())
+        if destination_state(path) != original:
+            raise FileExistsError(path)
+    except Exception:
+        output.cancelWriting()
+        raise
+    if not output.commit():
+        raise OSError(output.errorString())
+
+
+class PlaylistWriter(QThread):
+    """The queue and index may change during export. Tag records are replaced as a unit."""
+
+    def __init__(self, path, rows, lookup):
+        super().__init__()
+        self.path = path
+        self.original = destination_state(path)
+        self.rows = rows.copy()
+        self.lookup = lookup.copy()
+        self.error = ""
+
+    def run(self):
+        try:
+            export_list(self.path, self.rows, self.lookup, original=self.original)
+        except FileExistsError:
+            self.error = "File changed"
+        except (OSError, ValueError, OverflowError) as err:
+            self.error = str(err)

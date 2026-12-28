@@ -23,7 +23,7 @@ from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
-from playlists import export_list, read_playlist
+from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession
 from replaygain import Adjustment, asf_tags, choose_adjustment
 from state import StateStore, defaults, validate
@@ -190,6 +190,25 @@ class TestPlaylistFormats(unittest.TestCase):
             with self.assertRaises(ValueError):
                 export_list(path, [first + "\n" + second])
             self.assertEqual(path.read_bytes(), body.encode())
+
+    def test_partial_export_or_concurrent_edit_keeps_destination(self):
+        target = self.root / "station.m3u8"
+        target.write_text("before")
+        # Fail after more than one output block has already been written.
+        with self.assertRaises(ValueError):
+            export_list(target, [str(self.song)] * 6000 + ["https://example.org/a\nb"])
+        self.assertEqual(target.read_text(), "before")
+        writer = PlaylistWriter(target, [str(self.song)], {})
+        target.write_text("changed outside Unda")
+        writer.run()
+        self.assertEqual(writer.error, "File changed")
+        self.assertEqual(target.read_text(), "changed outside Unda")
+        target.unlink()
+        writer = PlaylistWriter(target, [str(self.song)], {})
+        target.write_text("created during export")
+        writer.run()
+        self.assertEqual(writer.error, "File changed")
+        self.assertEqual(target.read_text(), "created during export")
 
     def test_unicode_and_escaped_paths_roundtrip(self):
         tracks = [
@@ -1453,6 +1472,42 @@ class TestUnda(unittest.TestCase):
         self.assertTrue(new.is_file())
         self.assertFalse(Path(old).exists())
         self.assertEqual(w.engine.state, "Stopped")
+
+    def test_background_export_uses_selected_snapshot(self):
+        from threading import Event
+
+        w = self.w
+        path = self.root / "Listă.xspf"
+        w.queue.append(DEMO)
+        started = Event()
+        release = Event()
+
+        def delayed(*args, **kwargs):
+            started.set()
+            release.wait(5)
+            export_list(*args, **kwargs)
+
+        with (
+            patch("unda.QFileDialog.getSaveFileName", return_value=(str(path), "")) as dialog,
+            patch("playlists.export_list", side_effect=delayed),
+        ):
+            try:
+                w.export()
+                wait_for(started.is_set)
+                w.play()
+                wait_for(lambda: w.engine.position > 0.1)
+                w.export()
+                dialog.assert_called_once()
+                w.queue.pop()
+                w.lookup[DEMO] = {**w.info(), "title": "Changed during export"}
+                self.assertFalse(path.exists())
+            finally:
+                release.set()
+            wait_for(lambda: w.export_job is None)
+        self.assertIn("Midnight Circuit", path.read_text())
+        self.assertNotIn("Changed during export", path.read_text())
+        self.assertEqual(list(read_playlist(path)), [DEMO, DEMO])
+        self.assertEqual(w.engine.state, "Playing")
 
     def test_imported_station_name_is_searchable_and_saved_while_referenced(self):
         w = self.w

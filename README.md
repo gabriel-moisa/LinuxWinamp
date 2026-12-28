@@ -81,11 +81,15 @@ Embedded front covers take priority over other embedded pictures. For an externa
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
 
-### Moving music from Windows
+### Exporting playlists
 
 Keep an exported playlist in the folder above your albums. Unda writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
 
+Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. Unda checks for changes to the destination before replacing it and waits for an active export when quitting.
+
 On import, Unda remembers station names from M3U or M3U8 `#EXTINF` lines, PLS `TitleN` fields and XSPF track titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
+
+### Moving music from Windows
 
 Keep the music folders beside the playlist. When a Windows drive or share is missing, Unda tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across Unda. This preserves duplicates and does not change the original playlist or music files.
 

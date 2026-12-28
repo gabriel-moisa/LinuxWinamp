@@ -59,7 +59,7 @@ from media import (
     web,
 )
 from player import Player, clock
-from playlists import WRITABLE, export_list
+from playlists import WRITABLE, PlaylistWriter
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from widgets import (
     DARK,
@@ -92,6 +92,7 @@ class Window(Player):
         self.compact = False
         self.large_size = self.size()
         self.convert_job = None
+        self.export_job = None
         self.tag_jobs = {}
         self.notice = QTimer(self)
         self.notice.setSingleShot(True)
@@ -946,6 +947,9 @@ class Window(Player):
             self.add([path], replace=True)
 
     def export(self):
+        if self.export_job:
+            self.show_notice(f"{self.t('Saving')} · {Path(self.export_job.path).name}")
+            return
         path, fmt = QFileDialog.getSaveFileName(
             self,
             self.t("Save playlist"),
@@ -968,9 +972,24 @@ class Window(Player):
                 ):
                     return
             try:
-                export_list(path, self.collection(), self.lookup)
-            except (OSError, ValueError) as err:
-                self.error(str(err))
+                job = PlaylistWriter(path, self.collection(), self.lookup.data)
+            except OSError as err:
+                return self.error(str(err))
+            self.export_job = job
+            self.show_notice(f"{self.t('Saving')} · {Path(path).name}")
+            job.finished.connect(self.export_finished)
+            job.start()
+
+    def export_finished(self):
+        job = self.export_job
+        self.export_job = None
+        job.deleteLater()
+        name = Path(job.path).name
+        if job.error:
+            self.show_notice(f"{self.t('Error')} · {name}")
+            self.error(self.t(job.error))
+        else:
+            self.show_notice(f"✓  {name}")
 
     def dragEnterEvent(self, event):
         if event.mimeData().hasUrls():
@@ -1569,6 +1588,8 @@ class Window(Player):
         self.art_pool.waitForDone()
         for writer in self.tag_jobs.values():
             writer.wait()
+        if self.export_job:
+            self.export_job.wait()
         if self.convert_job:
             self.convert_job.waitForFinished(-1)
         self.save()
