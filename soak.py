@@ -50,20 +50,83 @@ def mixed_queue(root, demo):
     return paths
 
 
+def switch_view(w, mode, skin):
+    """Exercise UI transitions without recreating the current decoder."""
+    deck = w.engine.current
+    if mode == "normal":
+        if w.desk:
+            w.desk.dock()
+            w.set_skin("")
+        if w.compact:
+            w.toggle_compact()
+        w.set_transparency(0)
+        w.reveal()
+    elif mode == "hidden":
+        w.hide()
+    elif mode == "compact":
+        w.toggle_compact()
+        w.reveal()
+    elif mode == "transparent":
+        w.toggle_compact()
+        w.toggle_visual()
+        w.set_transparency(35)
+    elif mode == "classic":
+        if not w.desk:
+            w.set_skin(skin, startup=True)
+        if not w.desk:
+            raise ValueError(f"Unable to load skin {skin}")
+        w.desk.change("skin_scale", 125)
+    elif mode == "shaded":
+        w.desk.shade("main")
+    elif mode == "detached":
+        w.desk.shade("main")
+        w.desk.detach("eq")
+        w.desk.change("skin_scale", 175)
+    elif mode == "minimized":
+        w.showMinimized()
+    if w.engine.current is not deck:
+        raise RuntimeError(f"Changing the view to {mode} replaced the decoder")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=120)
     parser.add_argument(
         "--mixed", action="store_true", help="Cycle nine formats with pauses and seeks"
     )
+    views = parser.add_mutually_exclusive_group()
+    views.add_argument("--background", action="store_true", help="Keep the player hidden")
+    views.add_argument(
+        "--cycle-ui",
+        type=int,
+        metavar="SECONDS",
+        help="Change display mode every SECONDS during playback",
+    )
+    parser.add_argument("--skin", type=Path, help="Local .wsz to include in the test")
     args = parser.parse_args()
     if args.seconds <= 0:
         parser.error("--seconds must be positive")
+    if args.cycle_ui is not None and args.cycle_ui <= 0:
+        parser.error("--cycle-ui must be positive")
+    if args.skin and not args.skin.is_file():
+        parser.error("--skin must be a readable file")
+    skin = str(args.skin.resolve()) if args.skin else ""
+    modes = ["normal", "hidden", "compact", "transparent"]
+    if skin:
+        modes.extend(["classic", "shaded", "detached"])
+    modes.append("minimized")
     with tempfile.TemporaryDirectory(prefix="linuxwinamp-soak-") as temp:
         os.environ.update(
-            QT_QPA_PLATFORM="offscreen", LINUXWINAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp
+            QT_QPA_PLATFORM="offscreen",
+            LINUXWINAMP_TEST_SINK="1",
+            HOME=temp,
+            XDG_CONFIG_HOME=temp,
+            XDG_DATA_HOME=temp + "/data",
+            XDG_STATE_HOME=temp + "/state",
+            XDG_CACHE_HOME=temp + "/cache",
+            GSETTINGS_BACKEND="memory",
         )
-        from PyQt6.QtCore import QTimer
+        from PyQt6.QtCore import Qt, QTimer
 
         from linuxwinamp import Window, application
         from media import DEMO
@@ -73,12 +136,22 @@ def main():
         w = Window()
         app.aboutToQuit.connect(w.shutdown)
         w.show()
+        if skin and not args.cycle_ui:
+            switch_view(w, "classic", skin)
+        if args.background:
+            w.hide()
         w.queue[:] = queue
         w.option("repeat", "Playlist")
         w.option("fade", 1 if args.mixed else 2)
         if args.mixed:
             w.option("replaygain", "Track")
         start = time.monotonic()
+        last_tick = start
+        last_cpu, last_gui = time.process_time(), time.thread_time()
+        max_delay = 0
+        interval = 0.25 if args.mixed or args.cycle_ui else 1
+        changes = 0
+        mode = "hidden" if args.background else "classic" if w.desk else "normal"
         last_change = start
         last_report = start
         previous = None
@@ -116,7 +189,17 @@ def main():
 
         def check():
             nonlocal last_change, previous, last_report
+            nonlocal last_tick, last_cpu, last_gui, max_delay, changes, mode
             now = time.monotonic()
+            max_delay = max(max_delay, now - last_tick - interval)
+            last_tick = now
+            if args.cycle_ui and now - start >= (changes + 1) * args.cycle_ui:
+                changes += 1
+                mode = modes[changes % len(modes)]
+                try:
+                    switch_view(w, mode, skin)
+                except (ValueError, RuntimeError) as exc:
+                    errors.append(f"{mode}: {exc}")
             if args.mixed:
                 exercise()
             current = (w.serial, w.engine.position)
@@ -126,6 +209,8 @@ def main():
                 errors.append("No progress for eight seconds")
             done = now - start >= args.seconds
             if not previous or now - last_report >= 60 or done or errors:
+                cpu, gui = time.process_time(), time.thread_time()
+                elapsed = now - last_report
                 rss = (
                     Path("/proc/self/status").read_text().split("VmRSS:")[1].splitlines()[0].strip()
                 )
@@ -139,6 +224,11 @@ def main():
                             **(stats if args.mixed else {}),
                             "position": round(w.engine.position, 2),
                             "state": w.engine.state,
+                            "view": mode,
+                            "view_changes": changes,
+                            "cpu_pct": round(100 * (cpu - last_cpu) / elapsed, 2),
+                            "gui_cpu_pct": round(100 * (gui - last_gui) / elapsed, 2),
+                            "max_delay_ms": round(1000 * max_delay, 1),
                             "rss": rss,
                             "fds": len(os.listdir("/proc/self/fd")),
                             "errors": errors,
@@ -148,13 +238,16 @@ def main():
                     flush=True,
                 )
                 last_report = now
+                last_cpu, last_gui = cpu, gui
+                max_delay = 0
             previous = current
             if errors or done:
                 app.exit(int(bool(errors)))
 
         timer = QTimer()
+        timer.setTimerType(Qt.TimerType.PreciseTimer)
         timer.timeout.connect(check)
-        timer.start(250 if args.mixed else 1000)
+        timer.start(round(interval * 1000))
         return app.exec()
 
 

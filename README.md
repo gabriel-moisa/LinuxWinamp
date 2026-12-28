@@ -326,11 +326,14 @@ python3 -m unittest -v test_linuxwinamp test_update
 ./test-tray.py
 dbus-run-session -- ./soak.py --seconds 120
 dbus-run-session -- ./soak.py --mixed --seconds 600
+dbus-run-session -- ./soak.py --mixed --cycle-ui 20 --seconds 600
 ```
 
 Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding.
 
-The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
+The duration test reports playback progress, resident memory, open file descriptors, process and GUI thread CPU use as percentages of one core, and the largest timer delay in each reporting interval. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
+
+Use `--background` to measure a hidden player or `--cycle-ui 20` to switch views every 20 seconds during playback. Supply a local skin with `--skin /path/to/skin.wsz` to include classic, shaded and detached windows in the cycle. The test checks that each switch keeps the current decoder.
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 

@@ -110,4 +110,6 @@ Cu clic dreapta pe antetul listei alegi coloanele vizibile. Implicit, câmpurile
 
 Închide aplicația și copiază tot folderul `~/.config/linuxwinamp/` sau `$XDG_CONFIG_HOME/linuxwinamp/` dacă ai configurat această variabilă. Pentru colecții mari, fișierele `catalog-*.json` conțin o parte din date. Păstrează separat fișierele audio. Profilul poate conține căi locale și adrese radio private.
 
+Poți verifica redarea cu un profil temporar și sunetul oprit. Din folderul proiectului, rulează `dbus-run-session -- ./soak.py --mixed --cycle-ui 20 --seconds 600`. Testul folosește FFmpeg și piesa demonstrativă. Timp de zece minute schimbă formatul, mută poziția și comută între modurile de afișare. Adaugă `--skin /cale/skin.wsz` pentru ferestrele clasice. Pentru măsurători cu playerul ascuns, înlocuiește `--cycle-ui 20` cu `--background`. Raportul include consumul CPU ca procent dintr-un nucleu, memoria și cea mai mare întârziere a temporizatorului din fiecare interval.
+
 Dacă întâmpini probleme, verifică [instrucțiunile de testare](README.md#verify). Într-o [sesizare pe GitHub](https://github.com/gabriel-moisa/LinuxWinamp/issues), include distribuția, versiunea, mediul desktop, tipul sesiunii X11 sau Wayland și pașii de reproducere. Elimină adresele private din exemple și capturi.
