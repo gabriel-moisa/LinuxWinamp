@@ -4,6 +4,7 @@ import math
 import os
 import time
 from functools import lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 from PyQt6.QtCore import (
@@ -396,6 +397,13 @@ class Art(QWidget):
             p.drawPath(path)
 
 
+@lru_cache(maxsize=8)
+def spectrum_ranges(bins, bars):
+    """Keep more display space for the low frequencies, with no gaps between bars."""
+    edges = (int(bins * (i / bars) ** 2) for i in range(bars + 1))
+    return tuple((left, max(left + 1, right)) for left, right in pairwise(edges))
+
+
 class Scope(QWidget):
     clicked = pyqtSignal()
 
@@ -489,10 +497,7 @@ class Scope(QWidget):
             self.wave = wave
             self.update()
             return
-        n = len(self.data)
-        for i in range(n):
-            start = int(len(bins) * (i / n) ** 2)
-            stop = max(start + 1, int(len(bins) * ((i + 1) / n) ** 2))
+        for i, (start, stop) in enumerate(spectrum_ranges(len(bins), len(self.data))):
             db = max(bins[start:stop], default=-80)
             self.data[i] = min(1, max(self.data[i] - 0.07, (80 + db) / 72, 0))
         self.update()

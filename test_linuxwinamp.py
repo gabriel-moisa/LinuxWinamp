@@ -4263,6 +4263,24 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertTrue(w.video.frame.isNull())
         menu.deleteLater()
 
+    def test_scope_frequency_ranges_reach_the_last_bin_and_decay(self):
+        from widgets import spectrum_ranges
+
+        scope = self.w.scope
+        for count in (256, 257):
+            ranges = spectrum_ranges(count, len(scope.data))
+            self.assertEqual(len(ranges), 48)
+            self.assertEqual({i for a, b in ranges for i in range(a, b)}, set(range(count)))
+            for index in (0, 1, 23, 128, count - 1):
+                scope.clear()
+                bins = [-80] * count
+                bins[index] = -8
+                scope.receive(bins, [])
+                self.assertEqual(max(scope.data), 1)
+                self.assertEqual(scope.data[-1], int(index == count - 1))
+                scope.receive([], [])
+                self.assertAlmostEqual(max(scope.data), 0.93)
+
     def test_scope_activity_follows_visibility_and_mode(self):
         w = self.w
         events = []
@@ -4273,7 +4291,9 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertTrue(deck.analyzer.props.post_messages)
         self.assertIsNone(w.scope.job)
         self.assertFalse(w.scope.preview_timer.isActive())
-        self.assertEqual(events[-1], (256, 0))
+        bands = deck.analyzer.props.bands
+        self.assertEqual(2 * (bands - 1), 512)
+        self.assertEqual(events[-1], (bands, 0))
         w.toggle_visual()
         wait_for(lambda: len(w.scope.wave))
         self.assertFalse(deck.analyzer.props.post_messages)
@@ -4296,7 +4316,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertGreater(w.engine.position, before)
             restore()
             wait_for(lambda: events)
-            self.assertEqual(events[-1], (256, 0))
+            self.assertEqual(events[-1], (bands, 0))
             self.assertTrue(deck.analyzer.props.post_messages)
         w.hide()
         w.engine.stop()
