@@ -114,9 +114,12 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 python3 -m unittest -v test_unda
 ./test-mpris.sh
 dbus-run-session -- ./soak.py --seconds 120
+dbus-run-session -- ./soak.py --mixed --seconds 600
 ```
 
-Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding. The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Headless Qt may report missing desktop capabilities during the tests.
+Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding.
+
+The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
 
 ## Scope and credits
 
