@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
 from equalizer import PRESETS, frequencies
-from panel_layout import drop_edge, snap_target
+from panel_layout import drop_edge, seam, snap_target
 from player import clock
 from skin import glyphs
 from widgets import icon
@@ -39,6 +39,7 @@ class Panel(QWidget):
         self.controls = {}
         self.down = None
         self.drop_target = None
+        self.contact = None
         self.scale = 1
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
@@ -53,12 +54,9 @@ class Panel(QWidget):
     def begin(self, p):
         self.skin = self.desk.skin
         self.smooth = self.s["skin_smooth"]
-        self.silver = self.smooth and self.skin.artwork == render.SILVER
-        self.vector = self.smooth and self.skin.artwork in (
-            render.SILVER,
-            render.BASE,
-            render.CLASSIFIED,
-        )
+        self.vector = self.smooth and self.skin.artwork in render.STYLES
+        self.silver = self.vector and self.skin.artwork == render.SILVER
+        self.art = render.VectorSkin(p, self.skin.artwork, self.down) if self.vector else None
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.smooth)
         p.scale(self.scale, self.scale)
         self.p = p
@@ -67,6 +65,8 @@ class Panel(QWidget):
         self.controls.clear()
         with QPainter(self) as p:
             self.begin(p)
+            if self.art:
+                self.art.frame(self.key, self.logical_width, self.logical_height, self.shaded)
             self.draw()
             if self.isWindow():
                 self.dock_button()
@@ -83,19 +83,15 @@ class Panel(QWidget):
                             self.height() - distance + shift,
                         )
             if self.drop_target:
-                rect = self.rect().adjusted(2, 2, -2, -2)
-                if self.drop_target == "left":
-                    rect.setWidth(rect.width() // 3)
-                elif self.drop_target == "right":
-                    rect.setLeft(rect.width() * 2 // 3)
-                elif self.drop_target == "top":
-                    rect.setHeight(rect.height() // 3)
+                edge = self.drop_target
+                vertical = edge in ("left", "right")
+                lo, hi = self.contact or (0, self.height() if vertical else self.width())
+                if vertical:
+                    rect = QRect(0 if edge == "left" else self.width() - 5, lo, 5, hi - lo)
                 else:
-                    rect.setTop(rect.height() * 2 // 3)
-                p.setBrush(QColor(48, 170, 255, 90))
-                p.setPen(QPen(QColor("#5edfff"), 3))
-                p.drawRect(rect)
-            self.p = None
+                    rect = QRect(lo, 0 if edge == "top" else self.height() - 5, hi - lo, 5)
+                p.fillRect(rect, QColor("#3ccaff"))
+            self.p = self.art = None
 
     def dock_button(self):
         # A detached title can be dragged onto another window even on Wayland,
@@ -127,16 +123,26 @@ class Panel(QWidget):
         key, edge = snap_target(moving, pointer, targets)
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             key = None
+        offset, contacts = None, {}
+        if key and not self.desk.panels[key].isWindow():
+            group = {k: r for k, r in targets.items() if not self.desk.panels[k].isWindow()}
+            offset, contacts = seam(moving, edge, key, group)
         for other, panel in self.desk.panels.items():
-            highlight = edge if key == other and not release else None
-            if panel.drop_target != highlight:
+            highlight = (
+                edge
+                if not release and (other in contacts or (not contacts and other == key))
+                else None
+            )
+            contact = contacts.get(other) if highlight else None
+            if (panel.drop_target, panel.contact) != (highlight, contact):
                 panel.drop_target = highlight
+                panel.contact = contact
                 panel.update()
         if release:
             self.down = None
             self.releaseMouse()
             if key:
-                self.desk.attach_at(self.key, key, edge)
+                self.desk.attach_at(self.key, key, edge, offset)
                 return
         self.move(moving.topLeft())
 
@@ -162,6 +168,8 @@ class Panel(QWidget):
         drag.deleteLater()
 
     def blit(self, name, x, y, sx, sy, width, height):
+        if self.vector:
+            return
         if self.smooth:
             self.p.drawPixmap(x, y, self.skin.part(name, sx, sy, width, height))
         else:
@@ -400,7 +408,9 @@ class Panel(QWidget):
             )
         ):
             if small:
-                self.control(key, x + 10 * i, y, 10, 9, fn)
+                pressed = self.control(key, x + 10 * i, y, 10, 9, fn)
+                if self.art:
+                    self.art.mini(i, x + 10 * i, y, pressed)
             else:
                 dx, dy, width, height = (x + i * 23, y, 23, 18) if i < 5 else (136, 89, 22, 16)
                 pressed = self.control(key, dx, dy, width, height, fn)
@@ -417,8 +427,10 @@ class Main(Panel):
             with QPainter(self) as p:
                 self.begin(p)
                 self.blit("main", 24, 43, 24, 43, 76, 17)
+                if self.art:
+                    self.art.clear_spectrum()
                 self.spectrum()
-                self.p = None
+                self.p = self.art = None
             return
         super().paintEvent(event)
 
@@ -434,8 +446,6 @@ class Main(Panel):
             return
         self.blit("main", 0, 0, 0, 0, 275, 116)
         self.blit("titlebar", 0, 0, 27, 0, 275, 14)
-        if self.silver:
-            render.header(self.p, "WINAMP", 109, 2, 58)
         for key, x, u, v in (
             ("Menu", 6, 0, 0),
             ("Minimize", 244, 9, 0),
@@ -463,14 +473,15 @@ class Main(Panel):
         minutes, secs = divmod(seconds, 60)
         if minutes > 99:
             minutes, secs = divmod(minutes, 60)
-        if remain:
+        if self.art:
+            self.art.display(e.state, info.get("channels", 0), remain)
+        elif remain:
             if "nums_ex" in self.skin.sheets:
                 self.blit("nums_ex", 36, 26, 99, 0, 9, 13)
             else:
                 self.text(38, 30, "-")
         for x, digit in zip((48, 60, 78, 90), f"{minutes % 100:02}{secs:02}"):
             if self.vector:
-                self.blit("numbers", x, 26, 90, 0, 9, 13)
                 render.digit(self.p, x, int(digit), self.skin.artwork)
             else:
                 self.blit("numbers", x, 26, 9 * int(digit), 0, 9, 13)
@@ -498,15 +509,28 @@ class Main(Panel):
                 "Jump to time", 16, 72, 248, 10, drag=self.seek, click=self.seek_end
             )
             pos = self.preview if pressed else clamp(e.position / e.duration, 1)
-            if self.silver:
-                render.knob(self.p, 17 + 219 * pos, 73, 27, 8, pressed)
+            if self.art:
+                self.art.slider(16, 72, 248, 219 * pos, pressed, True)
             else:
                 self.blit("posbar", 16 + round(219 * pos), 72, 278 if pressed else 248, 0, 29, 10)
+        elif self.art:
+            self.art.slider(16, 72, 248, None, False, True)
         for i, key in enumerate(("eq", "playlist")):
             x = 219 + 23 * i
             pressed = self.control(
                 self.desk.names[key], x, 58, 23, 12, partial(self.desk.toggle, key)
             )
+            if self.art:
+                self.art.face(
+                    x + 1.5,
+                    59,
+                    20,
+                    10,
+                    self.desk.names[key],
+                    ("EQ", "PL")[i],
+                    key in s["skin_panels"],
+                    True,
+                )
             self.blit(
                 "shufrep", x, 58, 23 * i + 46 * pressed, 61 + 12 * (key in s["skin_panels"]), 23, 12
             )
@@ -515,6 +539,19 @@ class Main(Panel):
             ("Repeat", w.cycle, 210, 0, 28, s["repeat"] != "None"),
         ):
             pressed = self.control(key, x, 89, width, 15, fn)
+            if self.art:
+                title = "↻" if key == "Repeat" else "123" if self.silver else "SHUFFLE"
+                self.art.face(
+                    x + (6 if key == "Shuffle" else 0) if self.silver else x + 1,
+                    91,
+                    17 if self.silver else width - 2,
+                    12,
+                    key,
+                    title,
+                    on,
+                    True,
+                    10 if key == "Repeat" else 7,
+                )
             self.blit("shufrep", x, 89, u, 15 * pressed + 30 * on, width, 15)
         self.transport(16, 88)
         self.control("Library", 245, 87, 24, 23, partial(self.desk.toggle, "library"))
@@ -529,8 +566,8 @@ class Main(Panel):
             reset=lambda: w.option("mute", not s["mute"]),
         )
         self.blit("volume", 107, 57, 0, round(v * 27 / 100) * 15, 68, 13)
-        if self.silver:
-            render.knob(self.p, 107.5 + 51 * v / 100, 60, 13, 8, pressed)
+        if self.art:
+            self.art.slider(107, 58.5, 65, 51 * v / 100, pressed)
         else:
             self.blit("volume", 107 + round(51 * v / 100), 58, 0 if pressed else 15, 422, 14, 11)
         b = s["balance"]
@@ -547,8 +584,8 @@ class Main(Panel):
             reset=lambda: w.option("balance", 0),
         )
         self.blit(sheet, 177, 57, 9, round(abs(b) * 27 / 100) * 15, 38, 13)
-        if self.silver:
-            render.knob(self.p, 177.5 + 24 * (100 + b) / 200, 60, 13, 8, pressed)
+        if self.art:
+            self.art.slider(177, 58.5, 38, 24 * (100 + b) / 200, pressed)
         else:
             self.blit(
                 sheet, 177 + round(24 * (100 + b) / 200), 58, 0 if pressed else 15, 422, 14, 11
@@ -568,6 +605,9 @@ class Main(Panel):
         if not scope.live:
             return
         colors = self.skin.palette
+        if self.art:
+            self.art.spectrum(scope, colors)
+            return
         if scope.waveform:
             if len(scope.wave):
                 self.p.setPen(colors[20])
@@ -598,7 +638,12 @@ class Equalizer(Panel):
             else "eqmain"
         )
         if self.shaded:
-            if "eq_ex" in self.skin.sheets:
+            if self.art or "eq_ex" in self.skin.sheets:
+                if self.art:
+                    self.art.slider(60, 2, 99, self.s["volume"] * 0.86, self.down == "Volume")
+                    self.art.slider(
+                        165, 2, 43, 15 + self.s["balance"] * 0.15, self.down == "Balance"
+                    )
                 self.blit("eq_ex", 0, 0, 0, 0, 275, 14)
                 self.blit("eq_ex", 61 + round(self.s["volume"] * 0.94), 4, 4, 30, 3, 7)
                 self.blit("eq_ex", 185 + round(self.s["balance"] * 0.19), 4, 14, 30, 3, 7)
@@ -623,6 +668,8 @@ class Equalizer(Panel):
             else:
                 self.blit(sheet, 0, 0, 0, 134, 275, 14)
             return
+        if self.art:
+            self.art.equalizer(self.s, frequencies(self.s["eq_layout"]))
         self.blit(sheet, 0, 0, 0, 0, 275, 116)
         self.blit(sheet, 0, 0, 0, 134, 275, 14)
         for k, name, x, u, width in (
@@ -659,8 +706,11 @@ class Equalizer(Panel):
                 render.square_knob(self.p, x + 1.4, y + 0.5, pressed, self.skin.artwork)
             else:
                 self.blit(sheet, x + 1, round(y), 0, 176 if pressed else 164, 11, 11)
-            if i:
+            if i and not self.art:
                 points.append(QPoint(86 + round((i - 1) * 112 / 9), 26 - round(gain * 0.75)))
+        if self.art:
+            self.art.curve(self.s["eq"][1:])
+            return
         self.p.setPen(
             self.skin.sheets[sheet].toImage().pixelColor(115, 303)
             if self.skin.sheets[sheet].height() > 303
@@ -668,8 +718,6 @@ class Equalizer(Panel):
         )
         self.p.setRenderHint(QPainter.RenderHint.Antialiasing, self.smooth)
         self.p.drawPolyline(QPolygon(points))
-        if self.silver:
-            render.eq_labels(self.p, self.s, self.down, frequencies(self.s["eq_layout"]))
 
     def slide(self, i, pos):
         gain = clamp(round((69 - pos.y()) * 24 / 52, 1), 12, -12)
@@ -740,29 +788,33 @@ class Editor(Panel):
             self.blit("pledit", 225 + extra, 0, 99, 42, 50, 14)
             self.line(5, 0, 216 + extra, self.desk.title)
             return
-        self.blit("pledit", 0, 0, 0, 0, 25, 20)
-        for x in range(25, 250 + extra, 25):
-            self.blit("pledit", x, 0, 127, 0, 25, 20)
-        self.blit("pledit", 87 + extra // 2, 0, 26, 0, 100, 20)
-        self.blit("pledit", 250 + extra, 0, 153, 0, 25, 20)
-        if self.silver:
-            render.header(self.p, "PLAYLIST", 105 + extra // 2, 2, 64)
-        for y in range(20, h - 38, 29):
-            self.blit("pledit", 0, y, 0, 42, 12, 29)
-            self.blit("pledit", 255 + extra, y, 31, 42, 20, 29)
-        self.blit("pledit", 0, h - 38, 0, 72, 125, 38)
-        for x in range(125, 125 + extra, 25):
-            self.blit("pledit", x, h - 38, 179, 0, 25, 38)
-        self.blit("pledit", 125 + extra, h - 38, 126, 72, 150, 38)
+        if self.art:
+            self.art.playlist(self.logical_width, h)
+        else:
+            self.blit("pledit", 0, 0, 0, 0, 25, 20)
+            for x in range(25, 250 + extra, 25):
+                self.blit("pledit", x, 0, 127, 0, 25, 20)
+            self.blit("pledit", 87 + extra // 2, 0, 26, 0, 100, 20)
+            self.blit("pledit", 250 + extra, 0, 153, 0, 25, 20)
+            for y in range(20, h - 38, 29):
+                self.blit("pledit", 0, y, 0, 42, 12, 29)
+                self.blit("pledit", 255 + extra, y, 31, 42, 20, 29)
+            self.blit("pledit", 0, h - 38, 0, 72, 125, 38)
+            for x in range(125, 125 + extra, 25):
+                self.blit("pledit", x, h - 38, 179, 0, 25, 38)
+            self.blit("pledit", 125 + extra, h - 38, 126, 72, 150, 38)
         self.p.fillRect(12, 20, 243 + extra, h - 58, self.skin.colors["normalbg"])
         self.rows = (h - 58) // 14
         self.sync()
         maximum = max(0, len(self.w.queue) - self.rows)
         pressed = self.control("Queue", 258 + extra, 20, 12, h - 58, drag=self.scroll)
+        thumb = 20 + round((h - 76) * self.top / max(1, maximum))
+        if self.art:
+            self.art.scroll_thumb(260 + extra, thumb, pressed)
         self.blit(
             "pledit",
             260 + extra,
-            20 + round((h - 76) * self.top / max(1, maximum)),
+            thumb,
             61 if pressed else 52,
             53,
             8,
@@ -809,6 +861,8 @@ class Editor(Panel):
 
     def line(self, x, y, width, value, current=False, right=False):
         font = QFont(self.skin.font)
+        if self.art:
+            font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
         self.p.setPen(self.skin.colors["current" if current else "normal"])
@@ -1036,9 +1090,15 @@ class Extension(Panel):
     def draw(self):
         width = round(self.width() / self.scale)
         height = self.logical_height
-        self.p.fillRect(0, 0, width, height, self.skin.colors["normalbg"])
+        if not self.art:
+            self.p.fillRect(0, 0, width, height, self.skin.colors["normalbg"])
         title = "MEDIA LIBRARY" if self.key == "library" else "THINGER"
-        if "gen" in self.skin.sheets:
+        if self.art:
+            if not self.shaded:
+                self.art.box(
+                    10, 18, width - 18, height - 29, self.skin.colors["normalbg"], "#888998"
+                )
+        elif "gen" in self.skin.sheets:
             self.frame(width, height, title)
         else:
             self.text(width // 2 - len(title) * 2, 4, title)

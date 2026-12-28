@@ -1,5 +1,7 @@
 """Binary horizontal and vertical splits for the classic player windows."""
 
+import re
+
 from PyQt6.QtCore import QRect
 
 PANELS = ("main", "eq", "thinger", "playlist", "library")
@@ -12,7 +14,9 @@ def tree(layout, wide=False):
 
     def read(tokens):
         key = next(tokens)
-        return (key, read(tokens), read(tokens)) if key in ("h", "v") else key
+        return (
+            (key, read(tokens), read(tokens)) if re.fullmatch(r"[hv](?:[+-]\d{1,5})?", key) else key
+        )
 
     parts = layout.split()
     if len(parts) == 9 and all(parts.count(key) == 1 for key in PANELS):
@@ -24,6 +28,13 @@ def tree(layout, wide=False):
         except StopIteration:
             pass
     return read(iter((WIDE if wide else STACK).split()))
+
+
+def rescale_layout(layout, factor):
+    def adjust(match):
+        return f"{max(-99999, min(99999, round(int(match[0]) * factor))):+d}"
+
+    return re.sub(r"(?<=[hv])[+-]\d+", adjust, layout)
 
 
 def combine(axis, a, b):
@@ -45,6 +56,22 @@ def relocate(node, source, target, edge):
     return combine(axis, relocate(a, source, target, edge), relocate(b, source, target, edge))
 
 
+def alongside(node, source, edge, offset):
+    """Attach to the outside of the existing stack without splitting any of its rows."""
+
+    def remove(part):
+        if isinstance(part, str):
+            return None if part == source else part
+        axis, a, b = part
+        return combine(axis, remove(a), remove(b))
+
+    group = remove(node)
+    axis = "h" if edge in ("left", "right") else "v"
+    if edge in ("left", "top"):
+        return (axis + f"{-offset:+d}", source, group)
+    return (axis + f"{offset:+d}", group, source)
+
+
 def encode(node):
     if isinstance(node, str):
         return node
@@ -52,12 +79,22 @@ def encode(node):
     return " ".join((axis, encode(a), encode(b)))
 
 
-def place(node, sizes):
+def place(node, sizes, scale=1):
     if isinstance(node, str):
         return {node: QRect(0, 0, *sizes[node])} if node in sizes else {}
     axis, a, b = node
-    left = place(a, sizes)
-    right = place(b, sizes)
+    left = place(a, sizes, scale)
+    right = place(b, sizes, scale)
+    if not left or not right:
+        return left or right
+    if len(axis) > 1:
+        # The signed displacement is perpendicular to the shared edge.
+        cross = 1 if axis[0] == "h" else 0
+        delta = round(int(axis[1:]) * scale)
+        delta = max(1 - extent(right)[cross], min(extent(left)[cross] - 1, delta))
+        for rect in (left if delta < 0 else right).values():
+            rect.translate(0 if cross else abs(delta), abs(delta) if cross else 0)
+        axis = axis[0]
     # Slide the two groups together until their actual edges touch.
     # A tall playlist to the right of the player must not push the EQ down.
     offset = 0
@@ -129,7 +166,7 @@ def fit(settings, screen):
     z = maximum
     while True:
         dims = dimensions(z)
-        group = place(root, {key: dims[key] for key in attached})
+        group = place(root, {key: dims[key] for key in attached}, z / maximum)
         width, height = extent(group)
         if width <= limit_w and height <= limit_h:
             break
@@ -141,6 +178,7 @@ def fit(settings, screen):
                     key: (max(1, int(dims[key][0] * factor)), max(1, int(dims[key][1] * factor)))
                     for key in attached
                 },
+                factor * z / maximum,
             )
             break
         z = max(1, min(z - 0.01, int(z * min(limit_w / width, limit_h / height) * 100) / 100))
@@ -150,9 +188,10 @@ def fit(settings, screen):
 def snap_target(moving, pointer, panels, margin=18):
     """Match touching edges even when the mouse stays outside the target."""
     hits = []
+    fallback = (None, None)
     for key, rect in panels.items():
         if rect.contains(pointer):
-            return key, drop_edge(pointer - rect.topLeft(), rect.size())
+            fallback = key, drop_edge(pointer - rect.topLeft(), rect.size())
         overlap_x = min(moving.right(), rect.right()) - max(moving.left(), rect.left()) + 1
         overlap_y = min(moving.bottom(), rect.bottom()) - max(moving.top(), rect.top()) + 1
         if overlap_x >= min(28, rect.width(), moving.width()):
@@ -161,17 +200,53 @@ def snap_target(moving, pointer, panels, margin=18):
                 (rect.top() - moving.bottom() - 1, "top"),
             ):
                 if abs(gap) <= margin:
-                    hits.append((abs(gap), -overlap_x, key, edge))
+                    hits.append((abs(gap), abs(moving.left() - rect.left()), -overlap_x, key, edge))
         if overlap_y >= min(24, rect.height(), moving.height()):
             for gap, edge in (
                 (moving.left() - rect.right() - 1, "right"),
                 (rect.left() - moving.right() - 1, "left"),
             ):
                 if abs(gap) <= margin:
-                    hits.append((abs(gap), -overlap_y, key, edge))
+                    hits.append((abs(gap), abs(moving.top() - rect.top()), -overlap_y, key, edge))
+    if fallback[0] is not None:
+        # A deliberate drop on one panel takes priority over an incidental
+        # edge near its neighbour.
+        hits = [hit for hit in hits if hit[-2] == fallback[0]]
     if hits:
-        return min(hits)[2:]
-    return None, None
+        return min(hits, key=lambda hit: hit[:3])[-2:]
+    return fallback
+
+
+def seam(moving, edge, target, group):
+    """Return displacement and the shared edge segments for a physical snap."""
+    horizontal = edge in ("left", "right")
+    opposite = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}[edge]
+
+    def border(rect, side):
+        return getattr(rect, side)() + int(side in ("right", "bottom"))
+
+    line = border(group[target], edge)
+    if abs(line - border(moving, opposite)) > 18:
+        return None, {}
+
+    def span(rect):
+        return (rect.top(), rect.bottom() + 1) if horizontal else (rect.left(), rect.right() + 1)
+
+    start, end = span(moving)
+    spans = {k: span(r) for k, r in group.items() if border(r, edge) == line}
+    # A few pixels of tolerance for aligning tops, bottoms and corners.
+    shift = min((v for a, b in spans.values() for v in (a - start, b - end)), key=abs)
+    if abs(shift) <= 6:
+        start += shift
+        end += shift
+    contacts = {
+        k: (max(start, a) - a, min(end, b) - a)
+        for k, (a, b) in spans.items()
+        if start < b and end > a
+    }
+    if not contacts:
+        return None, {}
+    return start - min(span(r)[0] for r in group.values()), contacts
 
 
 def drop_edge(pos, size):

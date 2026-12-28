@@ -9,8 +9,9 @@ from PyQt6.QtGui import QCursor, QRegion, QTransform
 from PyQt6.QtWidgets import QApplication, QFileDialog, QMenu, QPushButton, QWidget
 
 from classic_panels import Editor, Equalizer, Extension, Main, caption
-from panel_layout import encode, extent, fit, relocate, tree
+from panel_layout import alongside, encode, extent, fit, relocate, rescale_layout, tree
 from skin import directory, installed
+from skin_render import STYLES
 from widgets import icon
 
 
@@ -113,8 +114,9 @@ class Classic(QWidget):
     def change(self, key, value):
         if key == "skin_wide":
             self.s["skin_layout"] = ""
-        if key == "skin_scale" and self.s["skin_sizes"]:
+        if key == "skin_scale":
             factor = (value or 200) / (self.s["skin_scale"] or 200)
+            self.s["skin_layout"] = rescale_layout(self.s["skin_layout"], factor)
             self.s["skin_sizes"] = {
                 k: [max(40, round(n * factor)) for n in size]
                 for k, size in self.s["skin_sizes"].items()
@@ -152,7 +154,9 @@ class Classic(QWidget):
 
     def detach(self, key):
         if key != "main" and key not in self.s["skin_floating"]:
+            anchor = self.panels["main"].mapToGlobal(QPoint())
             self.flip("skin_floating", key)
+            self.keep_anchor(anchor)
 
     def dock(self, *keys):
         floating = self.s["skin_floating"]
@@ -162,14 +166,25 @@ class Classic(QWidget):
             self.w.raise_()
             self.w.activateWindow()
 
-    def attach_at(self, key, target, edge):
+    def attach_at(self, key, target, edge, offset=None):
         if key == target:
             return
         main = self.panels["main"]
         anchor = main.mapToGlobal(QPoint())
         layout = tree(self.s["skin_layout"], self.s["skin_wide"])
         self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
-        self.change("skin_layout", encode(relocate(layout, key, target, edge)))
+        if offset is not None:
+            factor = (self.s["skin_scale"] or 200) / 100 / self.scale
+            layout = alongside(layout, key, edge, round(offset * factor))
+        else:
+            layout = relocate(layout, key, target, edge)
+        self.change("skin_layout", encode(layout))
+        self.keep_anchor(anchor)
+        self.w.raise_()
+        self.w.activateWindow()
+
+    def keep_anchor(self, anchor):
+        main = self.panels["main"]
         if QApplication.platformName() == "xcb":
             # Keep the player stationary when inserting a panel on its left or above.
             pos = anchor - main.pos()
@@ -177,8 +192,6 @@ class Classic(QWidget):
             pos.setX(max(area.left(), min(pos.x(), area.right() + 1 - self.w.width())))
             pos.setY(max(area.top(), min(pos.y(), area.bottom() + 1 - self.w.height())))
             QWidget.move(self.w, pos)
-        self.w.raise_()
-        self.w.activateWindow()
 
     def resize_panel(self, key, width, height):
         dims = self.s["skin_sizes"].copy()
@@ -280,7 +293,11 @@ class Classic(QWidget):
             panel.logical_width = pw = round(width / z)
             panel.logical_height = ph = round(height / z)
             region = self.skin.regions.get(key)
-            if region and not panel.shaded:
+            if (
+                region
+                and not panel.shaded
+                and not (s["skin_smooth"] and self.skin.artwork in STYLES)
+            ):
                 panel.setMask(QTransform.fromScale(z, z).map(region))
             else:
                 panel.clearMask()

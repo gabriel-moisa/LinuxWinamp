@@ -7,6 +7,7 @@ from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygon
 SILVER = 0xDCCD1C7F
 CLASSIFIED = 0x1E4D4982
 BASE = 0x470AE1C0
+STYLES = (SILVER, CLASSIFIED, BASE)
 
 
 def gradient(top, height, *colors):
@@ -126,7 +127,10 @@ def transport(p, i, x, y, pressed, style):
             p.scale(0.88, 0.88)
         if i == 5:
             p.scale(0.82, 0.82)
-        chrome(p, QRectF(-8.8, -8.8, 17.6, 17.6), pressed)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(gradient(-10.5, 21, "#384253", "#8891a2", "#dbe1ef"))
+        p.drawEllipse(QRectF(-10.5, -10.5, 21, 21))
+        chrome(p, QRectF(-8.6, -8.6, 17.2, 17.2), pressed)
     else:
         bevel(
             p,
@@ -139,6 +143,11 @@ def transport(p, i, x, y, pressed, style):
     p.setBrush(QColor({SILVER: "#10141b", CLASSIFIED: "#494443", BASE: "#516578"}[style]))
     if pressed:
         p.translate(0.4, 0.6)
+    symbol(p, i)
+    p.restore()
+
+
+def symbol(p, i):
     if i in (0, 4):
         if i == 0:
             p.scale(-1, 1)
@@ -155,43 +164,6 @@ def transport(p, i, x, y, pressed, style):
     else:
         p.drawPolygon(polygon(((-4, 1), (4, 1), (0, -3))))
         p.drawRect(QRectF(-4, 2, 8, 1.5))
-    p.restore()
-
-
-def header(p, text, x, y, w):
-    p.save()
-    p.fillRect(
-        QRectF(x, y + 1, w, 11.5), gradient(y, 12, "#333f5d", "#475570", "#172649", "#0b1831")
-    )
-    label(p, QRectF(x + 0.6, y + 0.8, w, 11), text, 10, "#020819")
-    label(p, QRectF(x, y, w, 11), text, 10, "#d6e0f0")
-    p.restore()
-
-
-def eq_labels(p, settings, pressed, frequencies):
-    p.save()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.fillRect(QRectF(26, 7, 60, 8), gradient(7, 8, "#c7cbd6", "#e7e9ef"))
-    label(p, QRectF(26, 5, 60, 12), "EQUALIZER", 8, "#101724")
-    for x, w, title, key, button in (
-        (15, 23, "ON", "enabled", "Equalizer"),
-        (40, 31, "AUTO", "eq_auto", "Auto EQ"),
-        (217, 45, "PRESETS", None, "Presets"),
-    ):
-        rect = QRectF(x, 18.3, w, 11)
-        chrome(p, rect, pressed == button, settings.get(key))
-        label(p, rect, title, 8, "white" if settings.get(key) else "#121822")
-    for y, name in ((39, "+12 dB"), (67, "0 dB"), (97, "−12 dB")):
-        p.fillRect(
-            QRectF(44, y - 4, 21, 8), QColor({39: "#f3f4f7", 67: "#caced6", 97: "#d1d5dc"}[y])
-        )
-        label(p, QRectF(44, y - 4, 21, 8), name, 6, "#353c49")
-    p.fillRect(QRectF(12, 103, 245, 7), QColor("#858fa0"))
-    for i, hz in enumerate((0, *frequencies)):
-        x = 27 if i == 0 else 84 + (i - 1) * 18
-        value = "PREAMP" if not hz else (f"{hz / 1000:g}K" if hz >= 1000 else f"{hz:g}")
-        label(p, QRectF(x - 15, 102, 30, 9), value, 6, "white")
-    p.restore()
 
 
 def knob(p, x, y, w, h, pressed):
@@ -199,3 +171,455 @@ def knob(p, x, y, w, h, pressed):
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     chrome(p, QRectF(x, y, w, h), pressed)
     p.restore()
+
+
+NAVY = "#131a31"
+DARK = "#111019"
+PAPER = "#eef3ff"
+GOLD = "#ffda45"
+BLUE = "#214482"
+
+
+class VectorSkin:
+    """Paint in classic logical coordinates, transformed once by the panel."""
+
+    def __init__(self, p, style, down):
+        self.p = p
+        self.style = style
+        self.down = down
+        self.silver = style == SILVER
+        self.base = style == BASE
+        self.ink = "#445369" if self.base else "#19191c"
+        self.screen = BLUE if self.silver else "#000000"
+        self.light = "#00fd29" if self.base else PAPER
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+    def box(self, x, y, w, h, fill, edge=None, r=0):
+        p = self.p
+        p.setPen(QPen(QColor(edge), 0.7) if edge else Qt.PenStyle.NoPen)
+        if isinstance(fill, tuple):
+            fill = gradient(y, h, *fill)
+        p.setBrush(QColor(fill) if isinstance(fill, str) else fill)
+        p.drawRoundedRect(QRectF(x, y, w, h), r, r)
+
+    def line(self, x, y, u, v, color, width=0.7):
+        self.p.setPen(QPen(QColor(color), width))
+        self.p.drawLine(QPointF(x, y), QPointF(u, v))
+
+    def face(self, x, y, w, h, key, title="", on=False, led=False, size=7):
+        rect = QRectF(x, y, w, h)
+        pressed = self.down == key
+        if self.silver:
+            self.box(x - 1, y - 1, w + 2, h + 2, ("#525968", "#f9fbff"), r=h / 2 + 1)
+            chrome(self.p, rect, pressed, on)
+        else:
+            bevel(self.p, rect, pressed, self.style)
+            if led:
+                self.box(
+                    x + 2.5, y + h / 2 - 1.6, 3, 2.4, "#62ff33" if on else "#265d20", "#515554"
+                )
+                rect.adjust(5, 0, 0, 0)
+        if title:
+            label(
+                self.p,
+                rect.translated(0, 0.5 if pressed else 0),
+                title,
+                size,
+                PAPER if on and self.silver else self.ink,
+            )
+
+    def frame(self, key, w, h, shaded):
+        main = key == "main"
+        eq = key == "eq"
+        title = {
+            "main": "WINAMP",
+            "eq": "WINAMP EQUALIZER" if self.base else "EQUALIZER",
+            "thinger": "THINGER",
+            "library": "MEDIA LIBRARY",
+            "playlist": "PLAYLIST"
+            if self.silver
+            else "WINAMP PLAYLIST"
+            if self.base
+            else "PLAYLIST EDITOR",
+        }[key]
+        if self.silver:
+            self.box(
+                0.5,
+                0.5,
+                w - 1,
+                h - 1,
+                ("#bbc2cf", "#fbfcff", "#b4bbc8", "#70798b"),
+                NAVY,
+                min(9, h / 2),
+            )
+            if eq and not shaded:
+                self.box(8, 16, w - 16, h - 20, ("#fafbfc", "#c2c7d1", "#e4e6ec"), NAVY, 6)
+                self.box(20, 4, 62, 15, ("#c5cad6", "#fafbfd"), r=6)
+                label(self.p, QRectF(21, 5, 60, 11), title, 8, NAVY)
+                self.windows(key, w, shaded)
+                return
+            self.box(
+                0.5,
+                0.5,
+                w - 1,
+                13 if shaded else 16,
+                ("#647799", "#26395e", "#101e3b", "#324970"),
+                NAVY,
+                4 if main else 1,
+            )
+        else:
+            self.box(0.5, 0.5, w - 1, h - 1, ("#646478", "#32313e", DARK), DARK)
+            self.box(2, 2, w - 4, h - 4, ("#3e3d4c", "#171620"), "#9493a1")
+            if not shaded:
+                self.box(
+                    6,
+                    14,
+                    w - 12,
+                    h - 20,
+                    ("#27273c", "#393959", "#19192b")
+                    if self.base
+                    else ("#686979", "#89899a", "#545461"),
+                    "#14131f",
+                )
+                self.line(6, 14, w - 6, 14, "#afb0c1")
+                self.line(6, 14, 6, h - 6, "#9f9faf")
+            self.box(
+                2, 2, w - 4, 11, ("#41415b", "#282739") if self.base else ("#454453", "#1a1924")
+            )
+        if shaded and key in ("main", "eq", "playlist"):
+            self.box(4 if not main else 19, 2, w - 33 if not main else w - 57, 10, self.screen, r=2)
+            if key != "playlist":
+                label(
+                    self.p,
+                    QRectF(20 if main else 6, 1, 55 if main else 50, 12),
+                    title if main else "EQ",
+                    8,
+                    PAPER,
+                )
+        else:
+            length = len(title) * 5.95 + 5
+            cx = w / 2
+            rail = (
+                ("#8d9aad", "#ffffff", "#7c8aa4")
+                if self.silver
+                else ("#ffe895", "#88632a", "#fff3b5")
+            )
+            for a, b in (
+                (20 if main else 7, cx - length / 2),
+                (cx + length / 2, w - (32 if main else 23)),
+            ):
+                self.box(a, 5, b - a, 4.6, rail, DARK, 0.9)
+            rect = QRectF(cx - length / 2, 1, length, 12)
+            label(self.p, rect.translated(0.6, 0.7), title, 9, DARK)
+            label(self.p, rect, title, 9, PAPER)
+        self.windows(key, w, shaded)
+
+    def windows(self, key, w, shaded):
+        buttons = [(w - 10, "Hide")]
+        if key in ("main", "eq", "playlist"):
+            buttons.append((w - 20, "Restore" if shaded else "Compact mode"))
+        if key == "main":
+            buttons.extend([(w - 31, "Minimize"), (6, "Menu")])
+        for x, name in buttons:
+            color = GOLD if self.base else self.ink
+            if not self.base:
+                self.box(
+                    x,
+                    3,
+                    8.5,
+                    8.5,
+                    ("#7b7981", "#eae6e1")
+                    if self.down == name
+                    else ("#ffffff", "#8a92a4")
+                    if self.silver
+                    else ("#e4ddd2", "#968e83"),
+                    DARK,
+                    1,
+                )
+            if name == "Hide":
+                self.line(x + 2, 5, x + 6.5, 9.5, color, 1.1)
+                self.line(x + 2, 9.5, x + 6.5, 5, color, 1.1)
+            elif name == "Menu":
+                self.line(x + 1.5, 7, x + 3.5, 5, color, 1.2)
+                self.line(x + 3.5, 5, x + 5.5, 9, color, 1.2)
+                self.line(x + 5.5, 9, x + 7.5, 7, color, 1.2)
+            else:
+                self.line(
+                    x + 2,
+                    9 if name == "Minimize" else 6,
+                    x + 6.5,
+                    9 if name == "Minimize" else 6,
+                    color,
+                    1.6,
+                )
+                if shaded and name == "Restore":
+                    self.line(x + 2, 9, x + 6.5, 9, color)
+
+    def mini(self, i, x, y, pressed):
+        p = self.p
+        p.save()
+        p.translate(x + 4.5, y + 4.2)
+        if not (self.silver or self.base):
+            bevel(p, QRectF(-4.7, -3.9, 9.4, 7.8), pressed, self.style)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(
+            QColor(
+                "#42edac" if pressed else PAPER if self.silver else "#ffdf8c" if self.base else DARK
+            )
+        )
+        p.scale(0.77, 0.77)
+        symbol(p, i)
+        p.restore()
+
+    def slider(self, x, y, w, position, pressed, seek=False):
+        if self.silver:
+            self.box(x, y + 3, w, 4, ("#252933", "#e1e9fa"), "#e4ecfc", 2)
+            if position is not None:
+                self.box(x + 1, y + 4, position + 4, 2, "#7da9ef", r=1)
+                knob(self.p, x + position + 0.5, y + 1, 27 if seek else 13, 8, pressed)
+            return
+        color = (
+            ("#201e2f", "#0f0f1d")
+            if seek
+            else ("#6d5123", "#f1bd45")
+            if self.base and x < 170
+            else ("#125b14", "#29bd27")
+            if self.base
+            else ("#131318", "#49474a")
+        )
+        self.box(
+            x, y if seek else y + 2, w, 10 if seek else 6, color, "#757584", 0 if seek else 2.8
+        )
+        if position is None:
+            return
+        x += position
+        if seek:
+            self.box(
+                x + 0.5,
+                y + 0.5,
+                27,
+                9,
+                ("#efdc8d", "#886639") if self.base else ("#e1d7c8", "#888071"),
+                DARK,
+            )
+            self.line(x + 4, y + 3, x + 24, y + 3, PAPER)
+            self.line(x + 4, y + 4, x + 24, y + 4, "#726453")
+        else:
+            bevel(self.p, QRectF(x, y, 13, 10), pressed, self.style)
+            for dx in (4.5, 6.5, 8.5):
+                self.line(x + dx, y + 2, x + dx, y + 8, self.ink)
+
+    def screen_fill(self):
+        return (
+            gradient(20, 50, "#10274a", "#305397", "#173973")
+            if self.silver
+            else QColor(self.screen)
+        )
+
+    def clear_spectrum(self):
+        # The widget clips to the dirty area. Include a pixel of overscan at fractional zoom.
+        self.p.fillRect(23, 42, 78, 19, self.screen_fill())
+
+    def display(self, state, channels, remain):
+        if self.silver:
+            self.box(5, 20, 265, 50, self.screen_fill(), PAPER, 8)
+            self.box(102, 55, 167, 18, ("#fafafa", "#a4adbf"), r=9)
+            self.box(6, 84, 263, 29, ("#c2c7d2", "#8b94a7", "#60697b", "#4b5262"), r=9)
+            self.line(131, 89, 131, 105, "#cad3df")
+            self.box(158, 86, 111, 27, ("#fcfdff", "#bdc3cf", "#ecedf2"), r=12)
+            self.box(165, 88, 74, 18, ("#7b8191", "#b8bdca", "#eef1f7"), r=9)
+            for x in (197, 232):
+                self.box(x - 3, 92, 6, 6, ("#727888", "#f4f6fb"), r=3)
+                self.box(x - 1.6, 93.4, 3.2, 3.2, "#bdc9db", r=1.6)
+        else:
+            self.box(10, 21, 255 if not self.base else 94, 45, self.screen, "#9b98a6")
+            self.box(101, 54, 166, 14, "#818291" if not self.base else "#31314a", r=7)
+            if self.base:
+                for x, y, w in ((108, 23, 157), (108, 40, 20), (153, 40, 15)):
+                    self.box(x, y, w, 12, self.screen, "#5b5b69")
+            else:
+                self.box(15, 86, 117, 21, "#272632", "#a19faa")
+        for i, c in enumerate("OAIDV"):
+            label(
+                self.p, QRectF(10, 21 + 9 * i, 8, 9), c, 6, "#8e9bb8" if self.silver else "#51505c"
+            )
+        p = self.p
+        p.save()
+        p.translate(28, 32)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#a3ffa4" if self.style == CLASSIFIED else self.light))
+        symbol(p, {"Playing": 1, "Paused": 2}.get(state, 3))
+        p.restore()
+        for y in (30, 34):
+            self.box(72, y, 2, 1.5, self.light)
+        if remain:
+            self.box(38, 32, 6, 1.5, self.light)
+        for x, name in ((129, "kbps"), (168, "kHz")):
+            label(p, QRectF(x, 40, 19, 12), name, 7, PAPER)
+        for x, name, on in ((211, "MONO", channels == 1), (239, "STEREO", channels >= 2)):
+            label(
+                p,
+                QRectF(x, 40, 27, 12),
+                name,
+                6,
+                self.light if on else "#748cb2" if self.silver else "#706f77",
+            )
+        p.save()
+        p.translate(256, 96)
+        if self.style == CLASSIFIED:
+            p.rotate(-45)
+            self.box(-9, -7, 18, 14, ("#fff8e6", "#858178", "#f5eede"), DARK, 1)
+            p.rotate(45)
+        else:
+            p.scale(0.74, 0.74)
+        p.translate(-256, -96)
+        p.setPen(QPen(QColor("#854725"), 1))
+        p.setBrush(gradient(85, 21, "#fff198", "#fd7c07", "#ffca22"))
+        p.drawPolygon(polygon(((247, 98), (262, 85), (260, 93), (265, 93), (246, 107), (252, 98))))
+        p.restore()
+
+    def spectrum(self, scope, colors):
+        if scope.waveform:
+            count = min(len(scope.wave), max(76, round(76 * self.p.deviceTransform().m11())))
+            if count > 1:
+                self.p.setPen(QPen(colors[20], 0.85))
+                self.p.drawPolyline(
+                    polygon(
+                        (
+                            24 + 75 * i / (count - 1),
+                            51 - 7 * scope.wave[i * len(scope.wave) // count] / 32768,
+                        )
+                        for i in range(count)
+                    )
+                )
+            return
+        bars = QLinearGradient(0, 43, 0, 59)
+        for i in range(16):
+            bars.setColorAt(i / 15, colors[i + 2])
+        for i in range(19):
+            height = 16 * max(scope.data[i * 48 // 19 : (i + 1) * 48 // 19])
+            if height > 0:
+                self.box(24 + 4 * i, 59 - height, 3, height, bars, r=0.35)
+
+    def curve(self, gains):
+        color = "#7390b6" if self.silver else GOLD if self.base else "#eea1c8"
+        self.p.setPen(QPen(QColor(color), 0.95))
+        self.p.drawPolyline(
+            polygon((86 + i * 112 / 9, 26 - gain * 0.75) for i, gain in enumerate(gains))
+        )
+
+    def equalizer(self, settings, hz_values):
+        if self.silver:
+            self.box(12, 103, 245, 7, "#858fa0")
+        for x, w, title, key, button in (
+            (15, 23, "ON", "enabled", "Equalizer"),
+            (40, 31, "AUTO", "eq_auto", "Auto EQ"),
+            (217, 44, "PRESETS", None, "Presets"),
+        ):
+            self.face(x, 18.5, w, 11, button, title, settings.get(key), bool(key))
+        if self.style == CLASSIFIED:
+            self.box(84, 17, 117, 19, "black", "#b8b8c5")
+        grid = "#c8ced9" if self.silver else "#67677d" if self.base else "#107808"
+        for x in range(88, 200, 12):
+            self.line(x, 17, x, 36, grid)
+        if self.silver:
+            for y in range(18, 36, 2):
+                self.line(86, y, 199, y, grid, 0.4)
+        y = 26 - settings["eq"][0] * 0.75
+        self.line(86, y, 199, y, "#6782ad" if self.silver else GOLD if self.base else "#c881ad")
+        for y, title in ((39, "+12 dB"), (69, "0 dB"), (98, "−12 dB")):
+            label(self.p, QRectF(40, y - 4, 29, 8), title, 6, "#353c49" if self.silver else GOLD)
+        for i, hz in enumerate((0, *hz_values)):
+            x = 27.5 if not i else 84.5 + (i - 1) * 18
+            value = "PREAMP" if not hz else (f"{hz / 1000:g}K" if hz >= 1000 else f"{hz:g}")
+            label(self.p, QRectF(x - 15, 102, 30, 9), value, 6, PAPER)
+            for dx in (-9, 9):
+                for j in range(0, 61, 30 if self.base else 2):
+                    tick = 4.8 if j % 30 == 0 else 1.5
+                    self.line(
+                        x + dx - tick / 2,
+                        39 + j,
+                        x + dx + tick / 2,
+                        39 + j,
+                        "#4e5565" if self.silver else "#d7d4da",
+                        0.9 if tick > 2 else 0.48,
+                    )
+            width = 5 if self.base else 8
+            track = QLinearGradient(x - width / 2, 0, x + width / 2, 0)
+            for pos, c in zip(
+                (0, 0.45, 1),
+                (
+                    ("#263248", "#8892a2", "#dbe0e6")
+                    if self.silver
+                    else ("#877000", "#fbeb36", "#cda303")
+                    if self.base
+                    else ("#1e1e21", "#47474a", "#696972")
+                ),
+            ):
+                track.setColorAt(pos, QColor(c))
+            self.box(
+                x - width / 2, 37, width, 65, track, "#afb2bc" if not self.base else DARK, width / 2
+            )
+            if self.silver:
+                self.line(x, 45, x, 95, NAVY, 1)
+
+    def playlist(self, w, h):
+        p = self.p
+        self.box(10, 18, w - 15, h - 54, DARK, "#afadbd")
+        self.box(w - 16, 19, 10, h - 56, "#26273e" if self.base else "#5d6072", DARK)
+        for j, sign in enumerate((-1, 1)):
+            p.setPen(QPen(QColor(NAVY), 0.6))
+            p.setBrush(QColor(PAPER if self.silver else "#a5a1a0"))
+            y = h - 30 + sign * 3
+            p.drawPolygon(
+                polygon(((w - 16, y - sign * 2), (w - 6, y - sign * 2), (w - 11, y + sign * 2)))
+            )
+        x = w - 146
+        if self.silver:
+            self.box(x - 2, h - 34, 98, 30, ("#122a56", "#305ba6", BLUE), PAPER, 6)
+        else:
+            self.box(x, h - 31, 93, 11, "black", "#686a7c")
+            self.box(x + 62, h - 17, 31, 10, "black", "#686a7c")
+        for key, x, title in (
+            ("Add", 14, "ADD" if self.base else "Add"),
+            ("Remove", 43, "REM" if self.base else "Del"),
+            ("Select all", 72, "SEL" if self.base else "Sel"),
+            ("Menu", 101, "Misc"),
+            ("Playlists", w - 43, "LIST" if self.base else "List"),
+        ):
+            if self.silver:
+                self.face(x, h - 27, 21, 14, key)
+                self.list_icon(x + 10.5, h - 20, key)
+            else:
+                self.face(x, h - 30, 22, 18, key, title, size=7 if self.base else 8)
+
+    def list_icon(self, x, y, key):
+        if key in ("Add", "Remove"):
+            self.box(x - 4, y - 4, 8, 8, DARK, r=2)
+            self.line(x - 2.6, y, x + 2.6, y, "white", 1.3)
+            if key == "Add":
+                self.line(x, y - 2.6, x, y + 2.6, "white", 1.3)
+        elif key == "Select all":
+            for j in (-3, -1, 1, 3):
+                self.line(x - 3, y + j, x + 3, y + j, DARK, 1)
+        elif key == "Menu":
+            for j in (0, 45, 90, 135):
+                self.p.save()
+                self.p.translate(x, y)
+                self.p.rotate(j)
+                self.line(-4, 0, 4, 0, DARK)
+                self.p.restore()
+        else:
+            self.box(x - 4, y - 3, 8, 6, PAPER, DARK)
+            self.line(x - 4, y - 4, x - 0.5, y - 4, DARK, 1.3)
+
+    def scroll_thumb(self, x, y, pressed):
+        if self.silver:
+            self.box(x, y, 7, 17, ("#ffffff", "#9da5b3", "#f6f7fb"), NAVY, 1)
+            for i in range(3, 16, 3):
+                self.line(x + 1, y + i, x + 6, y + i, NAVY)
+        elif self.base:
+            self.box(x, y, 7, 17, ("#928247", "#ffe293", "#75602d"), PAPER)
+            self.line(x + 2, y + 2, x + 2, y + 15, DARK)
+        else:
+            bevel(self.p, QRectF(x, y, 7, 17), pressed, self.style)

@@ -33,12 +33,13 @@ from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
-from panel_layout import snap_target
+from panel_layout import seam, snap_target
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession
 from replaygain import Adjustment, asf_tags, choose_adjustment
 from skin import SHEETS, Skin
+from skin_render import STYLES
 from state import StateStore, defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, Window, application, classic_platform
@@ -1074,6 +1075,34 @@ class TestUnda(unittest.TestCase):
             archive.writestr("../ignore.html", "ignored")
         return str(path)
 
+    def test_classic_vector_panels_at_fractional_zoom(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_panels", ["eq", "playlist", "thinger", "library"])
+        d.change("skin_floating", ["eq", "playlist", "library", "thinger"])
+        d.skin.parts.clear()
+        for style in STYLES:
+            d.skin.artwork = style
+            for scale in (100, 175, 300):
+                d.change("skin_scale", scale)
+                for panel in d.panels.values():
+                    self.assertFalse(panel.grab().isNull())
+                    self.assertTrue(panel.vector)
+                    self.assertTrue(panel.mask().isEmpty())
+                main = d.panels["main"]
+                self.assertEqual(main.hit(QPoint(50, 96)), "Play")
+                self.assertIn("Presets", d.panels["eq"].controls)
+            d.change("skin_shaded", ["main", "eq", "playlist"])
+            for key in ("main", "eq", "playlist"):
+                self.assertFalse(d.panels[key].grab().isNull())
+            d.change("skin_shaded", [])
+        self.assertFalse(d.skin.parts)
+        d.change("skin_smooth", False)
+        self.assertFalse(main.grab().isNull())
+        self.assertFalse(main.vector)
+        self.assertFalse(main.mask().isEmpty())
+
     def test_classic_skin_playback_and_controls(self):
         w = self.w
         size = w.size()
@@ -1263,6 +1292,34 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(
             snap_target(QRect(314, 411, 507, 149), QPoint(674, 418), panels), ("eq", "bottom")
         )
+
+    def test_classic_dock_across_shared_sides(self):
+        stack = {"eq": QRect(22, 201, 275, 116), "main": QRect(22, 85, 275, 116)}
+        moving = QRect(301, 84, 308, 554)
+        hit = snap_target(moving, QPoint(374, 92), stack)
+        self.assertEqual(hit, ("main", "right"))
+        self.assertEqual(
+            seam(moving, "right", "main", stack), (0, {"main": (0, 116), "eq": (0, 116)})
+        )
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 100)
+        d.resize_panel("playlist", 308, 554)
+        main, eq, editor = (d.panels[k] for k in ("main", "eq", "playlist"))
+        for edge, x, y in (("right", 301, -1), ("left", -290, 47), ("right", 299, -40)):
+            moving.moveTo(x, 85 + y)
+            target, side = snap_target(moving, moving.topLeft() + QPoint(73, 8), stack)
+            self.assertEqual(side, edge)
+            offset, _ = seam(moving, side, target, stack)
+            d.detach("playlist")
+            d.attach_at("playlist", target, side, offset)
+            self.assertEqual(editor.y() - main.y(), 0 if y == -1 else y)
+            self.assertEqual(eq.pos(), main.pos() + QPoint(0, 116))
+            self.assertEqual(editor.x() - main.x(), 275 if edge == "right" else -308)
+        self.assertEqual(validate(w.s)["skin_layout"], w.s["skin_layout"])
+        d.change("skin_scale", 110)
+        self.assertEqual(editor.y() - main.y(), -44)
 
     def test_classic_mouse_detach_and_snap_repeatedly(self):
         w = self.w
