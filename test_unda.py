@@ -284,7 +284,7 @@ class TestCodecs(unittest.TestCase):
             self.assertIsNotNone(sink)
             sink.props.sync = False
             deck.video.props.sync = False
-            deck.wave.props.sync = False
+            deck.visuals("waveform")
             deck.pipe.set_state(Gst.State.PLAYING)
             msg = deck.bus.timed_pop_filtered(
                 5 * Gst.SECOND, Gst.MessageType.ERROR | Gst.MessageType.EOS
@@ -292,9 +292,10 @@ class TestCodecs(unittest.TestCase):
             self.assertIsNotNone(msg)
             if msg.type == Gst.MessageType.ERROR:
                 self.fail(str(msg.parse_error()))
-            sample = deck.wave.emit("try-pull-sample", 0)
+            sample = sink.props.last_sample
             self.assertIsNotNone(sample)
             self.assertGreater(sample.get_buffer().get_size(), 0)
+            self.assertTrue(deck.waveform())
             frame = deck.video.emit("try-pull-sample", 0)
             self.assertEqual(bool(frame), video)
             if video:
@@ -418,12 +419,36 @@ class TestSignalPath(unittest.TestCase):
             file.writeframes(samples.tobytes())
         return path
 
+    def test_waveform_uses_latest_stereo_samples_at_master_level(self):
+        source = self.tone(750, amplitude=0.35)
+        for gain, balance in ((1.0, 0), (0.3, 0), (1.0, 100), (1.0, -100), (0.0, 0)):
+            with self.subTest(gain=gain, balance=balance):
+                deck = Deck(str(source), {**defaults(), "balance": balance})
+                try:
+                    deck.audio.get_by_name("test-output").props.sync = False
+                    deck.master.props.amplification = gain
+                    deck.visuals("waveform")
+                    deck.pipe.set_state(Gst.State.PLAYING)
+                    msg = deck.bus.timed_pop_filtered(
+                        3 * Gst.SECOND, Gst.MessageType.ERROR | Gst.MessageType.EOS
+                    )
+                    self.assertIsNotNone(msg)
+                    self.assertEqual(msg.type, Gst.MessageType.EOS)
+                    values = deck.waveform()
+                    self.assertTrue(0 < len(values) <= 1024)
+                    expected = 32767 * 0.35 * gain / (2 if balance else 1)
+                    self.assertAlmostEqual(max(map(abs, values)), expected, delta=2)
+                    self.assertFalse(deck.waveform())
+                    deck.visuals(None)
+                    self.assertIsNone(deck.wave_probe)
+                finally:
+                    deck.close()
+
     def measure(self, path, level=1, **options):
         deck = Deck(str(path), {**defaults(), **options}, metadata(str(path)).get("replaygain"))
         sink = deck.audio.get_by_name("test-output")
         self.assertIsNotNone(sink)
         sink.props.sync = False
-        deck.wave.props.sync = False
         deck.master.props.amplification = level
         samples = array("f")
 
@@ -432,7 +457,7 @@ class TestSignalPath(unittest.TestCase):
             samples.frombytes(data.extract_dup(0, data.get_size()))
             return Gst.PadProbeReturn.OK
 
-        pad = deck.audio.get_by_name("tee").get_static_pad("sink")
+        pad = deck.analyzer.get_static_pad("src")
         probe = pad.add_probe(Gst.PadProbeType.BUFFER, capture)
         try:
             deck.pipe.set_state(Gst.State.PLAYING)
@@ -2396,7 +2421,7 @@ class TestUnda(unittest.TestCase):
             data = frame.constBits().asstring(frame.sizeInBytes())
             return max(data[::4]) > 50
 
-        pad = deck.audio.get_by_name("tee").get_static_pad("sink")
+        pad = deck.analyzer.get_static_pad("src")
         probe = pad.add_probe(Gst.PadProbeType.BUFFER, capture)
         try:
             wait_for(lambda: abs(pitch() - 440) <= 5 and has_subtitle())
@@ -2444,8 +2469,10 @@ class TestUnda(unittest.TestCase):
         w.toggle_visual()
         wait_for(lambda: len(w.scope.wave))
         self.assertFalse(deck.analyzer.props.post_messages)
+        self.assertTrue(deck.wave_probe)
         self.assertEqual(events[-1][0], 0)
         w.toggle_visual()
+        self.assertIsNone(deck.wave_probe)
         for action, restore in (
             (w.toggle_compact, w.toggle_compact),
             (w.hide, w.show),

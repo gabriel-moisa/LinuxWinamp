@@ -10,6 +10,7 @@ import struct
 import sys
 import threading
 import time
+from collections import deque
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -421,10 +422,8 @@ class Deck:
             "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
             "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
-            "spectrum name=analyzer bands=256 threshold=-80 interval=40000000 ! tee name=tee "
-            "tee. ! queue max-size-time=90000000 ! audioconvert ! audioresample ! " + sink + " "
-            "tee. ! queue max-size-time=90000000 ! audioconvert ! "
-            "audio/x-raw,format=S16LE,channels=1 ! appsink name=wave wait-on-eos=false sync=true async=false drop=true max-buffers=1",
+            "spectrum name=analyzer bands=256 threshold=-80 interval=40000000 ! "
+            "audioconvert ! audioresample ! " + sink,
             True,
         )
         # Playbin takes ownership of a child exposing a volume property.
@@ -436,7 +435,9 @@ class Deck:
         self.gain_lock = threading.Lock()
         self.gain_tags = dict(gain_tags or {})
         self.adjustment = None
-        self.wave = self.audio.get_by_name("wave")
+        self.wave_pad = self.master.get_static_pad("src")
+        self.wave_probe = None
+        self.wave = deque(maxlen=1)
         self.analyzer = self.audio.get_by_name("analyzer")
         self.video = Gst.ElementFactory.make("appsink")
         self.video.props.caps = Gst.Caps.from_string(
@@ -464,6 +465,34 @@ class Deck:
         self.gain_probe = self.gain_pad.add_probe(
             Gst.PadProbeType.EVENT_DOWNSTREAM, self.gain_event
         )
+
+    def visuals(self, mode):
+        self.analyzer.props.post_messages = mode == "spectrum"
+        if mode == "waveform" and not self.wave_probe:
+            self.wave_probe = self.wave_pad.add_probe(Gst.PadProbeType.BUFFER, self.capture_wave)
+        elif mode != "waveform" and self.wave_probe:
+            self.wave_pad.remove_probe(self.wave_probe)
+            self.wave_probe = None
+            self.wave.clear()
+
+    def capture_wave(self, _pad, info):
+        # Keep only the newest stereo buffer. Skip sample conversion entirely
+        # while the waveform is hidden, paused or waiting for the next paint.
+        self.wave.append(info.get_buffer())
+        return Gst.PadProbeReturn.OK
+
+    def waveform(self):
+        if not self.wave:
+            return []
+        buf = self.wave.pop()
+        # The master supplies interleaved F32 stereo. Bound the work for
+        # large decoder buffers and average L/R into the scope's S16 scale.
+        size = min(buf.get_size() // 8, 4096) * 8
+        if not size:
+            return []
+        values = memoryview(buf.extract_dup(0, size)).cast("f")
+        step = 2 * max(1, len(values) // 1024)
+        return [(values[i] + values[i + 1]) * 16384 for i in range(0, len(values), step)]
 
     def stream_count(self, kind):
         return 0 if self.adaptive else self.pipe.get_property("n-" + kind)
@@ -559,6 +588,7 @@ class Deck:
 
     def close(self):
         self.pipe.set_state(Gst.State.NULL)
+        self.visuals(None)
         if self.gain_probe:
             self.gain_pad.remove_probe(self.gain_probe)
             self.gain_probe = None
@@ -623,7 +653,7 @@ class Engine(QObject):
         if self.visual_mode != mode:
             self.visual_mode = mode
             if self.current:
-                self.current.analyzer.props.post_messages = mode == "spectrum"
+                self.current.visuals(mode)
 
     def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False):
         self.automatic = automatic
@@ -638,7 +668,7 @@ class Engine(QObject):
         if self.current:
             if fade:
                 self.outgoing = self.current
-                self.outgoing.analyzer.props.post_messages = False
+                self.outgoing.visuals(None)
             else:
                 self.current.close()
         self.load_deck(src, gain_tags)
@@ -650,7 +680,7 @@ class Engine(QObject):
 
     def load_deck(self, src, gain_tags):
         self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
-        self.current.analyzer.props.post_messages = self.visual_mode == "spectrum"
+        self.current.visuals(self.visual_mode)
         self.video_visible = True  # Always discover the first frame of a new source.
         self.last_adjustment = self.current.adjustment
         self.position = self.duration = 0
@@ -889,10 +919,7 @@ class Engine(QObject):
             if now - self.next_wave > 0.04:
                 self.next_wave = now
             self.next_wave += 0.04
-            sample = d.wave.emit("try-pull-sample", 0)
-            if sample:
-                buf = sample.get_buffer()
-                wave = memoryview(buf.extract_dup(0, buf.get_size())).cast("h")
+            if wave := d.waveform():
                 self.visual.emit([], wave)
         if self.seek_pending:
             # During preroll, decoders can report the end of their buffered
