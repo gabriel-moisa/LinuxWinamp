@@ -422,11 +422,14 @@ def export_list(path, rows, lookup=None, *, original=None, station_names=None):
         for line in playlist_lines(kind, parent, rows, lookup or {}, station_names):
             block.extend(line.encode("utf-8"))
             block.append(10)
-            if len(block) >= 65536:
-                if output.write(bytes(block)) != len(block):
+            if len(block) >= 32768:
+                if output.write(block) != len(block):
                     raise OSError(output.errorString())
                 block.clear()
-        if block and output.write(bytes(block)) != len(block):
+                # Cached writes can return without the UI thread getting
+                # the GIL for a whole frame. Yield after each large chunk.
+                QThread.usleep(0)
+        if block and output.write(block) != len(block):
             raise OSError(output.errorString())
         if destination_state(path) != original:
             raise FileExistsError(path)

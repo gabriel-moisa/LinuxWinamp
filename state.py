@@ -8,6 +8,7 @@ import tempfile
 import zlib
 from contextlib import suppress
 from functools import partial
+from itertools import islice
 from pathlib import Path
 from uuid import uuid4
 
@@ -54,7 +55,14 @@ def stage_playlists(files):
         name = path.stem.strip()
         if not name or ext(path) not in LISTS:
             raise ValueError(f"Unsupported playlist: {path.name}")
-        rows = list(read_playlist(path, station_names=incoming["station_names"]))
+        entries = read_playlist(path, station_names=incoming["station_names"])
+        rows = []
+        # A long run of in-memory station rows has no blocking I/O. Hand
+        # Python back to the player between batches, even during playback.
+        while batch := list(islice(entries, 256)):
+            rows.extend(batch)
+            if len(batch) == 256:
+                QThread.usleep(0)
         if not rows:
             raise ValueError(f"Empty playlist: {path.name}")
         add_named_list(incoming["playlists"], name, rows)
