@@ -167,10 +167,9 @@ class Window(Player):
             if self.s["lang"] == "ar"
             else Qt.LayoutDirection.LeftToRight
         )
-        QApplication.instance().setStyleSheet(stylesheet(self.c))
-        if hasattr(self, "scope"):
-            self.scope.cancel()
-            self.art.cancel()
+        style = stylesheet(self.c)
+        if QApplication.instance().styleSheet() != style:
+            QApplication.instance().setStyleSheet(style)
         root = Glass(dark)
         root.setObjectName("main")
         self.setCentralWidget(root)
@@ -200,9 +199,18 @@ class Window(Player):
         layout.addWidget(player)
         card = box(player, True, 10, 19)
         head = box(gap=17)
-        self.art = Art(self.art_pool, share=bool(self.mpris))
-        if self.mpris:
-            self.art.published.connect(self.mpris.sync)
+        # A theme or language change leaves the media itself untouched.
+        # Keep the cover, its MPRIS URL and the existing waveform decoder.
+        if browsing:
+            self.art.setParent(player)
+            self.scope.setParent(player)
+        else:
+            self.art = Art(self.art_pool, share=bool(self.mpris))
+            if self.mpris:
+                self.art.published.connect(self.mpris.sync)
+            self.art.load(self.src)
+            self.scope = Scope()
+            self.scope.clicked.connect(self.toggle_visual)
         head.addWidget(self.art)
         details = box(vertical=True, gap=3)
         self.status = Elided("accent")
@@ -216,15 +224,14 @@ class Window(Player):
         head.addLayout(details, 4)
         self.heart = self.button("heart", "Favorites", lambda: self.favorite(self.src))
         head.addWidget(self.heart)
-        self.scope = Scope()
         self.scope.live = self.engine.state != "Stopped"
         self.scope.waveform = self.s["waveform"]
-        self.scope.clicked.connect(self.toggle_visual)
         self.scope.setToolTip(self.t("Waveform" if not self.s["waveform"] else "Spectrum"))
         head.addWidget(self.scope, 3)
         card.addLayout(head)
         # A visible unparented scope creates a short-lived Wayland window.
         # Its pending activation can leave GNOME showing a busy cursor for 15 s.
+        self.art.show()
         self.scope.setVisible(not self.compact)
         seek = box(gap=12)
         seek.setDirection(
@@ -398,7 +405,6 @@ class Window(Player):
         bottom.addLayout(foot)
         self.bottom.setVisible(not self.compact)
         self.build_tray()
-        self.art.load(self.src)
         self.show_track()
         self.refresh()
         if browsing:

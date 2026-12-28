@@ -1674,6 +1674,37 @@ class TestUnda(unittest.TestCase):
         self.assertGreaterEqual(len(shown), 2)
         self.assertTrue(all(window is w for window in shown))
 
+    def test_theme_keeps_media_widgets_and_playing_deck(self):
+        w = self.w
+        art, scope = w.art, w.scope
+        wait_for(lambda: bool(scope.envelope))
+        preview = scope.envelope
+        with patch.object(art, "load") as reload_art:
+            w.s["theme"] = "Dark"
+            w.build()
+            QTest.qWait(50)
+            self.assertIs(w.scope.envelope, preview)
+            self.assertIs(w.art, art)
+            self.assertTrue(art.isVisible())
+            self.assertIs(art.window(), w)
+            w.play()
+            wait_for(lambda: w.engine.position > 0.1)
+            deck = w.engine.current
+            position = w.engine.position
+            reload_art.reset_mock()
+            w.s.update(theme="Light", lang="ro")
+            w.build()
+            wait_for(lambda: w.engine.position > position)
+            self.assertIs(w.scope, scope)
+            self.assertIs(w.engine.current, deck)
+            self.assertTrue(art.isVisible())
+            self.assertIs(scope.window(), w)
+            self.assertEqual(w.engine.state, "Playing")
+            reload_art.assert_not_called()
+            before = w.s["waveform"]
+            scope.clicked.emit()
+            self.assertNotEqual(w.s["waveform"], before)
+
     def test_language_and_theme(self):
         w = self.w
         w.resize(1150, 720)
