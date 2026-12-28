@@ -2,7 +2,21 @@
 
 LinuxWinamp is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows the desktop's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
 
-## Install on Linux
+## Install the Debian package
+
+On Ubuntu or Xubuntu 24.04 and 26.04, open a terminal in the folder containing the package and run
+
+```sh
+sudo apt install ./linuxwinamp_0.1.0_all.deb
+```
+
+Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, media associations and the demo. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linuxwinamp`.
+
+If you also ran `./install.sh` from a checkout, the per-user menu entry and `~/.local/bin/linuxwinamp` can still point to that checkout. Quit the running player first and use `/usr/bin/linuxwinamp` to test the packaged copy. Both installations share one profile and one running instance.
+
+To build the package from source, run `./packaging/build-deb.sh` with Python 3, dpkg and desktop-file-utils installed. This writes the package and its SHA-256 checksum to `.build/release/`. Run `./test-install.sh --system` after installing the package to verify the launcher, playlist import and playback in a temporary profile with a silent output.
+
+## Install from a checkout on Linux
 
 Run these commands from the checkout as your desktop user. The system interpreter must be Python 3.11 or newer and the runtime needs Qt 6.4 or newer with PyQt6.
 

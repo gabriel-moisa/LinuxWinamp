@@ -9,6 +9,7 @@ from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import Gio
 
+from launcher import MIME_TYPES
 from linux_session import desktop_name
 from media import web
 
@@ -18,52 +19,6 @@ PROPS = "org.freedesktop.DBus.Properties"
 PATH = "/org/mpris/MediaPlayer2"
 NAME = ROOT + ".linuxwinamp"
 REMOTE = "org.linuxwinamp.Player"
-MIME_TYPES = (
-    "audio/mpeg",
-    "audio/mp2",
-    "audio/flac",
-    "audio/ogg",
-    "audio/opus",
-    "audio/x-opus+ogg",
-    "audio/x-flac+ogg",
-    "audio/x-speex+ogg",
-    "audio/x-wav",
-    "audio/vnd.wave",
-    "audio/x-wavpack",
-    "audio/x-ape",
-    "audio/x-aiff",
-    "audio/basic",
-    "audio/mp4",
-    "audio/x-m4b",
-    "audio/x-matroska",
-    "audio/aac",
-    "audio/ac3",
-    "audio/x-ms-wma",
-    "audio/x-mod",
-    "audio/x-xm",
-    "audio/x-s3m",
-    "audio/x-it",
-    "audio/x-vorbis+ogg",
-    "audio/x-mpegurl",
-    "application/x-mpegurl",
-    "application/vnd.apple.mpegurl",
-    "audio/x-scpls",
-    "application/xspf+xml",
-    "application/vnd.ms-wpl",
-    "audio/x-ms-asx",
-    "video/mp4",
-    "video/webm",
-    "video/x-matroska",
-    "video/x-msvideo",
-    "video/vnd.avi",
-    "video/x-flv",
-    "video/ogg",
-    "video/x-theora+ogg",
-    "video/quicktime",
-    "video/x-ms-wmv",
-    "video/mpeg",
-    "video/mp2t",
-)
 DBusGMainLoop(set_as_default=True)
 
 

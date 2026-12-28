@@ -15,7 +15,6 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps="$data/applications"
 icons="$data/icons/hicolor/scalable/apps"
 bin="$HOME/.local/bin"
-mime_types=$(/usr/bin/python3 -c 'import linuxwinamp, desktop; print(";".join(desktop.MIME_TYPES))')
 mkdir -p "$apps" "$icons" "$bin"
 install -m 644 linuxwinamp.svg "$icons/linuxwinamp.svg"
 # A new theme name also refreshes pinned launchers in long-running shells.
@@ -27,22 +26,7 @@ ln -sfn "$root/linuxwinamp.py" "$bin/lw"
 if [ "$(readlink "$bin/unda" || :)" = "$root/unda.py" ]; then
     ln -sfn "$root/linuxwinamp.py" "$bin/unda"
 fi
-cat > "$apps/linuxwinamp.desktop" <<EOF
-[Desktop Entry]
-Type=Application
-Name=LinuxWinamp
-GenericName=Media Player
-GenericName[ro]=Player multimedia
-Comment=Play music, videos and radio
-Comment[ro]=Ascultă muzică, urmărește videoclipuri și redă posturi radio
-Exec="$root/linuxwinamp.py" %U
-Icon=linuxwinamp-bolt
-Terminal=false
-StartupWMClass=linuxwinamp
-Categories=AudioVideo;Audio;Player;
-MimeType=$mime_types;
-Keywords=LinuxWinamp;Music;Video;Radio;Playlist;Equalizer;
-EOF
+/usr/bin/python3 launcher.py "$root/linuxwinamp.py" > "$apps/linuxwinamp.desktop"
 desktop-file-validate "$apps/linuxwinamp.desktop"
 if [ -f "$apps/unda.desktop" ] && grep -Fqx "Exec=\"$root/unda.py\" %U" "$apps/unda.desktop"; then
     rm -f "$apps/unda.desktop"

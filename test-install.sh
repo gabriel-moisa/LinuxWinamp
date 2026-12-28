@@ -9,12 +9,19 @@ export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
 export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
-./install.sh --no-deps
-test "$HOME/.local/bin/linuxwinamp" -ef linuxwinamp.py
-test "$HOME/.local/bin/lw" -ef linuxwinamp.py
-cmp linuxwinamp.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/linuxwinamp-bolt.svg"
+if [ "${1:-}" = --system ]; then
+    cd /usr/share/linuxwinamp
+    export launcher_data=/usr/share launcher_bin=/usr/bin/linuxwinamp
+    test -x "$launcher_bin"
+else
+    ./install.sh --no-deps
+    export launcher_data="$XDG_DATA_HOME" launcher_bin="$HOME/.local/bin/linuxwinamp"
+    test "$launcher_bin" -ef linuxwinamp.py
+    test "$HOME/.local/bin/lw" -ef linuxwinamp.py
+fi
+cmp linuxwinamp.svg "$launcher_data/icons/hicolor/scalable/apps/linuxwinamp-bolt.svg"
 printf '#EXTM3U\n%s\n%s\n' "$PWD/demo.mp3" "$PWD/demo.mp3" >"$HOME/Muzică locală.m3u8"
-dbus-run-session -- python3 - <<'PY'
+dbus-run-session -- python3 -B - <<'PY'
 import os
 import subprocess
 import time
@@ -31,7 +38,7 @@ import desktop
 from media import DEMO
 from state import StateStore, config_path
 
-path = Path(os.environ["XDG_DATA_HOME"]) / "applications/linuxwinamp.desktop"
+path = Path(os.environ["launcher_data"]) / "applications/linuxwinamp.desktop"
 launcher = GioUnix.DesktopAppInfo.new_from_filename(str(path))
 assert launcher.get_name()=="LinuxWinamp" and 'StartupWMClass=linuxwinamp' in path.read_text().splitlines()
 assert launcher.get_icon().to_string()=="linuxwinamp-bolt"
@@ -40,7 +47,7 @@ assert {"audio/vnd.wave", "audio/x-wavpack", "application/vnd.apple.mpegurl",
         "audio/x-aiff", "video/ogg", "video/vnd.avi"} <= set(desktop.MIME_TYPES)
 bus = dbus.SessionBus()
 assert not bus.name_has_owner(desktop.NAME)
-subprocess.run([Path.home() / ".local/bin/linuxwinamp", "--import-playlist",
+subprocess.run([os.environ["launcher_bin"], "--import-playlist",
                 Path.home() / "Muzică locală.m3u8"], check=True, timeout=10)
 assert launcher.launch([], None)
 def wait_owner(expected):
@@ -56,11 +63,18 @@ try:
     assert props.Get(desktop.ROOT,"DesktopEntry") == "linuxwinamp"
     assert props.Get(desktop.PLAYER, "PlaybackStatus") == "Stopped"
     assert props.Get(desktop.PLAYER, "Metadata")["xesam:url"] == Path(DEMO).as_uri()
+    player = dbus.Interface(obj, desktop.PLAYER)
+    player.Play()
+    end = time.monotonic() + 8
+    while props.Get(desktop.PLAYER, "Position") <= 0:
+        assert time.monotonic() < end, "Demo did not start"
+        time.sleep(0.05)
+    player.Stop()
 finally:
     dbus.Interface(obj, desktop.ROOT).Quit()
     wait_owner(False)
 state = StateStore(config_path()).load()
 assert state["playlists"] == {"Muzică locală": [DEMO, DEMO]}
 assert state["queue"] == [DEMO]
-print("Desktop launch, associations, command-line import and clean exit passed")
+print("Desktop launch, associations, command-line import, playback and clean exit passed")
 PY
