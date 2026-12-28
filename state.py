@@ -95,6 +95,7 @@ def layout_defaults():
         "skin_floating": [],
         "skin_shaded": [],
         "skin_wide": False,
+        "skin_aligned": False,
         "skin_rows": 0,
         "skin_layout": "",
         "skin_sizes": {},

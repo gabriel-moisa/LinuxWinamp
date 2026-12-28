@@ -183,15 +183,16 @@ BLUE = "#214482"
 class VectorSkin:
     """Paint in classic logical coordinates, transformed once by the panel."""
 
-    def __init__(self, p, style, down):
+    def __init__(self, p, style, down, colors=None):
         self.p = p
         self.style = style
         self.down = down
         self.silver = style == SILVER
         self.base = style == BASE
         self.ink = "#445369" if self.base else "#19191c"
-        self.screen = BLUE if self.silver else "#000000"
-        self.light = "#00fd29" if self.base else PAPER
+        self.colors = colors
+        self.screen = colors[1] if colors else BLUE if self.silver else "#000000"
+        self.light = colors[3] if colors else "#00fd29" if self.base else PAPER
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
 
     def box(self, x, y, w, h, fill, edge=None, r=0):
@@ -364,7 +365,15 @@ class VectorSkin:
         p.setPen(Qt.PenStyle.NoPen)
         p.setBrush(
             QColor(
-                "#42edac" if pressed else PAPER if self.silver else "#ffdf8c" if self.base else DARK
+                self.light
+                if self.colors and self.silver
+                else "#42edac"
+                if pressed
+                else PAPER
+                if self.silver
+                else "#ffdf8c"
+                if self.base
+                else DARK
             )
         )
         p.scale(0.77, 0.77)
@@ -410,6 +419,8 @@ class VectorSkin:
                 self.line(x + dx, y + 2, x + dx, y + 8, self.ink)
 
     def screen_fill(self):
+        if self.colors:
+            return QColor(self.screen)
         return (
             gradient(20, 50, "#10274a", "#305397", "#173973")
             if self.silver
@@ -439,6 +450,8 @@ class VectorSkin:
                     self.box(x, y, w, 12, self.screen, "#5b5b69")
             else:
                 self.box(15, 86, 117, 21, "#272632", "#a19faa")
+        text = self.colors[2] if self.colors else PAPER
+        dim = self.colors[0] if self.colors else "#748cb2" if self.silver else "#706f77"
         for i, c in enumerate("OAIDV"):
             label(
                 self.p, QRectF(10, 21 + 9 * i, 8, 9), c, 6, "#8e9bb8" if self.silver else "#51505c"
@@ -455,14 +468,16 @@ class VectorSkin:
         if remain:
             self.box(38, 32, 6, 1.5, self.light)
         for x, name in ((129, "kbps"), (168, "kHz")):
-            label(p, QRectF(x, 40, 19, 12), name, 7, PAPER)
+            label(
+                p, QRectF(x, 40, 19, 12), name, 7, text if self.colors and not self.base else PAPER
+            )
         for x, name, on in ((211, "MONO", channels == 1), (239, "STEREO", channels >= 2)):
             label(
                 p,
                 QRectF(x, 40, 27, 12),
                 name,
                 6,
-                self.light if on else "#748cb2" if self.silver else "#706f77",
+                self.light if on else dim,
             )
         p.save()
         p.translate(256, 96)
@@ -655,8 +670,9 @@ def frame_tint(p, key, w, h, shaded, color):
     region = QRegion(0, 0, w + 1, h + 1)
     if not shaded:
         for x, y, width, height in {
-            "main": ((20, 23, 81, 38), (108, 23, 157, 13), (108, 40, 19, 12), (153, 40, 15, 12)),
-            "playlist": ((12, 20, w - 32, h - 58), (w - 146, h - 31, 97, 26)),
+            "main": ((20, 23, 81, 38), (108, 23, 157, 13), (108, 40, 157, 12)),
+            "eq": ((86, 17, 113, 19),),
+            "playlist": ((12, 20, w - 32, h - 58), (w - 147, h - 33, 96, 28)),
             "library": ((10, 18, w - 18, h - 29),),
             "thinger": ((10, 18, w - 18, h - 29),),
         }.get(key, ()):
@@ -685,4 +701,34 @@ def custom_display(p, colors, state, remain):
     p.setBrush(QColor(accent))
     p.translate(28, 32)
     symbol(p, {"Playing": 1, "Paused": 2}.get(state, 3))
+    p.restore()
+
+
+def display_inset(p, x, y, width, height, color, radius):
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(color))
+    p.drawRoundedRect(QRectF(x, y, width, height), radius, radius)
+    p.restore()
+
+
+def custom_curve(p, ui, gains):
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setClipRect(86, 17, 113, 19)
+    p.fillRect(86, 17, 113, 19, QColor(ui["bg"]))
+    p.setPen(QPen(QColor(ui["border"]), 0.5))
+    for i in range(10):
+        x = 86 + i * 112 / 9
+        p.drawLine(QPointF(x, 17), QPointF(x, 36))
+    for y in (21, 26, 31):
+        p.drawLine(86, y, 199, y)
+    p.setPen(QPen(QColor(ui["muted"]), 0.65))
+    y = 26 - gains[0] * 0.75
+    p.drawLine(QPointF(86, y), QPointF(199, y))
+    p.setPen(QPen(QColor(ui["accent"]), 1.15))
+    p.drawPolyline(
+        polygon((86 + i * 112 / 9, 26 - gain * 0.75) for i, gain in enumerate(gains[1:]))
+    )
     p.restore()

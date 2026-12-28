@@ -1889,6 +1889,17 @@ class Window(Player):
         self.option("shuffle", not self.s["shuffle"])
 
     def eventFilter(self, obj, event):
+        if (
+            event.type() == QEvent.Type.Show
+            and self.desk
+            and isinstance(obj, QDialog)
+            and obj.parentWidget() is self
+            and not isinstance(obj, QFileDialog)
+            and QApplication.platformName() == "xcb"
+            and not obj.property("lwPositioned")
+        ):
+            obj.setProperty("lwPositioned", True)
+            self.desk.place_tool(obj, self.screen().availableGeometry())
         if (obj is self or obj is self.video) and event.type() in (
             QEvent.Type.Show,
             QEvent.Type.Hide,

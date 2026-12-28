@@ -1079,6 +1079,98 @@ class TestLinuxWinamp(unittest.TestCase):
             archive.writestr("../ignore.html", "ignored")
         return str(path)
 
+    def test_classic_align_edges_and_restore_custom_split(self):
+        w = self.w
+        layout = "h+0 v+0 v v main thinger library eq playlist"
+        w.s.update(
+            skin_layout=layout,
+            skin_scale=100,
+            skin_sizes={"playlist": [405, 357], "main": [275, 116], "eq": [290, 122]},
+        )
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        main, eq, editor, library = (d.panels[k] for k in ("main", "eq", "playlist", "library"))
+        before = [p.geometry() for p in (main, eq, editor)]
+        d.align_panels()
+        self.assertTrue(d.side_by_side())
+        self.assertEqual(main.width(), eq.width())
+        self.assertEqual(editor.geometry(), QRect(275, 0, 405, 232))
+        d.toggle("eq")
+        self.assertEqual(editor.height(), main.height())
+        d.toggle("eq")
+        d.library()
+        self.assertEqual(library.geometry(), QRect(0, 232, 680, 290))
+        d.toggle("library")
+        self.assertTrue(validate(w.s)["skin_aligned"])
+        d.align_panels()
+        self.assertEqual(w.s["skin_layout"], layout)
+        self.assertEqual([p.geometry() for p in (main, eq, editor)], before)
+        d.align_panels(False)
+        self.assertEqual(main.width(), editor.width())
+        self.assertEqual(editor.y(), main.height() + eq.height())
+        d.resize_panel("playlist", 400, 190)
+        self.assertFalse(w.s["skin_aligned"])
+        self.assertEqual(editor.y(), main.height() + eq.height())
+        self.assertEqual(editor.width(), 400)
+
+    def test_classic_alignment_fractional_zoom_and_floating_tools(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 125)
+        d.align_panels(True)
+        d.change("skin_panels", ["eq", "playlist", "thinger"])
+        editor = d.panels["playlist"]
+
+        def stack():
+            return sum(
+                d.panels[key].height()
+                for key in ("main", "eq", "thinger")
+                if not d.panels[key].isWindow()
+            )
+
+        self.assertEqual(editor.height(), stack())
+        d.shade("eq")
+        self.assertEqual(editor.height(), stack())
+        d.shade("eq")
+        d.detach("eq")
+        d.resize_panel("eq", 400, 169)
+        self.assertEqual(d.panels["eq"].width(), 400)
+        self.assertTrue(w.s["skin_aligned"])
+        self.assertEqual(editor.height(), stack())
+        d.dock("eq")
+        self.assertEqual(editor.height(), stack())
+        d.detach("playlist")
+        d.attach_at("playlist", "eq", "bottom")
+        self.assertFalse(w.s["skin_aligned"])
+        self.assertEqual(editor.y(), d.panels["eq"].geometry().bottom() + 1)
+
+    def test_classic_palette_follows_library_and_dialogs(self):
+        w = self.w
+        app = QApplication.instance()
+        original = app.styleSheet()
+        w.s["skin_scale"] = 100
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.toggle("library")
+        w.set_colors("Forest")
+        for color in ("#071e19", "#8ff7a0"):
+            self.assertIn(color, app.styleSheet())
+            self.assertIn(color, w.bottom.styleSheet())
+        self.assertEqual(w.search.height(), w.columns_btn.height())
+        self.assertEqual(w.table.model().accent.name(), "#8ff7a0")
+        w.jump()
+        dlg = w.jump_dialog
+        d.place_tool(dlg, QRect(0, 0, 2300, 1600))
+        self.assertFalse(dlg.geometry().intersects(w.frameGeometry()))
+        dlg.reject()
+        w.set_colors("")
+        self.assertIn("#abc123", app.styleSheet())
+        w.set_skin("")
+        self.assertEqual(app.styleSheet(), original)
+        self.assertEqual(w.columns_btn.height(), 34)
+        self.assertFalse(w.bottom.styleSheet())
+
     def test_classic_brand_and_colors_across_renderers(self):
         w = self.w
         w.set_skin(self.classic_skin())

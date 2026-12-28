@@ -121,7 +121,7 @@ def fit(settings, screen):
     shaded = settings["skin_shaded"]
     sizes = settings["skin_sizes"]
     wide = settings["skin_wide"]
-    layout = settings["skin_layout"]
+    layout = "" if settings.get("skin_aligned") else settings["skin_layout"]
     root = tree(layout, wide)
     maximum = settings["skin_scale"] / 100 or 2
     limit_w, limit_h = screen.width(), screen.height() - 8
@@ -159,6 +159,30 @@ def fit(settings, screen):
                 width = min(width, limit_w, round(limit_h * 275 / heights[key]))
                 height = round(width * (14 if key in shaded else heights[key]) / 275)
             result[key] = (min(width, limit_w), min(height, limit_h))
+        if settings.get("skin_aligned") and not layout:
+            # Work from displayed integer sizes. Rounding just the total leaves
+            # one-pixel seams at fractional zoom. Keep free sizes for later.
+            side = wide and "playlist" in attached
+            span = result["main"][0]
+            if "library" in attached and not side:
+                span = min(limit_w, max(span, 480))
+            stack = 0
+            for key in ("main", "eq", "thinger"):
+                if key in attached:
+                    h = round(span * (14 if key in shaded else heights[key]) / 275)
+                    result[key] = (span, h)
+                    stack += h
+            if "playlist" in attached:
+                w, h = result["playlist"]
+                if side:
+                    span += w
+                    if "playlist" not in shaded:
+                        h = max(116, stack)
+                else:
+                    w = span
+                result["playlist"] = (w, h)
+            if "library" in attached:
+                result["library"] = (span, result["library"][1])
         return result
 
     # Try the preferred scale first. Only the default sizes shrink when

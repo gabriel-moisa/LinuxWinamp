@@ -48,7 +48,7 @@ from PyQt6.QtWidgets import (
 from columns import FIELDS, field_value
 from media import ROOT, basic_info, cover
 from player import clock
-from themes import blend
+from themes import blend, ink
 
 DARK = {
     "bg": "#20202b",
@@ -82,8 +82,30 @@ LIGHT = {
 }
 
 
-def stylesheet(c):
-    return """
+def stylesheet(c, *, classic=False):
+    # Navigation remains legible even while previewing a low contrast palette.
+    menu_text = ink(c["card"]) if ink(c["text"]) == ink(c["card"]) else c["text"]
+    extra = ""
+    if classic:
+        extra = """
+        QMenu, QComboBox QAbstractItemView, QDialog QListView {{border-radius:3px;}}
+        QMenu {{padding:4px;}}
+        QMenu::item {{padding:5px 20px 5px 10px; border-radius:2px;}}
+        QMenu::item:selected, QComboBox QAbstractItemView::item:selected {{
+            background:{selected}; color:{nav}; }}
+        QDialog QLabel#brand {{font-size:16px; color:{accent};}}
+        QDialog QPushButton {{min-height:26px; padding:0 10px; background:{card};
+            border:1px solid {border}; border-radius:3px;}}
+        QDialog QPushButton:hover {{border-color:{accent}; background:{selected};}}
+        QDialog QPushButton:pressed {{background:{hover};}}
+        QDialog QListView {{background:{bg}; border-color:{border}; padding:2px;}}
+        QDialog QLineEdit, QDialog QComboBox, QDialog QSpinBox, QDialog QDoubleSpinBox {{
+            background:{card}; border:1px solid {border}; border-radius:3px; padding:5px 7px; }}
+        QDialog QLineEdit:focus, QDialog QComboBox:focus {{border-color:{accent};}}
+        QDialog QScrollBar::handle {{background:{border}; border-radius:2px;}}
+        """
+    return (
+        """
     QWidget {{ color: {text}; font-size: 14px; }}
     QMainWindow {{ background:transparent; }} QDialog {{ background: {bg}; }}
     QFrame#card {{background:{panel}; border:1px solid {rim}; border-radius:16px;}}
@@ -114,7 +136,7 @@ def stylesheet(c):
     QDialog#columns QCheckBox {{spacing:8px;}}
     QDialog#columns QCheckBox::indicator {{width:15px; height:15px; border-radius:4px;
       border:1px solid {muted}; background:{field};}}
-    QDialog#columns QCheckBox::indicator:checked {{background:#ffad83; border-color:#ffad83;
+    QDialog#columns QCheckBox::indicator:checked {{background:{accent}; border-color:{accent};
       image:url("{check}");}}
     QDialog#columns QCheckBox::indicator:hover {{border-color:{accent};}}
     QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
@@ -125,9 +147,9 @@ def stylesheet(c):
     QPushButton:checked {{background:{selected}; color:{accent};}}
     QPushButton:focus {{border:1px solid {accent};}}
     QPushButton#play {{background:{accent}; border-radius:25px; padding:0;}}
-    QPushButton#play:hover {{background:#f58142;}}
+    QPushButton#play:hover {{background:{highlight};}}
     QPushButton:disabled {{color:{muted};}}
-    QMenu {{ padding:5px; border-radius:7px; }}
+    QMenu {{ color:{nav}; padding:5px; border-radius:7px; }}
     QMenu::item {{padding:7px 22px 7px 12px; border-radius:4px;}}
     QMenu::item:selected, QComboBox QAbstractItemView::item:selected {{background:{hover};}}
     QMenu::separator {{height:1px; background:{border}; margin:4px;}}
@@ -138,7 +160,8 @@ def stylesheet(c):
       selection-background-color:{selected}; selection-color:{text};}}
     QTableView::item {{border:0; padding:0 6px;}}
     QTableView::item:hover {{background:{hover};}}
-    QHeaderView, QHeaderView::section {{background:transparent; color:{muted};
+    QHeaderView {{background:transparent; border:none; padding:0;}}
+    QHeaderView::section {{background:transparent; color:{muted};
       border:none; font-size:12px; font-weight:600; padding:6px; }}
     QHeaderView::section {{border-bottom:1px solid rgba(140,140,158,66);}}
     QScrollBar:vertical {{ width:9px; background:transparent;}}
@@ -151,7 +174,14 @@ def stylesheet(c):
     QSlider::add-page:vertical {{background:{accent}; border-radius:2px;}}
     QSlider::handle:vertical {{height:12px; margin:0 -4px; border-radius:6px; background:{text};}}
     QToolTip {{color:{text}; background:{card}; border:1px solid {border};}}
-    """.format(check=ROOT / "icons" / "check.svg", **c)
+    """
+        + extra
+    ).format(
+        check=ROOT / "icons" / "check.svg",
+        nav=menu_text,
+        highlight=blend(c["accent"], c["ink"], 0.16),
+        **c,
+    )
 
 
 @lru_cache(maxsize=256)
@@ -870,7 +900,20 @@ class Playlist(QTableView):
     def fit_fields(self):
         if not self.widths:
             return
-        free = max(0, self.viewport().width() - sum(self.widths.values()))
+        widths = self.widths
+        # A compact library can still show the usual five fields at once.
+        # Keep a readable minimum for each column before enabling scrolling.
+        if self.viewport().width() < sum(widths.values()):
+            factor = min(1.0, self.fontMetrics().height() / 18)
+            widths = {
+                i: max(
+                    round(size * factor),
+                    self.horizontalHeader().fontMetrics().horizontalAdvance(self.model().headers[i])
+                    + 20,
+                )
+                for i, size in widths.items()
+            }
+        free = max(0, self.viewport().width() - sum(widths.values()))
         flexible = [
             i
             for i in self.widths
@@ -883,7 +926,7 @@ class Playlist(QTableView):
         if not flexible:
             flexible = [self.anchor]
         share, extra = divmod(free, len(flexible))
-        for i, width in self.widths.items():
+        for i, width in widths.items():
             width += share * flexible.count(i) + (extra if i == flexible[0] else 0)
             if self.columnWidth(i) != width:
                 self.setColumnWidth(i, width)

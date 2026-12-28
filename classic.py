@@ -9,6 +9,7 @@ from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QColor, QCursor, QRegion, QTransform
 from PyQt6.QtWidgets import (
     QApplication,
+    QDialog,
     QFileDialog,
     QInputDialog,
     QMenu,
@@ -20,10 +21,10 @@ from PyQt6.QtWidgets import (
 from classic_panels import Editor, Equalizer, Extension, Main, caption
 from panel_layout import alongside, encode, extent, fit, relocate, rescale_layout, tree
 from skin import directory, installed
-from skin_render import STYLES
+from skin_render import BASE, CLASSIFIED, SILVER, STYLES
 from state import valid_layout
-from themes import blend
-from widgets import icon
+from themes import blend, palette
+from widgets import DARK, LIGHT, icon, stylesheet
 
 
 def action(menu, label, callback, checked=None):
@@ -185,6 +186,7 @@ class Classic(QWidget):
 
     def layout_menu(self, menu):
         layouts = self.s["layouts"]
+        action(menu, self.w.t("Align panels"), self.align_panels, self.s["skin_aligned"])
         action(menu, self.w.t("Save layout") + "…", self.save_layout)
         if layouts:
             delete = menu.addMenu(self.w.t("Delete layout"))
@@ -203,6 +205,14 @@ class Classic(QWidget):
         w.takeCentralWidget()
         self.hide()
         w.bottom.setStyleSheet("")
+        w.bottom.layout().setContentsMargins(12, 12, 12, 12)
+        w.bottom.layout().setSpacing(7)
+        w.playlist_bar.layout().setSpacing(5)
+        for button in w.bottom.findChildren(QPushButton):
+            button.setFixedHeight(34)
+        for field in (w.search, w.playlist_combo, w.country_combo):
+            field.setMinimumHeight(0)
+            field.setMaximumHeight(16777215)
         w.table.model().set_colors(w.c)
         self.library_icons(w.c["text"], w.c["muted"])
         w.table.verticalHeader().setDefaultSectionSize(self.row_height)
@@ -217,6 +227,26 @@ class Classic(QWidget):
         if self.maximized:
             w.setWindowState(w.windowState() | Qt.WindowState.WindowMaximized)
         self.deleteLater()
+
+    def side_by_side(self):
+        main = self.panels["main"]
+        editor = self.panels["playlist"]
+        if not editor.isWindow() and "playlist" in self.s["skin_panels"]:
+            return editor.x() >= main.geometry().right() + 1 or editor.geometry().right() < main.x()
+        return self.s["skin_wide"]
+
+    def align_panels(self, wide=None):
+        # Reflow only docked modules. Retain the old sizes when alignment is
+        # switched off and leave the user's floating windows where they are.
+        anchor = self.panels["main"].mapToGlobal(QPoint())
+        if wide is None and self.s["skin_aligned"]:
+            self.change("skin_aligned", False)
+        else:
+            if not self.s["skin_layout"]:
+                self.s["skin_layout"] = encode(tree("", self.s["skin_wide"]))
+            self.s["skin_wide"] = self.side_by_side() if wide is None else wide
+            self.change("skin_aligned", True)
+        self.keep_anchor(anchor)
 
     def change(self, key, value):
         if key == "skin_wide":
@@ -247,9 +277,11 @@ class Classic(QWidget):
             if self.w.view == "Queue":
                 self.w.switch("Library")
             return
+        anchor = self.panels["main"].mapToGlobal(QPoint())
         if self.panels[key].isWindow():
             self.s["skin_positions"] = self.positions()
         self.flip("skin_panels", key)
+        self.keep_anchor(anchor)
 
     def library(self):
         panel = self.panels["library"]
@@ -264,7 +296,12 @@ class Classic(QWidget):
             # it was closed. Check the result before changing any widgets.
             if "library" not in self.s["skin_floating"]:
                 _, group, _ = fit(proposed, available)
-                if any(
+                outside = QApplication.platformName() == "xcb" and not available.contains(
+                    QRect(self.w.pos(), self.w.size()).united(
+                        group["library"].translated(self.w.pos())
+                    )
+                )
+                if outside or any(
                     rect != self.panels[key].geometry()
                     for key, rect in group.items()
                     if key != "library"
@@ -286,6 +323,9 @@ class Classic(QWidget):
             if screen and screen.availableGeometry().contains(QRect(point, panel.size())):
                 panel.move(point)
                 return
+        self.place_tool(panel, area)
+
+    def place_tool(self, panel, area):
         host = self.w.frameGeometry()
         occupied = [
             QRect(p.mapToGlobal(QPoint()), p.size())
@@ -293,15 +333,22 @@ class Classic(QWidget):
             if p is not panel and p.isVisible()
         ]
 
+        occupied.extend(
+            d.frameGeometry()
+            for d in self.w.findChildren(QDialog)
+            if d is not panel and d.isVisible() and d.isWindow()
+        )
+
         def overlap(point):
             rect = QRect(point, panel.size())
             intersections = (rect.intersected(other) for other in occupied)
             return sum(r.width() * r.height() for r in intersections if not r.isEmpty())
 
         candidates = []
+        below = (host.left(), host.bottom() + 9)
+        right = (host.right() + 9, host.top())
         for x, y in (
-            (host.left(), host.bottom() + 9),
-            (host.right() + 9, host.top()),
+            *((right, below) if isinstance(panel, QDialog) else (below, right)),
             (host.left() - panel.width() - 8, host.top()),
             (host.left(), host.top() - panel.height() - 8),
         ):
@@ -337,6 +384,7 @@ class Classic(QWidget):
             return
         main = self.panels["main"]
         anchor = main.mapToGlobal(QPoint())
+        self.release_alignment()
         layout = tree(self.s["skin_layout"], self.s["skin_wide"])
         self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
         if offset is not None:
@@ -377,7 +425,19 @@ class Classic(QWidget):
             pos.setY(max(area.top(), min(pos.y(), area.bottom() + 1 - self.w.height())))
             QWidget.move(self.w, pos)
 
+    def release_alignment(self):
+        if not self.s["skin_aligned"]:
+            return
+        # Freeze the visible sizes and order before manual repositioning.
+        dims = self.s["skin_sizes"].copy()
+        for key, panel in self.panels.items():
+            if not panel.isWindow() and not panel.isHidden() and not panel.shaded:
+                dims[key] = [panel.width(), panel.height()]
+        self.s.update(skin_layout="", skin_aligned=False, skin_sizes=dims)
+
     def resize_panel(self, key, width, height):
+        if key not in self.s["skin_floating"]:
+            self.release_alignment()
         dims = self.s["skin_sizes"].copy()
         if width is None:
             dims.pop(key, None)
@@ -430,34 +490,74 @@ class Classic(QWidget):
             self.spectrum_colors = [
                 QColor(blend(accent, text, max(0, 1 - i / 17))) for i in range(23)
             ]
+        # Classic menus and auxiliary windows follow the skin's actual LCD
+        # and playlist colors, independently of the desktop light/dark setting.
+        frame = {SILVER: "#94b2df", CLASSIFIED: "#9794aa", BASE: "#8281ac"}.get(
+            self.skin.artwork, self.colors["selectedbg"].name()
+        )
+        self.ui = palette(
+            self.w.colors
+            or (
+                frame,
+                self.colors["normalbg"].name(),
+                self.colors["normal"].name(),
+                self.colors["current"].name(),
+            ),
+            DARK,
+            LIGHT,
+        )
+        tint = self.w.colors[0] if self.w.colors else frame
+        self.grip = ((-1, blend(tint, "#101018", 0.64)), (0, blend(tint, "#ffffff", 0.8)))
+        self.ui["rail"] = blend(self.ui["card"], self.ui["text"], 0.44)
+        style = stylesheet(self.ui, classic=True)
+        app = QApplication.instance()
+        if app.styleSheet() != style:
+            app.setStyleSheet(style)
         self.styled = None
-        if self.panels["library"].isVisible():
+        if "library" in self.s["skin_panels"]:
             self.style_library()
         for panel in self.panels.values():
             panel.update()
 
     def style_library(self):
-        if self.styled is self.skin:
+        scale = self.panels["library"].scale
+        font = max(11, min(16, round(10 * scale)))
+        height = max(26, font + 14)
+        if self.styled == (self.skin, font):
             return
-        self.styled = self.skin
-        self.library_icons("#151726", "#354064")
-        self.w.table.verticalHeader().setDefaultSectionSize(26)
-        colors = {key: color.name() for key, color in self.colors.items()}
-        self.w.bottom.setStyleSheet(
+        self.styled = (self.skin, font)
+        w, c = self.w, self.ui
+        self.library_icons(c["text"], c["muted"])
+        w.table.verticalHeader().setDefaultSectionSize(font + 10)
+        w.bottom.layout().setContentsMargins(6, 6, 6, 6)
+        w.bottom.layout().setSpacing(5)
+        for button in w.bottom.findChildren(QPushButton):
+            button.setFixedHeight(height)
+        w.playlist_bar.layout().setSpacing(3)
+        for field in (w.search, w.playlist_combo, w.country_combo):
+            field.setFixedHeight(height)
+        w.bottom.setStyleSheet(
             """
             QFrame#card {{ background:transparent; border:none; border-radius:0; }}
-            QTableView, QLabel, QLabel#minor, QHeaderView::section {{ color:{normal}; }}
-            QTableView {{ selection-color:{normal}; selection-background-color:{selectedbg}; }}
-            QHeaderView::section {{ background:{selectedbg}; padding:4px; }}
+            QWidget {{font-size:{font}px; color:{text};}}
+            QLabel#minor {{color:{muted}; font-size:{font}px;}}
+            QTableView {{selection-color:{text}; selection-background-color:{selected};}}
+            QHeaderView::section {{background:{card}; color:{text}; padding:4px 6px;
+                border-bottom:1px solid {border}; font-size:{font}px;}}
             QPushButton, QPushButton#chip, QComboBox, QLineEdit {{
-                background:#c5c6cf; color:#151726; border:1px outset #e2e4ed; border-radius:0; }}
-            QPushButton:checked, QPushButton:pressed {{ background:#9398ab; border-style:inset; }}
-            QPushButton:hover {{ background:#dee2ef; }}
-            QLineEdit {{ background:white; border:2px inset #c5c6cf; }}
-            QScrollBar::handle:vertical {{background:#c5c6cf; border-radius:0; }}
-        """.format(**colors)
+                background:{card}; color:{text}; border:1px solid {border};
+                padding:0 6px; border-radius:3px; }}
+            QPushButton#icon {{padding:0;}}
+            QPushButton:checked, QPushButton:pressed {{
+                background:{selected}; border-color:{accent}; color:{accent}; }}
+            QPushButton:disabled {{color:{muted};}}
+            QPushButton:hover, QLineEdit:focus, QComboBox:focus {{border-color:{accent};}}
+            QLineEdit {{background:{bg}; selection-color:{ink}; selection-background-color:{accent};}}
+            QScrollBar::handle:vertical {{background:{rail}; border-radius:2px;}}
+        """.format(font=font, **c)
         )
-        self.w.table.model().set_colors({"accent": colors["current"], "muted": colors["normal"]})
+        w.table.model().set_colors(c)
+        w.table.viewport().update()
 
     def arrange(self):
         available = self.w.screen().availableGeometry()
@@ -609,8 +709,8 @@ class Classic(QWidget):
         action(
             menu,
             w.t("Side by side"),
-            partial(self.change, "skin_wide", not self.s["skin_wide"]),
-            self.s["skin_wide"],
+            partial(self.align_panels, not self.side_by_side()),
+            self.side_by_side(),
         )
         w.colors_menu(menu)
         w.transparency_menu(menu)
@@ -655,6 +755,7 @@ class Classic(QWidget):
             skin_rows=0,
             skin_scale=0,
             skin_wide=False,
+            skin_aligned=False,
             skin_shaded=[],
             skin_floating=[],
         )

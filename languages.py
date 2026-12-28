@@ -459,3 +459,21 @@ extend(
         "hi": "रंग|मूल रंग|फ़्रेम|पृष्ठभूमि|पाठ|हाइलाइट",
     }
 )
+
+
+extend(
+    {
+        "en": "Align panels",
+        "ro": "Aliniază panourile",
+        "de": "Fenster ausrichten",
+        "es": "Alinear paneles",
+        "fr": "Aligner les panneaux",
+        "it": "Allinea pannelli",
+        "pt": "Alinhar painéis",
+        "ru": "Выровнять панели",
+        "zh": "对齐面板",
+        "ja": "パネルを揃える",
+        "ar": "محاذاة اللوحات",
+        "hi": "पैनल संरेखित करें",
+    }
+)

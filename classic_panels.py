@@ -58,7 +58,11 @@ class Panel(QWidget):
         self.smooth = self.s["skin_smooth"]
         self.vector = self.smooth and self.skin.artwork in render.STYLES
         self.silver = self.vector and self.skin.artwork == render.SILVER
-        self.art = render.VectorSkin(p, self.skin.artwork, self.down) if self.vector else None
+        self.art = (
+            render.VectorSkin(p, self.skin.artwork, self.down, self.w.colors)
+            if self.vector
+            else None
+        )
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.smooth)
         p.scale(self.scale, self.scale)
         self.p = p
@@ -96,7 +100,7 @@ class Panel(QWidget):
             if not self.shaded:
                 p.setRenderHint(QPainter.RenderHint.Antialiasing)
                 for distance in (9, 14, 19):
-                    for shift, color in ((-1, "#303a52"), (0, "#ecf5ff")):
+                    for shift, color in self.desk.grip:
                         p.setPen(QColor(color))
                         p.drawLine(
                             self.width() - distance + shift,
@@ -113,7 +117,7 @@ class Panel(QWidget):
                     rect = QRect(0 if edge == "left" else self.width() - 5, lo, 5, hi - lo)
                 else:
                     rect = QRect(lo, 0 if edge == "top" else self.height() - 5, hi - lo, 5)
-                p.fillRect(rect, QColor("#3ccaff"))
+                p.fillRect(rect, QColor(self.desk.ui["accent"]))
             self.p = self.art = None
 
     def dock_button(self):
@@ -122,10 +126,11 @@ class Panel(QWidget):
         self.control("Dock", 1, 0, 20, 14, partial(self.desk.dock, self.key))
         p = self.p
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        p.setPen(QPen(QColor("#adcaef"), 0.65))
-        p.setBrush(QColor("#152540" if self.down != "Dock" else "#255eaa"))
+        ui = self.desk.ui
+        p.setPen(QPen(QColor(ui["border"]), 0.65))
+        p.setBrush(QColor(ui["selected"] if self.down == "Dock" else ui["card"]))
         p.drawRoundedRect(3, 1, 16, 12, 2, 2)
-        p.setPen(QPen(QColor("#eaf5ff"), 1.15))
+        p.setPen(QPen(QColor(ui["accent"]), 1.15))
         p.drawLine(6, 4, 16, 4)
         p.drawLine(11, 6, 11, 11)
         p.drawPolyline(QPolygon([QPoint(8, 9), QPoint(11, 6), QPoint(14, 9)]))
@@ -753,6 +758,9 @@ class Equalizer(Panel):
                 self.blit(sheet, x + 1, round(y), 0, 176 if pressed else 164, 11, 11)
             if i and not self.art:
                 points.append(QPoint(86 + round((i - 1) * 112 / 9), 26 - round(gain * 0.75)))
+        if self.w.colors:
+            render.custom_curve(self.p, self.desk.ui, self.s["eq"])
+            return
         if self.art:
             self.art.curve(self.s["eq"][1:])
             return
@@ -886,6 +894,10 @@ class Editor(Panel):
             ("Playlists", 232 + extra, self.list_menu),
         ):
             self.control(key, x, h - 30, 23, 19, fn)
+        if self.w.colors and self.skin.artwork == render.SILVER:
+            render.display_inset(
+                self.p, self.logical_width - 147, h - 33, 96, 28, self.w.colors[1], 5
+            )
         self.text(
             132 + extra,
             h - 28,
@@ -1190,9 +1202,14 @@ class Extension(Panel):
             x = 12 + i * 37
             pressed = self.control(name, x, 20, 31, 27, fn)
             size = round(24 * self.scale * self.devicePixelRatioF())
+            visible = {"Library": "library", "Equalizer": "eq", "Queue": "playlist"}.get(
+                name
+            ) in self.s["skin_panels"]
+            if pressed or visible:
+                self.p.fillRect(x, 20, 31, 27, QColor(self.desk.ui["selected"]))
             self.p.drawPixmap(
                 QRect(x + 4, 21 + pressed, 24, 24),
-                icon(image, self.desk.colors["normal"].name()).pixmap(size, size),
+                icon(image, self.desk.ui["accent" if visible else "text"]).pixmap(size, size),
             )
 
     def frame(self, width, height, title):
