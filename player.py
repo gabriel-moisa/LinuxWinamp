@@ -4,6 +4,7 @@ import re
 import unicodedata
 from collections import UserDict
 from pathlib import Path
+from time import monotonic
 
 from gi.repository import GLib
 from PyQt6.QtCore import QTimer
@@ -293,16 +294,21 @@ class Player(QMainWindow):
             self.search_timer.start(1)
 
     def prepare_search_batch(self):
-        # Spread Unicode normalization across event loop iterations so that
-        # opening a large station list doesn't delay the first paint.
+        # Bound the time spent normalizing a cold catalog, while letting an
+        # already indexed playlist finish in a few event loop iterations.
         rows = self.search_rows
-        end = min(self.search_offset + 512, len(rows))
-        for src in rows[self.search_offset : end]:
-            if src in self.lookup.stations and src not in self.lookup.search:
-                self.lookup.search_text(src)
-        self.search_offset = end
-        if end == len(rows):
-            self.search_timer.stop()
+        deadline = monotonic() + 0.003
+        lookup = self.lookup
+        while self.search_offset < len(rows):
+            end = min(self.search_offset + 128, len(rows))
+            for src in rows[self.search_offset : end]:
+                if src in lookup.stations and src not in lookup.search:
+                    lookup.search_text(src)
+            self.search_offset = end
+            if monotonic() >= deadline and end < len(rows):
+                return
+        self.search_timer.stop()
+        self.search_ready()
 
     def restored_batch(self, rows):
         for src, info in rows:

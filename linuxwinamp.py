@@ -127,6 +127,8 @@ class Window(Player):
         self.transparency = self.s["transparency"]
         self.colors = themes.available(self.s).get(self.s["color_theme"])
         self.compact = False
+        self.waiting_search = False
+        self.pending_search_key = None
         self.sorted_by = None
         self.large_size = self.size()
         self.convert_job = None
@@ -894,14 +896,26 @@ class Window(Player):
             btn.setChecked(key == self.view)
         query = self.search.text().strip()
         rows = self.collection()
-        self.visible, seconds = self.lookup.filter_rows(rows, query)
+        stations = self.lookup.stations
+        self.prepare_search(rows if stations and len(rows) > 1024 else None)
+        # Typing immediately after opening a catalog must not force synchronous
+        # normalization of every remaining title. Hide stale, actionable rows.
+        self.pending_search_key = None
+        self.waiting_search = bool(
+            query
+            and self.search_timer.isActive()
+            and len(rows) - self.search_offset > 2048
+            and (COUNTRY_TAG.sub("", query) or not self.lookup.country_index(rows))
+        )
+        if self.waiting_search:
+            self.visible, seconds = [], 0
+        else:
+            self.visible, seconds = self.lookup.filter_rows(rows, query)
         if named:
             self.update_countries(rows, query)
             for i, button in enumerate(self.list_actions):
                 button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
-        stations = self.lookup.stations
         radio = bool(self.visible) and all(rows[i] in stations for i in self.visible)
-        self.prepare_search(rows if stations and len(rows) > 1024 else None)
         shown = visible_fields(self.s, self.lookup, rows, self.visible, radio)
         self.table.show_fields(shown, len(rows))
         active = self.active_track(rows)
@@ -911,7 +925,9 @@ class Window(Player):
         if self.view == "Queue" and active in self.visible:
             self.table.scrollTo(self.table.row_index(self.visible.index(active)))
         self.empty.setText(
-            self.t(
+            self.t("Search") + "…"
+            if self.waiting_search
+            else self.t(
                 "Create a playlist"
                 if named and not self.s["playlist"]
                 else "No results"
@@ -923,7 +939,9 @@ class Window(Player):
         self.table.setVisible(bool(self.visible))
         n = len(self.visible)
         self.totals = (
-            f"{n}   ·   {self.t('Radio stations')}"
+            "…"
+            if self.waiting_search
+            else f"{n}   ·   {self.t('Radio stations')}"
             if radio
             else f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
         )
@@ -934,7 +952,21 @@ class Window(Player):
         at = self.visible[row] if row < len(self.visible) else len(self.collection())
         self.place(self.selected(), at)
 
+    def search_ready(self):
+        if not self.waiting_search:
+            return
+        key = self.pending_search_key
+        self.refresh()
+        if key and self.search.hasFocus():
+            if key == Qt.Key.Key_Return:
+                self.first_result()
+            else:
+                self.focus_list(0 if key == Qt.Key.Key_Down else len(self.visible) - 1)
+
     def first_result(self):
+        if self.waiting_search:
+            self.pending_search_key = Qt.Key.Key_Return
+            return
         if self.visible:
             self.play_selection(self.visible[0])
             self.table.setFocus()
@@ -2054,6 +2086,13 @@ class Window(Player):
         if isinstance(obj, QComboBox):
             return False
         if isinstance(obj, QLineEdit):
+            if (
+                obj is self.search
+                and self.waiting_search
+                and key in (Qt.Key.Key_Down, Qt.Key.Key_Up)
+            ):
+                self.pending_search_key = key
+                return True
             if key in (Qt.Key.Key_Down, Qt.Key.Key_Up) and self.visible:
                 self.focus_list(0 if key == Qt.Key.Key_Down else len(self.visible) - 1)
                 return True

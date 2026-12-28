@@ -3706,6 +3706,56 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.sort(1)
         self.assertFalse(set(urls) & w.lookup.keys())
 
+    def test_cold_station_filter_stays_responsive_and_applies_only_the_latest_key(self):
+        w = self.w
+        w.search.setFocus()
+        wait_for(w.search.hasFocus)
+        with patch.object(w, "play_selection") as play:
+            for action in ("enter", "edit", "escape", "down", "up", "switch"):
+                with self.subTest(action=action):
+                    urls = [f"https://radio.example/{action}/{i}" for i in range(5000)]
+                    w.lookup.stations.update(
+                        {url: f"[RO] Stația {i:04d} · Muzică" for i, url in enumerate(urls)}
+                    )
+                    w.prepare_search(None)
+                    w.queue[:] = urls
+                    w.switch("Queue")
+                    w.search.setFocus()
+                    w.search.setText("[RO]")
+                    self.assertEqual(len(w.visible), len(urls))
+                    w.search.setText("statia 499")
+                    self.assertTrue(w.waiting_search)
+                    self.assertFalse(w.visible)
+                    self.assertNotIn(urls[-1], w.lookup.search)
+                    with patch("player.monotonic", side_effect=[0, 1]):
+                        w.prepare_search_batch()
+                    self.assertIn(urls[127], w.lookup.search)
+                    self.assertNotIn(urls[128], w.lookup.search)
+                    QTest.keyClick(w.search, Qt.Key.Key_Return)
+                    play.assert_not_called()
+                    if action == "edit":
+                        w.search.setText("Stația 0005")
+                    elif action == "escape":
+                        QTest.keyClick(w.search, Qt.Key.Key_Escape)
+                    elif action == "switch":
+                        w.switch("Library")
+                    elif action in ("down", "up"):
+                        QTest.keyClick(
+                            w.search, Qt.Key.Key_Down if action == "down" else Qt.Key.Key_Up
+                        )
+                    wait_for(lambda: not w.search_timer.isActive())
+                    self.assertFalse(w.waiting_search)
+                    if action == "enter":
+                        play.assert_called_once_with(4990)
+                        play.reset_mock()
+                    elif action == "edit":
+                        self.assertEqual(w.visible, [5])
+                    elif action == "escape":
+                        self.assertEqual(len(w.visible), len(urls))
+                    elif action in ("down", "up"):
+                        self.assertEqual(w.selected(), [4990 if action == "down" else 4999])
+                    play.assert_not_called()
+
     def test_remote_import_keeps_controls_live_and_coalesces_late_requests(self):
         from threading import Event
 
