@@ -234,14 +234,10 @@ class VectorSkin:
         eq = key == "eq"
         title = {
             "main": "LinuxWinamp",
-            "eq": "LW EQUALIZER" if self.base else "EQUALIZER",
+            "eq": "EQUALIZER",
             "thinger": "THINGER",
             "library": "MEDIA LIBRARY",
-            "playlist": "PLAYLIST"
-            if self.silver
-            else "LW PLAYLIST"
-            if self.base
-            else "PLAYLIST EDITOR",
+            "playlist": "PLAYLIST" if self.silver or self.base else "PLAYLIST EDITOR",
         }[key]
         if self.silver:
             self.box(
@@ -647,7 +643,7 @@ def bitmap_brand(p, style, key, width, shaded):
         cx = 53 if shaded else width / 2
         span = 68 if shaded else 80
     elif style == BASE and key in ("eq", "playlist") and not shaded:
-        title = "LW EQUALIZER" if key == "eq" else "LW PLAYLIST"
+        title = "EQUALIZER" if key == "eq" else "PLAYLIST"
         cx = width / 2
         span = 111
     else:

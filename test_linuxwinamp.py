@@ -1486,9 +1486,9 @@ class TestLinuxWinamp(unittest.TestCase):
 
     def test_classic_transparency_preview_and_restore(self):
         w = self.w
-        self.assertEqual(w.windowTitle(), "LW")
+        self.assertEqual(w.windowTitle(), "LinuxWinamp")
         self.assertEqual(QApplication.applicationName(), "LinuxWinamp")
-        self.assertEqual(QApplication.applicationDisplayName(), "LW")
+        self.assertEqual(QApplication.applicationDisplayName(), "LinuxWinamp")
         self.assertEqual(QApplication.desktopFileName(), "linuxwinamp")
         w.set_transparency(0)
         self.assertEqual(w.centralWidget().transparency, 0)

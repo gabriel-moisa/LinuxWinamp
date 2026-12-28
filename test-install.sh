@@ -12,7 +12,7 @@ mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 ./install.sh --no-deps
 test "$HOME/.local/bin/linuxwinamp" -ef linuxwinamp.py
 test "$HOME/.local/bin/lw" -ef linuxwinamp.py
-cmp linuxwinamp.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/linuxwinamp.svg"
+cmp linuxwinamp.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/linuxwinamp-bolt.svg"
 printf '#EXTM3U\n%s\n%s\n' "$PWD/demo.mp3" "$PWD/demo.mp3" >"$HOME/Muzică locală.m3u8"
 dbus-run-session -- python3 - <<'PY'
 import os
@@ -34,7 +34,7 @@ from state import StateStore, config_path
 path = Path(os.environ["XDG_DATA_HOME"]) / "applications/linuxwinamp.desktop"
 launcher = GioUnix.DesktopAppInfo.new_from_filename(str(path))
 assert launcher.get_name()=="LinuxWinamp" and 'StartupWMClass=linuxwinamp' in path.read_text().splitlines()
-assert launcher.get_icon().to_string()=="linuxwinamp"
+assert launcher.get_icon().to_string()=="linuxwinamp-bolt"
 assert launcher and set(launcher.get_supported_types()) == set(desktop.MIME_TYPES)
 assert {"audio/vnd.wave", "audio/x-wavpack", "application/vnd.apple.mpegurl",
         "audio/x-aiff", "video/ogg", "video/vnd.avi"} <= set(desktop.MIME_TYPES)

@@ -1,11 +1,18 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64">
-  <title>LW</title>
+  <title>LinuxWinamp</title>
   <defs>
-    <linearGradient id="warm" x1="0" y1="0" x2=".28" y2="1">
-      <stop stop-color="#ffce78"/>
-      <stop offset="1" stop-color="#ff682d"/>
+    <linearGradient id="spark" gradientUnits="userSpaceOnUse" x1="25" y1="8" x2="38" y2="54">
+      <stop stop-color="#fffaa0"/>
+      <stop offset=".36" stop-color="#ffc02c"/>
+      <stop offset=".65" stop-color="#ff8610"/>
+      <stop offset="1" stop-color="#f34a08"/>
     </linearGradient>
   </defs>
-  <rect x="1" y="1" width="62" height="62" rx="15" fill="url(#warm)"/>
-  <path fill="#141726" d="M7 16h7v25h8l1.5 7H7zm12 0h7l4 20 5-17h6l5 17 4-20h7l-7 32h-7l-5-17-5 17h-7z"/>
+  <g stroke-linejoin="round">
+    <path d="M7 36 48 4 41 23H58L6 60 21 36Z" fill="#171821" stroke="#f3f5ff" stroke-width="7"/>
+    <path d="M7 36 48 4 41 23H58L6 60 21 36Z" fill="url(#spark)" stroke="#1b1921" stroke-width="4"/>
+  </g>
+  <path d="M13 34 44 10 39 15 20 33Z" fill="#fff9af"/>
+  <path d="M26 34H13L53 25 14 52Z" fill="#ff7500" fill-opacity=".72"/>
+  <path d="M14 34 37 25H52L26 34Z" fill="#ffad0a"/>
 </svg>

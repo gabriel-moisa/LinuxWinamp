@@ -48,7 +48,7 @@ class Indicator:
             "Id": GLib.Variant("s", "linuxwinamp"),
             "Category": GLib.Variant("s", "ApplicationStatus"),
             "Status": GLib.Variant("s", "Active"),
-            "Title": GLib.Variant("s", "LW"),
+            "Title": GLib.Variant("s", "LinuxWinamp"),
             "IconName": GLib.Variant("s", str(ROOT / "linuxwinamp.svg")),
             "Menu": GLib.Variant("o", MENU),
             "ItemIsMenu": GLib.Variant("b", False),

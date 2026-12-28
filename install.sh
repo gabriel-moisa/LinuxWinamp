@@ -18,6 +18,8 @@ bin="$HOME/.local/bin"
 mime_types=$(/usr/bin/python3 -c 'import linuxwinamp, desktop; print(";".join(desktop.MIME_TYPES))')
 mkdir -p "$apps" "$icons" "$bin"
 install -m 644 linuxwinamp.svg "$icons/linuxwinamp.svg"
+# A new theme name also refreshes pinned launchers in long-running shells.
+install -m 644 linuxwinamp.svg "$icons/linuxwinamp-bolt.svg"
 chmod +x linuxwinamp.py
 ln -sfn "$root/linuxwinamp.py" "$bin/linuxwinamp"
 ln -sfn "$root/linuxwinamp.py" "$bin/lw"
@@ -34,12 +36,12 @@ GenericName[ro]=Player multimedia
 Comment=Play music, videos and radio
 Comment[ro]=Ascultă muzică, urmărește videoclipuri și redă posturi radio
 Exec="$root/linuxwinamp.py" %U
-Icon=linuxwinamp
+Icon=linuxwinamp-bolt
 Terminal=false
 StartupWMClass=linuxwinamp
 Categories=AudioVideo;Audio;Player;
 MimeType=$mime_types;
-Keywords=LW;Music;Video;Radio;Playlist;Equalizer;
+Keywords=LinuxWinamp;Music;Video;Radio;Playlist;Equalizer;
 EOF
 desktop-file-validate "$apps/linuxwinamp.desktop"
 if [ -f "$apps/unda.desktop" ] && grep -Fqx "Exec=\"$root/unda.py\" %U" "$apps/unda.desktop"; then

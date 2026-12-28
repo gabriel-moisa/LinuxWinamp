@@ -100,7 +100,7 @@ from widgets import (
 class Window(Player):
     def __init__(self, name=None):
         super().__init__()
-        self.setWindowTitle("LW")
+        self.setWindowTitle("LinuxWinamp")
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         available = self.screen().availableGeometry()
@@ -707,7 +707,7 @@ class Window(Player):
         self.play_btn.setToolTip(action + "   Space")
         self.play_btn.setAccessibleName(action)
         self.tray_play.setText(action)
-        self.tray.setToolTip("LW — " + self.now_info()["title"])
+        self.tray.setToolTip("LinuxWinamp — " + self.now_info()["title"])
         self.tray_show.setText(self.t("Hide" if self.isVisible() else "Show player"))
         for btn, img, active in [
             (self.heart, "heart", self.src in self.s["favorites"]),
@@ -2345,7 +2345,7 @@ def classic_platform(args):
 def application():
     app = QApplication(["linuxwinamp", *classic_platform(sys.argv[1:])])
     app.setApplicationName("LinuxWinamp")
-    app.setApplicationDisplayName("LW")
+    app.setApplicationDisplayName("LinuxWinamp")
     app.setDesktopFileName("linuxwinamp")
     app.setStyle("Fusion")
     app.setWindowIcon(QIcon(str(ROOT / "linuxwinamp.svg")))

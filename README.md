@@ -44,7 +44,7 @@ gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-x gstreamer1.0-tools ffmpe
 desktop-file-utils dbus-daemon libglib2.0-bin
 ```
 
-The LW icon identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
+The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
 Settings and collections live in `$XDG_CONFIG_HOME/linuxwinamp/state.json` or `~/.config/linuxwinamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
 

@@ -52,7 +52,7 @@ def check_tray(bus, watcher):
     tray = dbus.Interface(icon, ITEM)
     props = dbus.Interface(icon, PROPS)
     assert props.Get(ITEM, "Status") == "Active"
-    assert props.Get(ITEM, "Title").startswith("LW")
+    assert props.Get(ITEM, "Title").startswith("LinuxWinamp")
     assert props.Get(ITEM, "Id") == "linuxwinamp"
     assert Path(props.Get(ITEM, "IconName")).name == "linuxwinamp.svg"
     assert Path(props.Get(ITEM, "IconName")).is_file()

@@ -3,3 +3,8 @@ __pycache__/
 *.py[cod]
 .ruff_cache/
 vendor/
+
+# Local playlists may contain private stream URLs and paths.
+/*.m3u8
+/*.m3u
+/*.pls
