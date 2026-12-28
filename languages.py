@@ -289,3 +289,20 @@ extend(
         "hi": "रेडियो स्टेशन",
     }
 )
+
+extend(
+    {
+        "en": "Import playlists|Importing playlists",
+        "ro": "Importă liste de redare|Se importă listele de redare",
+        "de": "Wiedergabelisten importieren|Wiedergabelisten werden importiert",
+        "es": "Importar listas de reproducción|Importando listas de reproducción",
+        "fr": "Importer des listes de lecture|Importation des listes de lecture",
+        "it": "Importa playlist|Importazione delle playlist",
+        "pt": "Importar listas de reprodução|Importando listas de reprodução",
+        "ru": "Импортировать плейлисты|Импорт плейлистов",
+        "zh": "导入播放列表|正在导入播放列表",
+        "ja": "プレイリストをインポート|プレイリストをインポート中",
+        "ar": "استيراد قوائم التشغيل|جارٍ استيراد قوائم التشغيل",
+        "hi": "प्लेलिस्ट आयात करें|प्लेलिस्ट आयात की जा रही हैं",
+    }
+)

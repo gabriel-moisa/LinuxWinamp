@@ -85,6 +85,12 @@ class TrackIndex(UserDict):
         del self.search[src]
         del self.durations[src]
 
+    def station_changed(self, src):
+        if src in self.data:
+            del self[src]
+        else:
+            self.search.pop(src, None)
+
     def filter_rows(self, rows, query):
         query = search_key(query)
         if not query:
@@ -157,16 +163,19 @@ class Player(QMainWindow):
         if self.state_writer.import_playlists(self.s):
             self.dirty()
 
-    def import_playlists(self):
-        if not self.state_writer.import_playlists(self.s):
-            return
+    def import_playlists(self, prepared=None):
+        imported = self.state_writer.import_playlists(
+            self.s, prepared, title_changed=self.lookup.station_changed
+        )
+        if not imported:
+            return []
         self.dirty()
         if self.restorer:
             self.restorer.finished.connect(self.restore_metadata)
         else:
             self.restore_metadata()
-        if self.view == "Playlists":
-            self.refresh_background()
+        self.refresh_background()
+        return imported
 
     @property
     def src(self):

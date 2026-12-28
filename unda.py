@@ -63,7 +63,7 @@ from media import (
 from player import Player, clock
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
-from state import stage_playlists
+from state import PlaylistImport, stage_playlists
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import Indicator, create_tray
 from widgets import (
@@ -100,6 +100,7 @@ class Window(Player):
         self.convert_job = None
         self.shutting_down = False
         self.export_job = None
+        self.import_job = None
         self.tag_jobs = {}
         self.notice = QTimer(self)
         self.notice.setSingleShot(True)
@@ -916,6 +917,7 @@ class Window(Player):
                 ("Open folder", lambda: self.folder(True), "Shift+L"),
                 ("Open URL", self.url, "Ctrl+L"),
                 ("Open playlist", self.open_list),
+                ("Import playlists", self.choose_playlists),
                 ("Demo", lambda: self.add([DEMO])),
             ],
             self.sender(),
@@ -945,6 +947,7 @@ class Window(Player):
                 ("New playlist", self.prompt_playlist, "Ctrl+N"),
                 ("Save queue as playlist", lambda: self.prompt_playlist(list(self.queue))),
                 ("Open playlist", self.open_list),
+                ("Import playlists", self.choose_playlists),
                 ("Save playlist", self.export, "Ctrl+S"),
                 ("Select all", self.table.selectAll, "Ctrl+A"),
                 ("Invert selection", self.invert_selection, "Ctrl+I"),
@@ -1042,6 +1045,40 @@ class Window(Player):
         )
         if path:
             self.relocate(src, path)
+
+    def choose_playlists(self):
+        if self.import_job:
+            self.show_notice(self.t("Importing playlists"))
+            return
+        formats = " ".join("*." + suffix for suffix in sorted(LISTS))
+        paths, _ = QFileDialog.getOpenFileNames(
+            self, self.t("Import playlists"), "", f"{self.t('Playlists')} ({formats});;* (*)"
+        )
+        if not paths:
+            return
+        job = PlaylistImport(paths)
+        self.import_job = job
+        self.show_notice(self.t("Importing playlists"))
+        start = (self.view, self.s["playlist"], self.search.text())
+
+        def finish():
+            self.import_job = None
+            job.deleteLater()
+            if self.shutting_down:
+                return
+            if job.error:
+                self.show_notice(self.t("Error"))
+                self.error(job.error)
+                return
+            unchanged = start == (self.view, self.s["playlist"], self.search.text())
+            imported = self.import_playlists(job.result)
+            if imported:
+                if unchanged:
+                    self.select_playlist(imported[0])
+                self.show_notice(f"✓  {self.t('Playlists')} · {len(imported)}")
+
+        job.finished.connect(finish)
+        job.start()
 
     def open_list(self):
         formats = " ".join("*." + suffix for suffix in sorted(LISTS))
@@ -1741,6 +1778,8 @@ class Window(Player):
             writer.wait()
         if self.export_job:
             self.export_job.wait()
+        if self.import_job:
+            self.import_job.wait()
         if self.convert_job:
             self.convert_job.waitForFinished(-1)
         self.save()

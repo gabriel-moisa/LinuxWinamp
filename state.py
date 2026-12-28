@@ -11,7 +11,7 @@ from functools import partial
 from pathlib import Path
 from uuid import uuid4
 
-from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
+from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
@@ -60,7 +60,25 @@ def stage_playlists(files):
     with tempfile.TemporaryDirectory(dir=parent, prefix=".importing-") as directory:
         tmp = Path(directory) / "lists"
         StateStore.write_json(tmp, incoming)
-        tmp.replace(parent / f"import-{uuid4().hex}.json")
+        target = parent / f"import-{uuid4().hex}.json"
+        tmp.replace(target)
+    return target, incoming
+
+
+class PlaylistImport(QThread):
+    """Parse and stage an entire selection without touching the playing queue."""
+
+    def __init__(self, paths):
+        super().__init__()
+        self.paths = paths
+        self.result = None
+        self.error = ""
+
+    def run(self):
+        try:
+            self.result = stage_playlists(self.paths)
+        except (OSError, ValueError, OverflowError) as err:
+            self.error = str(err)
 
 
 def defaults():
@@ -426,22 +444,32 @@ class StateWriter(QObject):
         self.pool.setMaxThreadCount(1)
         self.pending = set()
 
-    def import_playlists(self, state):
-        """Only the owning player merges imports. Uncommitted imports survive a crash."""
-        imported = []
-        for path in sorted(self.store.path.parent.glob("import-*.json")):
+    def staged_files(self):
+        files = []
+        for path in self.store.path.parent.glob("import-*.json"):
             if path in self.pending or not re.fullmatch("import-[0-9a-f]{32}[.]json", path.name):
                 continue
+            with suppress(OSError):
+                files.append((path.stat().st_mtime_ns, path))
+        for _, path in sorted(files):
             try:
-                incoming = validate(json.loads(path.read_bytes()))
+                yield path, validate(json.loads(path.read_bytes()))
             except (OSError, ValueError, RecursionError):
                 continue
-            if not incoming["playlists"]:
+
+    def import_playlists(self, state, prepared=None, *, title_changed=None):
+        """Only the owning player merges imports. Uncommitted imports survive a crash."""
+        imported = []
+        for path, incoming in [prepared] if prepared else self.staged_files():
+            if path in self.pending or not incoming["playlists"]:
                 continue
             for name, rows in incoming["playlists"].items():
                 imported.append(add_named_list(state["playlists"], name, rows))
             for src, title in incoming["station_names"].items():
-                state["station_names"].setdefault(src, title)
+                if state["station_names"].get(src) != title:
+                    state["station_names"][src] = title
+                    if title_changed:
+                        title_changed(src)
             self.pending.add(path)
         if imported and not state["playlist"]:
             state["playlist"] = imported[0]

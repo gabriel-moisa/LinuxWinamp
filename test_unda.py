@@ -1972,6 +1972,71 @@ class TestUnda(unittest.TestCase):
         w.sort(1)
         self.assertFalse(set(urls) & w.lookup.keys())
 
+    def test_gui_playlist_import_never_replaces_playback_or_current_browsing(self):
+        from threading import Event
+
+        w = self.w
+        url = "https://example.org/station"
+        station = self.root / "Radio.m3u8"
+        station.write_text(f"#EXTM3U\n#EXTINF:-1,Radio Cluj\n{url}\n")
+        local = self.root / "Muzică.m3u"
+        local.write_text(f"{DEMO}\n{DEMO}\n")
+        entered, release = Event(), Event()
+
+        def delayed(paths):
+            entered.set()
+            release.wait(5)
+            return stage_playlists(paths)
+
+        with (
+            patch(
+                "unda.QFileDialog.getOpenFileNames", return_value=([str(station), str(local)], "")
+            ) as dialog,
+            patch("state.stage_playlists", side_effect=delayed),
+        ):
+            try:
+                w.choose_playlists()
+                wait_for(entered.is_set)
+                w.choose_playlists()
+                dialog.assert_called_once()
+                w.play()
+                wait_for(lambda: w.engine.position > 0.1)
+                w.switch("Library")
+                w.search.setText("circuit")
+            finally:
+                release.set()
+            wait_for(lambda: w.import_job is None)
+        self.assertEqual(w.s["playlists"], {"Radio": [url], "Muzică": [DEMO, DEMO]})
+        self.assertEqual((w.view, w.search.text()), ("Library", "circuit"))
+        self.assertEqual(w.queue, [DEMO])
+        self.assertEqual(w.s["library"], [DEMO])
+        self.assertEqual(w.engine.state, "Playing")
+        w.save()
+        self.assertFalse(list(w.config.parent.glob("import-*.json")))
+        self.assertEqual(StateStore(w.config).load()["playlists"], w.s["playlists"])
+
+    def test_reimport_station_refreshes_cached_and_lazy_titles(self):
+        w = self.w
+        path = self.root / "Posturi.pls"
+        urls = ["https://example.org/a", "https://example.org/b"]
+        for title in ("Vechi", "Știri"):
+            path.write_text(
+                f"[playlist]\nFile1={urls[0]}\nTitle1={title} A\nFile2={urls[1]}\nTitle2={title} B\n"
+            )
+            with patch("unda.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
+                w.choose_playlists()
+                wait_for(lambda: w.import_job is None)
+            self.assertEqual(w.view, "Playlists")
+            self.assertEqual(w.s["playlists"], {"Posturi": urls})
+            self.assertEqual(w.info(urls[0])["title"], title + " A")
+            self.assertEqual(w.table.model().index(1, 1).data(), title + " B")
+            w.search.setText(title)
+            self.assertEqual(w.visible, [0, 1])
+        w.search.setText("Vechi")
+        self.assertFalse(w.visible)
+        w.save()
+        self.assertEqual(StateStore(w.config).load()["station_names"][urls[1]], "Știri B")
+
     def test_deferred_import_owns_files_and_waits_for_durable_save(self):
         path = self.root / "Piese.m3u8"
         path.write_text("demo.mp3\ndemo.mp3\n")
