@@ -29,7 +29,7 @@ Settings and collections live in `$XDG_CONFIG_HOME/unda/state.json` or `~/.confi
 
 Auto-save runs in the background. During a long import, Unda saves progress at least every ten seconds while the interface is responsive. Closing the player flushes the latest changes. Each successful save replaces the settings file atomically and keeps a previous snapshot in `state.json.bak`. If settings are unreadable, Unda tries the backup and keeps the damaged file under `state-damaged-*.json` on the next save. These files can include local paths and private stream URLs.
 
-For collections with 4,096 or more named streams, Unda stores station names and large lists in private `catalog-*.json` files next to the settings. This lets a volume or theme change reuse the saved list. Back up the entire Unda configuration folder to keep both current and previous catalogs. To move a playlist to a different player or an older Unda release, export it as M3U8.
+For collections with 4,096 or more named streams, Unda stores station names and large lists in private `catalog-*.json` files next to the settings. This lets volume, theme and history updates reuse the saved list. When two snapshots share the same catalog, Unda keeps a separate `.json.bak` copy and verifies the catalog checksum when loading. Back up the entire Unda configuration folder to keep both current and previous catalogs. To move a playlist to a different player or an older Unda release, export it as M3U8.
 
 ### Large libraries
 

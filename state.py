@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import tempfile
+import zlib
 from contextlib import suppress
 from functools import partial
 from pathlib import Path
@@ -121,12 +122,17 @@ def saved_stations(state):
     names = state["station_names"]
     if not names:
         return {}
-    return {
-        src: names[src]
-        for rows in collections(state)
-        for src in rows
-        if src in names and web(src) and valid_text(names[src]) and len(names[src]) <= 512
-    }
+    kept = {}
+    for rows in collections(state):
+        for src in rows:
+            if src in kept:
+                continue
+            name = names.get(src)
+            if name and web(src) and valid_text(name) and len(name) <= 512:
+                kept[src] = name
+        if len(kept) == len(names):
+            break
+    return kept
 
 
 def validate(raw):
@@ -197,7 +203,7 @@ class StateStore:
         self.recovered = False
         self.catalog = None
         self.catalog_path = None
-        self.saved_rows = ()
+        self.extra_names = set()
 
     def catalog_file(self, raw):
         if not isinstance(raw, dict) or "catalog" not in raw:
@@ -207,14 +213,42 @@ class StateStore:
             raise ValueError("Invalid catalog reference")
         return self.path.with_name(f"catalog-{token}.json")
 
-    def unpack(self, raw):
+    def remember_catalog(self, path, catalog, checksum):
+        self.catalog_path = path
+        self.catalog = catalog
+        self.checksum = checksum
+        # A change in recent plays only matters for names that are not
+        # already retained by the large collections.
+        self.extra_names = set(catalog["station_names"])
+        for rows in (
+            catalog.get("queue", ()),
+            catalog.get("library", ()),
+            *catalog["playlists"].values(),
+        ):
+            if not self.extra_names:
+                break
+            self.extra_names.difference_update(rows)
+
+    def unpack(self, raw, *, backup=False):
         path = self.catalog_file(raw)
         if path is None:
             return validate(raw)
-        try:
-            catalog = json.loads(path.read_bytes())
-        except FileNotFoundError as err:
-            raise ValueError("Missing catalog") from err
+        candidates = [path]
+        if backup:
+            candidates.append(path.with_suffix(".json.bak"))
+        for source in candidates:
+            try:
+                data = source.read_bytes()
+                checksum = zlib.crc32(data)
+                if raw.get("catalog_crc32", checksum) != checksum:
+                    continue
+                catalog = json.loads(data)
+                del data
+                break
+            except (OSError, ValueError, RecursionError):
+                continue
+        else:
+            raise ValueError("Missing or damaged catalog")
         if (
             not isinstance(catalog, dict)
             or not isinstance(catalog.get("station_names"), dict)
@@ -224,6 +258,16 @@ class StateStore:
             or any(not isinstance(catalog.get(key, []), list) for key in ("queue", "library"))
         ):
             raise ValueError("Unreadable catalog")
+        # Share URL strings when the queue, library and playlists overlap.
+        urls = {src: src for src in catalog["station_names"]}
+        for rows in (
+            catalog.get("queue", []),
+            catalog.get("library", []),
+            *catalog["playlists"].values(),
+        ):
+            if not all(isinstance(src, str) for src in rows):
+                raise ValueError("Invalid catalog row")
+            rows[:] = [urls.get(src, src) for src in rows]
         for key in ("library", "queue"):
             if key in catalog:
                 raw[key] = catalog[key]
@@ -231,17 +275,17 @@ class StateStore:
             raw["playlists"][name] = rows
         raw["station_names"] = catalog["station_names"]
         state = validate(raw)
-        self.catalog, self.catalog_path = catalog, path
-        self.saved_rows = tuple(rows.copy() for rows in collections(state))
+        if source == path:
+            self.remember_catalog(path, catalog, checksum)
         return state
 
     def load(self):
         self.damaged = self.recovered = False
         self.catalog = self.catalog_path = None
-        self.saved_rows = ()
+        self.extra_names = set()
         for path in (self.path, self.backup):
             try:
-                state = self.unpack(json.loads(path.read_bytes()))
+                state = self.unpack(json.loads(path.read_bytes()), backup=path == self.backup)
             except FileNotFoundError:
                 continue
             except (OSError, ValueError, RecursionError):
@@ -259,19 +303,9 @@ class StateStore:
             if state.get("station_names"):
                 return {**state, "station_names": saved_stations(state)}
             return state
-        rows_snapshot = collections(state)
-        if (
-            self.catalog
-            and rows_snapshot == self.saved_rows
-            and state["station_names"] == self.catalog["station_names"]
-        ):
-            names = self.catalog["station_names"]
-        else:
-            names = saved_stations(state)
-            if len(names) < CATALOG_MIN:
-                return {**state, "station_names": names}
+        original = state
         state = {**state, "playlists": state["playlists"].copy(), "station_names": {}}
-        catalog = {"playlists": {}, "station_names": names}
+        catalog = {"playlists": {}, "station_names": original["station_names"]}
         for key in ("queue", "library"):
             if len(state[key]) >= CATALOG_MIN:
                 catalog[key] = state[key]
@@ -280,17 +314,46 @@ class StateStore:
             if len(rows) >= CATALOG_MIN:
                 catalog["playlists"][name] = rows
                 state["playlists"][name] = []
-        if self.catalog != catalog or not self.catalog_path.is_file():
+        changed = self.catalog != catalog
+        if changed or (
+            self.extra_names
+            and not self.extra_names.issubset(src for rows in collections(state) for src in rows)
+        ):
+            names = saved_stations(original)
+            if len(names) < CATALOG_MIN:
+                return {**original, "station_names": names}
+            catalog["station_names"] = names
+            changed = self.catalog != catalog
+        if changed or not self.catalog_path.is_file():
             token = uuid4().hex
             path = self.catalog_file({"catalog": token})
             tmp = Path(directory) / "catalog"
             self.write_json(tmp, catalog)
+            checksum = zlib.crc32(tmp.read_bytes())
             tmp.replace(path)
-            self.catalog, self.catalog_path = snapshot(catalog), path
-        if rows_snapshot != self.saved_rows:
-            self.saved_rows = tuple(rows.copy() for rows in rows_snapshot)
+            self.remember_catalog(path, snapshot(catalog), checksum)
         state["catalog"] = self.catalog_path.stem.removeprefix("catalog-")
+        state["catalog_crc32"] = self.checksum
         return state
+
+    def protect_catalog(self, state, directory, previous):
+        # When both snapshots depend on one file, give the backup a separate
+        # inode. Subsequent volume and history writes reuse this copy.
+        path = self.catalog_file(state)
+        if path is None:
+            return
+        mirror = path.with_suffix(".json.bak")
+        if mirror.is_file():
+            return
+        if path != previous and self.path.is_file():
+            return
+        copy = Path(directory) / "mirror"
+        with path.open("rb") as source, copy.open("wb") as target:
+            os.fchmod(target.fileno(), 0o600)
+            shutil.copyfileobj(source, target)
+            target.flush()
+            os.fsync(target.fileno())
+        copy.replace(mirror)
 
     @staticmethod
     def write_json(path, state):
@@ -306,8 +369,10 @@ class StateStore:
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent, prefix=".saving-") as directory:
             tmp = Path(directory) / "snapshot"
+            previous_catalog = self.catalog_path
             state = self.pack(state, directory)
             self.write_json(tmp, state)
+            self.protect_catalog(state, directory, previous_catalog)
             retired = None
             if self.damaged and self.path.is_file():
                 with tempfile.NamedTemporaryFile(
@@ -345,7 +410,8 @@ class StateStore:
             if retired and retired != self.catalog_file(state):
                 with suppress(OSError, ValueError, RecursionError):
                     if retired != self.catalog_file(json.loads(self.backup.read_bytes())):
-                        retired.unlink()
+                        retired.unlink(missing_ok=True)
+                        retired.with_suffix(".json.bak").unlink(missing_ok=True)
 
 
 class StateWriter(QObject):

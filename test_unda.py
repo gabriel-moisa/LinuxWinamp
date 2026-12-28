@@ -711,6 +711,47 @@ class TestState(unittest.TestCase):
         self.assertEqual(StateStore(self.path).load(), restored)
 
     @patch("state.CATALOG_MIN", 2)
+    def test_shared_catalog_recovers_after_valid_json_corruption(self):
+        state = self.initial
+        urls = ["https://example.org/a", "https://example.org/b"]
+        state["station_names"] = dict(zip(urls, ["Unu", "Doi"]))
+        state["playlist"] = "Radio"
+        state["playlists"] = {"Radio": urls * 2}
+        self.store.write(state)
+        path = self.store.catalog_path
+        mirror = path.with_suffix(".json.bak")
+        self.assertNotEqual(path.stat().st_ino, mirror.stat().st_ino)
+        self.assertFalse(mirror.stat().st_mode & 0o077)
+        before = mirror.stat().st_mtime_ns
+        with patch("state.saved_stations", side_effect=AssertionError):
+            for url in urls:
+                state["history"].insert(0, url)
+                self.store.write(state)
+        self.assertEqual(mirror.stat().st_mtime_ns, before)
+        path.write_text(path.read_text().replace("Unu", "Alt"))
+        recovered = self.store.load()
+        self.assertTrue(self.store.damaged and self.store.recovered)
+        self.assertEqual(recovered["station_names"], state["station_names"])
+        self.assertEqual(recovered["playlists"], state["playlists"])
+        self.assertEqual(recovered["history"], urls[:1])
+        self.store.write(recovered)
+        self.assertNotEqual(path, self.store.catalog_path)
+        self.assertEqual(StateStore(self.path).load(), recovered)
+
+    @patch("state.CATALOG_MIN", 2)
+    def test_history_only_station_drops_after_last_reference(self):
+        state = self.initial
+        urls = ["https://example.org/" + name for name in ("a", "b", "c")]
+        state["queue"] = urls[:2]
+        state["history"] = urls[2:]
+        state["station_names"] = dict(zip(urls, ["A", "B", "C"]))
+        self.store.write(state)
+        self.assertEqual(self.store.load(), state)
+        state["history"].clear()
+        self.store.write(state)
+        self.assertNotIn(urls[2], self.store.load()["station_names"])
+
+    @patch("state.CATALOG_MIN", 2)
     def test_unreferenced_catalog_expires_only_after_backup_rotates(self):
         state = self.initial
         urls = ["https://example.org/a", "https://example.org/b"]
@@ -727,6 +768,7 @@ class TestState(unittest.TestCase):
         state["playlists"]["Radio"].pop()
         self.store.write(state)
         self.assertFalse(first.exists())
+        self.assertFalse(first.with_suffix(".json.bak").exists())
         self.assertTrue(second.exists())
         self.assertEqual(StateStore(self.path).load()["station_names"], {urls[1]: "Doi"})
         self.store.write(state)
