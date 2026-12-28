@@ -489,8 +489,34 @@ class Deck:
             self.gain_probe = None
 
 
+def input_error(err, source, deck):
+    """Missing media and missing devices can both report RESOURCE_NOT_FOUND."""
+    if source is None or source in (deck.audio, deck.video) or source.has_as_ancestor(deck.audio):
+        return False
+    return any(
+        err.matches(Gst.ResourceError.quark(), code)
+        for code in (
+            Gst.ResourceError.NOT_FOUND,
+            Gst.ResourceError.OPEN_READ,
+            Gst.ResourceError.READ,
+            Gst.ResourceError.NOT_AUTHORIZED,
+        )
+    ) or any(
+        err.matches(Gst.StreamError.quark(), code)
+        for code in (
+            Gst.StreamError.TYPE_NOT_FOUND,
+            Gst.StreamError.WRONG_TYPE,
+            Gst.StreamError.CODEC_NOT_FOUND,
+            Gst.StreamError.DECODE,
+            Gst.StreamError.DEMUX,
+            Gst.StreamError.FORMAT,
+        )
+    )
+
+
 class Engine(QObject):
     finished = pyqtSignal()
+    unplayable = pyqtSignal(str)
     error = pyqtSignal(str)
     changed = pyqtSignal()
     progress = pyqtSignal(float, float)
@@ -503,6 +529,7 @@ class Engine(QObject):
         super().__init__()
         self.s = settings
         self.current = self.outgoing = None
+        self.fade_paused_at = None
         self.network = None
         self.stop_after = False
         self.fade_out_at = None
@@ -511,7 +538,8 @@ class Engine(QObject):
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
 
-    def start(self, src, fade=0, *, reconnect=False, gain_tags=None):
+    def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False):
+        self.automatic = automatic
         if reconnect:
             self.network.begin()
         else:
@@ -527,6 +555,7 @@ class Engine(QObject):
         self.current = Deck(src, self.s, gain_tags)
         self.last_adjustment = self.current.adjustment
         self.position = self.duration = 0
+        self.seek_pending = False
         self.fade = fade
         self.began = time.monotonic()
         self.volume()
@@ -537,6 +566,7 @@ class Engine(QObject):
         if self.outgoing:
             self.outgoing.close()
             self.outgoing = None
+            self.fade_paused_at = None
 
     def fade_stop(self, seconds=1.2):
         if (
@@ -556,12 +586,15 @@ class Engine(QObject):
             v = 0 if self.s["mute"] else self.s["volume"] / 100
             if self.fade_out_at is not None:
                 v *= max(0, 1 - (time.monotonic() - self.fade_out_at) / self.fade_out_seconds)
-            t = min(1, (time.monotonic() - self.began) / self.fade) if self.outgoing else 1
+            if not self.outgoing:
+                self.current.master.props.amplification = v
+                return
+            now = self.fade_paused_at if self.fade_paused_at is not None else time.monotonic()
+            t = min(1, (now - self.began) / self.fade)
             self.current.master.props.amplification = v * t
-            if self.outgoing:
-                self.outgoing.master.props.amplification = v * (1 - t)
-                if t >= 1:
-                    self.drop_old()
+            self.outgoing.master.props.amplification = v * (1 - t)
+            if t >= 1:
+                self.drop_old()
 
     def set_state(self, state):
         if not self.current:
@@ -570,11 +603,19 @@ class Engine(QObject):
                 self.changed.emit()
             return
         self.fade_out_at = None
-        if state == "Paused":
-            self.drop_old()
+        target = Gst.State.PLAYING if state == "Playing" else Gst.State.PAUSED
+        if self.outgoing and state != self.state:
+            # Freeze the mix as well as both playback clocks. Repeated MPRIS
+            # Pause or Play commands must not move the transition.
+            if state == "Paused":
+                self.fade_paused_at = time.monotonic()
+            elif self.fade_paused_at is not None:
+                self.began += time.monotonic() - self.fade_paused_at
+                self.fade_paused_at = None
+            self.outgoing.pipe.set_state(target)
         self.volume()
         self.state = state
-        self.current.pipe.set_state(Gst.State.PLAYING if state == "Playing" else Gst.State.PAUSED)
+        self.current.pipe.set_state(target)
         self.changed.emit()
 
     def stop(self):
@@ -592,11 +633,6 @@ class Engine(QObject):
 
     def seek(self, seconds):
         if self.current and self.duration:
-            if self.fade_out_at is not None:
-                self.fade_out_at = None
-                self.changed.emit()
-            self.drop_old()
-            self.volume()
             seconds = max(0, min(self.duration, seconds))
             if self.current.pipe.seek_simple(
                 Gst.Format.TIME,
@@ -604,6 +640,13 @@ class Engine(QObject):
                 int(seconds * Gst.SECOND),
             ):
                 self.position = seconds
+                self.seek_pending = True
+                self.drop_old()
+                stopping = self.fade_out_at is not None
+                self.fade_out_at = None
+                self.volume()
+                if stopping:
+                    self.changed.emit()
                 self.seeked.emit(seconds)
 
     def reconnect(self, **reason):
@@ -648,7 +691,12 @@ class Engine(QObject):
         ):
             self.stop()
             return
-        if self.outgoing or self.fade_out_at is not None:
+        if self.outgoing and self.outgoing.bus.pop_filtered(
+            Gst.MessageType.ERROR | Gst.MessageType.EOS
+        ):
+            self.drop_old()
+            self.volume()
+        elif self.outgoing or self.fade_out_at is not None:
             self.volume()
         spectrum = None
         stream_changed = False
@@ -667,8 +715,20 @@ class Engine(QObject):
                     if network and network.http_status >= 400
                     else ""
                 )
+                skip = (
+                    self.automatic
+                    and not network
+                    and self.state == "Playing"
+                    and self.position == 0
+                    and not self.stop_after
+                    and self.fade_out_at is None
+                    and input_error(err, msg.src, d)
+                )
                 self.stop()
-                self.error.emit(prefix + err.message)
+                if skip:
+                    self.unplayable.emit(err.message)
+                else:
+                    self.error.emit(prefix + err.message)
                 return
             if msg.type == Gst.MessageType.EOS:
                 if network and self.reconnect(disconnected=True):
@@ -711,6 +771,12 @@ class Engine(QObject):
             buf = sample.get_buffer()
             data = buf.extract_dup(0, buf.get_size())
             self.frame.emit(QImage(data, w, h, w * 4, QImage.Format.Format_RGB32).copy())
+        if self.seek_pending:
+            # During preroll, decoders can report the end of their buffered
+            # data instead of the playback position. Don't start a fade there.
+            if d.pipe.get_state(0)[0] == Gst.StateChangeReturn.ASYNC:
+                return
+            self.seek_pending = False
         ok, dur = d.pipe.query_duration(Gst.Format.TIME)
         if ok and dur > 0:
             self.duration = dur / Gst.SECOND

@@ -1445,6 +1445,75 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(w.index, 2)
         self.assertEqual(w.s["history"], [paths[2], paths[0], DEMO])
 
+    def test_auto_advance_skips_missing_and_broken_files_without_removing_them(self):
+        w = self.w
+        bad = self.root / "deteriorat.mp3"
+        bad.write_bytes(b"not audio")
+        next_track = self.transition_clip("valid.flac", 3)
+        paths = [DEMO, str(self.root / "lipsă.ogg"), str(bad), next_track]
+        w.queue[:] = paths
+        w.option("fade", 2)
+        skipped = []
+        w.engine.unplayable.connect(skipped.append)
+        with patch.object(w, "error") as warning:
+            w.play()
+            wait_for(lambda: w.engine.position > 0.1)
+            w.engine.seek(w.engine.duration - 0.4)
+            wait_for(lambda: w.src == next_track and w.engine.position > 0.1)
+            warning.assert_not_called()
+        self.assertEqual(len(skipped), 2)
+        self.assertIn(bad.name, w.notice_text)
+        self.assertEqual(w.s["history"], [next_track, DEMO])
+        self.assertEqual(w.queue, paths)
+        self.assertEqual(w.failed_starts, 0)
+
+    def test_auto_advance_stops_after_one_unplayable_pass(self):
+        w = self.w
+        w.queue[:] = [str(self.root / name) for name in ("gone.mp3", "gone.ogg")]
+        w.option("repeat", "Playlist")
+        with patch.object(w, "error") as warning:
+            start = w.serial
+            w.finish()
+            wait_for(lambda: warning.called)
+            QTest.qWait(120)
+            warning.assert_called_once()
+            self.assertEqual(w.serial - start, len(w.queue))
+            self.assertEqual(w.engine.state, "Stopped")
+            self.assertFalse(w.s["history"])
+            w.option("repeat", "Track")
+            w.start(0)
+            wait_for(lambda: warning.call_count == 2)
+            self.assertEqual(w.index, 0)
+            self.assertEqual(w.failed_starts, 0)
+
+    def test_missing_audio_output_does_not_skip_tracks(self):
+        from gi.repository import GLib
+
+        w = self.w
+        w.queue.extend([DEMO, DEMO])
+        with patch.object(w, "error") as warning:
+            w.finish()
+            deck = w.engine.current
+            sink = deck.audio.get_by_name("test-output")
+            error = GLib.Error.new_literal(
+                Gst.ResourceError.quark(), "Missing audio device", Gst.ResourceError.NOT_FOUND
+            )
+            deck.bus.post(Gst.Message.new_error(sink, error, "test"))
+            w.engine.tick()
+            self.assertEqual(w.index, 1)
+            self.assertEqual(w.engine.state, "Stopped")
+            warning.assert_called_once_with("Missing audio device")
+
+    def test_stop_after_blocks_automatic_error_recovery(self):
+        w = self.w
+        w.queue.extend([str(self.root / "missing.mp3"), DEMO])
+        with patch.object(w, "error") as warning:
+            w.finish()
+            w.stop_later()
+            wait_for(lambda: warning.called)
+            self.assertEqual(w.engine.state, "Stopped")
+            self.assertEqual(w.index, 1)
+
     def test_history_excludes_failed_playback(self):
         w = self.w
         bad = self.root / "invalid.mp3"
@@ -1511,6 +1580,131 @@ class TestUnda(unittest.TestCase):
         self.assertLess(left, right)
         dialog.close()
         dialog.deleteLater()
+
+    def transition_clip(self, name, seconds):
+        path = self.root / name
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                DEMO,
+                "-ar",
+                "44100",
+                "-ac",
+                "1",
+                "-t",
+                str(seconds),
+                path,
+            ],
+            check=True,
+            timeout=10,
+        )
+        return str(path)
+
+    def test_crossfade_freezes_both_tracks_and_resumes_after_long_pause(self):
+        w = self.w
+        e = w.engine
+        w.queue.append(self.transition_clip("next.flac", 6))
+        w.option("fade", 3)
+        w.play()
+        wait_for(lambda: e.position > 0.1)
+        first = e.current
+        e.seek(e.duration - 1.2)
+        wait_for(lambda: w.index == 1 and e.position > 0.1)
+        self.assertIs(e.outgoing, first)
+        self.assertLessEqual(e.fade, 1.25)
+        w.toggle()
+        self.assertIs(e.outgoing, first)
+        decks = (first, e.current)
+        for deck in decks:
+            self.assertEqual(deck.pipe.get_state(Gst.SECOND).state, Gst.State.PAUSED)
+        levels = [d.master.props.amplification for d in decks]
+        self.assertTrue(all(0 < level < 0.55 for level in levels))
+        QTest.qWait(600)
+        e.set_state("Paused")
+        QTest.qWait(700)
+        self.assertIs(e.outgoing, first)
+        self.assertEqual(levels, [d.master.props.amplification for d in decks])
+        w.set_volume(25)
+        for deck, level in zip(decks, levels, strict=True):
+            self.assertAlmostEqual(deck.master.props.amplification, level * 25 / 55)
+        w.toggle()
+        self.assertIs(e.outgoing, first)
+        wait_for(lambda: e.outgoing is None, 1600)
+        self.assertEqual(e.current.master.props.amplification, 0.25)
+        self.assertEqual(e.state, "Playing")
+        self.assertEqual(first.pipe.get_state(Gst.SECOND).state, Gst.State.NULL)
+
+    def test_preroll_after_seek_cannot_trigger_early_crossfade(self):
+        w = self.w
+        e = w.engine
+        w.queue.append(DEMO)
+        w.option("fade", 2)
+        w.play()
+        wait_for(lambda: e.position > 0.1)
+        pipe = e.current.pipe
+        pending = (Gst.StateChangeReturn.ASYNC, Gst.State.PAUSED, Gst.State.PLAYING)
+        e.seek(5)
+        with (
+            patch.object(pipe, "get_state", return_value=pending),
+            patch.object(
+                pipe, "query_position", return_value=(True, (e.duration - 0.1) * Gst.SECOND)
+            ),
+        ):
+            e.tick()
+        self.assertEqual(w.index, 0)
+        self.assertEqual(e.position, 5)
+        wait_for(lambda: e.position > 5.1)
+        self.assertEqual(w.index, 0)
+
+    def test_seek_during_paused_overlap_keeps_new_track_paused(self):
+        w = self.w
+        e = w.engine
+        w.queue.append(self.transition_clip("next.ogg", 6))
+        w.play()
+        wait_for(lambda: e.position > 0.1)
+        w.start(1, fade=3)
+        wait_for(lambda: e.position > 0.1)
+        w.toggle()
+        w.option("mute", True)
+        with patch.object(e.current.pipe, "seek_simple", return_value=False):
+            e.seek(2)
+        self.assertIsNotNone(e.outgoing)
+        e.seek(2)
+        self.assertIsNone(e.outgoing)
+        self.assertEqual(e.current.master.props.amplification, 0)
+        self.assertEqual(e.state, "Paused")
+        QTest.qWait(120)
+        self.assertAlmostEqual(e.position, 2, delta=0.1)
+        w.toggle()
+        wait_for(lambda: e.position > 2.2)
+        self.assertEqual(w.index, 1)
+
+    def test_short_or_missing_next_track_does_not_cut_off_current_song(self):
+        w = self.w
+        e = w.engine
+        short = self.transition_clip("short.ogg", 0.35)
+        gone = Path(self.transition_clip("removed.flac", 4))
+        w.info(str(gone))
+        gone.unlink()
+        w.option("fade", 2)
+        w.queue.append(str(gone))
+        w.play()
+        wait_for(lambda: e.position > 0.1)
+        e.seek(e.duration - 1.2)
+        QTest.qWait(200)
+        self.assertEqual(w.index, 0)
+        w.queue[1] = short
+        QTest.qWait(250)
+        self.assertEqual(w.index, 0)
+        self.assertEqual(e.state, "Playing")
+        wait_for(lambda: w.index == 1)
+        self.assertIsNone(e.outgoing)
+        wait_for(lambda: e.state == "Stopped")
+        self.assertEqual(w.s["history"][0], short)
 
     def test_equalizer_and_crossfade(self):
         w = self.w

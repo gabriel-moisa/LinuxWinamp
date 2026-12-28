@@ -77,6 +77,7 @@ class Player(QMainWindow):
         self.view = "Queue"
         self.serial = 0
         self.recorded_serial = None
+        self.failed_starts = 0
         self.library_paths = set(self.s["library"])
         self.cache_path = self.config.with_name("metadata.sqlite3")
         self.restorer = None
@@ -88,6 +89,7 @@ class Player(QMainWindow):
         self.mpris = None
         self.engine = Engine(self.s)
         self.engine.finished.connect(self.finish)
+        self.engine.unplayable.connect(self.skip_unplayable)
         self.engine.error.connect(lambda detail: self.error(self.t(detail)))
         self.engine.changed.connect(self.sync)
         self.engine.progress.connect(self.progress)
@@ -275,14 +277,18 @@ class Player(QMainWindow):
         scanner.finished.connect(scanner.deleteLater)
         scanner.start()
 
-    def start(self, index, fade=0):
+    def start(self, index, fade=0, *, automatic=False):
         if not 0 <= index < len(self.queue):
             return
+        if not automatic:
+            self.failed_starts = 0
         self.index = index
         src = self.src
         self.track_changed()
         try:
-            self.engine.start(src, fade, gain_tags=self.info().get("replaygain"))
+            self.engine.start(
+                src, fade, gain_tags=self.info().get("replaygain"), automatic=automatic
+            )
         except (GLib.Error, ValueError, TypeError, AttributeError, RuntimeError, OSError) as err:
             self.engine.stop()
             self.error(str(err))
@@ -336,12 +342,21 @@ class Player(QMainWindow):
             self.refresh()
             self.dirty()
             return
-        self.start(new, fade)
+        self.start(new, fade, automatic=automatic)
         if keep and state == "Paused":
             self.engine.set_state("Paused")
 
     def finish(self):
         self.step(1, automatic=True)
+
+    def skip_unplayable(self, detail):
+        self.failed_starts += 1
+        message = f"{Path(self.src).name} · {detail}"
+        if self.s["repeat"] == "Track" or self.failed_starts >= len(self.queue):
+            self.error(message)
+            return
+        self.show_notice(message)
+        self.finish()
 
     def record_playback(self):
         # A file is not a recent play just because the user selected it or
@@ -349,6 +364,7 @@ class Player(QMainWindow):
         if self.recorded_serial == self.serial or self.engine.state != "Playing" or not self.src:
             return
         self.recorded_serial = self.serial
+        self.failed_starts = 0
         history = self.s["history"]
         if history and history[0] == self.src:
             return
@@ -383,8 +399,18 @@ class Player(QMainWindow):
             nxt = self.index + 1
             if nxt == len(self.queue) and self.s["repeat"] == "Playlist":
                 nxt = 0
-            if nxt < len(self.queue) and not web(self.queue[nxt]) and ext(self.queue[nxt]) in AUDIO:
-                self.step(1, automatic=True, fade=fade)
+            if nxt >= len(self.queue):
+                return
+            src = self.queue[nxt]
+            # Don't cut off this song for a short clip or an unreadable file.
+            # A seek into the fade window leaves less time for the overlap.
+            if (
+                not web(src)
+                and ext(src) in AUDIO
+                and self.info(src)["length"] > fade
+                and Path(src).is_file()
+            ):
+                self.step(1, automatic=True, fade=duration - pos)
 
     def now_info(self):
         session = self.engine.network
