@@ -12,6 +12,7 @@ from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
 from media import DEMO
+from playlists import web
 
 
 def defaults():
@@ -43,6 +44,7 @@ def defaults():
         "playlists": {},
         "playlist": "",
         "history": [],
+        "station_names": {},
         "favorites": [],
         "index": 0,
     }
@@ -56,6 +58,25 @@ def valid_text(value):
     except UnicodeError:
         return False
     return True
+
+
+def saved_stations(state):
+    names = state["station_names"]
+    if not names:
+        return {}
+    collections = (
+        state["queue"],
+        state["library"],
+        state["favorites"],
+        state["history"],
+        *state["playlists"].values(),
+    )
+    return {
+        src: names[src]
+        for rows in collections
+        for src in rows
+        if src in names and web(src) and valid_text(names[src]) and len(names[src]) <= 512
+    }
 
 
 def validate(raw):
@@ -103,6 +124,7 @@ def validate(raw):
     }
     if state["playlist"] not in state["playlists"]:
         state["playlist"] = next(iter(state["playlists"]), "")
+    state["station_names"] = saved_stations(state)
     return state
 
 
@@ -110,7 +132,7 @@ def snapshot(state):
     """Own mutable lists while sharing the immutable paths and numeric values."""
     result = state.copy()
     for key, value in state.items():
-        if isinstance(value, list):
+        if isinstance(value, list) or key == "station_names":
             result[key] = value.copy()
         elif isinstance(value, dict):
             result[key] = {name: rows.copy() for name, rows in value.items()}
@@ -140,6 +162,8 @@ class StateStore:
         return defaults()
 
     def write(self, state):
+        if state.get("station_names"):
+            state = {**state, "station_names": saved_stations(state)}
         parent = self.path.parent
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent, prefix=".saving-") as directory:

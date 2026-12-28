@@ -70,7 +70,7 @@ AUDIO = {
 DEMO = str(ROOT / "demo.mp3")
 
 
-def expand(inputs):
+def expand(inputs, *, station_names=None):
     for item in inputs:
         src = normalize(item)
         if web(src):
@@ -86,7 +86,7 @@ def expand(inputs):
         elif not Path(src).is_file():
             raise ValueError(src)
         elif ext(src) in LISTS:
-            yield from read_playlist(src)
+            yield from read_playlist(src, station_names=station_names)
         else:
             yield src
 
@@ -368,10 +368,15 @@ class Scanner(QThread):
             for item in self.items:
                 try:
                     # Saved rows are already expanded, including any moved/missing files.
-                    for src in [item] if self.restore else expand([item]):
+                    names = {}
+                    sources = [item] if self.restore else expand([item], station_names=names)
+                    for src in sources:
                         if self.isInterruptionRequested():
                             return
-                        batch.append((src, cache.read(src)))
+                        info = cache.read(src)
+                        if src in names:
+                            info["station_name"] = names[src]
+                        batch.append((src, info))
                         if len(batch) >= 256:
                             self.batch.emit(batch)
                             batch = []

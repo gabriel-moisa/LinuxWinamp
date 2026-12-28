@@ -5,7 +5,7 @@ import os
 import re
 import unicodedata
 from pathlib import Path
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 from xml.etree import ElementTree as ET
 
 from PyQt6.QtCore import QIODevice, QSaveFile, QUrl
@@ -149,18 +149,42 @@ def xml_entries(text, kind):
     for node in root.iter():
         tag = node.tag.rsplit("}", 1)[-1].casefold()
         if kind == "xspf" and tag == "track":
-            for child in node:
-                if child.tag.rsplit("}", 1)[-1] == "location" and child.text:
-                    yield child.text
+            for location in node.iterfind("{*}location"):
+                if location.text and location.text.strip():
+                    yield location.text, node.findtext("{*}title") or ""
                     break
         elif (kind, tag) in (("asx", "ref"), ("wpl", "media"), ("b4s", "entry")):
             attr = {"asx": "href", "wpl": "src", "b4s": "playstring"}[kind]
             for name, value in node.attrib.items():
                 if name.casefold() == attr:
-                    yield value
+                    yield value, ""
 
 
-def read_playlist(path):
+def m3u_entries(text):
+    title = ""
+    for line in re.split(r"\r\n?|\n", text):
+        line = line.strip()
+        if line.upper().startswith("#EXTINF:"):
+            title = line.partition(",")[2]
+        elif line and not line.startswith("#"):
+            yield line, title
+            title = ""
+
+
+def pls_entries(text):
+    files, titles = {}, {}
+    for match in re.finditer(r"(?im)^[ \t]*(file|title)(\d+)[ \t]*=(.*)$", text):
+        field = files if match[1].casefold() == "file" else titles
+        field[int(match[2])] = match[3]
+    for number in sorted(files):
+        yield files[number], titles.get(number, "")
+
+
+def clean_title(value):
+    return " ".join(re.sub(r"[\x00-\x1f]", " ", value).split())[:512]
+
+
+def read_playlist(path, *, station_names=None):
     path = Path(path)
     kind = ext(path)
     text = decode(path.read_bytes())
@@ -168,43 +192,79 @@ def read_playlist(path):
     if kind in XML_LISTS:
         entries = xml_entries(text, kind)
     elif kind == "pls":
-        fields = {}
-        for match in re.finditer(r"(?im)^[ \t]*file(\d+)[ \t]*=(.*)$", text):
-            fields[int(match[1])] = match[2]
-        entries = [fields[n] for n in sorted(fields)]
+        entries = pls_entries(text)
     else:
         if re.search(r"(?im)^#EXT-X-", text):
             # GStreamer handles adaptive playlists as one stream.
             yield str(path)
             return
-        entries = (line for line in text.splitlines() if not line.lstrip().startswith("#"))
-    for entry in entries:
+        entries = m3u_entries(text)
+    for entry, title in entries:
         src = resolver.resolve(entry, uri=kind == "xspf")
         if src:
+            if station_names is not None and title and web(src):
+                name = clean_title(title)
+                if name:
+                    station_names[src] = name
             yield src
 
 
-def export_list(path, rows):
+def export_location(src, parent, *, uri):
+    if web(src):
+        if src.rstrip() != src or any(ord(char) < 32 for char in src):
+            raise ValueError("Invalid stream URL")
+        return src
+    song = Path(src)
+    if song.is_relative_to(parent):
+        # A leading ./ keeps filenames like #1.mp3 or a:b.mp3 unambiguous.
+        relative = "./" + song.relative_to(parent).as_posix()
+        if uri:
+            return quote(relative)
+        if "\n" not in relative and "\r" not in relative and relative.rstrip() == relative:
+            return relative
+    if uri or "\n" in src or "\r" in src or src.rstrip() != src:
+        return song.as_uri()
+    return src
+
+
+def export_list(path, rows, lookup=None):
     kind = ext(path)
     if kind not in WRITABLE:
         raise ValueError("Unsupported playlist format")
+    parent = Path(path).absolute().parent
+    if lookup is None:
+        lookup = {}
     if kind == "xspf":
         root = ET.Element("playlist", version="1", xmlns="http://xspf.org/ns/0/")
         listing = ET.SubElement(root, "trackList")
         for src in rows:
             node = ET.SubElement(listing, "track")
-            ET.SubElement(node, "location").text = src if web(src) else Path(src).as_uri()
+            ET.SubElement(node, "location").text = export_location(src, parent, uri=True)
+            info = lookup.get(src, {})
+            for key, tag in (("title", "title"), ("artist", "creator"), ("album", "album")):
+                if info.get(key):
+                    ET.SubElement(node, tag).text = clean_title(info[key])
+            if info.get("length"):
+                ET.SubElement(node, "duration").text = str(round(info["length"] * 1000))
         data = ET.tostring(root, encoding="utf-8", xml_declaration=True)
     else:
         lines = ["[playlist]"] if kind == "pls" else ["#EXTM3U"]
+        i = 0
         for i, src in enumerate(rows, 1):
-            if "\n" in src or "\r" in src or src.rstrip() != src:
-                if web(src):
-                    raise ValueError("Invalid stream URL")
-                src = Path(src).as_uri()
-            lines.append(f"File{i}={src}" if kind == "pls" else src)
+            location = export_location(src, parent, uri=False)
+            info = lookup.get(src, {})
+            title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
+            length = round(info["length"]) if info.get("length") else -1
+            if kind == "pls":
+                lines.append(f"File{i}={location}")
+                if title:
+                    lines.extend([f"Title{i}={title}", f"Length{i}={length}"])
+            else:
+                if title:
+                    lines.append(f"#EXTINF:{length},{title}")
+                lines.append(location)
         if kind == "pls":
-            lines.extend([f"NumberOfEntries={len(lines) - 1}", "Version=2"])
+            lines.extend([f"NumberOfEntries={i}", "Version=2"])
         data = ("\n".join(lines) + "\n").encode("utf-8")
     output = QSaveFile(str(path))
     if (

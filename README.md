@@ -83,6 +83,10 @@ Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the
 
 ### Moving music from Windows
 
+Keep an exported playlist in the folder above your albums. Unda writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
+
+On import, Unda remembers station names from M3U or M3U8 `#EXTINF` lines, PLS `TitleN` fields and XSPF track titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
+
 Keep the music folders beside the playlist. When a Windows drive or share is missing, Unda tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across Unda. This preserves duplicates and does not change the original playlist or music files.
 
 The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-windows) and [XSPF specification](https://xspf.org/spec) guided interoperability. XML import reads media locations. It does not interpret scripts, timing directives, DRM or all vendor extensions.

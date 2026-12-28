@@ -157,7 +157,7 @@ class Player(QMainWindow):
     def restored_batch(self, rows):
         for src, info in rows:
             if src in self.pending_tags:
-                self.lookup[src] = info
+                self.index_entry(src, info)
                 self.pending_tags.remove(src)
         if not self.redraw.isActive():
             self.redraw.start(200)
@@ -171,15 +171,23 @@ class Player(QMainWindow):
     def row_info(self, src):
         if src in self.pending_tags:
             if src not in self.lookup:
-                self.lookup[src] = basic_info(src)
+                self.index_entry(src, basic_info(src))
             return self.lookup[src]
         return self.info(src)
+
+    def index_entry(self, src, info):
+        names = self.s["station_names"]
+        if "station_name" in info:
+            names[src] = info["station_name"]
+        if src in names:
+            info = {**info, "title": names[src]}
+        self.lookup[src] = info
 
     def info(self, src=None):
         src = self.src if src is None else src
         if src not in self.lookup or src in self.pending_tags:
             self.pending_tags.discard(src)
-            self.lookup[src] = metadata(src)
+            self.index_entry(src, metadata(src))
         return self.lookup[src]
 
     def option(self, key, value):
@@ -236,8 +244,8 @@ class Player(QMainWindow):
                 self.index = 0
                 self.switch("Queue")
             first = len(destination)
-            self.lookup.update(rows)
-            for src, _ in rows:
+            for src, info in rows:
+                self.index_entry(src, info)
                 self.pending_tags.discard(src)
                 destination.append(src)
                 if src not in self.library_paths:
@@ -423,7 +431,7 @@ class Player(QMainWindow):
         if not session or session.src != self.src:
             return
         station = session.tags.get("station")
-        if station and self.info()["title"] != station:
+        if station and self.src not in self.s["station_names"] and self.info()["title"] != station:
             self.lookup[self.src] = {**self.info(), "title": station}
             self.refresh_background()
         else:

@@ -968,7 +968,7 @@ class Window(Player):
                 ):
                     return
             try:
-                export_list(path, self.collection())
+                export_list(path, self.collection(), self.lookup)
             except (OSError, ValueError) as err:
                 self.error(str(err))
 

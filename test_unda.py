@@ -23,7 +23,7 @@ from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
 from playback_order import ShuffleOrder
-from playlists import export_list
+from playlists import export_list, read_playlist
 from radio import StreamSession
 from replaygain import Adjustment, asf_tags, choose_adjustment
 from state import StateStore, defaults, validate
@@ -138,6 +138,58 @@ class TestPlaylistFormats(unittest.TestCase):
         )
         with self.assertRaises(ValueError):
             self.parse("asx", "<asx><broken>")
+
+    def test_portable_export_survives_moving_the_folder_with_station_names(self):
+        source = self.root / "source"
+        source.mkdir()
+        names = ["#1 🎧.mp3", "a:b 20%.ogg", "Știri & noutăți.flac"]
+        for name in names:
+            (source / name).touch()
+        station = "https://example.org/live?channel=2&name=radio"
+        tracks = [str(source / name) for name in names] + [station, str(self.song), station]
+        tags = {
+            station: {"title": "Jazz, știri & cultură", "length": 0},
+            tracks[0]: {"title": "First\n#EXT-X-STREAM-INF", "artist": "Artist", "length": 9.5},
+        }
+        for suffix in ("m3u8", "m3u", "pls", "xspf"):
+            playlist = source / f"radio.{suffix}"
+            export_list(playlist, tracks, tags)
+            content = playlist.read_text()
+            self.assertNotIn(str(source), content)
+            self.assertNotIn("\n#EXT-X-STREAM-INF", content)
+            if suffix == "pls":
+                self.assertIn("NumberOfEntries=6", content)
+                self.assertIn("Length1=10", content)
+            elif suffix == "xspf":
+                self.assertIn("<duration>9500</duration>", content)
+                self.assertIn("<creator>Artist</creator>", content)
+            else:
+                self.assertIn("#EXTINF:10,Artist - First", content)
+        moved = self.root / "folder nou"
+        source.rename(moved)
+        for suffix in ("m3u8", "m3u", "pls", "xspf"):
+            with self.subTest(suffix=suffix):
+                titles = {}
+                imported = list(read_playlist(moved / f"radio.{suffix}", station_names=titles))
+                self.assertEqual(imported, [str(moved / name) for name in names] + tracks[3:])
+                self.assertEqual(titles, {station: "Jazz, știri & cultură"})
+
+    def test_station_titles_follow_entries_and_do_not_leak_between_rows(self):
+        first, second = "https://radio.example/one", "https://radio.example/two"
+        fixtures = {
+            "m3u": f"#EXTINF:-1,Wrong\ninvalid:ignored\n{first}\n#EXTINF:0,Știri\n#comment\n{second}",
+            "pls": f"Title2=Știri\r\nFile2={second}\r\nFile1={first}\r\nTitle5=Unused",
+            "xspf": f"<playlist><track><location>{first}</location></track><track><title>Știri</title><location>{second}</location></track></playlist>",
+        }
+        for kind, body in fixtures.items():
+            path = self.root / ("radio." + kind)
+            path.write_text(body)
+            names = {}
+            self.assertEqual(list(read_playlist(path, station_names=names)), [first, second])
+            self.assertEqual(names, {second: "Știri"})
+            with self.assertRaises(ValueError):
+                export_list(path, [first + "\n" + second])
+            self.assertEqual(path.read_bytes(), body.encode())
 
     def test_unicode_and_escaped_paths_roundtrip(self):
         tracks = [
@@ -1401,6 +1453,25 @@ class TestUnda(unittest.TestCase):
         self.assertTrue(new.is_file())
         self.assertFalse(Path(old).exists())
         self.assertEqual(w.engine.state, "Stopped")
+
+    def test_imported_station_name_is_searchable_and_saved_while_referenced(self):
+        w = self.w
+        url = "https://radio.example/live"
+        path = self.root / "radio.m3u8"
+        path.write_text(f"#EXTM3U\n#EXTINF:-1,Știri locale\n{url}\n")
+        w.add([str(path)], replace=True)
+        wait_for(lambda: not w.workers)
+        self.assertEqual(w.info()["title"], "Știri locale")
+        w.search.setText("știri")
+        self.assertEqual(list(w.visible), [0])
+        w.save()
+        self.assertEqual(StateStore(w.config).load()["station_names"], {url: "Știri locale"})
+        w.lookup.pop(url)
+        self.assertEqual(w.info()["title"], "Știri locale")
+        w.remove([0])
+        w.s["library"].remove(url)
+        w.save()
+        self.assertNotIn(url, w.config.read_text())
 
     def test_playlist_and_scanner(self):
         w = self.w
