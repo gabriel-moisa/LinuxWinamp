@@ -1,17 +1,28 @@
 """Dock and undock Winamp-style panels around the existing LinuxWinamp player."""
 
+from copy import deepcopy
 from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from PyQt6.QtCore import QPoint, Qt, QTimer
-from PyQt6.QtGui import QCursor, QRegion, QTransform
-from PyQt6.QtWidgets import QApplication, QFileDialog, QMenu, QPushButton, QWidget
+from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
+from PyQt6.QtGui import QColor, QCursor, QRegion, QTransform
+from PyQt6.QtWidgets import (
+    QApplication,
+    QFileDialog,
+    QInputDialog,
+    QMenu,
+    QMessageBox,
+    QPushButton,
+    QWidget,
+)
 
 from classic_panels import Editor, Equalizer, Extension, Main, caption
 from panel_layout import alongside, encode, extent, fit, relocate, rescale_layout, tree
 from skin import directory, installed
 from skin_render import STYLES
+from state import valid_layout
+from themes import blend
 from widgets import icon
 
 
@@ -88,7 +99,103 @@ class Classic(QWidget):
         w.bottom.setParent(self.panels["library"])
         w.setCentralWidget(self)
 
+    def positions(self):
+        points = self.s["skin_positions"].copy()
+        if QApplication.platformName() == "xcb":
+            for key, window in self.windows():
+                if not window.isMinimized() and window.isVisible():
+                    points[key] = [window.x(), window.y()]
+        return points
+
+    def windows(self):
+        yield "main", self.w
+        for key, panel in self.panels.items():
+            if panel.isWindow() and key in self.s["skin_floating"]:
+                yield key, panel
+
+    def restore_positions(self):
+        if QApplication.platformName() != "xcb":
+            return
+        screens = {}
+        for key, window in self.windows():
+            if key not in self.s["skin_positions"]:
+                continue
+            point = QPoint(*self.s["skin_positions"][key])
+            screen = QApplication.screenAt(point) or self.w.screen()
+            screens.setdefault(screen, []).append((window, QRect(point, window.size())))
+        for screen, windows in screens.items():
+            bounds = screen.availableGeometry()
+            group = QRect()
+            for _, rect in windows:
+                group = group.united(rect)
+
+            # If possible, shift all windows by the same amount after a
+            # monitor change, preserving space between floating tools.
+            def shift(start, end, low, high):
+                if end - start > high - low:
+                    return 0
+                return max(low - start, min(0, high - end))
+
+            dx = shift(group.left(), group.right(), bounds.left(), bounds.right())
+            dy = shift(group.top(), group.bottom(), bounds.top(), bounds.bottom())
+            for window, rect in windows:
+                x = max(bounds.left(), min(rect.x() + dx, bounds.right() + 1 - rect.width()))
+                y = max(bounds.top(), min(rect.y() + dy, bounds.bottom() + 1 - rect.height()))
+                QWidget.move(window, x, y)
+
+    def save_layout(self):
+        w = self.w
+        name, ok = QInputDialog.getText(w, w.t("Save layout"), w.t("Name"))
+        name = name.strip()
+        if not ok or not name:
+            return
+        layouts = self.s["layouts"].copy()
+        existing = next((k for k in layouts if k.casefold() == name.casefold()), None)
+        if existing:
+            if not self.confirm_layout("Replace layout", existing):
+                return
+            name = existing
+        layout = valid_layout(self.s)
+        layout["skin_positions"] = self.positions()
+        layouts[name] = deepcopy(layout)
+        self.s["layouts"] = layouts
+        w.dirty()
+
+    def confirm_layout(self, title, name):
+        box = QMessageBox(QMessageBox.Icon.Question, self.w.t("Layouts"), "", parent=self.w)
+        box.setTextFormat(Qt.TextFormat.PlainText)
+        box.setText(self.w.t(title) + " · " + name + "?")
+        box.setStandardButtons(QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No)
+        box.setDefaultButton(QMessageBox.StandardButton.No)
+        accepted = box.exec() == QMessageBox.StandardButton.Yes
+        box.deleteLater()
+        return accepted
+
+    def delete_layout(self, name):
+        if self.confirm_layout("Delete layout", name):
+            self.s["layouts"] = {k: v for k, v in self.s["layouts"].items() if k != name}
+            self.w.dirty()
+
+    def load_layout(self, name):
+        self.s.update(deepcopy(self.s["layouts"][name]))
+        self.arrange()
+        self.restore_positions()
+        self.sync()
+        self.w.dirty()
+
+    def layout_menu(self, menu):
+        layouts = self.s["layouts"]
+        action(menu, self.w.t("Save layout") + "…", self.save_layout)
+        if layouts:
+            delete = menu.addMenu(self.w.t("Delete layout"))
+            menu.addSeparator()
+            for name in layouts:
+                label = name.replace("&", "&&")
+                action(menu, label, partial(self.load_layout, name))
+                action(delete, label, partial(self.delete_layout, name))
+
     def restore(self):
+        self.s["skin_positions"] = self.positions()
         self.timer.stop()
         w = self.w
         for panel in self.panels.values():
@@ -135,19 +242,76 @@ class Classic(QWidget):
         self.change(setting, choices)
 
     def toggle(self, key):
+        if key == "library" and key not in self.s["skin_panels"]:
+            self.library()
+            if self.w.view == "Queue":
+                self.w.switch("Library")
+            return
+        if self.panels[key].isWindow():
+            self.s["skin_positions"] = self.positions()
         self.flip("skin_panels", key)
-        if key == "library" and key in self.s["skin_panels"] and self.w.view == "Queue":
-            self.w.switch("Library")
 
     def library(self):
-        if "library" not in self.s["skin_panels"]:
-            self.flip("skin_panels", "library")
         panel = self.panels["library"]
-        if panel.shaded:
-            self.shade("library")
+        opening = "library" not in self.s["skin_panels"]
+        if opening or panel.shaded:
+            proposed = self.s.copy()
+            if opening:
+                proposed["skin_panels"] = [*self.s["skin_panels"], "library"]
+            proposed["skin_shaded"] = [key for key in self.s["skin_shaded"] if key != "library"]
+            available = self.w.screen().availableGeometry()
+            # A hidden library may be nested inside a stack assembled while
+            # it was closed. Check the result before changing any widgets.
+            if "library" not in self.s["skin_floating"]:
+                _, group, _ = fit(proposed, available)
+                if any(
+                    rect != self.panels[key].geometry()
+                    for key, rect in group.items()
+                    if key != "library"
+                ):
+                    self.s["skin_floating"] = [*self.s["skin_floating"], "library"]
+            self.s["skin_shaded"] = proposed["skin_shaded"]
+            self.change("skin_panels", proposed["skin_panels"])
+            if panel.isWindow() and QApplication.platformName() == "xcb":
+                self.place_library(panel, available)
         if panel.isWindow():
             panel.raise_()
             panel.activateWindow()
+
+    def place_library(self, panel, area):
+        saved = self.s["skin_positions"].get("library")
+        if saved:
+            point = QPoint(*saved)
+            screen = QApplication.screenAt(point)
+            if screen and screen.availableGeometry().contains(QRect(point, panel.size())):
+                panel.move(point)
+                return
+        host = self.w.frameGeometry()
+        occupied = [
+            QRect(p.mapToGlobal(QPoint()), p.size())
+            for p in self.panels.values()
+            if p is not panel and p.isVisible()
+        ]
+
+        def overlap(point):
+            rect = QRect(point, panel.size())
+            intersections = (rect.intersected(other) for other in occupied)
+            return sum(r.width() * r.height() for r in intersections if not r.isEmpty())
+
+        candidates = []
+        for x, y in (
+            (host.left(), host.bottom() + 9),
+            (host.right() + 9, host.top()),
+            (host.left() - panel.width() - 8, host.top()),
+            (host.left(), host.top() - panel.height() - 8),
+        ):
+            candidates.append(
+                QPoint(
+                    max(area.left(), min(x, area.right() + 1 - panel.width())),
+                    max(area.top(), min(y, area.bottom() + 1 - panel.height())),
+                )
+            )
+        panel.move(min(candidates, key=overlap))
 
     def shade(self, key):
         self.flip("skin_shaded", key)
@@ -162,7 +326,9 @@ class Classic(QWidget):
         floating = self.s["skin_floating"]
         remaining = [key for key in floating if key not in keys] if keys else []
         if remaining != floating:
+            anchor = self.panels["main"].mapToGlobal(QPoint())
             self.change("skin_floating", remaining)
+            self.keep_anchor(anchor)
             self.w.raise_()
             self.w.activateWindow()
 
@@ -250,13 +416,33 @@ class Classic(QWidget):
                 button.setIcon(icon(source, foreground))
         self.w.search_icon.setIcon(icon("search", search))
 
+    def update_colors(self):
+        self.colors = self.skin.colors
+        self.spectrum_colors = self.skin.palette
+        if self.w.colors:
+            _, bg, text, accent = self.w.colors
+            self.colors = {
+                "normal": QColor(text),
+                "normalbg": QColor(bg),
+                "current": QColor(accent),
+                "selectedbg": QColor(blend(bg, accent, 0.26)),
+            }
+            self.spectrum_colors = [
+                QColor(blend(accent, text, max(0, 1 - i / 17))) for i in range(23)
+            ]
+        self.styled = None
+        if self.panels["library"].isVisible():
+            self.style_library()
+        for panel in self.panels.values():
+            panel.update()
+
     def style_library(self):
         if self.styled is self.skin:
             return
         self.styled = self.skin
         self.library_icons("#151726", "#354064")
         self.w.table.verticalHeader().setDefaultSectionSize(26)
-        colors = {key: color.name() for key, color in self.skin.colors.items()}
+        colors = {key: color.name() for key, color in self.colors.items()}
         self.w.bottom.setStyleSheet(
             """
             QFrame#card {{ background:transparent; border:none; border-radius:0; }}
@@ -414,6 +600,7 @@ class Classic(QWidget):
                 partial(self.dock if floating else self.detach, key),
             )
         fill_skins(w, menu.addMenu(w.t("Skins")))
+        self.layout_menu(menu.addMenu(w.t("Layouts")))
         action(menu, w.t("Compact mode"), partial(self.shade, key), self.panels[key].shaded)
         for k, name in self.names.items():
             if k != "main":
@@ -425,6 +612,7 @@ class Classic(QWidget):
             partial(self.change, "skin_wide", not self.s["skin_wide"]),
             self.s["skin_wide"],
         )
+        w.colors_menu(menu)
         w.transparency_menu(menu)
         zoom = menu.addMenu(w.t("Scale"))
         action(
@@ -462,6 +650,7 @@ class Classic(QWidget):
     def reset(self):
         self.s.update(
             skin_layout="",
+            skin_positions={},
             skin_sizes={},
             skin_rows=0,
             skin_scale=0,

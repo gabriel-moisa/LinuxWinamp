@@ -58,6 +58,12 @@ Click the **Columns** button beside Search or right-click a column heading. Choo
 
 By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
 
+### Colors
+
+Open **Colors** from the main menu or right-click a classic panel. Choose Midnight, Forest, Copper, Plum or Glacier. **Custom…** opens a live preview. Click a swatch or type a `#RRGGBB` value for Frame, Background, Text and Accent. Enter a name and choose **Save**. Reuse the selected custom name to edit it or enter a new name to save a copy. Cancel restores the previous colors.
+
+The selected palette follows the player across skins and restarts. **Original colors** restores each skin’s own colors. **Delete preset** removes a saved custom palette. Skin archives and album covers stay untouched.
+
 ### Transparency
 
 Choose **Transparency** in the main menu or right-click a classic panel. Presets cover 0% (opaque) to 70% transparency. The slider under **Settings** previews each percentage on the player and detached modules. Cancel restores the previous value. The default is 20%. The regular interface keeps its foreground text opaque.
@@ -78,7 +84,9 @@ The following skins from the Winamp Skin Museum were tested locally. The artwork
 * [Base 2.91](https://skins.webamp.org/skin/5e4f10275dcb1fb211d4a8b4f1bda236)
 * [Winamp5 Classified v5.5](https://skins.webamp.org/skin/b0fb83cc20af3abe264291bb17fb2a13/Winamp5_Classified_v5.5.wsz) by Sven Kistner, Zarko Jovic, GuidoD and Wildrose-Wally
 
-Right-click a title bar for the panel menu. **Reset** returns to the vertical player, equalizer and playlist. **Side by side** puts the playlist to the right of the player. The library fits below them. **Scale** selects a maximum size, subject to screen space. The native bitmap size of the main panel is 275 × 116 pixels.
+Right-click a title bar and choose **Layouts → Save layout** to name a window arrangement. The saved layout includes panel sizes, docking, visibility, compact state, scale and smoothing. Switching layouts keeps the current skin, queue, playback and transparency. On X11 and XWayland the app also remembers the player and floating panel positions on restart. When a screen becomes smaller it shifts the windows together where space allows. Native Wayland controls placement through the compositor.
+
+**Reset** returns to the vertical player, equalizer and playlist. **Side by side** puts the playlist to the right of the player. The library fits below them. **Scale** selects a maximum size, subject to screen space. The native bitmap size of the main panel is 275 × 116 pixels.
 
 | Control | Action |
 | --- | --- |
@@ -99,15 +107,18 @@ Right-click a title bar for the panel menu. **Reset** returns to the vertical pl
 | Double-click the lower-right corner | Restore that module’s default size |
 | Ctrl + mouse wheel on the player | Change the scale of the group |
 | J or F3 | Open a separate queue search without moving any panels. Type words in any order, use ↑ or ↓ and press Enter to play. Esc dismisses it |
+| # followed by a row number in the J search | Go directly to that queue entry, including a duplicate |
+| Ctrl+Enter in the J search | Move the result after the playing track without stopping playback |
 | Ctrl+F | Focus the search field in the media library |
+| Ctrl+A, Shift+F10 in the playlist editor | Select the whole queue, open the row menu |
 
 The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinuxWinamp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A blue line marks the destination. On release the dragged panel takes the height of the highlighted edge when docking left or right, or its width when docking above or below. If several adjacent panels light up, their combined edge sets the size. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
 
 On a local GNOME Wayland desktop, launching LinuxWinamp with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that LinuxWinamp process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
 
-**Scale → Smooth graphics** draws scalable versions of Base 2.91, Winamp3 Classified and Winamp5 Classified. Frames, controls, displays, EQ and playlist graphics are drawn at display resolution. These versions approximate the original artwork and keep its control positions. Recognition uses the Main.bmp checksum. Other skins use filtered bitmap scaling. Turn smoothing off for the original pixel artwork.
+**Scale → Smooth graphics** draws scalable versions of Base 2.91, Winamp3 Classified and Winamp5 Classified. Frames, controls, displays, EQ and playlist graphics are drawn at display resolution. These versions approximate the original artwork and keep its control positions. Recognition uses the Main.bmp checksum. Other skins use filtered bitmap scaling. Turn smoothing off for the original pixel artwork. The main title remains LinuxWinamp in both modes, even in compact view.
 
-The playlist editor shows the live queue while the library browses other collections. Double-click a track to play it. Use Ctrl or Shift to select several rows, drag to move them, or use the bottom buttons to add, remove, select, open and save lists. The default classic display combines artist and title and shows duration when known. **Columns** in the panel menu also applies to the classic editor. A track with no data in the selected fields falls back to its title or filename.
+The playlist editor shows the live queue while the library browses other collections. If showing the library would move or resize other panels, it opens separately. This applies to the lightning bolt, Ctrl+F, Alt+L, Alt+P and Ctrl+H. Drag the library title onto another panel to dock it. In the floating search box, Esc clears the text and Esc on an empty field closes the library. Double-click a track to play it. Right-click a track to play it next, toggle its favorite status, reorder the selection or add the selection to a named playlist. Use Ctrl or Shift to select several rows, drag to move them, or use the bottom buttons to add, remove, select, open and save lists. The default classic display combines artist and title and shows duration when known. **Columns** in the panel menu also applies to the classic editor. A track with no data in the selected fields falls back to its title or filename.
 
 Click the time for remaining time, or the analyzer for waveform and spectrum. Drag an EQ slider to change its gain and double-click to reset. **Presets → Settings** opens the full equalizer. With **Auto EQ** enabled, changing gains saves the curve for that file or stream. Starting it again recalls the saved curve. Switching Auto EQ off retains saved curves and stops automatic updates.
 

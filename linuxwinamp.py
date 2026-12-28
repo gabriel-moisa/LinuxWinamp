@@ -51,6 +51,7 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+import themes
 from classic import Classic, fill_skins
 from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_fields
 from columns import FIELDS as COLUMN_KEYS
@@ -107,6 +108,7 @@ class Window(Player):
         self.setAcceptDrops(True)
         self.desk = None
         self.transparency = self.s["transparency"]
+        self.colors = themes.available(self.s).get(self.s["color_theme"])
         self.compact = False
         self.sorted_by = None
         self.large_size = self.size()
@@ -191,16 +193,21 @@ class Window(Player):
                 return
             if self.compact:
                 self.toggle_compact()
+            opening = self.desk is None
             if self.desk:
                 self.desk.skin = skin
             else:
                 self.desk = Classic(self, skin)
                 if startup:
                     self.desk.maximized = self.s["maximized"]
+            self.desk.update_colors()
             self.desk.arrange()
+            if opening:
+                self.desk.restore_positions()
         elif self.desk:
             desk, self.desk = self.desk, None
             desk.restore()
+            self.preview_colors(self.colors)
         self.s["skin"] = path
         if not startup:
             self.dirty()
@@ -229,7 +236,9 @@ class Window(Player):
                 else QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
             )
         )
-        self.c = DARK if dark else LIGHT
+        self.c = (
+            themes.palette(self.colors, DARK, LIGHT) if self.colors else DARK if dark else LIGHT
+        )
         QApplication.instance().setLayoutDirection(
             Qt.LayoutDirection.RightToLeft
             if self.s["lang"] == "ar"
@@ -239,6 +248,7 @@ class Window(Player):
         if QApplication.instance().styleSheet() != style:
             QApplication.instance().setStyleSheet(style)
         root = Glass(dark, self.transparency)
+        root.colors = self.colors
         root.setObjectName("main")
         self.setCentralWidget(root)
         frame = box(root, True, 0)
@@ -530,6 +540,21 @@ class Window(Player):
         for key, btn in self.tabs.items():
             btn.setText("" if narrow else "  " + self.t(key))
             btn.setMaximumWidth(38 if narrow else widths[key])
+
+    def moveEvent(self, event):
+        super().moveEvent(event)
+        if (
+            getattr(self, "desk", None)
+            and not self.shutting_down
+            and self.isVisible()
+            and QApplication.platformName() == "xcb"
+        ):
+            self.dirty()
+
+    def autosave(self, *, wait=False):
+        if self.desk:
+            self.s["skin_positions"] = self.desk.positions()
+        super().autosave(wait=wait)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -1126,6 +1151,7 @@ class Window(Player):
                 self.add_video_menu,
                 None,
                 ("Skins", self.skins_menu, "Ctrl+Alt+W"),
+                self.colors_menu,
                 self.transparency_menu,
                 ("Settings", self.preferences),
                 ("Shortcuts", self.help, "F1"),
@@ -1456,6 +1482,37 @@ class Window(Player):
             self.s["transparency"] = percent
             self.dirty()
 
+    def colors_menu(self, parent):
+        themes.menu(self, parent)
+
+    def set_colors(self, name):
+        self.s["color_theme"] = name
+        self.preview_colors(themes.available(self.s).get(name))
+        self.dirty()
+
+    def preview_colors(self, colors):
+        self.colors = colors
+        if self.desk:
+            self.desk.update_colors()
+            return
+        glass = self.centralWidget()
+        glass.colors = colors
+        glass.background = None
+        glass.update()
+        self.c = themes.palette(colors, DARK, LIGHT) if colors else DARK if glass.dark else LIGHT
+        style = stylesheet(self.c)
+        app = QApplication.instance()
+        if app.styleSheet() != style:
+            app.setStyleSheet(style)
+        self.table.model().set_colors(self.c)
+        self.table.viewport().update()
+        for button in glass.findChildren(QPushButton):
+            source = button.property("iconSource")
+            if source:
+                button.setIcon(icon(source, self.c["text"]))
+        self.search_icon.setIcon(icon("search", self.c["muted"]))
+        self.sync()
+
     def transparency_menu(self, parent):
         menu = parent.addMenu(self.t("Transparency"))
         for pct in sorted({0, 10, 20, 30, 40, 50, 60, 70, self.transparency}):
@@ -1748,6 +1805,7 @@ class Window(Player):
             "Ctrl+J": ("Jump to time", self.jump_time),
             "Ctrl+T": ("Remaining time", self.toggle_time),
             "Ctrl+H": ("History", lambda: self.show_collection("History")),
+            "Ctrl+A": ("Select all", lambda: self.table.selectAll()),
             "Ctrl+N": ("New playlist", self.prompt_playlist),
             "Alt+P": ("Playlists", lambda: self.show_collection("Playlists")),
             "Alt+M": ("Hide", self.showMinimized),
@@ -1849,11 +1907,12 @@ class Window(Player):
         if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
         if self.desk and obj.window() in self.desk.panels.values():
-            if event.modifiers() != Qt.KeyboardModifier.NoModifier and not isinstance(
-                obj, (QComboBox, QLineEdit)
-            ):
+            if event.modifiers() != Qt.KeyboardModifier.NoModifier:
                 name = QKeySequence(event.keyCombination()).toString()
-                if name in self.keys:
+                editing = isinstance(obj, (QComboBox, QLineEdit))
+                if name in self.keys and (
+                    not editing or name in ("Alt+L", "Alt+P", "Ctrl+H", "Ctrl+F")
+                ):
                     self.run_key(name)
                     return True
         elif obj.window() not in (self, self.video):
@@ -1878,9 +1937,21 @@ class Window(Player):
             if key in (Qt.Key.Key_Down, Qt.Key.Key_Up) and self.visible:
                 self.focus_list(0 if key == Qt.Key.Key_Down else len(self.visible) - 1)
                 return True
+            if (
+                key == Qt.Key.Key_Escape
+                and self.desk
+                and obj is self.search
+                and not self.search.text()
+                and self.desk.panels["library"].isWindow()
+            ):
+                self.desk.toggle("library")
+                self.activateWindow()
+                self.setFocus()
+                return True
             if key == Qt.Key.Key_Escape:
                 self.search.clear()
-                self.setFocus()
+                if obj.window() == self:
+                    self.setFocus()
                 return True
             return False
         if (
@@ -1918,8 +1989,10 @@ class Window(Player):
         if (
             self.desk
             and obj == self.desk.panels["playlist"]
-            and name in ("Return", "Enter", "Home", "End", "PgUp", "PgDown")
+            and name in ("Return", "Enter", "Home", "End", "PgUp", "PgDown", "Del", "Q")
         ):
+            if event.isAutoRepeat() and name in ("Del", "Q", "Return", "Enter"):
+                return True
             return obj.command(name)
         if name in self.keys:
             if not event.isAutoRepeat() or name in ("Left", "Right", "Up", "Down"):
@@ -2170,6 +2243,7 @@ class Window(Player):
             self.equalizer.close()
         normal = self.large_size if self.compact else self.normalGeometry().size()
         if self.desk:
+            self.s["skin_positions"] = self.desk.positions()
             self.desk.visibility()
             normal = self.desk.normal_size
         if normal.isValid() and not normal.isEmpty():

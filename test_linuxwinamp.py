@@ -24,12 +24,15 @@ from PyQt6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
+    QMenu,
     QMessageBox,
     QPushButton,
     QSlider,
 )
 
 import desktop
+import skin_render
+import themes
 from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
@@ -1076,6 +1079,75 @@ class TestLinuxWinamp(unittest.TestCase):
             archive.writestr("../ignore.html", "ignored")
         return str(path)
 
+    def test_classic_brand_and_colors_across_renderers(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        w.set_transparency(0)
+        d = w.desk
+        d.change("skin_scale", 175)
+        w.set_colors("Forest")
+        for style in STYLES:
+            d.skin.artwork = style
+            for smooth in (False, True):
+                d.change("skin_smooth", smooth)
+                main = d.panels["main"]
+                for shaded in (["main"], []):
+                    d.change("skin_shaded", shaded)
+                    with patch("skin_render.label", wraps=skin_render.label) as draw:
+                        main.grab()
+                    self.assertIn("LinuxWinamp", [c.args[2] for c in draw.call_args_list])
+                for panel, x, y in ((main, 74, 56), (d.panels["playlist"], 80, 60)):
+                    image = panel.grab().toImage()
+                    color = image.pixelColor(round(x * panel.scale), round(y * panel.scale))
+                    self.assertEqual(color.name(), themes.BUILTIN["Forest"][1])
+
+    def test_classic_custom_colors_preview_cancel_save_restore(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        engine = w.engine
+        w.set_colors("Forest")
+        name = "Radio & Blue"
+
+        def preview(dialog):
+            dialog.name.setText("Forest")
+            self.assertFalse(dialog.save.isEnabled())
+            dialog.name.setText(name)
+            dialog.fields[3].setText("bad")
+            self.assertFalse(dialog.save.isEnabled())
+            dialog.fields[3].setText("#1122FF")
+            self.assertTrue(dialog.save.isEnabled())
+            self.assertEqual(w.colors[3], "#1122ff")
+            self.assertEqual(w.s["color_theme"], "Forest")
+            return accepted
+
+        for accepted in (False, True):
+            with patch.object(themes.ColorEditor, "exec", new=preview):
+                themes.edit(w)
+            if not accepted:
+                self.assertEqual(w.colors, themes.BUILTIN["Forest"])
+                self.assertFalse(w.s["custom_themes"])
+        w.save()
+        stored = StateStore(w.config).load()
+        self.assertEqual(stored["color_theme"], name)
+        self.assertEqual(stored["custom_themes"][name][3], "#1122ff")
+        self.assertEqual(
+            validate(dict(stored, custom_themes={name: ["invalid"]}))["color_theme"], ""
+        )
+        w.set_skin("")
+        self.assertIs(w.engine, engine)
+        self.assertEqual(w.c["accent"], "#1122ff")
+        menu = QMenu()
+        w.colors_menu(menu)
+        actions = menu.actions()[0].menu().actions()
+        actions[0].trigger()
+        self.assertIsNone(w.colors)
+        next(a for a in actions if a.text() == "Radio && Blue").trigger()
+        self.assertEqual(w.colors[3], "#1122ff")
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            actions[-1].menu().actions()[0].trigger()
+        self.assertIsNone(w.colors)
+        self.assertFalse(w.s["custom_themes"])
+
     def test_classic_vector_panels_at_fractional_zoom(self):
         w = self.w
         w.set_skin(self.classic_skin())
@@ -1143,6 +1215,94 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertIsNone(w.jump_dialog)
         self.assertEqual(layout(), before)
         self.assertEqual(w.s["skin_panels"], ["eq", "playlist"])
+
+    def test_classic_jump_number_and_play_next(self):
+        w = self.w
+        w.queue[:] = [
+            DEMO,
+            "https://example.test/a",
+            "https://example.test/b",
+            "https://example.test/a",
+        ]
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        QTest.qWait(20)
+        dlg.query.setText("#3")
+        self.assertEqual(dlg.model.indices, [2])
+        self.assertTrue(dlg.next_up.isEnabled())
+        with patch.object(w, "start") as play:
+            QTest.keyClick(dlg.query, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+            play.assert_not_called()
+        self.assertIsNone(w.jump_dialog)
+        self.assertEqual(w.index, 0)
+        self.assertEqual(
+            w.queue,
+            [DEMO, "https://example.test/b", "https://example.test/a", "https://example.test/a"],
+        )
+        w.jump()
+        dlg = w.jump_dialog
+        dlg.query.setText("#2")
+        w.queue.pop(1)
+        with patch.object(w, "start") as play:
+            dlg.accept()
+            play.assert_not_called()
+            self.assertIs(w.jump_dialog, dlg)
+            self.assertEqual(dlg.model.sources, w.queue)
+        dlg.reject()
+
+    def test_classic_saved_layout_preserves_queue_and_settings(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 125)
+        d.detach("eq")
+        d.resize_panel("playlist", 421, 253)
+        with patch("classic.QInputDialog.getText", return_value=("  Radio & EQ ", True)):
+            d.save_layout()
+        d.reset()
+        w.set_transparency(38)
+        d.load_layout("Radio & EQ")
+        self.assertTrue(d.panels["eq"].isWindow())
+        self.assertEqual(d.panels["playlist"].width(), 421)
+        self.assertEqual(w.transparency, 38)
+        self.assertEqual(w.queue, [DEMO])
+        d.resize_panel("playlist", 431, 268)
+        w.save()
+        copy = StateStore(w.config).load()
+        self.assertEqual(copy["layouts"]["Radio & EQ"]["skin_sizes"]["playlist"], [421, 253])
+        with patch.object(d, "confirm_layout", return_value=True):
+            d.delete_layout("Radio & EQ")
+        self.assertFalse(w.s["layouts"])
+        self.assertEqual(
+            validate(
+                {"layouts": {"bad": {"skin_panels": [], "queue": ["ignored"], "skin_scale": -12}}}
+            )["layouts"]["bad"]["skin_scale"],
+            0,
+        )
+        self.assertEqual(
+            validate({"skin_positions": {"eq": [1, True], "main": [-600, 400]}})["skin_positions"],
+            {"main": [-600, 400]},
+        )
+
+    def test_classic_row_menu_and_select_all(self):
+        w = self.w
+        w.queue[:] = [DEMO, DEMO, "https://example.test/a"]
+        w.set_skin(self.classic_skin())
+        editor = w.desk.panels["playlist"]
+        editor.setFocus()
+        w.run_key("Ctrl+A")
+        self.assertEqual(list(editor.selection), [0, 1, 2])
+        editor.select([2])
+        with patch.object(w, "menu") as menu:
+            w.run_key("Shift+F10")
+            items = menu.call_args.args[0]
+            options = {entry[0]: entry[1] for entry in items if isinstance(entry, tuple)}
+            self.assertNotIn("Edit tags", options)
+            options["Favorites"]()
+            self.assertIn(w.queue[2], w.s["favorites"])
+            options["Play next"]()
+        self.assertEqual(w.queue, [DEMO, "https://example.test/a", DEMO])
 
     def test_classic_transparency_preview_and_restore(self):
         w = self.w
@@ -1221,6 +1381,43 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertIs(w.engine.current, deck)
         self.assertTrue(w.bottom.isVisible())
         self.assertEqual(w.size(), size)
+
+    def test_classic_library_shortcuts_do_not_reflow_custom_layout(self):
+        w = self.w
+        w.s.update(
+            skin_layout="h+0 v+0 v v main thinger library eq playlist",
+            skin_scale=100,
+            skin_sizes={"playlist": [430, 455], "main": [275, 116], "eq": [275, 116]},
+        )
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        library = d.panels["library"]
+
+        def geometry():
+            return [d.panels[k].geometry() for k in ("main", "eq", "playlist")]
+
+        before = geometry()
+        for key in ("Ctrl+F", "Alt+L", "Alt+P", "Ctrl+H"):
+            w.run_key(key)
+            QTest.qWait(20)
+            self.assertTrue(library.isWindow(), key)
+            self.assertTrue(library.isVisible())
+            self.assertEqual(geometry(), before)
+            if key == "Ctrl+F":
+                w.search.setText("abc")
+                QTest.keyClick(w.search, Qt.Key.Key_A, Qt.KeyboardModifier.ControlModifier)
+                self.assertEqual(w.search.selectedText(), "abc")
+                QTest.keyClick(w.search, Qt.Key.Key_Escape)
+                self.assertEqual(w.search.text(), "")
+                self.assertTrue(library.isVisible())
+                QTest.keyClick(w.search, Qt.Key.Key_Escape)
+            else:
+                d.toggle("library")
+            self.assertFalse(library.isVisible())
+            self.assertEqual(geometry(), before)
+        d.library()
+        d.attach_at("library", "main", "top")
+        self.assertFalse(library.isWindow())
 
     def test_classic_panels_and_queue_are_independent(self):
         w = self.w

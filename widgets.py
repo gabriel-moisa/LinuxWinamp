@@ -48,6 +48,7 @@ from PyQt6.QtWidgets import (
 from columns import FIELDS, field_value
 from media import ROOT, basic_info, cover
 from player import clock
+from themes import blend
 
 DARK = {
     "bg": "#20202b",
@@ -117,7 +118,7 @@ def stylesheet(c):
       image:url("{check}");}}
     QDialog#columns QCheckBox::indicator:hover {{border-color:{accent};}}
     QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
-    QPushButton#saveColumns:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
+    QPushButton#saveColumns:enabled, QPushButton#primary:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
     QScrollBar:horizontal {{height:9px; background:transparent;}}
     QScrollBar::handle:horizontal {{background:{rail}; border-radius:4px; min-width:24px;}}
     QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{width:0;}}
@@ -330,13 +331,15 @@ class Art(QWidget):
             return
         p.scale(self.width() / 112, self.height() / 112)
         sky = QLinearGradient(0, 0, 85, 110)
-        for t, c in [(0, "#1c1732"), (0.5, "#733457"), (1, "#ff8154")]:
+        colors = getattr(self.window(), "colors", None)
+        frame, bg, _, accent = colors or ("#733457", "#1c1732", "", "#ff8154")
+        for t, c in [(0, bg), (0.5, frame), (1, accent)]:
             sky.setColorAt(t, QColor(c))
         p.fillRect(0, 0, 112, 112, sky)
         p.setPen(Qt.PenStyle.NoPen)
         sun = QLinearGradient(0, 14, 0, 73)
-        sun.setColorAt(0, QColor("#ffdf97"))
-        sun.setColorAt(1, QColor("#ff5a37"))
+        sun.setColorAt(0, QColor(accent).lighter(130) if colors else QColor("#ffdf97"))
+        sun.setColorAt(1, QColor(frame) if colors else QColor("#ff5a37"))
         p.setBrush(sun)
         p.drawEllipse(35, 15, 51, 51)
         for i in range(34):
@@ -352,8 +355,14 @@ class Art(QWidget):
                 )
                 path.lineTo(x, y)
             path.lineTo(115, 114)
-            p.fillPath(path, QColor.fromHsv(260 - i, 144, 108 - i * 2))
-            p.setPen(QPen(QColor.fromHsv(22 - i // 2, 142, 255 - i * 4), 0.72))
+            if colors:
+                fill = QColor(blend(frame, bg, i / 33))
+                line = QColor(blend(accent, frame, i / 40))
+            else:
+                fill = QColor.fromHsv(260 - i, 144, 108 - i * 2)
+                line = QColor.fromHsv(22 - i // 2, 142, 255 - i * 4)
+            p.fillPath(path, fill)
+            p.setPen(QPen(line, 0.72))
             p.drawPath(path)
 
 
@@ -469,9 +478,10 @@ class Scope(QWidget):
         for i in range(4):
             p.drawLine(0, i * (h // 4) + 2, w, i * (h // 4) + 2)
         grad = QLinearGradient(0, 0, 0, h)
-        grad.setColorAt(0, QColor("#ffc56d"))
-        grad.setColorAt(0.62, QColor("#ff8642"))
-        grad.setColorAt(1, QColor("#e75941"))
+        colors = getattr(self.window(), "colors", None)
+        grad.setColorAt(0, QColor(colors[3]).lighter(135) if colors else QColor("#ffc56d"))
+        grad.setColorAt(0.62, QColor(colors[3] if colors else "#ff8642"))
+        grad.setColorAt(1, QColor(colors[0] if colors else "#e75941"))
         if not self.live and self.envelope:
             p.setPen(Qt.PenStyle.NoPen)
             p.setBrush(grad)
@@ -575,6 +585,7 @@ class Glass(QWidget):
 
     def __init__(self, dark, transparency=20):
         self.transparency = transparency
+        self.colors = None
         super().__init__()
         self.dark = dark
         self.background = None
@@ -618,10 +629,13 @@ class Glass(QWidget):
         radius = 0 if self.window().isMaximized() else 19
         path.addRoundedRect(r, radius, radius)
         base = QLinearGradient(0, 0, r.width() * 0.6, r.height())
-        for t, col in zip(
-            [0, 0.42, 1],
-            ["#272339", "#202133", "#13151f"] if self.dark else ["#ffeff1", "#f5f4ff", "#e1e9fa"],
-        ):
+        stops = (
+            ["#272339", "#202133", "#13151f"] if self.dark else ["#ffeff1", "#f5f4ff", "#e1e9fa"]
+        )
+        if self.colors:
+            frame, bg, _, _ = self.colors
+            stops = [blend(bg, frame, 0.55), blend(bg, frame, 0.18), bg]
+        for t, col in zip([0, 0.42, 1], stops):
             c = QColor(col)
             c.setAlpha(round(255 * (100 - self.transparency) / 100))
             base.setColorAt(t, c)
@@ -633,6 +647,8 @@ class Glass(QWidget):
             (0.2, 1.3, 0.55, "#7353ff", 37),
         ]:
             grad = QRadialGradient(x * r.width(), y * r.height(), size * r.width())
+            if self.colors:
+                color = self.colors[3] if x < 0.5 else self.colors[0]
             c = QColor(color)
             c.setAlpha(
                 round((opacity if self.dark else opacity // 2) * (100 - self.transparency) / 100)

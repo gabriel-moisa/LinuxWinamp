@@ -13,6 +13,7 @@ from columns import DEFAULT_COLUMNS, field_value
 from equalizer import PRESETS, frequencies
 from panel_layout import drop_edge, seam, snap_target
 from player import clock
+from playlists import web
 from skin import glyphs
 from widgets import icon
 
@@ -78,6 +79,17 @@ class Panel(QWidget):
             if self.art:
                 self.art.frame(self.key, self.logical_width, self.logical_height, self.shaded)
             self.draw()
+            if not self.vector:
+                render.bitmap_brand(p, self.skin.artwork, self.key, self.logical_width, self.shaded)
+            if self.w.colors:
+                render.frame_tint(
+                    p,
+                    self.key,
+                    self.logical_width,
+                    self.logical_height,
+                    self.shaded,
+                    self.w.colors[0],
+                )
             if self.isWindow():
                 self.dock_button()
             p.resetTransform()
@@ -157,6 +169,8 @@ class Panel(QWidget):
                 self.desk.attach_at(self.key, key, edge, offset, match=match, contacts=contacts)
                 return
         self.move(moving.topLeft())
+        if release:
+            self.w.dirty()
 
     def drag_panel(self):
         drag = QDrag(self)
@@ -188,8 +202,11 @@ class Panel(QWidget):
             self.p.drawPixmap(x, y, self.skin.sheets[name], sx, sy, width, height)
 
     def text(self, x, y, value, limit=30):
-        if self.vector:
-            render.lcd(self.p, self.skin.artwork, x, y, value[:limit], limit)
+        if self.vector or self.w.colors:
+            custom = self.w.colors[2] if self.w.colors else None
+            if custom and (self.key != "main" or self.shaded):
+                self.p.fillRect(x, y - 2, limit * 5, 10, QColor(self.w.colors[1]))
+            render.lcd(self.p, self.skin.artwork, x, y, value[:limit], limit, custom)
             return
         for i, (u, v) in enumerate(glyphs(value[:limit])):
             self.blit("text", x + 5 * i, y, u, v, 5, 6)
@@ -444,7 +461,9 @@ class Main(Panel):
             with QPainter(self) as p:
                 self.begin(p)
                 self.blit("main", 24, 43, 24, 43, 76, 17)
-                if self.art:
+                if self.w.colors:
+                    p.fillRect(23, 42, 78, 19, QColor(self.w.colors[1]))
+                elif self.art:
                     self.art.clear_spectrum()
                 self.spectrum()
                 self.apply_transparency(p)
@@ -498,9 +517,17 @@ class Main(Panel):
                 self.blit("nums_ex", 36, 26, 99, 0, 9, 13)
             else:
                 self.text(38, 30, "-")
+        if self.w.colors:
+            render.custom_display(self.p, self.w.colors, e.state, remain)
         for x, digit in zip((48, 60, 78, 90), f"{minutes % 100:02}{secs:02}"):
-            if self.vector:
-                render.digit(self.p, x, int(digit), self.skin.artwork)
+            if self.vector or self.w.colors:
+                render.digit(
+                    self.p,
+                    x,
+                    int(digit),
+                    self.skin.artwork,
+                    self.w.colors[3] if self.w.colors else None,
+                )
             else:
                 self.blit("numbers", x, 26, 9 * int(digit), 0, 9, 13)
         self.control(
@@ -622,7 +649,7 @@ class Main(Panel):
         scope = self.w.scope
         if not scope.live:
             return
-        colors = self.skin.palette
+        colors = self.desk.spectrum_colors
         if self.art:
             self.art.spectrum(scope, colors)
             return
@@ -732,7 +759,7 @@ class Equalizer(Panel):
         self.p.setPen(
             self.skin.sheets[sheet].toImage().pixelColor(115, 303)
             if self.skin.sheets[sheet].height() > 303
-            else self.skin.colors["normal"]
+            else self.desk.colors["normal"]
         )
         self.p.setRenderHint(QPainter.RenderHint.Antialiasing, self.smooth)
         self.p.drawPolyline(QPolygon(points))
@@ -821,7 +848,7 @@ class Editor(Panel):
             for x in range(125, 125 + extra, 25):
                 self.blit("pledit", x, h - 38, 179, 0, 25, 38)
             self.blit("pledit", 125 + extra, h - 38, 126, 72, 150, 38)
-        self.p.fillRect(12, 20, 243 + extra, h - 58, self.skin.colors["normalbg"])
+        self.p.fillRect(12, 20, 243 + extra, h - 58, self.desk.colors["normalbg"])
         self.rows = (h - 58) // 14
         self.sync()
         maximum = max(0, len(self.w.queue) - self.rows)
@@ -844,7 +871,7 @@ class Editor(Panel):
             title, duration = self.row_text(i, src, info)
             y = 21 + (i - self.top) * 14
             if self.selection.get(i) == src:
-                self.p.fillRect(12, y, 243 + extra, 14, self.skin.colors["selectedbg"])
+                self.p.fillRect(12, y, 243 + extra, 14, self.desk.colors["selectedbg"])
             current = i == self.w.index
             self.line(15, y, extra + (205 if duration else 237), title, current)
             if duration:
@@ -883,7 +910,7 @@ class Editor(Panel):
             font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
-        self.p.setPen(self.skin.colors["current" if current else "normal"])
+        self.p.setPen(self.desk.colors["current" if current else "normal"])
         flags = Qt.AlignmentFlag.AlignVCenter | (
             Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
         )
@@ -923,16 +950,9 @@ class Editor(Panel):
             super().mousePressEvent(event)
             return
         if event.button() == Qt.MouseButton.RightButton:
-            if i not in self.selection or not self.valid():
-                self.select([i])
-            self.w.menu(
-                [
-                    ("Play", partial(self.play, i)),
-                    ("Remove", self.remove),
-                    ("Edit tags", partial(self.w.edit_tags, self.w.queue[i])),
-                    ("New playlist", self.save_selected),
-                ]
-            )
+            self.row_menu(i)
+            return
+        if event.button() != Qt.MouseButton.LeftButton:
             return
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             self.select(range(min(self.anchor, i), max(self.anchor, i) + 1))
@@ -955,6 +975,33 @@ class Editor(Panel):
                 self.select([i])
         self.origin_row = None
         super().mouseReleaseEvent(event)
+
+    def row_menu(self, i):
+        if not 0 <= i < len(self.w.queue):
+            return
+        if i not in self.selection or not self.valid():
+            self.select([i])
+        src = self.w.queue[i]
+        tracks = [self.selection[k] for k in sorted(self.selection)]
+        items = [
+            ("Play", partial(self.play, i)),
+            ("Play next", partial(self.command, "Q"), "Q"),
+            ("Favorites", partial(self.w.favorite, src)),
+            lambda menu: self.w.add_to_playlist_menu(menu, tracks),
+            None,
+            ("Move up", partial(self.command, "Alt+Up"), "Alt+↑"),
+            ("Move down", partial(self.command, "Alt+Down"), "Alt+↓"),
+            ("Move to top", partial(self.move_to, 0)),
+            ("Move to bottom", partial(self.move_to, len(self.w.queue))),
+        ]
+        if not web(src):
+            items.append(
+                ("Edit tags", partial(self.w.edit_tags, src))
+                if Path(src).is_file()
+                else ("Locate file", partial(self.w.locate_file, src))
+            )
+        items.extend([None, ("Remove", self.remove, "Del")])
+        self.w.menu(items)
 
     def move_to(self, dest):
         if not self.valid():
@@ -984,7 +1031,9 @@ class Editor(Panel):
     def command(self, key):
         # The library can be browsing a completely different list.
         selection = self.selection if self.valid() else {}
-        if key == "Ctrl+S":
+        if key == "Ctrl+A":
+            self.select(range(len(self.w.queue)))
+        elif key == "Ctrl+S":
             self.w.export(queue=True)
         elif key == "Del":
             self.remove()
@@ -1018,7 +1067,10 @@ class Editor(Panel):
             self.w.enqueue(selection, True, queue=True)
             self.select([])
         elif key == "Shift+F10":
-            self.desk.menu("playlist")
+            if self.w.queue:
+                self.row_menu(min(selection, default=self.w.index))
+            else:
+                self.desk.menu("playlist")
         elif key == "Alt+3":
             if self.w.queue:
                 self.w.edit_tags(self.w.queue[min(selection, default=self.w.index)])
@@ -1109,12 +1161,12 @@ class Extension(Panel):
         width = round(self.width() / self.scale)
         height = self.logical_height
         if not self.art:
-            self.p.fillRect(0, 0, width, height, self.skin.colors["normalbg"])
+            self.p.fillRect(0, 0, width, height, self.desk.colors["normalbg"])
         title = "MEDIA LIBRARY" if self.key == "library" else "THINGER"
         if self.art:
             if not self.shaded:
                 self.art.box(
-                    10, 18, width - 18, height - 29, self.skin.colors["normalbg"], "#888998"
+                    10, 18, width - 18, height - 29, self.desk.colors["normalbg"], "#888998"
                 )
         elif "gen" in self.skin.sheets:
             self.frame(width, height, title)
@@ -1140,7 +1192,7 @@ class Extension(Panel):
             size = round(24 * self.scale * self.devicePixelRatioF())
             self.p.drawPixmap(
                 QRect(x + 4, 21 + pressed, 24, 24),
-                icon(image, self.skin.colors["normal"].name()).pixmap(size, size),
+                icon(image, self.desk.colors["normal"].name()).pixmap(size, size),
             )
 
     def frame(self, width, height, title):

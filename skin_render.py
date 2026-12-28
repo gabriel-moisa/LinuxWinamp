@@ -1,7 +1,7 @@
 """Resolution-independent details for classic panels."""
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF
+from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF, QRegion
 
 # Match the supplied Main.bmp artwork, not a particular archive filename.
 SILVER = 0xDCCD1C7F
@@ -31,9 +31,9 @@ def label(p, box, value, size, color, mono=False):
     p.drawText(box, Qt.AlignmentFlag.AlignCenter, value)
 
 
-def lcd(p, style, x, y, text, limit):
+def lcd(p, style, x, y, text, limit, custom=None):
     p.save()
-    color = "#00f625" if style == BASE else "#ffffff"
+    color = custom or ("#00f625" if style == BASE else "#ffffff")
     p.setClipRect(QRectF(x, y - 2, limit * 5, 10))
     # Render type at the actual device scale. The full string, including
     # accented letters, occupies the same cells as the original 5x6 font.
@@ -53,12 +53,12 @@ LINES = (
 )
 
 
-def digit(p, x, n, style):
+def digit(p, x, n, style, custom=None):
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.translate(x, 26.5)
     silver = style == SILVER
-    p.setBrush(QColor("#00ff42" if style == BASE else "#fafcff"))
+    p.setBrush(QColor(custom or ("#00ff42" if style == BASE else "#fafcff")))
     p.setPen(Qt.PenStyle.NoPen)
     half = 0.82 if silver else 0.59
     for segment in SEGMENTS[n]:
@@ -291,8 +291,8 @@ class VectorSkin:
             if key != "playlist":
                 label(
                     self.p,
-                    QRectF(20 if main else 6, 1, 55 if main else 50, 12),
-                    "LW" if main else "EQ",
+                    QRectF(20 if main else 6, 1, 67 if main else 50, 12),
+                    "LinuxWinamp" if main else "EQ",
                     8,
                     PAPER,
                 )
@@ -623,3 +623,66 @@ class VectorSkin:
             self.line(x + 2, y + 2, x + 2, y + 15, DARK)
         else:
             bevel(self.p, QRectF(x, y, 7, 17), pressed, self.style)
+
+
+def bitmap_brand(p, style, key, width, shaded):
+    """Cover the text baked into a bitmap title strip without touching its controls."""
+    if key == "main":
+        title = "LinuxWinamp"
+        cx = 53 if shaded else width / 2
+        span = 68 if shaded else 80
+    elif style == BASE and key in ("eq", "playlist") and not shaded:
+        title = "LW EQUALIZER" if key == "eq" else "LW PLAYLIST"
+        cx = width / 2
+        span = 111
+    else:
+        return
+    p.save()
+    rect = QRectF(cx - span / 2, 1.5, span, 11.5)
+    colors = (
+        ("#485b7b", "#122448", "#2e4669") if style == SILVER else ("#484657", "#252534", "#36364b")
+    )
+    p.fillRect(rect, gradient(1, 12, *colors))
+    size = 8 if shaded else 9
+    label(p, rect.translated(0.6, 0.6), title, size, DARK)
+    label(p, rect, title, size, PAPER)
+    p.restore()
+
+
+def frame_tint(p, key, w, h, shaded, color):
+    """Tint the chrome once, excluding the text and visualization surfaces."""
+    p.save()
+    region = QRegion(0, 0, w + 1, h + 1)
+    if not shaded:
+        for x, y, width, height in {
+            "main": ((20, 23, 81, 38), (108, 23, 157, 13), (108, 40, 19, 12), (153, 40, 15, 12)),
+            "playlist": ((12, 20, w - 32, h - 58), (w - 146, h - 31, 97, 26)),
+            "library": ((10, 18, w - 18, h - 29),),
+            "thinger": ((10, 18, w - 18, h - 29),),
+        }.get(key, ()):
+            region -= QRegion(x, y, width, height)
+    p.setClipRegion(region)
+    shade = QColor(color)
+    shade.setAlpha(190)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Overlay)
+    p.fillRect(0, 0, w + 1, h + 1, shade)
+    shade.setAlpha(47)
+    p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
+    p.fillRect(0, 0, w + 1, h + 1, shade)
+    p.restore()
+
+
+def custom_display(p, colors, state, remain):
+    p.save()
+    _, bg, _, accent = colors
+    for rect in ((20, 23, 81, 38), (108, 23, 157, 13), (108, 40, 19, 12), (153, 40, 15, 12)):
+        p.fillRect(*rect, QColor(bg))
+    for y in (30, 34):
+        p.fillRect(72, y, 2, 2, QColor(accent))
+    if remain:
+        p.fillRect(38, 32, 6, 2, QColor(accent))
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(accent))
+    p.translate(28, 32)
+    symbol(p, {"Playing": 1, "Paused": 2}.get(state, 3))
+    p.restore()

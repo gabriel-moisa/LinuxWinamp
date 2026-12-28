@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
+import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
@@ -86,15 +87,8 @@ class PlaylistImport(QThread):
             self.error = str(err)
 
 
-def defaults():
+def layout_defaults():
     return {
-        "lang": "en",
-        "theme": "System",
-        "transparency": 20,
-        "columns": list(DEFAULT_COLUMNS),
-        "hide_empty_columns": True,
-        "window_size": [],
-        "skin": "",
         "skin_scale": 0,
         "skin_smooth": True,
         "skin_panels": ["eq", "playlist"],
@@ -104,6 +98,23 @@ def defaults():
         "skin_rows": 0,
         "skin_layout": "",
         "skin_sizes": {},
+        "skin_positions": {},
+    }
+
+
+def defaults():
+    return {
+        "lang": "en",
+        "theme": "System",
+        "color_theme": "",
+        "custom_themes": {},
+        "transparency": 20,
+        "columns": list(DEFAULT_COLUMNS),
+        "hide_empty_columns": True,
+        "window_size": [],
+        "skin": "",
+        **layout_defaults(),
+        "layouts": {},
         "eq_auto": False,
         "track_eq": {},
         "maximized": False,
@@ -175,6 +186,40 @@ def saved_stations(state):
     return kept
 
 
+def valid_layout(raw):
+    state = layout_defaults()
+    for key, value in state.items():
+        if type(raw.get(key)) is type(value):
+            state[key] = raw[key]
+    state["skin_positions"] = {
+        key: point
+        for key, point in state["skin_positions"].items()
+        if key in PANELS
+        and isinstance(point, list)
+        and len(point) == 2
+        and all(type(n) is int and abs(n) <= 1000000 for n in point)
+    }
+    if not 100 <= state["skin_scale"] <= 400:
+        state["skin_scale"] = 0
+    if state["skin_layout"]:
+        state["skin_layout"] = encode(tree(state["skin_layout"], state["skin_wide"]))
+    state["skin_sizes"] = {
+        key: size
+        for key, size in state["skin_sizes"].items()
+        if key in PANELS
+        and isinstance(size, list)
+        and len(size) == 2
+        and all(type(n) is int and 40 <= n <= 16384 for n in size)
+    }
+    state["skin_rows"] = max(0, min(64, state["skin_rows"]))
+    for key in ("skin_panels", "skin_floating", "skin_shaded"):
+        allowed = ("eq", "playlist", "library", "thinger")
+        if key == "skin_shaded":
+            allowed += ("main",)
+        state[key] = [name for name in allowed if name in state[key]]
+    return state
+
+
 def validate(raw):
     state = defaults()
     if not isinstance(raw, dict) or not raw.keys() & state.keys():
@@ -208,24 +253,26 @@ def validate(raw):
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
     if not valid_text(state["skin"]):
         state["skin"] = ""
-    if not 100 <= state["skin_scale"] <= 400:
-        state["skin_scale"] = 0
-    if state["skin_layout"]:
-        state["skin_layout"] = encode(tree(state["skin_layout"], state["skin_wide"]))
-    state["skin_sizes"] = {
-        key: size
-        for key, size in state["skin_sizes"].items()
-        if key in PANELS
-        and isinstance(size, list)
-        and len(size) == 2
-        and all(type(n) is int and 40 <= n <= 16384 for n in size)
+    state["custom_themes"] = {
+        name: colors
+        for name, colors in state["custom_themes"].items()
+        if valid_text(name)
+        and name.strip()
+        and len(name) <= 64
+        and name not in themes.BUILTIN
+        and themes.valid_colors(colors)
     }
-    state["skin_rows"] = max(0, min(64, state["skin_rows"]))
-    for key in ("skin_panels", "skin_floating", "skin_shaded"):
-        allowed = ("eq", "playlist", "library", "thinger")
-        if key == "skin_shaded":
-            allowed += ("main",)
-        state[key] = [name for name in allowed if name in state[key]]
+    if state["color_theme"] not in themes.available(state):
+        state["color_theme"] = ""
+    state.update(valid_layout(state))
+    state["layouts"] = {
+        name: valid_layout(layout)
+        for name, layout in state["layouts"].items()
+        if valid_text(name)
+        and name.strip()
+        and isinstance(layout, dict)
+        and "skin_panels" in layout
+    }
     state["track_eq"] = {
         src: gains
         for src, gains in state["track_eq"].items()

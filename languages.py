@@ -425,3 +425,37 @@ extend(
         "hi": "पारदर्शिता|ट्रैक पर जाएँ",
     }
 )
+
+extend(
+    {
+        "en": "Layouts|Save layout|Replace layout|Delete layout",
+        "ro": "Aranjamente|Salvează aranjamentul|Înlocuiește aranjamentul|Șterge aranjamentul",
+        "de": "Anordnungen|Anordnung speichern|Anordnung ersetzen|Anordnung löschen",
+        "es": "Diseños|Guardar diseño|Reemplazar diseño|Eliminar diseño",
+        "fr": "Dispositions|Enregistrer la disposition|Remplacer la disposition|Supprimer la disposition",
+        "it": "Disposizioni|Salva disposizione|Sostituisci disposizione|Elimina disposizione",
+        "pt": "Disposições|Salvar disposição|Substituir disposição|Excluir disposição",
+        "ru": "Раскладки|Сохранить раскладку|Заменить раскладку|Удалить раскладку",
+        "zh": "布局|保存布局|替换布局|删除布局",
+        "ja": "レイアウト|レイアウトを保存|レイアウトを置換|レイアウトを削除",
+        "ar": "التخطيطات|حفظ التخطيط|استبدال التخطيط|حذف التخطيط",
+        "hi": "लेआउट|लेआउट सहेजें|लेआउट बदलें|लेआउट मिटाएँ",
+    }
+)
+
+extend(
+    {
+        "en": "Colors|Original colors|Frame|Background|Text|Accent",
+        "ro": "Culori|Culori originale|Ramă|Fundal|Text|Accent",
+        "de": "Farben|Originalfarben|Rahmen|Hintergrund|Text|Akzent",
+        "es": "Colores|Colores originales|Marco|Fondo|Texto|Acento",
+        "fr": "Couleurs|Couleurs d’origine|Cadre|Arrière-plan|Texte|Accent",
+        "it": "Colori|Colori originali|Cornice|Sfondo|Testo|Accento",
+        "pt": "Cores|Cores originais|Moldura|Fundo|Texto|Destaque",
+        "ru": "Цвета|Исходные цвета|Рамка|Фон|Текст|Акцент",
+        "zh": "颜色|原始颜色|边框|背景|文字|强调色",
+        "ja": "色|元の色|枠|背景|テキスト|アクセント",
+        "ar": "الألوان|الألوان الأصلية|الإطار|الخلفية|النص|التمييز",
+        "hi": "रंग|मूल रंग|फ़्रेम|पृष्ठभूमि|पाठ|हाइलाइट",
+    }
+)
