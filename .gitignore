@@ -4,7 +4,13 @@ __pycache__/
 .ruff_cache/
 vendor/
 
-# Local playlists may contain private stream URLs and paths.
-/*.m3u8
-/*.m3u
-/*.pls
+# Local playlists may contain private stream URLs and paths. Imported
+# skin archives also stay out of the source tree.
+/*.[mM]3[uU]8
+/*.[mM]3[uU]
+/*.[pP][lL][sS]
+/*.[xX][sS][pP][fF]
+/*.[aA][sS][xX]
+/*.[wW][pP][lL]
+/*.[bB]4[sS]
+/*.[wW][sS][zZ]
