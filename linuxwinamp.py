@@ -6,6 +6,7 @@ import os
 import random
 import re
 import sys
+from contextlib import contextmanager
 from pathlib import Path
 
 from launcher import VERSION, cli_info
@@ -119,6 +120,7 @@ class Window(Player):
         self.resize(min(width, available.width() - 32), min(height, available.height() - 52))
         self.setAcceptDrops(True)
         self.wayland = QApplication.platformName().startswith("wayland")
+        self.pending_restore = None
         self.keyboard_input = False
         self.player_exposed = self.video_exposed = True
         self.desk = None
@@ -232,17 +234,18 @@ class Window(Player):
                 return
             if self.compact:
                 self.toggle_compact()
-            opening = self.desk is None
-            if self.desk:
-                self.desk.skin = skin
-            else:
-                self.desk = Classic(self, skin)
-                if startup:
-                    self.desk.maximized = self.s["maximized"]
-            self.desk.update_colors()
-            self.desk.arrange()
-            if opening:
-                self.desk.restore_positions()
+            with self.changing_size():
+                opening = self.desk is None
+                if self.desk:
+                    self.desk.skin = skin
+                else:
+                    self.desk = Classic(self, skin)
+                    if startup:
+                        self.desk.maximized = self.s["maximized"]
+                self.desk.update_colors()
+                self.desk.arrange()
+                if opening:
+                    self.desk.restore_positions()
         elif self.desk:
             desk, self.desk = self.desk, None
             desk.restore()
@@ -592,6 +595,7 @@ class Window(Player):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self.pending_restore = None
         self.fit_tabs()
 
     def button(self, image, key, fn, caption=False, size=18):
@@ -2281,30 +2285,55 @@ class Window(Player):
         )
 
     def zoom(self):
-        self.showNormal() if self.isMaximized() else self.showMaximized()
+        if self.isMaximized():
+            self.pending_restore = self.normalGeometry().size()
+            self.showNormal()
+        else:
+            self.showMaximized()
+
+    @contextmanager
+    def changing_size(self):
+        # Older Qt Wayland clients can commit the new size before the
+        # compositor acknowledges unset_maximized. That disconnects the app.
+        remap = (
+            self.wayland
+            and self.isVisible()
+            and (self.isMaximized() or self.pending_restore is not None)
+        )
+        if remap:
+            self.hide()
+        try:
+            if self.pending_restore is not None:
+                self.resize(self.pending_restore)
+                self.pending_restore = None
+            yield
+        finally:
+            if remap:
+                self.show()
 
     def toggle_compact(self):
         if self.desk:
             self.desk.shade("main")
             return
-        if not self.compact:
-            self.restore_maximized = self.isMaximized()
-            self.large_size = (
-                self.normalGeometry().size() if self.restore_maximized else self.size()
+        with self.changing_size():
+            if not self.compact:
+                self.restore_maximized = self.isMaximized()
+                self.large_size = (
+                    self.normalGeometry().size() if self.restore_maximized else self.size()
+                )
+            if self.isMaximized():
+                self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMaximized)
+            self.compact = not self.compact
+            self.compact_btn.setIcon(
+                icon("maximize-2" if self.compact else "minimize-2", self.c["text"])
             )
-        if self.isMaximized():
-            self.showNormal()
-        self.compact = not self.compact
-        self.compact_btn.setIcon(
-            icon("maximize-2" if self.compact else "minimize-2", self.c["text"])
-        )
-        self.bottom.setVisible(not self.compact)
-        self.scope.setVisible(not self.compact)
-        self.update_visuals()
-        self.setMinimumSize(0, 0)
-        self.resize(QSize(550, 340) if self.compact else self.large_size)
-        if not self.compact and self.restore_maximized:
-            self.showMaximized()
+            self.bottom.setVisible(not self.compact)
+            self.scope.setVisible(not self.compact)
+            self.update_visuals()
+            self.setMinimumSize(0, 0)
+            self.resize(QSize(550, 340) if self.compact else self.large_size)
+            if not self.compact and self.restore_maximized:
+                self.setWindowState(self.windowState() | Qt.WindowState.WindowMaximized)
 
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
@@ -2362,7 +2391,11 @@ class Window(Player):
         self.settings.close()
         if self.equalizer:
             self.equalizer.close()
-        normal = self.large_size if self.compact else self.normalGeometry().size()
+        normal = (
+            self.large_size
+            if self.compact
+            else self.pending_restore or self.normalGeometry().size()
+        )
         if self.desk:
             self.s["skin_positions"] = self.desk.positions()
             self.desk.visibility()

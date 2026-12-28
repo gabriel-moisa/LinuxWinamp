@@ -2721,6 +2721,36 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertEqual(menu.call_args.args[0][0][0], "Maximize")
         self.assertFalse(w.isMaximized())
 
+    def test_maximized_skin_and_immediate_compact_restore_while_playing(self):
+        w = self.w
+        skin = self.classic_skin()
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        current = w.engine.current
+        normal = w.size()
+        w.zoom()
+        QTest.qWait(90)
+        self.assertTrue(w.isMaximized())
+        w.set_skin(skin)
+        QTest.qWait(90)
+        self.assertFalse(w.isMaximized())
+        self.assertTrue(w.desk.maximized)
+        self.assertEqual(w.desk.normal_size, normal)
+        w.set_skin("")
+        QTest.qWait(90)
+        self.assertTrue(w.isMaximized())
+        # A second shortcut can arrive before the compositor has resized us.
+        w.zoom()
+        w.toggle_compact()
+        QTest.qWait(90)
+        self.assertFalse(w.isMaximized())
+        self.assertTrue(w.compact)
+        self.assertTrue(w.isVisible())
+        w.toggle_compact()
+        wait_for(lambda: w.size() == normal and w.windowHandle().isExposed())
+        self.assertFalse(w.isMaximized())
+        self.assertIs(w.engine.current, current)
+
     def test_large_queue_filter_and_sort(self):
         w = self.w
         original = w.info()
