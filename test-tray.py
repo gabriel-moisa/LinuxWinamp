@@ -45,7 +45,7 @@ def wait_until(check):
     raise AssertionError(f"Timed out waiting for {check}")
 
 
-def check_tray(bus, watcher):
+def check_tray(bus, watcher, report_close):
     wait_until(lambda: watcher.registrations)
     dest, path = watcher.registrations[0]
     icon = bus.get_object(dest, path)
@@ -54,6 +54,7 @@ def check_tray(bus, watcher):
     assert props.Get(ITEM, "Status") == "Active"
     assert props.Get(ITEM, "Title").startswith("LinuxWinamp")
     assert props.Get(ITEM, "Id") == "linuxwinamp"
+    assert not props.Get(ITEM, "ItemIsMenu")
     assert Path(props.Get(ITEM, "IconName")).name == "linuxwinamp.svg"
     assert Path(props.Get(ITEM, "IconName")).is_file()
     menu = dbus.Interface(bus.get_object(dest, props.Get(ITEM, "Menu")), "com.canonical.dbusmenu")
@@ -81,6 +82,13 @@ def check_tray(bus, watcher):
         raise AssertionError("The tray accepted a launch token for a background action")
     click("Play")
     wait_until(lambda: state() == "Playing")
+    for _ in range(6):
+        tray.Activate(120, 10)
+        wait_until(lambda: "Show player" in labels())
+        assert state() == "Playing"
+        tray.Activate(120, 10)
+        wait_until(lambda: "Hide" in labels())
+        assert state() == "Playing"
     click("Pause")
     wait_until(lambda: state() == "Paused")
     tray.SecondaryActivate(0, 0)
@@ -100,7 +108,12 @@ def check_tray(bus, watcher):
     wait_until(lambda: len(watcher.registrations) == 2)
     click("Hide")
     click("Show player")
+    menu.Event(0, "opened", dbus.Int32(0, variant_level=1), 0)
     click("Quit")
+    if report_close:
+        # GNOME can send the final event a few milliseconds after Quit.
+        time.sleep(0.02)
+        menu.Event(0, "closed", dbus.Int32(0, variant_level=1), 0)
 
 
 def run():
@@ -124,7 +137,7 @@ def run():
                     props = dbus.Interface(player, PROPS)
                     assert props.Get(MPRIS + ".Player", "PlaybackStatus") == "Stopped"
                     bus.request_name(WATCHER)
-                check_tray(bus, watcher)
+                check_tray(bus, watcher, report_close=not late)
                 assert proc.wait(5) == 0
             finally:
                 if proc.poll() is None:

@@ -116,6 +116,11 @@ class Indicator:
 
     def update_menu(self, menu):
         root = self.dbusmenu.Menuitem.new()
+        self.menu_open = False
+        self.quit_timer = QTimer(self.window)
+        self.quit_timer.setSingleShot(True)
+        self.quit_timer.timeout.connect(self.window.tray_commands["Quit"].trigger)
+        root.connect("event", self.menu_event)
         for action in menu.actions():
             item = self.dbusmenu.Menuitem.new()
             if action.isSeparator():
@@ -127,7 +132,22 @@ class Indicator:
             root.child_append(item)
         self.server.set_root(root)
 
+    def menu_event(self, item, name, data, timestamp):
+        if name == "opened":
+            self.menu_open = True
+        elif name == "closed":
+            self.menu_open = False
+            if self.quit_timer.isActive():
+                self.quit_timer.start(0)
+        return False
+
     def clicked(self, item, timestamp, action):
+        # Some AppIndicator versions report the final 'closed' event after
+        # Quit. Keep the menu exported for that reply. A disappearing host
+        # must not prevent exit.
+        if self.menu_open and action is self.window.tray_commands["Quit"]:
+            self.quit_timer.start(150)
+            return
         QTimer.singleShot(0, action.trigger)
 
     def hide(self):
