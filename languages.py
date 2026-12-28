@@ -306,3 +306,20 @@ extend(
         "hi": "प्लेलिस्ट आयात करें|प्लेलिस्ट आयात की जा रही हैं",
     }
 )
+
+extend(
+    {
+        "en": "All countries",
+        "ro": "Toate țările",
+        "de": "Alle Länder",
+        "es": "Todos los países",
+        "fr": "Tous les pays",
+        "it": "Tutti i paesi",
+        "pt": "Todos os países",
+        "ru": "Все страны",
+        "zh": "所有国家",
+        "ja": "すべての国",
+        "ar": "كل البلدان",
+        "hi": "सभी देश",
+    }
+)

@@ -16,6 +16,7 @@ from replaygain import OPTIONS as GAIN_OPTIONS
 from state import StateStore, StateWriter, collections, config_path
 
 ACCENTS = re.compile("[\u0300-\u036f]+")
+COUNTRY_TAG = re.compile(r"^\[([a-zA-Z]{2})\](?:\s+|$)")
 
 
 def search_key(text):
@@ -40,6 +41,8 @@ class TrackIndex(UserDict):
         self.stations = stations
         self.search = {}
         self.durations = {}
+        self.country_rows = None
+        self.countries = {}
 
     def get(self, src, default=None):
         if src in self.data:
@@ -86,10 +89,24 @@ class TrackIndex(UserDict):
         del self.durations[src]
 
     def station_changed(self, src):
+        self.country_rows = None
         if src in self.data:
             del self[src]
         else:
             self.search.pop(src, None)
+
+    def country_index(self, rows):
+        # Keep only the most recent list. Comparing the snapshot also catches
+        # in-place edits, including a reorder that leaves the length intact.
+        if self.country_rows != rows:
+            countries = {}
+            for i, src in enumerate(rows):
+                tag = COUNTRY_TAG.match(self.stations.get(src, ""))
+                if tag:
+                    countries.setdefault(tag[1].upper(), []).append(i)
+            self.country_rows = rows.copy()
+            self.countries = countries
+        return self.countries
 
     def filter_rows(self, rows, query):
         query = search_key(query)
@@ -97,24 +114,23 @@ class TrackIndex(UserDict):
             return range(len(rows)), sum(filter(None, map(self.durations.get, rows)))
         # Preserve phrases such as "Europa FM". A leading country tag can
         # narrow a station search without requiring adjacent words.
-        tag, _, rest = query.partition(" ")
-        if rest and re.fullmatch(r"\[[a-z]{2}\]", tag):
-            query = tag
-        else:
-            rest = ""
+        tag = COUNTRY_TAG.match(query)
+        if tag and self.stations and (countries := self.country_index(rows)):
+            candidates = countries.get(tag[1].upper(), [])
+            phrase = query[tag.end() :]
+            if not phrase:
+                return candidates.copy(), 0
+            return [
+                i
+                for i in candidates
+                if phrase in (self.search.get(rows[i]) or self.search_text(rows[i]))
+            ], 0
         # An entry awaiting a metadata scan can already match by filename.
         indices = [
             i
             for i, src in enumerate(rows)
             if query in (self.search.get(src) or self.search_text(src))
         ]
-        if rest:
-            phrase = rest.lstrip()
-            indices = [
-                i
-                for i in indices
-                if phrase in (self.search.get(rows[i]) or self.search_text(rows[i]))
-            ]
         return indices, sum(self.durations.get(rows[i], 0) for i in indices)
 
 

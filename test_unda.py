@@ -1955,6 +1955,53 @@ class TestUnda(unittest.TestCase):
         w.switch("Library")
         self.assertTrue(all(not w.table.isColumnHidden(i) for i in (2, 3, 4)))
 
+    def test_country_picker_preserves_phrase_and_filters_queue_actions(self):
+        w = self.w
+        urls = [f"https://radio.example/{i}" for i in range(3)]
+        titles = ["[RO] Jazz Iași", "[US] Jazz Live", "[US] Dance · [RO]"]
+        w.s["station_names"].update(zip(urls, titles))
+        w.name_playlist("Stations", [*urls, urls[0]])
+        self.assertTrue(w.country_combo.isVisible())
+        self.assertEqual(w.country_combo.count(), 3)
+        w.search.setText("jazz")
+        w.country_combo.activated.emit(w.country_combo.findData("RO"))
+        self.assertEqual(w.search.text(), "[RO] jazz")
+        self.assertEqual(w.visible, [0, 3])
+        w.list_actions[2].click()
+        self.assertEqual(w.queue, [DEMO, urls[0], urls[0]])
+        w.s["lang"] = "ro"
+        w.build()
+        self.assertEqual(w.country_combo.currentData(), "RO")
+        self.assertEqual(w.country_combo.itemText(0), "Toate țările")
+        self.assertIn("2", w.country_combo.currentText())
+        w.country_combo.activated.emit(w.country_combo.findData("US"))
+        self.assertEqual(w.visible, [1])
+        with patch.object(w.engine, "start"):
+            w.list_actions[1].click()
+        self.assertEqual(w.queue, [urls[1]])
+        w.country_combo.activated.emit(0)
+        self.assertEqual(w.search.text(), "jazz")
+        self.assertEqual(w.visible, [0, 1, 3])
+        w.search.setText("[ro]")
+        self.assertEqual(w.visible, [0, 3])
+        self.assertEqual(w.country_combo.currentData(), "RO")
+        rows = w.collection()
+        rows[0], rows[1] = rows[1], rows[0]
+        w.refresh()
+        self.assertEqual(w.visible, [1, 3])
+        w.remove([1])
+        self.assertEqual(w.visible, [2])
+        w.s["station_names"][urls[0]] = "[GB] New station"
+        w.lookup.station_changed(urls[0])
+        w.refresh()
+        self.assertFalse(w.visible)
+        self.assertEqual(w.country_combo.placeholderText(), "[RO]")
+        self.assertGreater(w.country_combo.findData("GB"), 0)
+        w.name_playlist("Local", [DEMO])
+        self.assertFalse(w.country_combo.isVisible())
+        self.assertFalse(w.search.text())
+        self.assertEqual(list(w.visible), [0])
+
     def test_open_radio_in_mixed_library_keeps_lazy_rows_and_full_width_results(self):
         w = self.w
         urls = [f"https://radio.example/{i}" for i in range(1600)]

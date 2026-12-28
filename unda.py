@@ -1,6 +1,7 @@
 #!/usr/bin/python3
 """Unda for Linux."""
 
+import gettext
 import random
 import sys
 from pathlib import Path
@@ -10,6 +11,7 @@ from PyQt6.QtCore import (
     QEvent,
     QItemSelection,
     QItemSelectionModel,
+    QLocale,
     QPoint,
     QSignalBlocker,
     QSize,
@@ -60,7 +62,7 @@ from media import (
     normalize,
     web,
 )
-from player import Player, clock
+from player import COUNTRY_TAG, Player, clock, search_key
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
 from state import PlaylistImport, stage_playlists
@@ -331,7 +333,18 @@ class Window(Player):
         self.playlist_combo.setMinimumContentsLength(8)
         self.playlist_combo.textActivated.connect(self.select_playlist)
         playlist_row.addWidget(self.playlist_combo, 1)
-        playlist_row.addWidget(self.button("plus", "New playlist", self.prompt_playlist, True))
+        self.country_combo = QComboBox()
+        self.country_combo.setAccessibleName(self.t("All countries"))
+        self.country_combo.setSizeAdjustPolicy(
+            QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
+        )
+        self.country_combo.setMinimumContentsLength(5)
+        self.country_combo.setMaxVisibleItems(12)
+        self.country_combo.activated.connect(self.choose_country)
+        self.country_options = None
+        playlist_row.addWidget(self.country_combo, 1)
+        self.new_list = self.button("plus", "New playlist", self.prompt_playlist, True)
+        playlist_row.addWidget(self.new_list)
         self.list_actions = []
         for image, key, action in [
             (
@@ -575,8 +588,48 @@ class Window(Player):
     def switch(self, key):
         self.view = key
         self.sorted_by = None
-        self.search.clear()
+        with QSignalBlocker(self.search):
+            self.search.clear()
         self.refresh()
+
+    def choose_country(self, index):
+        code = self.country_combo.itemData(index)
+        phrase = COUNTRY_TAG.sub("", self.search.text().strip())
+        self.search.setText(f"[{code}] {phrase}" if code else phrase)
+        self.search.setFocus()
+
+    def update_countries(self, rows, query):
+        combo = self.country_combo
+        countries = self.lookup.country_index(rows) if self.lookup.stations else None
+        combo.setVisible(bool(countries))
+        if self.country_options is not countries:
+            if bool(self.country_options) != bool(countries):
+                button = self.new_list
+                button.setText("" if countries else "  " + self.t("New playlist"))
+                button.setObjectName("icon" if countries else "chip")
+                button.style().unpolish(button)
+                button.style().polish(button)
+            self.country_options = countries
+            combo.clear()
+            if countries:
+                tr = gettext.translation(
+                    "iso_3166-1", languages=[self.s["lang"]], fallback=True
+                ).gettext
+                options = []
+                for code, indices in countries.items():
+                    territory = QLocale.codeToTerritory(code)
+                    name = tr(QLocale.territoryToString(territory)) if territory.value else code
+                    options.append((search_key(name), code, f"{name} [{code}] · {len(indices)}"))
+                combo.addItem(self.t("All countries"), "")
+                for _, code, text in sorted(options):
+                    combo.addItem(text, code)
+        if countries:
+            tag = COUNTRY_TAG.match(query)
+            code = tag[1].upper() if tag else ""
+            index = combo.findData(code) if code else 0
+            combo.setPlaceholderText(f"[{code}]" if index < 0 else "")
+            combo.setCurrentIndex(index)
+            combo.setToolTip(combo.currentText() or combo.placeholderText())
 
     def refresh_background(self):
         # A scanner or a history update can arrive while a user is selecting tracks.
@@ -648,6 +701,7 @@ class Window(Player):
         rows = self.collection()
         self.visible, seconds = self.lookup.filter_rows(rows, query)
         if named:
+            self.update_countries(rows, query)
             for i, button in enumerate(self.list_actions):
                 button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
         # Station labels often include country and format. Keep the full
