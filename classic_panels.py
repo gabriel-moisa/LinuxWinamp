@@ -890,6 +890,52 @@ class Editor(Panel):
                 self.top = max(0, self.w.index - self.rows // 2)
         self.top = clamp(self.top, max(0, len(self.w.queue) - self.rows))
 
+    def clock_rect(self):
+        z = self.scale
+        return QRectF(
+            (self.logical_width - 82) * z, (self.logical_height - 18) * z, 32 * z, 12 * z
+        ).toAlignedRect()
+
+    def update_clock(self):
+        if self.isVisible() and not self.shaded:
+            self.update(self.clock_rect())
+
+    def paint_surface(self, p, event):
+        if self.shaded or not self.controls or not self.clock_rect().contains(event.rect()):
+            return super().paint_surface(p, event)
+        # A clock tick should never lay out visible rows or move the scroll thumb.
+        self.begin(p)
+        w, h = self.logical_width, self.logical_height
+        if self.art:
+            self.art.frame(self.key, w, h, False)
+            self.art.playlist_display(w, h)
+        else:
+            self.blit("pledit", w - 150, h - 38, 126, 72, 150, 38)
+        self.display_inset()
+        self.draw_clock()
+
+    def display_inset(self):
+        if self.w.colors and self.skin.artwork == render.SILVER:
+            render.display_inset(
+                self.p,
+                self.logical_width - 147,
+                self.logical_height - 33,
+                96,
+                28,
+                self.w.colors[1],
+                5,
+            )
+
+    def draw_clock(self):
+        text = self.w.elapsed.text()
+        # Preserve the seconds on long tracks, including negative remaining time.
+        cells = max(6, len(text))
+        self.p.save()
+        self.p.translate(self.logical_width - 81, self.logical_height - 15)
+        self.p.scale(6 / cells, 1)
+        self.text(0, 0, text, cells)
+        self.p.restore()
+
     def draw(self):
         h = self.logical_height
         extra = self.logical_width - 275
@@ -953,10 +999,7 @@ class Editor(Panel):
             ("Playlists", 232 + extra, self.list_menu),
         ):
             self.control(key, x, h - 30, 23, 19, fn)
-        if self.w.colors and self.skin.artwork == render.SILVER:
-            render.display_inset(
-                self.p, self.logical_width - 147, h - 33, 96, 28, self.w.colors[1], 5
-            )
+        self.display_inset()
         self.text(
             132 + extra,
             h - 28,
@@ -964,7 +1007,7 @@ class Editor(Panel):
             17,
         )
         self.transport(131 + extra, h - 15, True)
-        self.text(194 + extra, h - 15, self.w.elapsed.text(), 6)
+        self.draw_clock()
         for j in (0, 1):
             self.control(
                 "Move down" if j else "Move up",

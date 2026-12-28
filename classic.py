@@ -686,7 +686,7 @@ class Classic(QWidget):
         if before == now:
             return
         if before is None or before[0] != now[0]:
-            self.panels["playlist"].update()
+            self.panels["playlist"].update_clock()
             panel.update_display("clock")
         if before is None or (before[1] is None) != (now[1] is None):
             # The seek control itself is present only for seekable media.

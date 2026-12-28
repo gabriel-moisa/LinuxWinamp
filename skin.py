@@ -166,6 +166,7 @@ GLYPHS = {
 
 
 GLYPHS["*"] = (20, 12)
+GLYPHS["−"] = GLYPHS["-"]
 
 
 @lru_cache(maxsize=256)

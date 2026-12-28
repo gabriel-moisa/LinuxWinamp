@@ -581,12 +581,7 @@ class VectorSkin:
             p.drawPolygon(
                 polygon(((w - 16, y - sign * 2), (w - 6, y - sign * 2), (w - 11, y + sign * 2)))
             )
-        x = w - 146
-        if self.silver:
-            self.box(x - 2, h - 34, 98, 30, ("#122a56", "#305ba6", BLUE), PAPER, 6)
-        else:
-            self.box(x, h - 31, 93, 11, "black", "#686a7c")
-            self.box(x + 62, h - 17, 31, 10, "black", "#686a7c")
+        self.playlist_display(w, h)
         for key, x, title in (
             ("Add", 14, "ADD" if self.base else "Add"),
             ("Remove", 43, "REM" if self.base else "Del"),
@@ -599,6 +594,14 @@ class VectorSkin:
                 self.list_icon(x + 10.5, h - 20, key)
             else:
                 self.face(x, h - 30, 22, 18, key, title, size=7 if self.base else 8)
+
+    def playlist_display(self, w, h):
+        x = w - 146
+        if self.silver:
+            self.box(x - 2, h - 34, 98, 30, ("#122a56", "#305ba6", BLUE), PAPER, 6)
+        else:
+            self.box(x, h - 31, 93, 11, "black", "#686a7c")
+            self.box(x + 62, h - 17, 31, 10, "black", "#686a7c")
 
     def list_icon(self, x, y, key):
         if key in ("Add", "Remove"):

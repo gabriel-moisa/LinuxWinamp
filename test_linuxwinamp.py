@@ -1509,6 +1509,36 @@ class TestLinuxWinamp(unittest.TestCase):
         QTest.qWait(30)
         self.assertIsNone(main.backdrop)
 
+    def test_playlist_clock_keeps_hours_without_rebuilding_rows(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.skin.artwork = skin_render.BASE
+        d.change("skin_scale", 125)
+        playlist = d.panels["playlist"]
+        w.s["remaining_time"] = True
+        w.engine.duration = 3800
+        w.draw_time(0, 3800)
+        QTest.qWait(50)
+        for smooth in (True, False):
+            d.change("skin_smooth", smooth)
+            QTest.qWait(30)
+            controls = playlist.controls.copy()
+            self.assertIn("Queue", controls)
+            with (
+                patch.object(playlist, "row_text", wraps=playlist.row_text) as rows,
+                patch.object(playlist, "text", wraps=playlist.text) as labels,
+            ):
+                w.engine.position += 1
+                w.draw_time(w.engine.position, 3800)
+                QTest.qWait(30)
+                self.assertFalse(rows.called)
+                label, limit = labels.call_args.args[2:]
+                self.assertEqual(label, w.elapsed.text())
+                self.assertTrue(label.startswith("−1:03:"))
+                self.assertGreaterEqual(limit, len(label))
+            self.assertEqual(playlist.controls, controls)
+
     def test_shortcuts_identify_running_copy(self):
         from PyQt6.QtWidgets import QLabel
 
