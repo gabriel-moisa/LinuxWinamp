@@ -3592,6 +3592,36 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertLessEqual(measurements["new_height"], measurements["height"])
         self.assertEqual(w.s["replaygain"], "Track")
 
+    def test_settings_spin_buttons_step_both_ways_in_light_and_dark_themes(self):
+        from PyQt6.QtWidgets import QSpinBox
+
+        w = self.w
+        w.s["replaygain"] = "Track"
+        w.s["fade"] = 2
+        results = []
+
+        def step():
+            dialog = w.findChild(PlayerDialog, "preferences")
+            for field in (dialog.findChild(QSpinBox), dialog.findChild(QDoubleSpinBox)):
+                dialog.form.ensureWidgetVisible(field)
+                x, y = field.width() - 12, field.height() // 4
+                initial = field.value()
+                QTest.mouseClick(field, Qt.MouseButton.LeftButton, pos=QPoint(x, y))
+                results.append(field.value() == initial + field.singleStep())
+                QTest.mouseClick(
+                    field, Qt.MouseButton.LeftButton, pos=QPoint(x, field.height() - y)
+                )
+                results.append(field.value() == initial)
+            dialog.reject()
+
+        for theme in ("Light", "Dark"):
+            w.s["theme"] = theme
+            w.apply_theme()
+            QTimer.singleShot(100, step)
+            w.preferences()
+            QTest.qWait(20)
+        self.assertEqual(results, [True] * 8)
+
     def test_settings_only_update_affected_controls(self):
         from PyQt6.QtWidgets import QSpinBox
 
