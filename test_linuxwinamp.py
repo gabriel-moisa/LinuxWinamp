@@ -1859,6 +1859,39 @@ class TestLinuxWinamp(unittest.TestCase):
                     color = image.pixelColor(round(x * panel.scale), round(y * panel.scale))
                     self.assertEqual(color.name(), themes.BUILTIN["Forest"][1])
 
+    def test_classic_eq_labels_match_actual_frequencies_with_smoothing_on_or_off(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        for style in STYLES:
+            d.skin.artwork = style
+            for smooth in (False, True):
+                d.change("skin_smooth", smooth)
+                for layout, bands in (("Classic", BANDS), ("ISO", ISO_BANDS)):
+                    w.option("eq_layout", layout)
+                    panel = d.panels["eq"]
+                    with patch("skin_render.label", wraps=skin_render.label) as draw:
+                        panel.grab()
+                    captions = {call.args[2] for call in draw.call_args_list}
+                    for hz in bands:
+                        caption = f"{hz / 1000:g}K" if hz >= 1000 else f"{hz:g}"
+                        self.assertIn(caption, captions, (style, smooth, layout))
+                        self.assertIn(f"{hz:g} Hz", panel.controls)
+
+    def test_classic_fixed_controls_keep_number_and_time_columns_in_rtl(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.skin.artwork = skin_render.SILVER
+        d.change("skin_scale", 150)
+        eq, editor = d.panels["eq"], d.panels["playlist"]
+        before = [p.grab().toImage() for p in (eq, editor)]
+        w.s["lang"] = "ar"
+        w.build()
+        self.assertTrue(w.isRightToLeft())
+        for panel, image in zip((eq, editor), before):
+            self.assertEqual(panel.grab().toImage(), image, panel.key)
+
     def test_classic_custom_colors_preview_cancel_save_restore(self):
         w = self.w
         w.set_skin(self.classic_skin())

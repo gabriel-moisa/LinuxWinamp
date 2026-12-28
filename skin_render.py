@@ -31,6 +31,22 @@ def label(p, box, value, size, color, mono=False):
     p.drawText(box, Qt.AlignmentFlag.AlignCenter, value)
 
 
+def band_text(hz):
+    return f"{hz / 1000:g}K" if hz >= 1000 else f"{hz:g}"
+
+
+def bitmap_bands(p, sheet, style, bands):
+    # Some original sheets print different numbers than the actual filter
+    # centers. Reuse an unlettered column of each label's background.
+    y = 103 if style == SILVER else 101
+    height = 7 if style == SILVER else 8
+    for i, hz in enumerate(bands):
+        x = 76 + i * 18
+        box = QRectF(x, y, 16, height)
+        p.drawPixmap(box, sheet, QRectF(x, y, 1, height))
+        label(p, box, band_text(hz), 6, PAPER)
+
+
 def lcd(p, style, x, y, text, limit, custom=None):
     p.save()
     color = custom or ("#00f625" if style == BASE else "#ffffff")
@@ -538,7 +554,7 @@ class VectorSkin:
             label(self.p, QRectF(40, y - 4, 29, 8), title, 6, "#353c49" if self.silver else GOLD)
         for i, hz in enumerate((0, *hz_values)):
             x = 27.5 if not i else 84.5 + (i - 1) * 18
-            value = "PREAMP" if not hz else (f"{hz / 1000:g}K" if hz >= 1000 else f"{hz:g}")
+            value = "PREAMP" if not hz else band_text(hz)
             label(self.p, QRectF(x - 15, 102, 30, 9), value, 6, PAPER)
             for dx in (-9, 9):
                 for j in range(0, 61, 30 if self.base else 2):
@@ -635,8 +651,9 @@ class VectorSkin:
             bevel(self.p, QRectF(x, y, 7, 17), pressed, self.style)
 
 
-def bitmap_brand(p, style, key, width, shaded):
+def bitmap_brand(p, skin, key, width, shaded):
     """Cover the text baked into a bitmap title strip without touching its controls."""
+    style = skin.artwork
     if key == "main":
         title = "LinuxWinamp"
         cx = 53 if shaded else width / 2
@@ -649,10 +666,21 @@ def bitmap_brand(p, style, key, width, shaded):
         return
     p.save()
     rect = QRectF(cx - span / 2, 1.5, span, 11.5)
-    colors = (
-        ("#485b7b", "#122448", "#2e4669") if style == SILVER else ("#484657", "#252534", "#36364b")
-    )
-    p.fillRect(rect, gradient(1, 12, *colors))
+    if not shaded and key == "main" and style in STYLES:
+        # Sample the original bevel right beside the logo, including the
+        # last row of its drop shadow on the silver title bar.
+        sample = 110 if style == SILVER else 114
+        h = 16 if style == SILVER else 14
+        p.drawPixmap(QRectF(rect.x(), 0, span, h), skin.sheets["main"], QRectF(sample, 0, 1, h))
+        if style == SILVER:
+            rect.translate(0, 1.5)
+    else:
+        colors = (
+            ("#485b7b", "#122448", "#2e4669")
+            if style == SILVER
+            else ("#484657", "#252534", "#36364b")
+        )
+        p.fillRect(rect, gradient(1, 12, *colors))
     size = 8 if shaded else 9
     label(p, rect.translated(0.6, 0.6), title, size, DARK)
     label(p, rect, title, size, PAPER)

@@ -66,6 +66,9 @@ class Panel(QWidget):
             if self.vector
             else None
         )
+        # A detached panel and a cached pixmap both paint the fixed geometry
+        # of the skin. Keep track numbers, times and gain signs in their slots.
+        p.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.smooth)
         p.scale(self.scale, self.scale)
         self.p = p
@@ -87,7 +90,7 @@ class Panel(QWidget):
             self.art.frame(self.key, self.logical_width, self.logical_height, self.shaded)
         self.draw()
         if not self.vector:
-            render.bitmap_brand(p, self.skin.artwork, self.key, self.logical_width, self.shaded)
+            render.bitmap_brand(p, self.skin, self.key, self.logical_width, self.shaded)
 
     def paintEvent(self, event):
         with QPainter(self) as p:
@@ -780,10 +783,13 @@ class Equalizer(Panel):
             else:
                 self.blit(sheet, 0, 0, 0, 134, 275, 14)
             return
+        bands = frequencies(self.s["eq_layout"])
         if self.art:
-            self.art.equalizer(self.s, frequencies(self.s["eq_layout"]))
+            self.art.equalizer(self.s, bands)
         self.blit(sheet, 0, 0, 0, 0, 275, 116)
         self.blit(sheet, 0, 0, 0, 134, 275, 14)
+        if not self.art and self.skin.artwork in render.STYLES:
+            render.bitmap_bands(self.p, self.skin.sheets[sheet], self.skin.artwork, bands)
         for k, name, x, u, width in (
             ("enabled", "Equalizer", 14, 10, 26),
             ("eq_auto", "Auto EQ", 40, 36, 32),
@@ -797,7 +803,7 @@ class Equalizer(Panel):
         self.blit(sheet, 86, 17, 0, 294, 113, 19)
         self.blit(sheet, 86, 26 - round(self.s["eq"][0] * 0.75), 0, 314, 113, 1)
         points = []
-        for i, (hz, gain) in enumerate(zip((0, *frequencies(self.s["eq_layout"])), self.s["eq"])):
+        for i, (hz, gain) in enumerate(zip((0, *bands), self.s["eq"])):
             x = 21 if not i else 78 + (i - 1) * 18
             frame = round((12 - gain) * 27 / 24)
             name = f"{hz:g} Hz" if hz else "Preamp"
