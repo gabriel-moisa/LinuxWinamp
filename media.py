@@ -661,10 +661,10 @@ class Engine(QObject):
                 self.current.visuals(mode)
 
     def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False):
-        self.automatic = automatic
         if reconnect:
             self.network.begin()
         else:
+            self.automatic = automatic
             self.network = StreamSession(src) if web(src) else None
             self.adaptive = hls_playlist(src) and hls_available()
         self.stop_after = False
@@ -768,6 +768,8 @@ class Engine(QObject):
                 self.fade_paused_at = None
             self.outgoing.pipe.set_state(target)
         self.volume()
+        if self.network and self.state == "Paused" and state == "Playing":
+            self.network.resume()
         self.state = state
         self.current.pipe.set_state(target)
         if state == "Playing" and self.timer.interval() != self.ACTIVE_MS:
@@ -822,6 +824,25 @@ class Engine(QObject):
         self.changed.emit()
         return True
 
+    def playback_error(self, detail, *, source_error):
+        network = self.network
+        skip = (
+            self.automatic
+            and source_error
+            and self.state == "Playing"
+            and self.position == 0
+            and not self.stop_after
+            and self.fade_out_at is None
+            and (
+                not network or (not network.ever_started and network.src in self.s["station_names"])
+            )
+        )
+        self.stop()
+        if skip:
+            self.unplayable.emit(detail)
+        else:
+            self.error.emit(detail)
+
     def tick(self):
         d = self.current
         network = self.network
@@ -861,10 +882,15 @@ class Engine(QObject):
         while (msg := d.bus.pop()) is not None:
             if msg.type == Gst.MessageType.ERROR:
                 err, _ = msg.parse_error()
-                if network and self.reconnect(
-                    network_error=any(
-                        err.matches(Gst.ResourceError.quark(), code)
-                        for code in (Gst.ResourceError.OPEN_READ, Gst.ResourceError.READ)
+                source_error = input_error(err, msg.src, d)
+                if (
+                    network
+                    and source_error
+                    and self.reconnect(
+                        network_error=any(
+                            err.matches(Gst.ResourceError.quark(), code)
+                            for code in (Gst.ResourceError.OPEN_READ, Gst.ResourceError.READ)
+                        )
                     )
                 ):
                     return
@@ -873,20 +899,7 @@ class Engine(QObject):
                     if network and network.http_status >= 400
                     else ""
                 )
-                skip = (
-                    self.automatic
-                    and not network
-                    and self.state == "Playing"
-                    and self.position == 0
-                    and not self.stop_after
-                    and self.fade_out_at is None
-                    and input_error(err, msg.src, d)
-                )
-                self.stop()
-                if skip:
-                    self.unplayable.emit(err.message)
-                else:
-                    self.error.emit(prefix + err.message)
+                self.playback_error(prefix + err.message, source_error=source_error)
                 return
             if msg.type == Gst.MessageType.EOS:
                 if network and self.reconnect(disconnected=True):
@@ -902,7 +915,7 @@ class Engine(QObject):
             if network and msg.type == Gst.MessageType.TAG:
                 stream_changed |= network.read_tags(msg.parse_tag())
             if network and msg.type == Gst.MessageType.BUFFERING:
-                network.percent = msg.parse_buffering()
+                network.buffering(msg.parse_buffering())
             if msg.type == Gst.MessageType.ELEMENT:
                 st = msg.get_structure()
                 if st and st.get_name() == "missing-plugin" and self.retry_hls(d, st):
@@ -949,14 +962,18 @@ class Engine(QObject):
         if ok and dur > 0:
             self.duration = dur / Gst.SECOND
         ok, pos = d.pipe.query_position(Gst.Format.TIME)
-        if (
-            network
-            and self.state == "Playing"
-            and network.progress(
-                pos / Gst.SECOND if ok and pos >= 0 else self.position, self.position
-            )
-        ):
-            self.changed.emit()
+        if network and self.state == "Playing":
+            position = pos / Gst.SECOND if ok and pos >= 0 else self.position
+            if network.progress(position, self.position):
+                self.changed.emit()
+            if network.timed_out and self.fade_out_at is None:
+                # Some live sources play without exposing a clock position.
+                if (not ok or pos < 0) and d.pipe.get_state(0)[1] == Gst.State.PLAYING:
+                    network.resume()
+                else:
+                    if not self.reconnect(network_error=True):
+                        self.playback_error("Stream timed out", source_error=True)
+                    return
         if ok and pos >= 0:
             self.position = pos / Gst.SECOND
             self.progress.emit(self.position, self.duration)

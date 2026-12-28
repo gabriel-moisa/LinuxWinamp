@@ -76,7 +76,11 @@ If the selected gain is missing, Unda tries the other type unless **Use only the
 
 HLS manifests use GStreamer's `playbin3` and `hlsdemux2` when available. URLs without a playlist extension can still use this path when GStreamer identifies HLS. Adaptive streams use the default track selection. Local videos and ordinary HTTP files keep the classic audio and subtitle controls.
 
-Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls. When a live ICY connection drops or setup encounters a temporary server error, Unda retries up to three times with increasing delays. Pause suspends a pending reconnect. Stop or changing tracks cancels it. Disable **Reconnect to interrupted streams** in Settings to switch off automatic retries. Ordinary HTTP files finish like local tracks.
+Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls.
+
+Unda allows 12 seconds without progress while connecting or when a live ICY playback clock stalls. Each new high in startup buffering gives the connection more time. On timeout, a dropped ICY connection or a temporary server error, Unda retries up to three times with increasing delays. Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to switch off retries. Ordinary HTTP files finish like local tracks.
+
+When the queue advances automatically to a named station that fails before playback, Unda shows the station name and tries the next entry after any retries. At a station failure it stops after three consecutive failed starts or one pass through the queue, whichever comes first. Choosing a station manually, repeating a single track or losing an already playing station keeps the selection on that station if recovery fails. The playlist stays intact.
 
 ### File details and cover art
 

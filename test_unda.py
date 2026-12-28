@@ -556,6 +556,31 @@ class TestSignalPath(unittest.TestCase):
 
 
 class TestStreamSession(unittest.TestCase):
+    def test_idle_deadline_tracks_real_progress_and_protects_http_files(self):
+        with patch("radio.time.monotonic", return_value=100) as now:
+            session = StreamSession("https://example.org/station")
+            now.return_value += 10
+            session.buffering(50)
+            now.return_value += 10
+            session.buffering(20)
+            session.buffering(50)
+            session.progress(0, 0)
+            self.assertFalse(session.timed_out)
+            now.return_value += 3
+            session.progress(0, 0)
+            self.assertTrue(session.timed_out)
+            session.progress(1, 0)
+            self.assertFalse(session.timed_out)
+            now.return_value += 20
+            session.progress(1, 1)
+            self.assertFalse(session.timed_out)
+            session.live = True
+            session.progress(1, 1)
+            self.assertTrue(session.timed_out)
+            session.begin()
+            self.assertFalse(session.timed_out)
+            self.assertTrue(session.ever_started)
+
     def test_retry_after_limits_and_stable_playback(self):
         stream = StreamSession("https://example.org/station")
         stream.http_status = 503
@@ -3153,6 +3178,96 @@ class TestUnda(unittest.TestCase):
             self.assertEqual(w.engine.network.attempts, 2)
             w.engine.stop()
             self.assertIsNone(w.engine.network)
+
+    def test_stalled_stream_recovers_without_counting_pause_time(self):
+        w = self.w
+        url, requests = self.radio("stall", "live")
+        with (
+            patch.object(StreamSession, "idle_timeout", 0.35),
+            patch.object(StreamSession, "delays", (0.05,)),
+            patch.object(w, "error") as warning,
+        ):
+            w.add([url], True)
+            wait_for(lambda: bool(requests))
+            w.toggle()
+            QTest.qWait(450)
+            self.assertEqual(w.engine.state, "Paused")
+            w.play()
+            QTest.qWait(100)
+            self.assertIsNotNone(w.engine.current)
+            self.assertEqual(len(requests), 1)
+            wait_for(lambda: w.engine.position > 0.1)
+            self.assertEqual(len(requests), 2)
+            warning.assert_not_called()
+            w.engine.stop()
+
+    def test_live_station_stall_retries_without_skipping_started_audio(self):
+        w = self.w
+        url, requests = self.radio("live", 404)
+        w.s["station_names"][url] = "Radio Test"
+        w.queue[:] = [DEMO, url, DEMO]
+        with (
+            patch.object(StreamSession, "idle_timeout", 0.4),
+            patch.object(StreamSession, "delays", (0.05,)),
+            patch.object(w, "error") as warning,
+        ):
+            w.finish()
+            wait_for(lambda: w.engine.position > 0.1)
+            wait_for(lambda: warning.called, 6000)
+            self.assertIn("HTTP 404", warning.call_args.args[0])
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(w.index, 1)
+        self.assertEqual(w.s["history"], [url])
+        self.assertEqual(w.engine.state, "Stopped")
+
+    def test_manual_station_timeout_stops_without_changing_queue(self):
+        w = self.w
+        url, requests = self.radio("stall")
+        w.s["station_names"][url] = "Radio Test"
+        w.s["reconnect"] = False
+        w.queue[:] = [url, DEMO]
+        with (
+            patch.object(StreamSession, "idle_timeout", 0.25),
+            patch.object(w, "error") as warning,
+        ):
+            w.start(0)
+            wait_for(lambda: warning.called)
+            warning.assert_called_once_with(w.t("Stream timed out"))
+        self.assertEqual(len(requests), 1)
+        self.assertEqual(w.index, 0)
+        self.assertEqual(w.queue, [url, DEMO])
+        self.assertFalse(w.engine.timer.isActive())
+
+    def test_automatic_station_failure_after_retry_advances_once(self):
+        w = self.w
+        url, requests = self.radio(503, 404)
+        w.s["station_names"][url] = "Radio Test"
+        w.queue[:] = [DEMO, url, DEMO]
+        with (
+            patch.object(StreamSession, "delays", (0.05,)),
+            patch.object(w, "error") as warning,
+        ):
+            w.finish()
+            wait_for(lambda: w.index == 2 and w.engine.position > 0.1)
+            warning.assert_not_called()
+        self.assertEqual(len(requests), 2)
+        self.assertEqual(w.s["history"], [DEMO])
+        self.assertEqual(w.failed_starts, 0)
+        self.assertEqual(w.queue, [DEMO, url, DEMO])
+
+    def test_automatic_station_failures_stop_after_three(self):
+        w = self.w
+        url, requests = self.radio(404)
+        w.s["station_names"][url] = "Radio Test"
+        w.queue[:] = [DEMO] + [url] * 6
+        with patch.object(w, "error") as warning:
+            w.finish()
+            wait_for(lambda: warning.called)
+            self.assertIn("Radio Test · HTTP 404", warning.call_args.args[0])
+        self.assertEqual(w.index, 3)
+        self.assertEqual(len(requests), 3)
+        self.assertEqual(w.engine.state, "Stopped")
+        self.assertFalse(w.s["history"])
 
     def test_stop_cancels_pending_or_stalled_stream(self):
         w = self.w

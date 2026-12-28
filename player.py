@@ -473,8 +473,14 @@ class Player(QMainWindow):
 
     def skip_unplayable(self, detail):
         self.failed_starts += 1
-        message = f"{Path(self.src).name} · {detail}"
-        if self.s["repeat"] == "Track" or self.failed_starts >= len(self.queue):
+        station = self.s["station_names"].get(self.src)
+        message = f"{station or Path(self.src).name} · {self.t(detail)}"
+        # An offline machine must not walk through thousands of stations.
+        if (
+            self.s["repeat"] == "Track"
+            or self.failed_starts >= len(self.queue)
+            or (station and self.failed_starts >= 3)
+        ):
             self.error(message)
             return
         self.show_notice(message)

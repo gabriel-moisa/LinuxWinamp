@@ -323,3 +323,20 @@ extend(
         "hi": "सभी देश",
     }
 )
+
+extend(
+    {
+        "en": "Stream timed out",
+        "ro": "A expirat timpul de așteptare pentru flux",
+        "de": "Zeitüberschreitung beim Stream",
+        "es": "Se agotó el tiempo de espera de la transmisión",
+        "fr": "Délai d’attente du flux dépassé",
+        "it": "Tempo di attesa dello stream scaduto",
+        "pt": "Tempo de espera da transmissão esgotado",
+        "ru": "Время ожидания потока истекло",
+        "zh": "流媒体连接超时",
+        "ja": "ストリームがタイムアウトしました",
+        "ar": "انتهت مهلة انتظار البث",
+        "hi": "स्ट्रीम का समय समाप्त हो गया",
+    }
+)

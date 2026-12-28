@@ -24,10 +24,12 @@ def retry_after(value):
 
 class StreamSession:
     delays = (1, 2, 4)
+    idle_timeout = 12
 
     def __init__(self, src):
         self.src = src
         self.attempts = 0
+        self.ever_started = False
         self.live = False
         self.tags = {}
         self.begin()
@@ -38,10 +40,23 @@ class StreamSession:
         self.http_status = 0
         self.server_delay = 0
         self.retry_at = None
-        self.last_motion = time.monotonic()
+        self.resume()
         self.started = False
         self.percent = 0
+        self.peak_percent = 0
         self.status = ("Connecting", "")
+
+    def resume(self):
+        self.last_motion = time.monotonic()
+        self.timed_out = False
+
+    def buffering(self, percent):
+        self.percent = percent
+        # A server repeatedly filling and draining the same small buffer
+        # must still hit the startup deadline.
+        if not self.started and percent > self.peak_percent:
+            self.peak_percent = percent
+            self.resume()
 
     def headers(self, structure):
         self.http_status = structure.get_value("http-status-code") or 0
@@ -128,11 +143,13 @@ class StreamSession:
         now = time.monotonic()
         if position > previous:
             self.last_motion = now
-            self.started = True
+            self.started = self.ever_started = True
             if position >= 30:
                 self.attempts = 0
         old = self.status
-        if now - self.last_motion > 1:
+        idle = now - self.last_motion
+        self.timed_out = idle >= self.idle_timeout and (not self.started or self.live)
+        if idle > 1:
             self.status = ("Buffering", f"{self.percent}%" if 0 < self.percent < 100 else "")
         elif self.started:
             self.status = None
