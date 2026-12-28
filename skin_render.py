@@ -423,10 +423,6 @@ class VectorSkin:
             else QColor(self.screen)
         )
 
-    def clear_spectrum(self):
-        # The widget clips to the dirty area. Include a pixel of overscan at fractional zoom.
-        self.p.fillRect(23, 42, 78, 19, self.screen_fill())
-
     def display(self, state, channels, remain):
         if self.silver:
             self.box(5, 20, 265, 50, self.screen_fill(), PAPER, 8)

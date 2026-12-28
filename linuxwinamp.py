@@ -648,10 +648,7 @@ class Window(Player):
         if self.scope.isVisible() or (self.desk and self.desk.visible()):
             self.scope.receive(bins, wave)
             if self.desk:
-                z = self.desk.panels["main"].scale
-                self.desk.panels["main"].update(
-                    int(24 * z), int(43 * z), round(76 * z), round(17 * z)
-                )
+                self.desk.panels["main"].update_display("spectrum")
 
     def toggle_visual(self):
         self.scope.waveform = not self.scope.waveform

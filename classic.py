@@ -660,8 +660,7 @@ class Classic(QWidget):
 
     def scroll(self):
         self.offset += 1
-        z = self.panels["main"].scale
-        self.panels["main"].update(int(110 * z), int(26 * z), int(154 * z), round(9 * z))
+        self.panels["main"].update_display("title")
 
     def sync(self):
         info = self.w.now_info()
@@ -680,12 +679,20 @@ class Classic(QWidget):
             panel.update()
 
     def tick(self, pos, duration):
-        now = (int(pos), round(219 * pos / duration) if duration else 0)
-        if now != self.last_time:
-            if self.last_time is None or self.last_time[0] != now[0]:
-                self.panels["playlist"].update()
-            self.last_time = now
-            self.panels["main"].update()
+        panel = self.panels["main"]
+        width = 219 * panel.scale * panel.devicePixelRatioF()
+        now = (self.w.elapsed.text(), round(width * pos / duration) if duration else None)
+        before, self.last_time = self.last_time, now
+        if before == now:
+            return
+        if before is None or before[0] != now[0]:
+            self.panels["playlist"].update()
+            panel.update_display("clock")
+        if before is None or (before[1] is None) != (now[1] is None):
+            # The seek control itself is present only for seekable media.
+            panel.update()
+        elif before[1] != now[1]:
+            panel.update_display("seek")
 
     def menu(self, key="main"):
         w = self.w

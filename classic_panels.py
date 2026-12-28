@@ -4,8 +4,8 @@ import random
 from functools import partial
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, QPoint, QRect, Qt
-from PyQt6.QtGui import QColor, QDrag, QFont, QPainter, QPen, QPolygon
+from PyQt6.QtCore import QMimeData, QPoint, QRect, QRectF, Qt
+from PyQt6.QtGui import QColor, QDrag, QFont, QPainter, QPen, QPixmap, QPolygon, QRegion
 from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
 import skin_render as render
@@ -69,7 +69,7 @@ class Panel(QWidget):
 
     def apply_transparency(self, p):
         # Apply alpha once to the finished panel. The system paint clip also
-        # limits this pass to the small spectrum rectangle during playback.
+        # limits this pass to the changed display regions during playback.
         opacity = 100 - self.w.effective_transparency
         if opacity < 100:
             p.resetTransform()
@@ -77,15 +77,18 @@ class Panel(QWidget):
             p.fillRect(self.rect(), QColor(0, 0, 0, round(255 * opacity / 100)))
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
-    def paintEvent(self, event):
+    def paint_surface(self, p, event):
         self.controls.clear()
+        self.begin(p)
+        if self.art:
+            self.art.frame(self.key, self.logical_width, self.logical_height, self.shaded)
+        self.draw()
+        if not self.vector:
+            render.bitmap_brand(p, self.skin.artwork, self.key, self.logical_width, self.shaded)
+
+    def paintEvent(self, event):
         with QPainter(self) as p:
-            self.begin(p)
-            if self.art:
-                self.art.frame(self.key, self.logical_width, self.logical_height, self.shaded)
-            self.draw()
-            if not self.vector:
-                render.bitmap_brand(p, self.skin.artwork, self.key, self.logical_width, self.shaded)
+            self.paint_surface(p, event)
             if self.w.colors:
                 render.frame_tint(
                     p,
@@ -98,7 +101,9 @@ class Panel(QWidget):
             if self.isWindow():
                 self.dock_button()
             p.resetTransform()
-            if not self.shaded:
+            if not self.shaded and event.rect().intersects(
+                QRect(self.width() - 21, self.height() - 21, 21, 21)
+            ):
                 p.setRenderHint(QPainter.RenderHint.Antialiasing)
                 for distance in (9, 14, 19):
                     for shift, color in self.desk.grip:
@@ -460,22 +465,67 @@ class Panel(QWidget):
 
 
 class Main(Panel):
-    def paintEvent(self, event):
-        z = self.scale
-        area = QRect(int(24 * z), int(43 * z), round(76 * z), round(17 * z))
-        if not self.shaded and event.rect() == area and self.controls:
-            with QPainter(self) as p:
-                self.begin(p)
-                self.blit("main", 24, 43, 24, 43, 76, 17)
-                if self.w.colors:
-                    p.fillRect(23, 42, 78, 19, QColor(self.w.colors[1]))
-                elif self.art:
-                    self.art.clear_spectrum()
-                self.spectrum()
-                self.apply_transparency(p)
-                self.p = self.art = None
-            return
-        super().paintEvent(event)
+    backdrop = None
+
+    def update_display(self, field):
+        if self.shaded:
+            if field == "clock":
+                self.update()
+        elif self.backdrop is None:
+            self.update()
+        else:
+            self.update(self.fields[field])
+
+    def paint_surface(self, p, event):
+        if self.shaded:
+            self.backdrop = None
+            return super().paint_surface(p, event)
+        dirty = event.region()
+        ratio = self.devicePixelRatioF()
+        geometry = (self.size(), self.scale, ratio)
+        # Rebuild on every ordinary control repaint. Only the four rapidly
+        # changing display regions can use the previous high-DPI background.
+        resized = self.backdrop is None or self.backdrop_geometry != geometry
+        if resized:
+            self.backdrop_geometry = geometry
+            self.backdrop = QPixmap(self.size() * ratio)
+            self.backdrop.setDevicePixelRatio(ratio)
+            self.display_region = QRegion()
+            self.fields = {}
+            for key, x, y, width, height in (
+                ("clock", 47, 25, 53, 16),
+                ("spectrum", 23, 42, 78, 19),
+                ("title", 110, 24, 153, 12),
+                ("seek", 15, 71, 250, 12),
+            ):
+                rect = QRectF(
+                    x * self.scale, y * self.scale, width * self.scale, height * self.scale
+                )
+                self.fields[key] = rect.toAlignedRect()
+                self.display_region += self.fields[key]
+        if resized or not dirty.subtracted(self.display_region).isEmpty():
+            self.backdrop.fill(Qt.GlobalColor.transparent)
+            with QPainter(self.backdrop) as layer:
+                super().paint_surface(layer, event)
+        p.drawPixmap(0, 0, self.backdrop)
+        self.begin(p)
+        for field, draw in (
+            ("clock", self.draw_digits),
+            ("spectrum", self.spectrum),
+            ("title", self.draw_title),
+            ("seek", self.draw_seek),
+        ):
+            rect = self.fields[field]
+            if not dirty.intersects(rect):
+                continue
+            # Give bitmap sheets the same clip during both partial and full
+            # repaints. Otherwise Qt can sample different pixels at 125% zoom.
+            p.save()
+            p.resetTransform()
+            p.setClipRect(rect)
+            p.scale(self.scale, self.scale)
+            draw()
+            p.restore()
 
     def draw(self):
         w, s, e = self.w, self.s, self.w.engine
@@ -512,10 +562,6 @@ class Main(Panel):
         self.blit("playpaus", 24, 28, {"Playing": 0, "Paused": 9}.get(e.state, 18), 0, 9, 9)
         self.control("Remaining time", 36, 24, 64, 16, w.toggle_time)
         remain = s["remaining_time"] and e.duration
-        seconds = max(0, int(e.duration - e.position if remain else e.position))
-        minutes, secs = divmod(seconds, 60)
-        if minutes > 99:
-            minutes, secs = divmod(minutes, 60)
         if self.art:
             self.art.display(e.state, info.get("channels", 0), remain)
         elif remain:
@@ -525,27 +571,9 @@ class Main(Panel):
                 self.text(38, 30, "-")
         if self.w.colors:
             render.custom_display(self.p, self.w.colors, e.state, remain)
-        for x, digit in zip((48, 60, 78, 90), f"{minutes % 100:02}{secs:02}"):
-            if self.vector or self.w.colors:
-                render.digit(
-                    self.p,
-                    x,
-                    int(digit),
-                    self.skin.artwork,
-                    self.w.colors[3] if self.w.colors else None,
-                )
-            else:
-                self.blit("numbers", x, 26, 9 * int(digit), 0, 9, 13)
         self.control(
             "Waveform" if not s["waveform"] else "Spectrum", 24, 43, 76, 16, w.toggle_visual
         )
-        self.spectrum()
-        title = self.desk.title
-        if len(title) > 30:
-            title += "  ***  "
-            offset = self.desk.offset % len(title)
-            title = title[offset:] + title[:offset]
-        self.text(111, 27, title)
         self.control("Search", 110, 24, 155, 12, w.jump)
         if info.get("bitrate"):
             self.text(111, 43, str(info["bitrate"]), 3)
@@ -554,18 +582,8 @@ class Main(Panel):
         channels = info.get("channels", 0)
         self.blit("monoster", 212, 41, 29, 0 if channels == 1 else 12, 27, 12)
         self.blit("monoster", 239, 41, 0, 0 if channels >= 2 else 12, 29, 12)
-        self.blit("posbar", 16, 72, 0, 0, 248, 10)
         if e.duration:
-            pressed = self.control(
-                "Jump to time", 16, 72, 248, 10, drag=self.seek, click=self.seek_end
-            )
-            pos = self.preview if pressed else clamp(e.position / e.duration, 1)
-            if self.art:
-                self.art.slider(16, 72, 248, 219 * pos, pressed, True)
-            else:
-                self.blit("posbar", 16 + round(219 * pos), 72, 278 if pressed else 248, 0, 29, 10)
-        elif self.art:
-            self.art.slider(16, 72, 248, None, False, True)
+            self.control("Jump to time", 16, 72, 248, 10, drag=self.seek, click=self.seek_end)
         for i, key in enumerate(("eq", "playlist")):
             x = 219 + 23 * i
             pressed = self.control(
@@ -641,6 +659,46 @@ class Main(Panel):
             self.blit(
                 sheet, 177 + round(24 * (100 + b) / 200), 58, 0 if pressed else 15, 422, 14, 11
             )
+
+    def draw_digits(self):
+        e = self.w.engine
+        remain = self.s["remaining_time"] and e.duration
+        seconds = max(0, int(e.duration - e.position if remain else e.position))
+        minutes, secs = divmod(seconds, 60)
+        if minutes > 99:
+            minutes, secs = divmod(minutes, 60)
+        for x, digit in zip((48, 60, 78, 90), f"{minutes % 100:02}{secs:02}"):
+            if self.vector or self.w.colors:
+                render.digit(
+                    self.p,
+                    x,
+                    int(digit),
+                    self.skin.artwork,
+                    self.w.colors[3] if self.w.colors else None,
+                )
+            else:
+                self.blit("numbers", x, 26, 9 * int(digit), 0, 9, 13)
+
+    def draw_title(self):
+        title = self.desk.title
+        if len(title) > 30:
+            title += "  ***  "
+            offset = self.desk.offset % len(title)
+            title = title[offset:] + title[:offset]
+        self.text(111, 27, title)
+
+    def draw_seek(self):
+        e = self.w.engine
+        self.blit("posbar", 16, 72, 0, 0, 248, 10)
+        if e.duration:
+            pressed = self.down == "Jump to time"
+            pos = self.preview if pressed else clamp(e.position / e.duration, 1)
+            if self.art:
+                self.art.slider(16, 72, 248, 219 * pos, pressed, True)
+            else:
+                self.blit("posbar", 16 + round(219 * pos), 72, 278 if pressed else 248, 0, 29, 10)
+        elif self.art:
+            self.art.slider(16, 72, 248, None, False, True)
 
     preview = 0
 

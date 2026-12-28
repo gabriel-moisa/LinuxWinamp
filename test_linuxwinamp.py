@@ -1461,6 +1461,54 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertFalse(main.vector)
         self.assertFalse(main.mask().isEmpty())
 
+    def test_classic_display_updates_preserve_controls_and_background(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.skin.artwork = skin_render.SILVER
+        d.change("skin_scale", 125)
+        main = d.panels["main"]
+        w.engine.duration = 0
+        w.draw_time(0, 0)
+        QTest.qWait(50)
+        self.assertNotIn("Jump to time", main.controls)
+        w.engine.duration = 42.5
+        w.draw_time(0, 42.5)
+        QTest.qWait(30)
+        self.assertIn("Jump to time", main.controls)
+        for smooth in (True, False):
+            d.change("skin_smooth", smooth)
+            QTest.qWait(30)
+            key = main.backdrop.cacheKey()
+            with (
+                patch.object(main, "draw", wraps=main.draw) as rebuild,
+                patch.object(main, "draw_seek", wraps=main.draw_seek) as seek,
+                patch.object(main, "spectrum", wraps=main.spectrum) as spectrum,
+            ):
+                d.scroll()
+                main.update_display("spectrum")
+                QTest.qWait(30)
+                self.assertTrue(spectrum.called)
+                self.assertFalse(seek.called)
+                w.engine.position += 1.5
+                w.draw_time(w.engine.position, w.engine.duration)
+                QTest.qWait(30)
+                self.assertTrue(seek.called)
+                self.assertFalse(rebuild.called)
+            self.assertEqual(main.backdrop.cacheKey(), key)
+            self.assertEqual(main.hit(QPoint(50, 96)), "Play")
+            self.assertEqual(main.hit(QPoint(100, 74)), "Jump to time")
+            main.update()
+            QTest.qWait(30)
+            self.assertNotEqual(main.backdrop.cacheKey(), key)
+        w.engine.duration = 0
+        w.draw_time(0, 0)
+        QTest.qWait(30)
+        self.assertNotIn("Jump to time", main.controls)
+        d.change("skin_shaded", ["main"])
+        QTest.qWait(30)
+        self.assertIsNone(main.backdrop)
+
     def test_shortcuts_identify_running_copy(self):
         from PyQt6.QtWidgets import QLabel
 
