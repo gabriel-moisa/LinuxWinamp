@@ -26,7 +26,7 @@ from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession
 from replaygain import Adjustment, asf_tags, choose_adjustment
-from state import StateStore, defaults, validate
+from state import StateStore, defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, Window, application
 
@@ -1828,6 +1828,54 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(titles, names)
         self.assertFalse(set(urls) & w.lookup.keys())
         self.assertEqual(w.queue, [DEMO])
+
+    def test_import_playlist_into_running_player_without_disturbing_queue(self):
+        w = self.w
+        w.s["playlists"]["Radio"] = [DEMO, DEMO]
+        w.s["playlist"] = "Radio"
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        serial, queue, library = w.serial, w.queue.copy(), w.s["library"].copy()
+        path = self.root / "RADIO.m3u8"
+        url = "https://example.org/live"
+        path.write_text(f"#EXTM3U\n#EXTINF:-1,Radio Moldova\n{url}\n{url}\n")
+        for _ in range(2):
+            stage_playlists([path])
+            w.import_playlists()
+        self.assertEqual(w.s["playlist"], "Radio")
+        self.assertEqual(w.s["playlists"], {"Radio": [DEMO, DEMO], "RADIO (2)": [url, url]})
+        self.assertEqual(w.s["station_names"], {url: "Radio Moldova"})
+        self.assertEqual(w.view, "Queue")
+        self.assertEqual((w.serial, w.queue, w.s["library"]), (serial, queue, library))
+        self.assertEqual(w.engine.state, "Playing")
+        w.save()
+        self.assertFalse(list(w.config.parent.glob("import-*.json")))
+        self.assertEqual(StateStore(w.config).load()["playlists"], w.s["playlists"])
+
+    def test_deferred_import_owns_files_and_waits_for_durable_save(self):
+        path = self.root / "Piese.m3u8"
+        path.write_text("demo.mp3\ndemo.mp3\n")
+        stage_playlists([path])
+        path.unlink()
+        w = self.reopen()
+        self.assertEqual(w.s["playlists"], {"Piese": [str(self.root / "demo.mp3")] * 2})
+        self.assertEqual(w.queue, [DEMO])
+        self.assertEqual(w.s["playlist"], "Piese")
+        (pending,) = w.config.parent.glob("import-*.json")
+        self.assertFalse(pending.stat().st_mode & 0o077)
+        with patch.object(w.state_writer.store, "write", side_effect=OSError("disk full")):
+            w.save()
+        self.assertTrue(pending.exists())
+        w.save()
+        self.assertFalse(pending.exists())
+        self.assertEqual(StateStore(w.config).load()["playlists"], w.s["playlists"])
+
+    def test_invalid_import_does_not_save_partial_batch(self):
+        path = self.root / "Local.m3u8"
+        path.write_text("demo.mp3\n")
+        with self.assertRaises(ValueError):
+            stage_playlists([path, DEMO])
+        self.assertFalse(list(self.w.config.parent.glob("import-*.json")))
 
     def test_playlist_and_scanner(self):
         w = self.w

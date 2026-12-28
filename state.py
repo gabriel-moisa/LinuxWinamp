@@ -15,9 +15,51 @@ from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
 from media import DEMO
-from playlists import web
+from playlists import LISTS, ext, read_playlist, web
 
 CATALOG_MIN = 4096
+
+
+def config_path():
+    return (
+        Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "unda" / "state.json"
+    )
+
+
+def add_named_list(playlists, name, rows):
+    used = {key.casefold(): key for key in playlists}
+    candidate = name
+    number = 1
+    while candidate.casefold() in used:
+        existing = used[candidate.casefold()]
+        if playlists[existing] == rows:
+            return existing
+        number += 1
+        candidate = f"{name} ({number})"
+    playlists[candidate] = rows
+    return candidate
+
+
+def stage_playlists(files):
+    """Deliver a private copy without opening streams or writing the running player's state."""
+    incoming = {"playlists": {}, "station_names": {}}
+    for src in files:
+        path = Path(src).absolute()
+        name = path.stem.strip()
+        if not name or ext(path) not in LISTS:
+            raise ValueError(f"Unsupported playlist: {path.name}")
+        rows = list(read_playlist(path, station_names=incoming["station_names"]))
+        if not rows:
+            raise ValueError(f"Empty playlist: {path.name}")
+        add_named_list(incoming["playlists"], name, rows)
+    if not incoming["playlists"]:
+        raise ValueError("Usage: unda --import-playlist FILE ...")
+    parent = config_path().parent
+    parent.mkdir(mode=0o700, parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=parent, prefix=".importing-") as directory:
+        tmp = Path(directory) / "lists"
+        StateStore.write_json(tmp, incoming)
+        tmp.replace(parent / f"import-{uuid4().hex}.json")
 
 
 def defaults():
@@ -316,6 +358,28 @@ class StateWriter(QObject):
         self.store = store
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
+        self.pending = set()
+
+    def import_playlists(self, state):
+        """Only the owning player merges imports. Uncommitted imports survive a crash."""
+        imported = []
+        for path in sorted(self.store.path.parent.glob("import-*.json")):
+            if path in self.pending or not re.fullmatch("import-[0-9a-f]{32}[.]json", path.name):
+                continue
+            try:
+                incoming = validate(json.loads(path.read_bytes()))
+            except (OSError, ValueError, RecursionError):
+                continue
+            if not incoming["playlists"]:
+                continue
+            for name, rows in incoming["playlists"].items():
+                imported.append(add_named_list(state["playlists"], name, rows))
+            for src, title in incoming["station_names"].items():
+                state["station_names"].setdefault(src, title)
+            self.pending.add(path)
+        if imported and not state["playlist"]:
+            state["playlist"] = imported[0]
+        return imported
 
     @property
     def busy(self):
@@ -323,12 +387,15 @@ class StateWriter(QObject):
 
     def submit(self, state, *, wait=False):
         self.pool.clear()
-        self.pool.start(partial(self.write, snapshot(state)))
+        self.pending = {path for path in self.pending if path.exists()}
+        self.pool.start(partial(self.write, snapshot(state), tuple(self.pending)))
         if wait:
             self.pool.waitForDone()
 
-    def write(self, state):
+    def write(self, state, pending):
         try:
             self.store.write(state)
+            for path in pending:
+                path.unlink(missing_ok=True)
         except (OSError, ValueError, TypeError, RecursionError) as err:
             self.failed.emit(str(err))

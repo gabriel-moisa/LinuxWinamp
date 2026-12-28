@@ -54,6 +54,19 @@ def system_theme():
         return Gio.Settings.new("org.gnome.desktop.interface")
 
 
+def notify_import():
+    # Older instances and offline sessions will pick up the lists on next start.
+    try:
+        bus = dbus.SessionBus()
+        if bus.name_has_owner(NAME):
+            obj = bus.get_object(NAME, PATH, introspect=False)
+            dbus.Interface(obj, REMOTE).ImportPlaylists()
+            return True
+    except dbus.DBusException:
+        pass
+    return False
+
+
 def connect(items):
     try:
         bus = dbus.SessionBus()
@@ -93,6 +106,10 @@ class Mpris(service.Object):
         self.w.reveal()
         if items:
             self.w.open_items(list(map(str, items)))
+
+    @service.method(REMOTE)
+    def ImportPlaylists(self):
+        self.w.import_playlists()
 
     @service.method(ROOT)
     def Raise(self):

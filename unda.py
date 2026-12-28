@@ -63,6 +63,7 @@ from media import (
 from player import Player, clock
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
+from state import stage_playlists
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import Indicator, create_tray
 from widgets import (
@@ -1746,6 +1747,15 @@ def application():
 
 
 def main():
+    if sys.argv[1:2] == ["--import-playlist"]:
+        try:
+            stage_playlists(sys.argv[2:])
+        except (OSError, ValueError, OverflowError) as err:
+            print(f"Unda — {err}", file=sys.stderr)
+            return 1
+        if not desktop.notify_import():
+            print("Unda — Playlists saved for next launch")
+        return 0
     app = application()
     items = [normalize(x) for x in sys.argv[1:]]
     try:

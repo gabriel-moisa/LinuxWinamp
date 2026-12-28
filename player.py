@@ -1,6 +1,5 @@
 """Playback, collection and queue state. All changes to the queue run on Qt's GUI thread."""
 
-import os
 from collections import UserDict
 from pathlib import Path
 
@@ -12,7 +11,7 @@ from languages import LANGS
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
-from state import StateStore, StateWriter, collections
+from state import StateStore, StateWriter, collections, config_path
 
 
 def clock(value):
@@ -88,11 +87,7 @@ class TrackIndex(UserDict):
 class Player(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.config = (
-            Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-            / "unda"
-            / "state.json"
-        )
+        self.config = config_path()
         store = StateStore(self.config)
         self.s = store.load()
         self.state_writer = StateWriter(store, self)
@@ -128,6 +123,19 @@ class Player(QMainWindow):
         self.checkpoint = QTimer(self)
         self.checkpoint.setSingleShot(True)
         self.checkpoint.timeout.connect(self.autosave)
+        if self.state_writer.import_playlists(self.s):
+            self.dirty()
+
+    def import_playlists(self):
+        if not self.state_writer.import_playlists(self.s):
+            return
+        self.dirty()
+        if self.restorer:
+            self.restorer.finished.connect(self.restore_metadata)
+        else:
+            self.restore_metadata()
+        if self.view == "Playlists":
+            self.refresh_background()
 
     @property
     def src(self):
@@ -156,6 +164,8 @@ class Player(QMainWindow):
             self.checkpoint.start(10000)
 
     def restore_metadata(self):
+        if self.restorer:
+            return
         # The current item is already loaded by the player. Avoid blocking first paint
         # on file access for every other row, including library-only tracks.
         sources = dict.fromkeys(

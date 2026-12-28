@@ -53,6 +53,10 @@ grep -q 'UnknownProperty' "$XDG_CONFIG_HOME/invalid"
 call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 SupportedMimeTypes | grep -q 'video/x-matroska'
 ./unda.py
 getprop PlaybackStatus | grep Paused
+printf '#EXTM3U\n#EXTINF:-1,Radio test\nhttps://example.org/live\n' >"$XDG_CONFIG_HOME/RADIO.m3u8"
+./unda.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"
+getprop PlaybackStatus | grep Paused
+getprop Metadata | grep -q 'Midnight Circuit'
 player Stop
 getprop PlaybackStatus | grep Stopped
 cp demo.mp3 "$XDG_CONFIG_HOME/remote.mp3"
@@ -103,5 +107,12 @@ sleep .5
 getprop Metadata | grep -q mpris:artUrl
 call org.mpris.MediaPlayer2.Quit
 wait "$pid"
+python3 - <<'PY'
+from state import StateStore, config_path
+
+state = StateStore(config_path()).load()
+assert state["playlists"]["RADIO"] == ["https://example.org/live"]
+assert state["station_names"] == {"https://example.org/live": "Radio test"}
+PY
 test -z "$(find "$XDG_RUNTIME_DIR" -name 'unda-art-*' -print -quit)"
 echo 'MPRIS and second instance passed'
