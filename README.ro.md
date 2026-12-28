@@ -68,6 +68,8 @@ Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachet
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
+Înainte de actualizarea surselor, `./update.py --deb` pregătește ambele fișiere pe discul de destinație și verifică numele pachetului și suma SHA-256. Dacă nu e spațiu, destinația e blocată sau suma de control nu corespunde, remediază problema și rulează din nou comanda.
+
 Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune, alege **Quit**, redeschide LinuxWinamp și apasă **F1** pentru verificare.
 
 ## Primii pași

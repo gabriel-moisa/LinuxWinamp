@@ -97,6 +97,8 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py` | Check required runtime dependencies in a temporary copy, then advance the checkout by fast-forward. |
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 
+The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
+
 For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.1.4_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.

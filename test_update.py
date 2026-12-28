@@ -109,6 +109,73 @@ class TestUpdate(unittest.TestCase):
         self.update("--deb", success=False)
         self.assertEqual(self.head(), self.start)
 
+    def setup_package(self, *, mismatch=False):
+        package = "linuxwinamp_1.1_all.deb"
+        script = self.repo / "packaging/build-deb.sh"
+        script.write_text(
+            "#!/bin/sh\nset -eu\nmkdir -p .build/release\ncd .build/release\n"
+            f"echo package > {package}\n"
+            "echo another > unrelated.deb\n"
+            f"sha256sum {'unrelated.deb' if mismatch else package} > {package}.sha256\n"
+        )
+        script.chmod(0o755)
+        self.commit()
+        return self.clone / ".build/release" / package
+
+    def test_build_deb_updates_and_rebuilds_an_up_to_date_clone(self):
+        package = self.setup_package()
+        for _ in range(2):
+            output = self.update("--deb")
+            self.assertIn(f"sudo apt install '{package}'", output)
+            self.assertEqual(self.head(), self.git("rev-parse", "HEAD"))
+            self.assertEqual(package.read_text(), "package\n")
+            subprocess.run(
+                ["sha256sum", "--check", "--status", package.name + ".sha256"],
+                cwd=package.parent,
+                check=True,
+            )
+            package.unlink()
+
+    def test_unwritable_release_target_does_not_replace_sources_or_package(self):
+        package = self.setup_package()
+        package.parent.mkdir(parents=True)
+        package.write_text("previous")
+        package.with_suffix(".deb.sha256").mkdir()
+        self.update("--deb", success=False)
+        self.assertEqual(self.head(), self.start)
+        self.assertEqual(package.read_text(), "previous")
+
+    def test_deb_digest_must_describe_the_package_being_installed(self):
+        package = self.setup_package(mismatch=True)
+        self.update("--deb", success=False)
+        self.assertEqual(self.head(), self.start)
+        self.assertFalse(package.exists())
+
+    def test_empty_version_does_not_trace_back_or_change_checkout(self):
+        (self.repo / "packaging/control").write_text("Version: \nSection: sound\n")
+        self.commit()
+        result = self.update(success=False)
+        self.assertNotIn("Traceback", result)
+        self.assertIn("version", result)
+        self.assertEqual(self.head(), self.start)
+
+    def test_local_edit_during_preparation_is_preserved(self):
+        control = self.clone / "packaging/control"
+        self.script.write_text(f'#!/bin/sh\necho edited > "{control}"\n')
+        self.commit()
+        self.assertIn("Local edits", self.update(success=False))
+        self.assertEqual(self.head(), self.start)
+        self.assertEqual(control.read_text(), "edited\n")
+
+    def test_offline_or_missing_upstream_leaves_checkout_usable(self):
+        self.commit()
+        self.git("remote", "set-url", "origin", str(self.repo / "gone"), folder=self.clone)
+        self.update(success=False)
+        self.assertEqual(self.head(), self.start)
+        self.git("branch", "--unset-upstream", folder=self.clone)
+        self.assertIn("No upstream", self.update("--check", success=False))
+        self.assertEqual(self.head(), self.start)
+
     def test_core_probe_never_installs_dependencies(self):
         for missing, expected in (({"indicator"}, 0), ({"qt"}, 1)):
             with (
