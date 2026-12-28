@@ -651,6 +651,69 @@ class TestState(unittest.TestCase):
         self.assertEqual(StateStore(self.path).load(), self.initial)
         self.assertFalse(list(self.path.parent.glob(".saving-*")))
 
+    @patch("state.CATALOG_MIN", 2)
+    def test_station_catalog_reuse_and_recovery(self):
+        state = self.initial
+        urls = ["https://example.org/a", "https://example.org/b"]
+        state["station_names"] = dict(zip(urls, ["Unu", "Doi"]))
+        state["playlists"] = {"Radio": urls * 2, "Music": [DEMO]}
+        state["playlist"] = "Radio"
+        state["queue"] = urls.copy()
+        self.store.write(state)
+        first = self.store.catalog_path
+        self.assertEqual(first.stat().st_mode & 0o077, 0)
+        self.assertNotIn(urls[0], self.path.read_text())
+        self.assertEqual(self.store.load(), state)
+        state["volume"] = 23
+        with patch("state.saved_stations", side_effect=AssertionError):
+            self.store.write(state)
+        self.assertEqual(self.store.catalog_path, first)
+        self.assertEqual(StateStore(self.path).load(), state)
+        state["station_names"][urls[1]] = "Nou"
+        state["queue"].reverse()
+        self.store.write(state)
+        second = self.store.catalog_path
+        self.assertNotEqual(second, first)
+        self.assertTrue(first.exists())
+        self.assertEqual(StateStore(self.path).load(), state)
+        second.unlink()
+        restored = self.store.load()
+        self.assertTrue(self.store.recovered)
+        self.assertTrue(self.store.damaged)
+        self.assertEqual(restored["queue"], urls)
+        self.assertEqual(restored["station_names"][urls[1]], "Doi")
+        self.store.write(restored)
+        self.assertEqual(StateStore(self.path).load(), restored)
+
+    @patch("state.CATALOG_MIN", 2)
+    def test_unreferenced_catalog_expires_only_after_backup_rotates(self):
+        state = self.initial
+        urls = ["https://example.org/a", "https://example.org/b"]
+        state["station_names"] = dict(zip(urls, ["Unu", "Doi"]))
+        state["playlists"] = {"Radio": urls.copy()}
+        state["playlist"] = "Radio"
+        self.store.write(state)
+        first = self.store.catalog_path
+        state["playlists"]["Radio"].reverse()
+        self.store.write(state)
+        second = self.store.catalog_path
+        self.assertTrue(first.exists())
+        self.assertNotEqual(first, second)
+        state["playlists"]["Radio"].pop()
+        self.store.write(state)
+        self.assertFalse(first.exists())
+        self.assertTrue(second.exists())
+        self.assertEqual(StateStore(self.path).load()["station_names"], {urls[1]: "Doi"})
+        self.store.write(state)
+        self.assertFalse(second.exists())
+
+    def test_reject_unsafe_catalog_references(self):
+        self.store.write(self.initial)
+        for token in ("../outside", 42, "a" * 31, "a" * 33):
+            self.path.write_text(json.dumps({"catalog": token, "queue": ["bad"]}))
+            self.assertEqual(self.store.load(), self.initial)
+            self.assertTrue(self.store.recovered)
+
 
 class TestTags(unittest.TestCase):
     def setUp(self):
@@ -1740,6 +1803,31 @@ class TestUnda(unittest.TestCase):
         w.s["library"].remove(url)
         w.save()
         self.assertNotIn(url, w.config.read_text())
+
+    def test_saved_stations_render_search_and_export_without_metadata_scan(self):
+        urls = ["https://example.org/a", "https://example.org/b"]
+        names = {urls[0]: "[RO] Știri locale", urls[1]: "[US] Jazz"}
+        self.w.s["station_names"].update(names)
+        self.w.name_playlist("Radio", urls)
+        w = self.reopen()
+        self.assertFalse(set(urls) & w.pending_tags)
+        w.select_playlist("Radio")
+        model = w.table.model()
+        self.assertEqual(model.index(0, 1).data(), names[urls[0]])
+        w.search.setText("șTIRI")
+        self.assertEqual(w.visible, [0])
+        w.search.setText("[US]")
+        self.assertEqual(w.visible, [1])
+        self.assertEqual(model.index(0, 1).data(), names[urls[1]])
+        path = self.root / "station.m3u8"
+        with patch("unda.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+            w.export()
+            wait_for(lambda: w.export_job is None)
+        titles = {}
+        self.assertEqual(list(read_playlist(path, station_names=titles)), urls)
+        self.assertEqual(titles, names)
+        self.assertFalse(set(urls) & w.lookup.keys())
+        self.assertEqual(w.queue, [DEMO])
 
     def test_playlist_and_scanner(self):
         w = self.w

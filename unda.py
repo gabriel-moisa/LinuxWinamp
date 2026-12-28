@@ -1059,7 +1059,9 @@ class Window(Player):
                 ):
                     return
             try:
-                job = PlaylistWriter(path, self.collection(), self.lookup.data)
+                job = PlaylistWriter(
+                    path, self.collection(), self.lookup.data, self.lookup.stations
+                )
             except OSError as err:
                 return self.error(str(err))
             self.export_job = job

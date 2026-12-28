@@ -2,10 +2,13 @@
 
 import json
 import os
+import re
 import shutil
 import tempfile
+from contextlib import suppress
 from functools import partial
 from pathlib import Path
+from uuid import uuid4
 
 from PyQt6.QtCore import QObject, QThreadPool, pyqtSignal
 
@@ -13,6 +16,8 @@ from equalizer import PRESETS, valid_gains
 from languages import LANGS
 from media import DEMO
 from playlists import web
+
+CATALOG_MIN = 4096
 
 
 def defaults():
@@ -60,20 +65,23 @@ def valid_text(value):
     return True
 
 
-def saved_stations(state):
-    names = state["station_names"]
-    if not names:
-        return {}
-    collections = (
+def collections(state):
+    return (
         state["queue"],
         state["library"],
         state["favorites"],
         state["history"],
         *state["playlists"].values(),
     )
+
+
+def saved_stations(state):
+    names = state["station_names"]
+    if not names:
+        return {}
     return {
         src: names[src]
-        for rows in collections
+        for rows in collections(state)
         for src in rows
         if src in names and web(src) and valid_text(names[src]) and len(names[src]) <= 512
     }
@@ -145,12 +153,53 @@ class StateStore:
         self.backup = path.with_suffix(".json.bak")
         self.damaged = False
         self.recovered = False
+        self.catalog = None
+        self.catalog_path = None
+        self.saved_rows = ()
+
+    def catalog_file(self, raw):
+        if not isinstance(raw, dict) or "catalog" not in raw:
+            return None
+        token = raw["catalog"]
+        if not isinstance(token, str) or not re.fullmatch("[0-9a-f]{32}", token):
+            raise ValueError("Invalid catalog reference")
+        return self.path.with_name(f"catalog-{token}.json")
+
+    def unpack(self, raw):
+        path = self.catalog_file(raw)
+        if path is None:
+            return validate(raw)
+        try:
+            catalog = json.loads(path.read_bytes())
+        except FileNotFoundError as err:
+            raise ValueError("Missing catalog") from err
+        if (
+            not isinstance(catalog, dict)
+            or not isinstance(catalog.get("station_names"), dict)
+            or not isinstance(catalog.get("playlists"), dict)
+            or not isinstance(raw.get("playlists"), dict)
+            or any(not isinstance(rows, list) for rows in catalog["playlists"].values())
+            or any(not isinstance(catalog.get(key, []), list) for key in ("queue", "library"))
+        ):
+            raise ValueError("Unreadable catalog")
+        for key in ("library", "queue"):
+            if key in catalog:
+                raw[key] = catalog[key]
+        for name, rows in catalog["playlists"].items():
+            raw["playlists"][name] = rows
+        raw["station_names"] = catalog["station_names"]
+        state = validate(raw)
+        self.catalog, self.catalog_path = catalog, path
+        self.saved_rows = tuple(rows.copy() for rows in collections(state))
+        return state
 
     def load(self):
         self.damaged = self.recovered = False
+        self.catalog = self.catalog_path = None
+        self.saved_rows = ()
         for path in (self.path, self.backup):
             try:
-                state = validate(json.loads(path.read_bytes()))
+                state = self.unpack(json.loads(path.read_bytes()))
             except FileNotFoundError:
                 continue
             except (OSError, ValueError, RecursionError):
@@ -161,20 +210,63 @@ class StateStore:
             return state
         return defaults()
 
+    def pack(self, state, directory):
+        # A volume change must not rewrite a multi-megabyte station directory.
+        # The two session snapshots may safely share an immutable catalog.
+        if len(state.get("station_names", {})) < CATALOG_MIN:
+            if state.get("station_names"):
+                return {**state, "station_names": saved_stations(state)}
+            return state
+        rows_snapshot = collections(state)
+        if (
+            self.catalog
+            and rows_snapshot == self.saved_rows
+            and state["station_names"] == self.catalog["station_names"]
+        ):
+            names = self.catalog["station_names"]
+        else:
+            names = saved_stations(state)
+            if len(names) < CATALOG_MIN:
+                return {**state, "station_names": names}
+        state = {**state, "playlists": state["playlists"].copy(), "station_names": {}}
+        catalog = {"playlists": {}, "station_names": names}
+        for key in ("queue", "library"):
+            if len(state[key]) >= CATALOG_MIN:
+                catalog[key] = state[key]
+                state[key] = []
+        for name, rows in state["playlists"].items():
+            if len(rows) >= CATALOG_MIN:
+                catalog["playlists"][name] = rows
+                state["playlists"][name] = []
+        if self.catalog != catalog or not self.catalog_path.is_file():
+            token = uuid4().hex
+            path = self.catalog_file({"catalog": token})
+            tmp = Path(directory) / "catalog"
+            self.write_json(tmp, catalog)
+            tmp.replace(path)
+            self.catalog, self.catalog_path = snapshot(catalog), path
+        if rows_snapshot != self.saved_rows:
+            self.saved_rows = tuple(rows.copy() for rows in rows_snapshot)
+        state["catalog"] = self.catalog_path.stem.removeprefix("catalog-")
+        return state
+
+    @staticmethod
+    def write_json(path, state):
+        with path.open("w", encoding="utf-8") as file:
+            os.fchmod(file.fileno(), 0o600)
+            # The incremental encoder yields the GIL between chunks.
+            json.dump(state, file, ensure_ascii=False, allow_nan=False)
+            file.flush()
+            os.fsync(file.fileno())
+
     def write(self, state):
-        if state.get("station_names"):
-            state = {**state, "station_names": saved_stations(state)}
         parent = self.path.parent
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(dir=parent, prefix=".saving-") as directory:
             tmp = Path(directory) / "snapshot"
-            with tmp.open("w", encoding="utf-8") as file:
-                os.fchmod(file.fileno(), 0o600)
-                # The incremental encoder yields the GIL between chunks, unlike
-                # building a single large JSON string during playback.
-                json.dump(state, file, ensure_ascii=False, allow_nan=False)
-                file.flush()
-                os.fsync(file.fileno())
+            state = self.pack(state, directory)
+            self.write_json(tmp, state)
+            retired = None
             if self.damaged and self.path.is_file():
                 with tempfile.NamedTemporaryFile(
                     dir=parent, prefix="state-damaged-", suffix=".json", delete=False
@@ -184,6 +276,9 @@ class StateStore:
                     copy.flush()
                     os.fsync(copy.fileno())
             if not self.damaged and self.path.is_file():
+                with suppress(OSError, ValueError, RecursionError):
+                    if self.backup.stat().st_size < 1024 * 1024:
+                        retired = self.catalog_file(json.loads(self.backup.read_bytes()))
                 # Once the new snapshot replaces the current file, this link
                 # keeps the previous inode as the last known good version.
                 previous = Path(directory) / "previous"
@@ -205,6 +300,10 @@ class StateStore:
                 os.fsync(fd)
             finally:
                 os.close(fd)
+            if retired and retired != self.catalog_file(state):
+                with suppress(OSError, ValueError, RecursionError):
+                    if retired != self.catalog_file(json.loads(self.backup.read_bytes())):
+                        retired.unlink()
 
 
 class StateWriter(QObject):

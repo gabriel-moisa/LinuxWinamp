@@ -228,14 +228,19 @@ def export_location(src, parent, *, uri):
     return src
 
 
-def playlist_lines(kind, parent, rows, lookup):
+def playlist_lines(kind, parent, rows, lookup, station_names=None):
+    def tags(src):
+        if station_names and src in station_names and src not in lookup:
+            return {"title": station_names[src]}
+        return lookup.get(src, {})
+
     if kind == "xspf":
         yield '<?xml version="1.0" encoding="utf-8"?>'
         yield '<playlist version="1" xmlns="http://xspf.org/ns/0/"><trackList>'
         for src in rows:
             location = escape(export_location(src, parent, uri=True), quote=False)
             parts = [f"<track><location>{location}</location>"]
-            info = lookup.get(src, {})
+            info = tags(src)
             for key, tag in (("title", "title"), ("artist", "creator"), ("album", "album")):
                 if info.get(key):
                     value = escape(clean_title(info[key]), quote=False)
@@ -250,7 +255,7 @@ def playlist_lines(kind, parent, rows, lookup):
     i = 0
     for i, src in enumerate(rows, 1):
         location = export_location(src, parent, uri=False)
-        info = lookup.get(src, {})
+        info = tags(src)
         title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
         length = round(info["length"]) if info.get("length") else -1
         if kind == "pls":
@@ -275,7 +280,7 @@ def destination_state(path):
     return stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
 
 
-def export_list(path, rows, lookup=None, *, original=None):
+def export_list(path, rows, lookup=None, *, original=None, station_names=None):
     kind = ext(path)
     if kind not in WRITABLE:
         raise ValueError("Unsupported playlist format")
@@ -287,7 +292,7 @@ def export_list(path, rows, lookup=None, *, original=None):
         raise OSError(output.errorString())
     try:
         block = bytearray()
-        for line in playlist_lines(kind, parent, rows, lookup or {}):
+        for line in playlist_lines(kind, parent, rows, lookup or {}, station_names):
             block.extend(line.encode("utf-8"))
             block.append(10)
             if len(block) >= 65536:
@@ -308,17 +313,24 @@ def export_list(path, rows, lookup=None, *, original=None):
 class PlaylistWriter(QThread):
     """The queue and index may change during export. Tag records are replaced as a unit."""
 
-    def __init__(self, path, rows, lookup):
+    def __init__(self, path, rows, lookup, station_names=None):
         super().__init__()
         self.path = path
         self.original = destination_state(path)
         self.rows = rows.copy()
         self.lookup = lookup.copy()
+        self.station_names = station_names.copy() if station_names else None
         self.error = ""
 
     def run(self):
         try:
-            export_list(self.path, self.rows, self.lookup, original=self.original)
+            export_list(
+                self.path,
+                self.rows,
+                self.lookup,
+                original=self.original,
+                station_names=self.station_names,
+            )
         except FileExistsError:
             self.error = "File changed"
         except (OSError, ValueError, OverflowError) as err:

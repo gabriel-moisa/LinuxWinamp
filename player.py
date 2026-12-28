@@ -12,7 +12,7 @@ from languages import LANGS
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
-from state import StateStore, StateWriter
+from state import StateStore, StateWriter, collections
 
 
 def clock(value):
@@ -25,10 +25,33 @@ def clock(value):
 class TrackIndex(UserDict):
     """Derived search and duration data for each distinct path, independent of queue order."""
 
-    def __init__(self):
+    def __init__(self, stations):
         super().__init__()
+        self.stations = stations
         self.search = {}
         self.durations = {}
+
+    def get(self, src, default=None):
+        if src in self.data:
+            return self.data[src]
+        if src in self.stations:
+            return {
+                "title": self.stations[src],
+                "artist": "",
+                "album": "",
+                "length": 0,
+                "fmt": "RADIO",
+            }
+        return default
+
+    def search_text(self, src):
+        # A saved stream already has a title and no duration. Index its text
+        # only when the user searches a list containing this station.
+        if src in self.stations:
+            text = f"{self.stations[src]} {src}".casefold()
+            self.search[src] = text
+            return text
+        return src.casefold()
 
     def __setitem__(self, src, info):
         self.data[src] = info
@@ -55,7 +78,9 @@ class TrackIndex(UserDict):
             return range(len(rows)), sum(filter(None, map(self.durations.get, rows)))
         # An entry awaiting a metadata scan can already match by filename.
         indices = [
-            i for i, src in enumerate(rows) if query in (self.search.get(src) or src.casefold())
+            i
+            for i, src in enumerate(rows)
+            if query in (self.search.get(src) or self.search_text(src))
         ]
         return indices, sum(self.durations.get(rows[i], 0) for i in indices)
 
@@ -82,7 +107,7 @@ class Player(QMainWindow):
         self.cache_path = self.config.with_name("metadata.sqlite3")
         self.restorer = None
         self.pending_tags = set()
-        self.lookup = TrackIndex()
+        self.lookup = TrackIndex(self.s["station_names"])
         self.workers = []
         self.import_generation = 0
         self.shuffle_order = ShuffleOrder()
@@ -135,15 +160,9 @@ class Player(QMainWindow):
         # on file access for every other row, including library-only tracks.
         sources = dict.fromkeys(
             src
-            for rows in (
-                self.queue,
-                self.s["library"],
-                self.s["history"],
-                self.s["favorites"],
-                *self.s["playlists"].values(),
-            )
+            for rows in collections(self.s)
             for src in rows
-            if src not in self.lookup
+            if src not in self.lookup.stations and src not in self.lookup
         )
         if not sources:
             return
