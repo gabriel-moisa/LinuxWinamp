@@ -1436,6 +1436,69 @@ class TestUnda(unittest.TestCase):
         self.assertAlmostEqual(positions[0], 18, delta=0.5)
         self.assertEqual(w.engine.state, "Paused")
 
+    def test_settings_only_update_affected_controls(self):
+        from PyQt6.QtWidgets import QSpinBox
+
+        w = self.w
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        scope, table, deck = w.scope, w.table, w.engine.current
+        initial = w.s["fade"]
+
+        def change(dialog, layout):
+            dialog.findChild(QSpinBox).setValue(initial + 1)
+            dialog.findChildren(QCheckBox)[0].setChecked(False)
+            return True
+
+        with (
+            patch.object(w, "accept_dialog", side_effect=change),
+            patch.object(w, "dirty", wraps=w.dirty) as dirty,
+            patch.object(w, "configure_decks", wraps=w.configure_decks) as configure,
+        ):
+            w.preferences()
+            self.assertEqual(w.s["fade"], initial + 1)
+            self.assertFalse(w.s["tray"])
+            self.assertEqual(w.traffic.buttons[0].accessibleName(), w.t("Quit"))
+            dirty.assert_called_once()
+            dirty.reset_mock()
+            w.preferences()
+            dirty.assert_not_called()
+            configure.assert_not_called()
+            self.assertIs(w.scope, scope)
+            self.assertIs(w.table, table)
+            self.assertIs(w.engine.current, deck)
+
+    def test_visualizer_never_shows_a_separate_window(self):
+        from PyQt6.QtCore import QEvent, QObject
+
+        from widgets import Scope
+
+        shown = []
+
+        class Shows(QObject):
+            def eventFilter(self, obj, event):
+                if event.type() == QEvent.Type.Show and isinstance(obj, Scope):
+                    shown.append(obj.window())
+                return False
+
+        w = self.w
+        observer = Shows()
+        self.app.installEventFilter(observer)
+        try:
+            w.build()
+            QTest.qWait(50)
+            w.toggle_compact()
+            w.build()
+            QTest.qWait(50)
+            self.assertTrue(w.scope.isHidden())
+            w.toggle_compact()
+            QTest.qWait(50)
+        finally:
+            self.app.removeEventFilter(observer)
+        self.assertTrue(w.scope.isVisible())
+        self.assertGreaterEqual(len(shown), 2)
+        self.assertTrue(all(window is w for window in shown))
+
     def test_language_and_theme(self):
         w = self.w
         w.resize(1150, 720)

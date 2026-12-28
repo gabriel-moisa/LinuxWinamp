@@ -641,11 +641,7 @@ class Traffic(QWidget):
         layout = box(self, gap=8)
         self.buttons = []
         for color, tip, action in [
-            (
-                "#ff605c",
-                window.t("Hide") if window.s["tray"] and window.has_tray() else window.t("Quit"),
-                window.close,
-            ),
+            ("#ff605c", "", window.close),
             ("#ffbd44", window.t("Minimize"), window.showMinimized),
             ("#30cb48", window.t("Maximize"), window.zoom),
         ]:
@@ -661,6 +657,12 @@ class Traffic(QWidget):
             button.clicked.connect(action)
             layout.addWidget(button)
             self.buttons.append(button)
+        self.update_close_action(window)
+
+    def update_close_action(self, window):
+        tip = window.t("Hide" if window.s["tray"] and window.has_tray() else "Quit")
+        self.buttons[0].setToolTip(tip)
+        self.buttons[0].setAccessibleName(tip)
 
     def enterEvent(self, event):
         for btn, symbol in zip(self.buttons, ["×", "−", "+"]):

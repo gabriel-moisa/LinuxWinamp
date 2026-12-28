@@ -190,15 +190,18 @@ class Player(QMainWindow):
             self.index_entry(src, metadata(src))
         return self.lookup[src]
 
+    def configure_decks(self):
+        for deck in (self.engine.current, self.engine.outgoing):
+            if deck:
+                deck.configure(self.s)
+
     def option(self, key, value):
         changed = self.s.get(key) != value
         self.s[key] = value
         if key in ["volume", "mute"]:
             self.engine.volume()
         elif key in ("balance", "eq", "enabled", "eq_layout", *GAIN_OPTIONS):
-            for deck in (self.engine.current, self.engine.outgoing):
-                if deck:
-                    deck.configure(self.s)
+            self.configure_decks()
         elif key == "shuffle" and changed:
             self.shuffle_order.reset()
         self.dirty()

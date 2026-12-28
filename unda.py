@@ -62,6 +62,7 @@ from media import (
 )
 from player import Player, clock
 from playlists import WRITABLE, PlaylistWriter
+from replaygain import OPTIONS as GAIN_OPTIONS
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import Indicator, create_tray
 from widgets import (
@@ -172,7 +173,8 @@ class Window(Player):
         layout = box(root, True, 13, 16)
         top = box(gap=6)
         top.setDirection(top.Direction.LeftToRight)
-        top.addWidget(Traffic(self))
+        self.traffic = Traffic(self)
+        top.addWidget(self.traffic)
         top.addSpacing(10)
         logo = label()
         logo.setPixmap(self.windowIcon().pixmap(25, 25))
@@ -216,8 +218,10 @@ class Window(Player):
         self.scope.clicked.connect(self.toggle_visual)
         self.scope.setToolTip(self.t("Waveform" if not self.s["waveform"] else "Spectrum"))
         head.addWidget(self.scope, 3)
-        self.scope.setVisible(not self.compact)
         card.addLayout(head)
+        # A visible unparented scope creates a short-lived Wayland window.
+        # Its pending activation can leave GNOME showing a busy cursor for 15 s.
+        self.scope.setVisible(not self.compact)
         seek = box(gap=12)
         seek.setDirection(
             seek.Direction.RightToLeft if self.isRightToLeft() else seek.Direction.LeftToRight
@@ -1177,20 +1181,33 @@ class Window(Player):
         mode.currentIndexChanged.connect(update_gain_controls)
         update_gain_controls()
         if self.accept_dialog(dlg, layout):
-            self.s.update(
-                lang=lang.currentData(),
-                theme=theme.currentData(),
-                fade=fade.value(),
-                tray=tray.isChecked(),
-                enqueue=enqueue.isChecked(),
-                reconnect=reconnect.isChecked(),
-                rg_preamp=preamp.value(),
-                rg_untagged=untagged.value(),
-                rg_protect=protect.isChecked(),
-                rg_strict=strict.isChecked(),
-            )
-            self.option("replaygain", mode.currentData())
-            self.build()
+            values = {
+                "lang": lang.currentData(),
+                "theme": theme.currentData(),
+                "fade": fade.value(),
+                "tray": tray.isChecked(),
+                "enqueue": enqueue.isChecked(),
+                "reconnect": reconnect.isChecked(),
+                "replaygain": mode.currentData(),
+                "rg_preamp": preamp.value(),
+                "rg_untagged": untagged.value(),
+                "rg_protect": protect.isChecked(),
+                "rg_strict": strict.isChecked(),
+            }
+            changed = {key for key, value in values.items() if self.s[key] != value}
+            if changed:
+                self.s.update(values)
+                self.dirty()
+                gain_changed = not changed.isdisjoint(GAIN_OPTIONS)
+                if gain_changed:
+                    self.configure_decks()
+                if changed & {"lang", "theme"}:
+                    self.build()
+                else:
+                    if "tray" in changed:
+                        self.traffic.update_close_action(self)
+                    if gain_changed:
+                        self.sync()
         dlg.deleteLater()
 
     def eq_dialog(self):
