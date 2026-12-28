@@ -89,7 +89,7 @@ def stylesheet(c, *, classic=False):
     extra = ""
     if classic:
         extra = """
-        QMenu, QComboBox QAbstractItemView, QDialog QListView {{border-radius:3px;}}
+        QMenu, QComboBox QAbstractItemView, QDialog QListView, QTableView#jumpResults {{border-radius:3px;}}
         QMenu {{padding:4px;}}
         QMenu::item {{padding:5px 20px 5px 10px; border-radius:2px;}}
         QMenu::item:selected, QComboBox QAbstractItemView::item:selected {{
@@ -99,7 +99,7 @@ def stylesheet(c, *, classic=False):
             border:1px solid {border}; border-radius:3px;}}
         QDialog QPushButton:hover {{border-color:{accent}; background:{selected};}}
         QDialog QPushButton:pressed {{background:{hover};}}
-        QDialog QListView {{background:{bg}; border-color:{border}; padding:2px;}}
+        QDialog QListView, QTableView#jumpResults {{background:{bg}; border-color:{border}; padding:2px;}}
         QDialog QLineEdit, QDialog QComboBox, QDialog QSpinBox, QDialog QDoubleSpinBox {{
             background:{card}; border:1px solid {border}; border-radius:3px; padding:5px 7px; }}
         QDialog QLineEdit:focus, QDialog QComboBox:focus {{border-color:{accent};}}
@@ -110,9 +110,9 @@ def stylesheet(c, *, classic=False):
     QWidget {{ color: {text}; font-size: 14px; }}
     QMainWindow {{ background:transparent; }} QDialog {{ background: {bg}; }}
     QFrame#card {{background:{panel}; border:1px solid {rim}; border-radius:16px;}}
-    QListView {{background:{card}; border:1px solid {border}; border-radius:8px; padding:4px;}}
-    QListView::item {{padding:5px 7px; border-radius:4px;}}
-    QListView::item:selected {{background:{accent};color:{ink};}}
+    QListView, QTableView#jumpResults {{background:{card}; border:1px solid {border}; border-radius:8px; padding:4px;}}
+    QListView::item, QTableView#jumpResults::item {{padding:5px 7px; border-radius:4px;}}
+    QListView::item:selected, QTableView#jumpResults::item:selected {{background:{accent};color:{ink};}}
     QMenu, QComboBox QAbstractItemView {{
       background:{card}; border: 1px solid {border}; border-radius:14px; }}
     QLabel {{background:transparent;}}

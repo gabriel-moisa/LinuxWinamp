@@ -39,6 +39,7 @@ import themes
 from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
+from jump import Matches
 from linuxwinamp import LANGS, Window, application, classic_platform
 from media import (
     AUDIO,
@@ -1662,6 +1663,36 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertIsNone(w.jump_dialog)
         self.assertEqual(layout(), before)
         self.assertEqual(w.s["skin_panels"], ["eq", "playlist"])
+
+    def test_jump_opens_at_a_late_track_without_visiting_the_entire_queue(self):
+        w = self.w
+        w.queue[:] = [DEMO] * 20000
+        w.index = 19910
+        w.set_skin(self.classic_skin())
+        calls = 0
+        original = Matches.rowCount
+
+        def count(model, parent=None):
+            nonlocal calls
+            calls += 1
+            return original(model, parent)
+
+        with patch.object(Matches, "rowCount", count):
+            w.jump()
+            dlg = w.jump_dialog
+            wait_for(dlg.query.hasFocus)
+            view = dlg.results
+            self.assertEqual(view.currentIndex().row(), w.index)
+            self.assertTrue(view.viewport().rect().intersects(view.visualRect(view.currentIndex())))
+        self.assertLess(calls, len(w.queue) // 2)
+        dlg.query.setText("#4096")
+        QTest.qWait(40)
+        position = view.visualRect(view.currentIndex()).center()
+        with patch.object(w, "start") as play:
+            QTest.mouseClick(view.viewport(), Qt.MouseButton.LeftButton, pos=position)
+            QTest.mouseDClick(view.viewport(), Qt.MouseButton.LeftButton, pos=position)
+            play.assert_called_once_with(4095)
+        self.assertIsNone(w.jump_dialog)
 
     def test_jump_delayed_match_and_keyboard_navigation(self):
         w = self.w

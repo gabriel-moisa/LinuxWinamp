@@ -6,7 +6,7 @@ from time import monotonic
 
 from PyQt6.QtCore import QAbstractListModel, QEvent, QModelIndex, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import QDialog, QLineEdit, QListView, QPushButton
+from PyQt6.QtWidgets import QDialog, QLineEdit, QPushButton, QTableView
 
 from player import search_key
 from widgets import box, label
@@ -30,9 +30,10 @@ class Matches(QAbstractListModel):
         return 0 if parent is not None and parent.isValid() else len(self.indices)
 
     def data(self, index, role):
-        if not index.isValid() or role not in (
-            Qt.ItemDataRole.DisplayRole,
-            Qt.ItemDataRole.ToolTipRole,
+        if (
+            not index.isValid()
+            or index.row() >= len(self.indices)
+            or role not in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole)
         ):
             return None
         i = self.indices[index.row()]
@@ -126,12 +127,22 @@ class JumpDialog(QDialog):
         top.addWidget(self.count)
         layout.addLayout(top)
         self.query = QLineEdit()
+        self.query.setAccessibleName(window.t("Search"))
         self.query.setPlaceholderText(f"{window.t('Search')}  ·  #123")
         self.query.setClearButtonEnabled(True)
         self.query.installEventFilter(self)
         layout.addWidget(self.query)
-        self.results = QListView()
-        self.results.setUniformItemSizes(True)
+        # A single fixed-height column goes straight to the current track.
+        # QListView asks Python about every preceding row during layout.
+        self.results = QTableView()
+        self.results.setObjectName("jumpResults")
+        self.results.setAccessibleName(window.t("Queue"))
+        self.results.setShowGrid(False)
+        self.results.setWordWrap(False)
+        self.results.setSelectionMode(QTableView.SelectionMode.SingleSelection)
+        self.results.verticalHeader().hide()
+        self.results.horizontalHeader().hide()
+        self.results.horizontalHeader().setStretchLastSection(True)
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.model = Matches(window, self)
         self.results.setModel(self.model)
@@ -213,7 +224,7 @@ class JumpDialog(QDialog):
         if key in (Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp):
             delta = 1 if key in (Qt.Key.Key_Down, Qt.Key.Key_PageDown) else -1
             if key in (Qt.Key.Key_PageDown, Qt.Key.Key_PageUp):
-                height = max(1, self.results.sizeHintForRow(0))
+                height = max(1, self.results.verticalHeader().defaultSectionSize())
                 delta *= max(1, self.results.viewport().height() // height - 1)
             row = max(0, min(self.model.rowCount() - 1, self.results.currentIndex().row() + delta))
             self.results.setCurrentIndex(self.model.index(row))
