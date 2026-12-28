@@ -477,3 +477,20 @@ extend(
         "hi": "पैनल संरेखित करें",
     }
 )
+
+extend(
+    {
+        "en": "Single click on tray icon (GNOME extension)|Sign out and back in to apply.",
+        "ro": "Clic simplu pe pictogramă (extensie GNOME)|Deconectează-te și autentifică-te din nou pentru a aplica modificarea.",
+        "de": "Einfachklick auf das Tray-Symbol (GNOME-Erweiterung)|Zum Anwenden ab- und wieder anmelden.",
+        "es": "Un clic en el icono de la bandeja (extensión de GNOME)|Cierra la sesión y vuelve a entrar para aplicar el cambio.",
+        "fr": "Clic simple sur l’icône du panneau (extension GNOME)|Déconnectez-vous puis reconnectez-vous pour appliquer ce changement.",
+        "it": "Clic singolo sull’icona del pannello (estensione GNOME)|Esci e accedi di nuovo per applicare la modifica.",
+        "pt": "Clique único no ícone da bandeja (extensão GNOME)|Termine a sessão e volte a entrar para aplicar a alteração.",
+        "ru": "Один щелчок по значку в трее (расширение GNOME)|Для применения изменения выйдите из сеанса и войдите снова.",
+        "zh": "单击托盘图标（GNOME 扩展）|注销后重新登录以应用更改。",
+        "ja": "トレイアイコンをシングルクリック（GNOME 拡張機能）|変更を適用するにはログアウトしてから再度ログインしてください。",
+        "ar": "نقرة واحدة على أيقونة اللوحة (امتداد جنوم)|سجّل الخروج ثم ادخل مجددًا لتطبيق التغيير.",
+        "hi": "ट्रे आइकन पर एक क्लिक (GNOME एक्सटेंशन)|बदलाव लागू करने के लिए साइन आउट करके फिर से साइन इन करें।",
+    }
+)

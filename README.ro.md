@@ -83,11 +83,11 @@ Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune
 
 Pe Ubuntu cu GNOME, [AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) rezervă de obicei clicul simplu pentru meniu. Pentru același comportament ca pe Xfce, poți activa extensia opțională **LinuxWinamp Tray Click** în contul tău. Ai nevoie de AppIndicators activ și de `gir1.2-dbusmenu-glib-0.4`. Am verificat integrarea cu GNOME Shell 46 și 50.
 
-1. Rulează `linuxwinamp --enable-tray-click` fără `sudo`.
+1. În **Setări**, bifează **Clic simplu pe pictogramă (extensie GNOME)** și apasă **Salvează**. Poți și să rulezi `linuxwinamp --enable-tray-click` fără `sudo`.
 2. Deconectează-te din GNOME și autentifică-te din nou când îți convine.
 3. Verifică dacă `linuxwinamp --status` afișează **Tray click  active**.
 
-Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME încarcă extensia printr-o legătură către folderul `gnome` din instalarea aleasă. Actualizările ei se încarcă la următoarea autentificare. Pentru a reveni la comportamentul inițial sau înainte să muți ori să dezinstalezi acea copie, rulează `linuxwinamp --disable-tray-click` din aceeași instalare.
+Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încarcă printr-o legătură către folderul `gnome` din instalarea aleasă. Actualizările ei se încarcă la următoarea autentificare. Pentru a reveni la comportamentul inițial sau înainte să muți ori să dezinstalezi acea copie, debifează opțiunea și salvează sau rulează `linuxwinamp --disable-tray-click` din aceeași instalare.
 
 ## Ferestre, skinuri și culori
 

@@ -18,6 +18,27 @@ def link_path():
     return data / "gnome-shell" / "extensions" / UUID
 
 
+def preference():
+    """Return the requested setting for the next login, or None for a foreign link."""
+    try:
+        path = link_path()
+        if not path.is_symlink():
+            return None if path.exists() else False
+        if path.readlink() != SOURCE:
+            return None
+        from gi.repository import Gio
+
+        schema = Gio.SettingsSchemaSource.get_default()
+        if not schema or not schema.lookup("org.gnome.shell", True):
+            return None
+        settings = Gio.Settings.new("org.gnome.shell")
+        return UUID in settings.get_strv("enabled-extensions") and UUID not in settings.get_strv(
+            "disabled-extensions"
+        )
+    except (ImportError, OSError, ValueError):
+        return None
+
+
 def status():
     if desktop_name() != "gnome":
         return ""

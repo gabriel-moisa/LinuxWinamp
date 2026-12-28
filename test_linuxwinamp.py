@@ -65,6 +65,7 @@ from skin import SHEETS, Skin
 from skin_render import STYLES
 from state import StateStore, defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
+from tray import Indicator
 
 
 def wait_for(predicate, timeout=3000):
@@ -96,6 +97,7 @@ class TestDesktop(unittest.TestCase):
         settings.set_strv.side_effect = change
         with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, XDG_DATA_HOME=temp):
             path = helper.link_path()
+            self.assertIs(helper.preference(), False)
             helper.configure_link(path, settings, True)
             self.assertEqual(path.readlink(), helper.SOURCE)
             self.assertTrue((path / "extension.js").is_file())
@@ -111,6 +113,7 @@ class TestDesktop(unittest.TestCase):
             )
             self.assertEqual(values["disabled-extensions"], ["unrelated"])
             path.symlink_to("other-checkout")
+            self.assertIsNone(helper.preference())
             for enabled in (True, False):
                 with self.assertRaises(ValueError):
                     helper.configure_link(path, settings, enabled)
@@ -3485,6 +3488,71 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(len(positions), 1)
         self.assertAlmostEqual(positions[0], 18, delta=0.5)
         self.assertEqual(w.engine.state, "Paused")
+
+    def test_gnome_click_setting_is_opt_in_and_only_applied_on_change(self):
+        w = self.w
+        tray = Mock(spec=Indicator)
+        tray.isVisible.return_value = True
+        for initial, edited, saved in (
+            (False, False, True),
+            (False, True, False),
+            (False, True, True),
+            (True, False, True),
+            (True, True, True),
+            (None, None, True),
+        ):
+            tray.configure_click.reset_mock()
+            tray.click_preference.return_value = initial
+
+            def edit(dialog, layout, initial=initial, edited=edited, saved=saved):
+                box = dialog.findChild(QCheckBox, "gnome_tray_click")
+                if initial is None:
+                    self.assertIsNone(box)
+                else:
+                    self.assertEqual(box.isChecked(), initial)
+                    self.assertTrue(box.isEnabled())
+                    self.assertTrue(box.toolTip())
+                    box.setChecked(edited)
+                return saved
+
+            with patch.object(w, "tray", tray), patch.object(w, "accept_dialog", side_effect=edit):
+                w.preferences()
+            if saved and initial != edited:
+                tray.configure_click.assert_called_once_with(edited)
+            else:
+                tray.configure_click.assert_not_called()
+        self.assertNotIn("gnome_tray_click", w.s)
+
+    def test_gnome_click_helper_reports_success_and_failure_without_stopping_audio(self):
+        w = self.w
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        tray = Indicator.__new__(Indicator)
+        tray.window = w
+        tray.click_job = None
+        (self.root / "linuxwinamp.py").write_text(
+            "import sys\n"
+            "if sys.argv[1:] != ['--enable-tray-click']:\n"
+            "    print('Setup failed')\n"
+            "    sys.exit(1)\n"
+        )
+        with (
+            patch("tray.ROOT", self.root),
+            patch.object(w, "show_notice") as shown,
+            patch.object(w, "error") as error,
+        ):
+            tray.configure_click(True)
+            self.assertIsNotNone(tray.click_job)
+            tray.configure_click(False)
+            wait_for(lambda: tray.click_job is None)
+            shown.assert_called_once_with(w.t("Sign out and back in to apply."))
+            error.assert_not_called()
+            tray.configure_click(False)
+            wait_for(lambda: tray.click_job is None)
+            error.assert_called_once_with("Setup failed")
+        self.assertIs(w.engine.current, deck)
+        self.assertEqual(w.engine.state, "Playing")
 
     def test_settings_only_update_affected_controls(self):
         from PyQt6.QtWidgets import QSpinBox

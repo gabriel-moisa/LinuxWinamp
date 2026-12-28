@@ -164,11 +164,11 @@ With Xfce Status Tray, left-click the lightning bolt to hide or restore LinuxWin
 
 On Ubuntu, [GNOME AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) usually handles a single left click as a menu request. The optional **LinuxWinamp Tray Click** extension changes that button only on the LinuxWinamp indicator. It requires the AppIndicator host and `gir1.2-dbusmenu-glib-0.4`. Tested with GNOME Shell 46 and 50.
 
-1. Run `linuxwinamp --enable-tray-click` as your desktop user.
+1. In **Settings**, select **Single click on tray icon (GNOME extension)** and press **Save**. You can also run `linuxwinamp --enable-tray-click` as your desktop user.
 2. Sign out of GNOME and back in when convenient.
 3. Run `linuxwinamp --status` and look for **Tray click  active**.
 
-GNOME loads the extension through a per-user link to the installation's `gnome` directory. Extension updates take effect at the next login. To restore the original click behavior, or before moving or uninstalling that copy, run `linuxwinamp --disable-tray-click` from the same installation.
+GNOME loads the extension through a per-user link to the installation's `gnome` directory. Extension updates take effect at the next login. To restore the original click behavior, or before moving or uninstalling that copy, clear the checkbox and save, or run `linuxwinamp --disable-tray-click` from the same installation.
 
 ### Columns
 

@@ -1,8 +1,10 @@
 """Use the GNOME indicator menu without starting a new desktop launch per click."""
 
+import sys
+
 import gi
 from gi.repository import Gio, GLib
-from PyQt6.QtCore import QTimer
+from PyQt6.QtCore import QProcess, QTimer
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
 from linux_session import desktop_name
@@ -42,6 +44,7 @@ class Indicator:
         self.dbusmenu = dbusmenu
         self.owner = None
         self.visible = False
+        self.click_job = None
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.properties = {
             "Id": GLib.Variant("s", "linuxwinamp"),
@@ -63,6 +66,39 @@ class Indicator:
 
     def property(self, bus, sender, path, interface, key):
         return self.properties[key]
+
+    def click_preference(self):
+        from gnome_click import preference
+
+        return preference() if self.click_job is None else None
+
+    def configure_click(self, enabled):
+        # Only run the setup helper for an explicit, saved change. Keep GNOME
+        # Shell queries and settings writes away from the playback event loop.
+        if self.click_job is not None:
+            return
+        job = self.click_job = QProcess(self.window)
+        job.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)
+
+        def finish(code, status):
+            self.click_job = None
+            job.deleteLater()
+            if self.window.shutting_down:
+                return
+            if code == 0 and status == QProcess.ExitStatus.NormalExit:
+                self.window.show_notice(self.window.t("Sign out and back in to apply."))
+            else:
+                output = bytes(job.readAllStandardOutput()).decode(errors="replace").strip()
+                self.window.error(output or job.errorString())
+
+        def failed(error):
+            if error == QProcess.ProcessError.FailedToStart:
+                finish(-1, QProcess.ExitStatus.CrashExit)
+
+        job.finished.connect(finish)
+        job.errorOccurred.connect(failed)
+        option = "--enable-tray-click" if enabled else "--disable-tray-click"
+        job.start(sys.executable, ["-B", str(ROOT / "linuxwinamp.py"), option])
 
     def activate(self, bus, sender, path, interface, method, params, invocation):
         invocation.return_value(None)
@@ -151,6 +187,8 @@ class Indicator:
         QTimer.singleShot(0, action.trigger)
 
     def hide(self):
+        if self.click_job is not None:
+            self.click_job.waitForFinished()
         if not self.watch:
             return
         self.visible = False

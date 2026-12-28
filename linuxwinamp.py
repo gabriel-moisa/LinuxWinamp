@@ -1693,6 +1693,14 @@ class Window(Player):
         tray.setChecked(self.s["tray"])
         tray.setEnabled(self.has_tray())
         layout.addWidget(tray)
+        click = self.tray.click_preference() if isinstance(self.tray, Indicator) else None
+        if click is not None:
+            single = QCheckBox(self.t("Single click on tray icon (GNOME extension)"))
+            single.setObjectName("gnome_tray_click")
+            single.setToolTip(self.t("Sign out and back in to apply."))
+            single.setChecked(click)
+            single.setEnabled(click or self.has_tray())
+            layout.addWidget(single)
         enqueue = QCheckBox(self.t("Enqueue on double-click"))
         enqueue.setChecked(self.s["enqueue"])
         layout.addWidget(enqueue)
@@ -1768,6 +1776,8 @@ class Window(Player):
                         self.update_caption()
                     if gain_changed:
                         self.sync()
+            if click is not None and single.isChecked() != click:
+                self.tray.configure_click(single.isChecked())
         elif self.transparency != self.s["transparency"]:
             self.preview_transparency(self.s["transparency"])
         dlg.deleteLater()
