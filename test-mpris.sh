@@ -51,7 +51,8 @@ getprop Shuffle | grep true
 if getprop Unknown 2>"$XDG_CONFIG_HOME/invalid"; then exit 1; fi
 grep -q 'UnknownProperty' "$XDG_CONFIG_HOME/invalid"
 call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 SupportedMimeTypes | grep -q 'video/x-matroska'
-./linuxwinamp.py
+# Forwarding to an existing player must not start a second GUI.
+QT_QPA_PLATFORM=unavailable XDG_ACTIVATION_TOKEN=test-activation ./linuxwinamp.py
 getprop PlaybackStatus | grep Paused
 printf '#EXTM3U\n#EXTINF:-1,Radio test\nhttps://example.org/live\n' >"$XDG_CONFIG_HOME/RADIO.m3u8"
 ./linuxwinamp.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"

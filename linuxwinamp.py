@@ -20,6 +20,19 @@ if (
     sys.exit(cli_info(sys.argv[1], Path(__file__).resolve()))
 
 from dbus import DBusException
+
+import desktop
+
+if __name__ == "__main__":
+    try:
+        launch = desktop.launch_request(sys.argv[1:])
+    except DBusException as err:
+        sys.exit(f"LinuxWinamp — D-Bus · {err}")
+    except (OSError, ValueError, OverflowError) as err:
+        sys.exit(f"LinuxWinamp — {err}")
+    if launch is None:
+        sys.exit(0)
+
 from PyQt6.QtCore import (
     QEvent,
     QItemSelection,
@@ -62,7 +75,6 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-import desktop
 import themes
 from classic import Classic, fill_skins
 from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_fields
@@ -80,14 +92,13 @@ from media import (
     VIDEO,
     ext,
     metadata,
-    normalize,
     web,
 )
 from player import Player, clock, search_key
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
 from skin import Skin
-from state import PlaylistImport, config_path, stage_playlists
+from state import PlaylistImport, config_path
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import Indicator, create_tray
 from widgets import (
@@ -2540,25 +2551,8 @@ def application():
     return app
 
 
-def main():
-    if sys.argv[1:2] == ["--import-playlist"]:
-        try:
-            stage_playlists(sys.argv[2:])
-        except (OSError, ValueError, OverflowError) as err:
-            print(f"LinuxWinamp — {err}", file=sys.stderr)
-            return 1
-        if not desktop.notify_import():
-            print("LinuxWinamp — Playlists saved for next launch")
-        return 0
+def main(name, items):
     app = application()
-    items = [normalize(x) for x in sys.argv[1:]]
-    try:
-        name = desktop.connect(items)
-    except DBusException as err:
-        print(f"LinuxWinamp — D-Bus · {err}", file=sys.stderr)
-        return 1
-    if name is True:
-        return 0
     window = Window(name)
     app.aboutToQuit.connect(window.shutdown)
     window.show()
@@ -2569,4 +2563,4 @@ def main():
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(*launch))

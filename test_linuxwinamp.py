@@ -14,7 +14,7 @@ import zipfile
 from array import array
 from itertools import pairwise
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QColor, QImage
@@ -264,6 +264,7 @@ class TestDesktop(unittest.TestCase):
 
     def test_single_owner_receives_unicode_and_empty_activations(self):
         with (
+            patch.dict(os.environ, XDG_ACTIVATION_TOKEN=""),
             patch("desktop.dbus.SessionBus") as bus,
             patch(
                 "desktop.service.BusName",
@@ -278,10 +279,50 @@ class TestDesktop(unittest.TestCase):
                 self.assertEqual(activation.signature, "s")
             bus.return_value.name_has_owner.assert_not_called()
 
+    def test_existing_player_receives_launch_token_and_falls_back_only_for_old_builds(self):
+        with (
+            patch.dict(os.environ, XDG_ACTIVATION_TOKEN="test-activation"),
+            patch("desktop.dbus.Interface") as interface,
+        ):
+            proxy = interface.return_value
+            items = ["/muzică/Șoapte.mp3"]
+            desktop.activate_owner(Mock(), items)
+            proxy.ActivateWithToken.assert_called_once_with(items, "test-activation")
+            proxy.Activate.assert_not_called()
+            proxy.ActivateWithToken.side_effect = desktop.dbus.DBusException(
+                "Old player", name="org.freedesktop.DBus.Error.UnknownMethod"
+            )
+            desktop.activate_owner(Mock(), items)
+            proxy.Activate.assert_called_once_with(items)
+            proxy.ActivateWithToken.side_effect = desktop.dbus.DBusException("Busy")
+            with self.assertRaises(desktop.dbus.DBusException):
+                desktop.activate_owner(Mock(), items)
+            proxy.Activate.assert_called_once()
+
+    def test_activation_token_lasts_only_for_wayland_focus(self):
+        service = Mock()
+        observed = []
+        key = "XDG_ACTIVATION_TOKEN"
+        with patch.dict(os.environ):
+            os.environ.pop(key, None)
+            service.w.reveal.side_effect = lambda: observed.append(os.getenv(key))
+            service.w.open_items.side_effect = lambda _: observed.append(os.getenv(key))
+            for wayland in (True, False):
+                service.w.wayland = wayland
+                desktop.Mpris.ActivateWithToken(service, [DEMO], "temporary")
+                self.assertNotIn(key, os.environ)
+            service.w.wayland = True
+            service.w.reveal.side_effect = RuntimeError("Window closed")
+            with self.assertRaises(RuntimeError):
+                desktop.Mpris.ActivateWithToken(service, [], "temporary")
+            self.assertNotIn(key, os.environ)
+        self.assertEqual(observed, ["temporary", None, None, None])
+
     def test_retry_only_if_owner_has_exited(self):
         owner = object()
         conflict = desktop.dbus.exceptions.NameExistsException(desktop.NAME)
         with (
+            patch.dict(os.environ, XDG_ACTIVATION_TOKEN=""),
             patch("desktop.dbus.SessionBus") as bus,
             patch("desktop.service.BusName", side_effect=[conflict, owner, conflict]) as claim,
             patch("desktop.dbus.Interface") as interface,

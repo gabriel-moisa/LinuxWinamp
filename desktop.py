@@ -1,19 +1,18 @@
 """Linux desktop integration. D-Bus is optional on minimal desktops."""
 
 import math
+import os
 from contextlib import suppress
 from pathlib import Path
 
 import dbus
 from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
-from gi.repository import Gio
 
 from launcher import BUS_NAME as NAME
 from launcher import BUS_PATH as PATH
 from launcher import MIME_TYPES, REMOTE, VERSION
 from linux_session import desktop_name
-from media import web
 
 ROOT = "org.mpris.MediaPlayer2"
 PLAYER = ROOT + ".Player"
@@ -58,6 +57,8 @@ class DesktopTheme:
                 pass
         if name not in ("gnome", "cinnamon", "mate"):
             return
+        from gi.repository import Gio
+
         source = Gio.SettingsSchemaSource.get_default()
         schema = source.lookup("org.gnome.desktop.interface", True) if source else None
         if schema and schema.has_key("color-scheme"):
@@ -106,6 +107,39 @@ def notify_import():
     return False
 
 
+def launch_request(args):
+    """Resolve command-line work before loading the GUI and audio engine."""
+    if args[:1] == ["--import-playlist"]:
+        from state import stage_playlists
+
+        stage_playlists(args[1:])
+        if not notify_import():
+            print("LinuxWinamp — Playlists saved for next launch")
+        return None
+    items = []
+    if args:
+        from playlists import normalize
+
+        items = [normalize(item) for item in args]
+    name = connect(items)
+    return None if name is True else (name, items)
+
+
+def activate_owner(bus, items):
+    obj = bus.get_object(NAME, PATH, introspect=False)
+    remote = dbus.Interface(obj, REMOTE)
+    paths = dbus.Array(items, signature="s")
+    token = os.environ.get("XDG_ACTIVATION_TOKEN")
+    if token:
+        try:
+            remote.ActivateWithToken(paths, token)
+            return
+        except dbus.DBusException as error:
+            if error.get_dbus_name() != "org.freedesktop.DBus.Error.UnknownMethod":
+                raise
+    remote.Activate(paths)
+
+
 def connect(items):
     try:
         bus = dbus.SessionBus()
@@ -118,8 +152,7 @@ def connect(items):
             return service.BusName(NAME, bus=bus, do_not_queue=True)
         except dbus.exceptions.NameExistsException:
             try:
-                obj = bus.get_object(NAME, PATH, introspect=False)
-                dbus.Interface(obj, REMOTE).Activate(dbus.Array(items, signature="s"))
+                activate_owner(bus, items)
                 return True
             except dbus.DBusException:
                 # The owner may have exited between the request and activation.
@@ -146,7 +179,20 @@ class Mpris(service.Object):
 
     @service.method(REMOTE, in_signature="as")
     def Activate(self, items):
-        self.w.reveal()
+        self.ActivateWithToken(items, "")
+
+    @service.method(REMOTE, in_signature="ass")
+    def ActivateWithToken(self, items, token):
+        if token and self.w.wayland:
+            # Qt Wayland reads this when the existing surface requests focus.
+            # Keep the one-shot launch token out of subsequent child processes.
+            os.environ["XDG_ACTIVATION_TOKEN"] = str(token)
+            try:
+                self.w.reveal()
+            finally:
+                os.environ.pop("XDG_ACTIVATION_TOKEN", None)
+        else:
+            self.w.reveal()
         if items:
             self.w.open_items(list(map(str, items)))
 
@@ -261,6 +307,8 @@ class Mpris(service.Object):
         info = w.now_info()
         meta = dbus.Dictionary(signature="sv")
         if w.src:
+            from playlists import web
+
             meta.update(
                 {
                     "mpris:trackid": self.track_id(),

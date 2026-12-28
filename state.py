@@ -17,7 +17,6 @@ import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
-from media import DEMO
 from panel_layout import PANELS, encode, tree
 from playlists import LISTS, ext, read_playlist, web
 
@@ -104,6 +103,9 @@ def layout_defaults():
 
 
 def defaults():
+    # Staging playlists for another instance needs neither playback nor GStreamer.
+    from media import DEMO
+
     return {
         "lang": "en",
         "theme": "System",
