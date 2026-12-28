@@ -300,7 +300,10 @@ class Player(QMainWindow):
         except (GLib.Error, ValueError, TypeError, AttributeError, RuntimeError, OSError) as err:
             self.engine.stop()
             self.error(str(err))
-        self.refresh()
+        if automatic:
+            self.highlight_playback()
+        else:
+            self.refresh()
         self.dirty()
 
     def play(self):
@@ -381,7 +384,7 @@ class Player(QMainWindow):
         history.insert(0, self.src)
         del history[500:]
         if self.view == "History":
-            self.refresh()
+            self.refresh_background()
         self.dirty()
 
     def progress(self, pos, duration):

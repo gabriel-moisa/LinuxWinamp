@@ -563,14 +563,55 @@ class Window(Player):
         self.refresh()
 
     def refresh_background(self):
-        # A scanner may finish while the user is browsing or selecting tracks.
+        # A scanner or a history update can arrive while a user is selecting tracks.
         selected = set(self.selected())
+        row = self.table.currentIndex().row()
+        current = self.visible[row] if row >= 0 else None
+        if self.view == "History":
+            # History is unique by source and inserts recent plays at the front.
+            previous = self.table.model().sources
+            positions = {src: i for i, src in enumerate(self.collection())}
+            selected = {positions[previous[i]] for i in selected if previous[i] in positions}
+            if current is not None:
+                current = positions.get(previous[current])
         scroll = self.table.verticalScrollBar()
         offset = scroll.value()
         self.refresh()
+        if current is not None and current in self.visible:
+            self.table.selectionModel().setCurrentIndex(
+                self.table.model().index(self.visible.index(current), 1),
+                QItemSelectionModel.SelectionFlag.NoUpdate,
+            )
         if selected:
             self.select_rows(selected)
         scroll.setValue(offset)
+
+    def active_track(self, rows):
+        if self.view == "Queue":
+            return self.index
+        if self.view == "Playlists":
+            if self.index < len(rows) and rows[self.index] == self.src:
+                return self.index
+            return rows.index(self.src) if self.src in rows else None
+        return self.src
+
+    def highlight_playback(self):
+        # Automatic transitions don't change the list. Resetting its model
+        # would discard the selection, keyboard focus and scroll position.
+        model = self.table.model()
+        active = self.active_track(model.sources)
+        if model.active != active:
+            model.active = active
+            if self.visible:
+                model.dataChanged.emit(model.index(0, 0), model.index(len(self.visible) - 1, 1))
+            if (
+                self.view == "Queue"
+                and not self.search.text()
+                and not self.table.selectionModel().hasSelection()
+                and active in self.visible
+            ):
+                self.table.scrollTo(model.index(self.visible.index(active), 1))
+        self.sync()
 
     def refresh(self):
         named = self.view == "Playlists"
@@ -592,11 +633,7 @@ class Window(Player):
         query = self.search.text().strip().casefold()
         rows = self.collection()
         self.visible, seconds = self.lookup.filter_rows(rows, query)
-        active = self.src
-        if self.view == "Queue" or named:
-            active = self.index
-            if named and (self.index >= len(rows) or rows[self.index] != self.src):
-                active = rows.index(self.src) if self.src in rows else None
+        active = self.active_track(rows)
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
         model.replace(rows, self.visible, self.lookup, active)
@@ -632,8 +669,10 @@ class Window(Player):
             return
         row = min(max(0, row), len(self.visible) - 1)
         self.table.setFocus()
-        self.table.setCurrentIndex(self.table.model().index(row, 1))
-        self.table.selectRow(row)
+        index = self.table.model().index(row, 1)
+        flags = QItemSelectionModel.SelectionFlag
+        self.table.selectionModel().setCurrentIndex(index, flags.ClearAndSelect | flags.Rows)
+        self.table.scrollTo(index)
 
     def selected(self):
         # SelectRows always includes the first column. Use the contiguous

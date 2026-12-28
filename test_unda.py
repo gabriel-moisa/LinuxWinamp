@@ -1133,6 +1133,46 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(w.table.model().index(0, 1).data(), "Sun")
         self.assertIn(src, w.pending_tags)
 
+    def test_automatic_transition_keeps_selection_and_updates_duplicate_marker(self):
+        w = self.w
+        w.queue.extend([w.src] * 100)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        w.focus_list(52)
+        w.select_rows([55, 59])
+        w.table.verticalScrollBar().setValue(50)
+        model = w.table.model()
+        resets = []
+        model.modelReset.connect(lambda: resets.append(True))
+        w.step(1, automatic=True, fade=0.5)
+        wait_for(lambda: w.engine.position > 0.1)
+        self.assertEqual(resets, [])
+        self.assertEqual(w.index, 1)
+        self.assertIsNone(model.index(0, 0).data(Qt.ItemDataRole.DecorationRole))
+        self.assertIsNotNone(model.index(1, 0).data(Qt.ItemDataRole.DecorationRole))
+        self.assertEqual(w.selected(), [52, 55, 59])
+        self.assertEqual(w.table.currentIndex().row(), 52)
+        self.assertEqual(w.table.verticalScrollBar().value(), 50)
+
+    def test_history_selection_follows_the_file_when_recent_plays_move(self):
+        w = self.w
+        copy = self.root / "other.mp3"
+        copy.write_bytes(Path(DEMO).read_bytes())
+        w.queue.append(str(copy))
+        w.play()
+        wait_for(lambda: w.s["history"] == [DEMO])
+        w.switch("History")
+        w.focus_list(0)
+        self.assertEqual(w.selected(), [0])
+        w.step(1, automatic=True)
+        wait_for(lambda: w.s["history"] == [str(copy), DEMO])
+        self.assertEqual(w.selected(), [1])
+        self.assertEqual(w.table.currentIndex().row(), 1)
+        w.step(-1, automatic=True)
+        wait_for(lambda: w.s["history"] == [DEMO, str(copy)])
+        self.assertEqual(w.selected(), [0])
+        self.assertEqual(w.table.currentIndex().row(), 0)
+
     def test_large_queue_filter_and_sort(self):
         w = self.w
         original = w.info()
