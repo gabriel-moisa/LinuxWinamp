@@ -587,7 +587,7 @@ class Player(QMainWindow):
         self.dirty()
 
     def move(self, indices, delta):
-        if self.view not in ("Queue", "Playlists"):
+        if self.view not in ("Queue", "Playlists") or not indices:
             return
         order = list(range(len(self.collection())))
         selected = set(indices)

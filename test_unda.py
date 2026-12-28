@@ -1364,11 +1364,61 @@ class TestUnda(unittest.TestCase):
             w.build()
             QTest.qWait(15)
             self.assertEqual(w.isRightToLeft(), code == "ar")
+            for widget, key in (
+                (w.volume, "Volume"),
+                (w.seek, "Jump to time"),
+                (w.search, "Search"),
+                (w.table, w.view),
+            ):
+                self.assertEqual(widget.accessibleName(), w.t(key))
             self.assertEqual(w.tabs["Library"].text().strip(), w.t("Library"))
             self.assertLess(w.grab().toImage().pixelColor(10, 25).alpha(), 255)
         w.s.update(lang="ro")
         w.save()
         self.assertIn('"ro"', w.config.read_text())
+
+    def test_browsing_survives_compact_theme_and_language_changes(self):
+        w = self.w
+        w.queue.extend([w.src] * 100)
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        current = w.engine.current
+        query = w.info()["title"][:3]
+        w.search.setText(query)
+        w.search.setCursorPosition(2)
+        w.focus_list(52)
+        w.select_rows([55, 59])
+        w.table.verticalScrollBar().setValue(50)
+        w.sorted_by = (2, False)
+
+        def verify():
+            QTest.qWait(60)
+            self.assertEqual(w.search.text(), query)
+            self.assertEqual(w.search.cursorPosition(), 2)
+            self.assertEqual(w.selected(), [52, 55, 59])
+            self.assertEqual(w.table.currentIndex().row(), 52)
+            self.assertEqual(w.table.verticalScrollBar().value(), 50)
+            self.assertEqual(w.sorted_by, (2, False))
+            self.assertIs(w.engine.current, current)
+
+        size = w.size()
+        w.toggle_compact()
+        for key in ("Alt+Up", "Ctrl+Alt+Home", "Ctrl+I", "Del", "Q"):
+            w.keys[key][1]()
+        QTest.keyClick(w, Qt.Key.Key_Escape)
+        w.toggle_compact()
+        verify()
+        self.assertEqual(w.size(), size)
+        for code in ("ro", "ar", "en"):
+            w.s.update(lang=code, theme="Light" if code == "ro" else "Dark")
+            w.build()
+            verify()
+        w.showMaximized()
+        QTest.qWait(50)
+        w.toggle_compact()
+        self.assertFalse(w.isMaximized())
+        w.toggle_compact()
+        self.assertTrue(w.isMaximized())
 
     def test_named_playlist_storage_and_queue_independence(self):
         w = self.w

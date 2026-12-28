@@ -92,6 +92,7 @@ class Window(Player):
         self.resize(min(902, available.width() - 32), min(700, available.height() - 52))
         self.setAcceptDrops(True)
         self.compact = False
+        self.sorted_by = None
         self.large_size = self.size()
         self.convert_job = None
         self.shutting_down = False
@@ -139,6 +140,15 @@ class Window(Player):
             QTimer.singleShot(0, self.build)
 
     def build(self):
+        browsing = hasattr(self, "table")
+        if browsing:
+            query = self.search.text()
+            cursor = self.search.cursorPosition()
+            selection = self.selected()
+            current = self.table.currentIndex().row()
+            offset = self.table.verticalScrollBar().value()
+            focus = self.focusWidget()
+            focus_search, focus_table = focus == self.search, focus == self.table
         theme = self.s["theme"]
         dark = theme == "Dark" or (
             theme == "System"
@@ -173,11 +183,10 @@ class Window(Player):
         top.addWidget(self.button("plus", "Add", self.add_menu, True))
         self.eq_btn = self.button("sliders-vertical", "Equalizer", self.eq_dialog, True)
         top.addWidget(self.eq_btn)
-        top.addWidget(
-            self.button(
-                "maximize-2" if self.compact else "minimize-2", "Compact mode", self.toggle_compact
-            )
+        self.compact_btn = self.button(
+            "maximize-2" if self.compact else "minimize-2", "Compact mode", self.toggle_compact
         )
+        top.addWidget(self.compact_btn)
         top.addWidget(self.button("settings", "Settings", self.preferences))
         top.addWidget(self.button("menu", "Menu", self.main_menu))
         layout.addLayout(top)
@@ -219,6 +228,7 @@ class Window(Player):
         self.elapsed.clicked.connect(self.toggle_time)
         self.total = label("0:00", "clock")
         self.seek = Slider(0, 10000)
+        self.seek.setAccessibleName(self.t("Jump to time"))
         self.seek.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.seek.setTracking(False)
         self.seek.valueChanged.connect(lambda v: self.engine.seek(v * self.engine.duration / 10000))
@@ -258,6 +268,7 @@ class Window(Player):
         right.addStretch()
         self.mute = self.button("volume-2", "Mute", lambda: self.option("mute", not self.s["mute"]))
         self.volume = Slider(0, 100, self.s["volume"])
+        self.volume.setAccessibleName(self.t("Volume"))
         self.volume.setFixedWidth(96)
         self.volume.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.volume.valueChanged.connect(self.set_volume)
@@ -294,6 +305,10 @@ class Window(Player):
         )
         self.search.setClearButtonEnabled(True)
         self.search.setPlaceholderText(self.t("Search"))
+        self.search.setAccessibleName(self.t("Search"))
+        if browsing:
+            self.search.setText(query)
+            self.search.setCursorPosition(cursor)
         self.search.textChanged.connect(self.refresh)
         self.search.returnPressed.connect(self.first_result)
         nav.addWidget(self.search, 1)
@@ -352,7 +367,6 @@ class Window(Player):
             table.setColumnWidth(col, width)
         header.setSectionsClickable(True)
         header.sectionClicked.connect(self.sort)
-        self.sorted_by = None
         bottom.addWidget(table, 1)
         self.empty = label()
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -369,6 +383,17 @@ class Window(Player):
         self.art.load(self.src)
         self.show_track()
         self.refresh()
+        if browsing:
+            if 0 <= current < len(self.visible):
+                table.selectionModel().setCurrentIndex(
+                    table.model().index(current, 1), QItemSelectionModel.SelectionFlag.NoUpdate
+                )
+            self.select_rows(selection)
+            if focus_search:
+                self.search.setFocus()
+            elif focus_table:
+                table.setFocus()
+            table.verticalScrollBar().setValue(offset)
 
     def fit_tabs(self):
         if not hasattr(self, "tabs"):
@@ -549,6 +574,7 @@ class Window(Player):
 
     def refresh(self):
         named = self.view == "Playlists"
+        self.table.setAccessibleName(self.t(self.view))
         self.playlist_bar.setVisible(named)
         if named:
             combo = self.playlist_combo
@@ -622,6 +648,9 @@ class Window(Player):
             result.extend(self.visible[start:end])
         return result
 
+    def edit_selection(self):
+        return [] if self.compact else self.selected()
+
     def select_rows(self, indices):
         indices = set(indices)
         if not indices:
@@ -641,14 +670,14 @@ class Window(Player):
         self.table.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.Select)
 
     def invert_selection(self):
-        if self.visible:
+        if self.visible and not self.compact:
             model = self.table.model()
             all_rows = QItemSelection(model.index(0, 0), model.index(len(self.visible) - 1, 4))
             self.table.selectionModel().select(all_rows, QItemSelectionModel.SelectionFlag.Toggle)
 
     def remove_selected(self):
-        indices = self.selected()
-        if indices and not self.compact:
+        indices = self.edit_selection()
+        if indices:
             first = self.visible.index(indices[0])
             self.remove(indices)
             self.focus_list(first)
@@ -1277,19 +1306,16 @@ class Window(Player):
             "Alt+M": ("Hide", self.showMinimized),
             "Ctrl+V": ("Stop after current", self.stop_later),
             "Shift+V": ("Fade out and stop", self.engine.fade_stop),
-            "Q": (
-                "Play next",
-                lambda: self.enqueue(self.selected(), True) if not self.compact else None,
-            ),
+            "Q": ("Play next", lambda: self.enqueue(self.edit_selection(), True)),
             "Ctrl+I": ("Invert selection", self.invert_selection),
             "Ctrl+R": ("Reverse order", self.arrange),
             "Ctrl+Shift+R": ("Randomize order", lambda: self.arrange(True)),
             "Ctrl+Del": ("Keep selected tracks", self.crop_selection),
             "Shift+F10": ("Menu", self.row_menu),
-            "Ctrl+Alt+Home": ("Move to top", lambda: self.place(self.selected(), 0)),
+            "Ctrl+Alt+Home": ("Move to top", lambda: self.place(self.edit_selection(), 0)),
             "Ctrl+Alt+End": (
                 "Move to bottom",
-                lambda: self.place(self.selected(), len(self.collection())),
+                lambda: self.place(self.edit_selection(), len(self.collection())),
             ),
             "Alt+V": ("Video", self.toggle_video),
             "Alt+F": ("Menu", self.main_menu),
@@ -1312,11 +1338,11 @@ class Window(Player):
             "Ctrl+Q": ("Quit", self.exit_app),
             "Alt+Up": (
                 "Move up",
-                lambda: self.move(self.selected(), -1),
+                lambda: self.move(self.edit_selection(), -1),
             ),
             "Alt+Down": (
                 "Move down",
-                lambda: self.move(self.selected(), 1),
+                lambda: self.move(self.edit_selection(), 1),
             ),
             "Del": ("Remove", self.remove_selected),
             "F1": ("Shortcuts", self.help),
@@ -1377,7 +1403,12 @@ class Window(Player):
                 self.setFocus()
                 return True
             return False
-        if key == Qt.Key.Key_Escape and self.search.text() and obj.window() == self:
+        if (
+            key == Qt.Key.Key_Escape
+            and self.search.isVisible()
+            and self.search.text()
+            and obj.window() == self
+        ):
             self.search.clear()
             return True
         if key == Qt.Key.Key_Menu and obj == self.table:
@@ -1508,7 +1539,7 @@ class Window(Player):
         self.select_stream(deck, kind, index)
 
     def tag_selected(self):
-        sel = self.selected()
+        sel = self.edit_selection()
         src = self.collection()[sel[0]] if sel else self.src
         if src and not web(src):
             self.edit_tags(src)
@@ -1541,14 +1572,23 @@ class Window(Player):
         self.showNormal() if self.isMaximized() else self.showMaximized()
 
     def toggle_compact(self):
+        if not self.compact:
+            self.restore_maximized = self.isMaximized()
         if self.isMaximized():
             self.showNormal()
         if not self.compact:
             self.large_size = self.size()
         self.compact = not self.compact
-        self.build()
+        self.compact_btn.setIcon(
+            icon("maximize-2" if self.compact else "minimize-2", self.c["text"])
+        )
+        self.bottom.setVisible(not self.compact)
+        self.scope.setVisible(not self.compact)
+        self.update_visuals()
         self.setMinimumSize(0, 0)
         self.resize(QSize(550, 340) if self.compact else self.large_size)
+        if not self.compact and self.restore_maximized:
+            self.showMaximized()
 
     def tray_activated(self, reason):
         if reason == QSystemTrayIcon.ActivationReason.Trigger:
