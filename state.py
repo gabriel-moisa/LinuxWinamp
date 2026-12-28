@@ -432,6 +432,33 @@ class StateStore:
                         retired.with_suffix(".json.bak").unlink(missing_ok=True)
 
 
+def staged_files(parent, pending):
+    files = []
+    for path in parent.glob("import-*.json"):
+        if path in pending or not re.fullmatch("import-[0-9a-f]{32}[.]json", path.name):
+            continue
+        with suppress(OSError):
+            files.append((path.stat().st_mtime_ns, path))
+    for _, path in sorted(files):
+        try:
+            yield path, validate(json.loads(path.read_bytes()))
+        except (OSError, ValueError, RecursionError):
+            continue
+
+
+class StagedImports(QThread):
+    """Decode command-line batches without holding up playback controls."""
+
+    def __init__(self, writer):
+        super().__init__()
+        self.directory = writer.store.path.parent
+        self.pending = writer.pending.copy()
+        self.results = []
+
+    def run(self):
+        self.results = list(staged_files(self.directory, self.pending))
+
+
 class StateWriter(QObject):
     """Serialize writes, discarding only snapshots that have not yet started."""
 
@@ -444,24 +471,14 @@ class StateWriter(QObject):
         self.pool.setMaxThreadCount(1)
         self.pending = set()
 
-    def staged_files(self):
-        files = []
-        for path in self.store.path.parent.glob("import-*.json"):
-            if path in self.pending or not re.fullmatch("import-[0-9a-f]{32}[.]json", path.name):
-                continue
-            with suppress(OSError):
-                files.append((path.stat().st_mtime_ns, path))
-        for _, path in sorted(files):
-            try:
-                yield path, validate(json.loads(path.read_bytes()))
-            except (OSError, ValueError, RecursionError):
-                continue
-
     def import_playlists(self, state, prepared=None, *, title_changed=None):
         """Only the owning player merges imports. Uncommitted imports survive a crash."""
         imported = []
-        for path, incoming in [prepared] if prepared else self.staged_files():
-            if path in self.pending or not incoming["playlists"]:
+        if prepared is None:
+            prepared = staged_files(self.store.path.parent, self.pending)
+        for path, incoming in prepared:
+            # A concurrent GUI import may already have saved and removed this batch.
+            if path in self.pending or not incoming["playlists"] or not path.is_file():
                 continue
             for name, rows in incoming["playlists"].items():
                 imported.append(add_named_list(state["playlists"], name, rows))

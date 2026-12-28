@@ -2198,6 +2198,62 @@ class TestUnda(unittest.TestCase):
         w.sort(1)
         self.assertFalse(set(urls) & w.lookup.keys())
 
+    def test_remote_import_keeps_controls_live_and_coalesces_late_requests(self):
+        from threading import Event
+
+        from state import staged_files
+
+        w = self.w
+        entered, release = Event(), Event()
+        replies = []
+        first = self.root / "One.m3u8"
+        second = self.root / "Two.m3u8"
+        first.write_text(f"{DEMO}\n")
+        second.write_text(f"{DEMO}\n{DEMO}\n")
+        stage_playlists([first])
+
+        def delayed(parent, pending):
+            batch = list(staged_files(parent, pending))
+            entered.set()
+            release.wait(5)
+            return batch
+
+        with patch("state.staged_files", side_effect=delayed) as scan:
+            try:
+                w.request_imports(lambda: replies.append(list(w.s["playlists"])))
+                wait_for(entered.is_set)
+                w.play()
+                wait_for(lambda: w.engine.position > 0.1)
+                w.toggle()
+                self.assertEqual(w.engine.state, "Paused")
+                stage_playlists([second])
+                for _ in range(3):
+                    w.request_imports(lambda: replies.append(list(w.s["playlists"])))
+                self.assertFalse(replies)
+                self.assertFalse(w.s["playlists"])
+            finally:
+                release.set()
+            wait_for(lambda: len(replies) == 4)
+            self.assertEqual(scan.call_count, 2)
+        self.assertEqual(replies, [["One"]] + [["One", "Two"]] * 3)
+        self.assertEqual(w.queue, [DEMO])
+        self.assertEqual(w.engine.state, "Paused")
+        w.save()
+        self.assertFalse(list(w.config.parent.glob("import-*.json")))
+        self.assertEqual(
+            StateStore(w.config).load()["playlists"], {"One": [DEMO], "Two": [DEMO, DEMO]}
+        )
+
+    def test_remote_import_survives_exit_before_worker_notification(self):
+        path = self.root / "Ready.m3u8"
+        path.write_text(f"{DEMO}\n")
+        staged, _ = stage_playlists([path])
+        self.w.request_imports(lambda: None)
+        restarted = self.reopen()
+        self.assertEqual(restarted.s["playlists"], {"Ready": [DEMO]})
+        restarted.save()
+        self.assertFalse(staged.exists())
+
     def test_gui_playlist_import_never_replaces_playback_or_current_browsing(self):
         from threading import Event
 

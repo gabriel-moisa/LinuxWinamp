@@ -124,9 +124,9 @@ class Mpris(service.Object):
         if items:
             self.w.open_items(list(map(str, items)))
 
-    @service.method(REMOTE)
-    def ImportPlaylists(self):
-        self.w.import_playlists()
+    @service.method(REMOTE, async_callbacks=("reply", "error"))
+    def ImportPlaylists(self, reply, error):
+        self.w.request_imports(reply)
 
     @service.method(ROOT)
     def Raise(self):

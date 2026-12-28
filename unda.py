@@ -1147,7 +1147,7 @@ class Window(Player):
                 self.error(job.error)
                 return
             unchanged = start == (self.view, self.s["playlist"], self.search.text())
-            imported = self.import_playlists(job.result)
+            imported = self.import_playlists([job.result])
             if imported:
                 if unchanged:
                     self.select_playlist(imported[0])
@@ -1856,6 +1856,8 @@ class Window(Player):
             self.export_job.wait()
         if self.import_job:
             self.import_job.wait()
+        if self.staged_job:
+            self.staged_job.wait()
         if self.convert_job:
             self.convert_job.waitForFinished(-1)
         self.save()

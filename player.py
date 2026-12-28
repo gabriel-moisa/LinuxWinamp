@@ -13,7 +13,7 @@ from languages import LANGS
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
-from state import StateStore, StateWriter, collections, config_path
+from state import StagedImports, StateStore, StateWriter, collections, config_path
 
 ACCENTS = re.compile("[\u0300-\u036f]+")
 COUNTRY_TAG = re.compile(r"^\[([a-zA-Z]{2})\](?:\s+|$)")
@@ -154,6 +154,8 @@ class Player(QMainWindow):
         store = StateStore(self.config)
         self.s = store.load()
         self.state_writer = StateWriter(store, self)
+        self.staged_job = None
+        self.import_replies = []
         self.state_writer.failed.connect(self.error)
         self.queue = self.s["queue"]
         self.index = self.s["index"]
@@ -191,6 +193,32 @@ class Player(QMainWindow):
         self.checkpoint.timeout.connect(self.autosave)
         if self.state_writer.import_playlists(self.s):
             self.dirty()
+
+    def request_imports(self, reply):
+        # A notification received during a scan may refer to a file created
+        # after enumeration. Coalesce such requests into one subsequent scan.
+        self.import_replies.append(reply)
+        if not self.staged_job:
+            self.read_imports()
+
+    def read_imports(self):
+        replies, self.import_replies = self.import_replies, []
+        job = self.staged_job = StagedImports(self.state_writer)
+
+        def finish():
+            self.staged_job = None
+            job.deleteLater()
+            if self.shutting_down:
+                return
+            if job.results:
+                self.import_playlists(job.results)
+            for reply in replies:
+                reply()
+            if self.import_replies and not self.staged_job:
+                self.read_imports()
+
+        job.finished.connect(finish)
+        job.start()
 
     def import_playlists(self, prepared=None):
         imported = self.state_writer.import_playlists(
