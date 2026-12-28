@@ -1248,6 +1248,9 @@ class TestLinuxWinamp(unittest.TestCase):
         self.addCleanup(env.stop)
         self.w = Window()
         self.w.show()
+        # A standalone Xvfb display has no window manager to grant focus.
+        if self.app.platformName() == "xcb":
+            self.w.activateWindow()
         QTest.qWait(50)
 
     def tearDown(self):
@@ -1271,6 +1274,21 @@ class TestLinuxWinamp(unittest.TestCase):
             )
             archive.writestr("../ignore.html", "ignored")
         return str(path)
+
+    def test_native_window_moves_are_independent_of_track_order(self):
+        w = self.w
+        w.queue[:] = [DEMO, "https://radio.example/test"]
+        w.refresh()
+        original = w.queue.copy()
+        for use_skin in (False, True):
+            if use_skin:
+                w.set_skin(self.classic_skin())
+            w.move(50, 30)
+            w.move(QPoint(30, 50))
+            self.assertIs(w.find(int(w.winId())), w)
+            self.assertEqual(w.queue, original)
+        w.move_tracks([1], -1)
+        self.assertEqual(w.queue, original[::-1])
 
     def test_classic_align_edges_and_restore_custom_split(self):
         w = self.w
@@ -1485,7 +1503,7 @@ class TestLinuxWinamp(unittest.TestCase):
                 patch.object(main, "draw_seek", wraps=main.draw_seek) as seek,
                 patch.object(main, "spectrum", wraps=main.spectrum) as spectrum,
             ):
-                d.scroll()
+                d.scroll_title()
                 main.update_display("spectrum")
                 QTest.qWait(30)
                 self.assertTrue(spectrum.called)
@@ -2775,7 +2793,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         wait_for(lambda: w.engine.position > 0.15)
         self.assertFalse(w.stop_after)
         if self.app.platformName() == "offscreen":
-            w.find()
+            w.focus_search()
             self.app.clipboard().setText("circuit")
             QTest.keyClick(w.search, Qt.Key.Key_V, Qt.KeyboardModifier.ControlModifier)
             self.assertEqual(w.search.text(), "circuit")
@@ -2843,7 +2861,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w = self.w
         self.assertEqual(w.s["lang"], "en")
         self.assertEqual(w.engine.state, "Stopped")
-        w.find()
+        w.focus_search()
         QTest.keyClicks(w.search, "zxcvb j srl")
         self.assertEqual(w.search.text(), "zxcvb j srl")
         self.assertEqual(w.engine.state, "Stopped")
@@ -3094,7 +3112,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.queue, [DEMO, src, DEMO])
         self.assertEqual(w.index, 1)
         wait_for(lambda: w.engine.position > 0.1)
-        w.move([1], -1)
+        w.move_tracks([1], -1)
         self.assertEqual(w.collection(), [src, DEMO, DEMO])
         w.remove([0])
         self.assertEqual(w.queue, [DEMO, src, DEMO])
@@ -3342,7 +3360,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.sort(1)
         self.assertEqual(w.collection(), [a, d, c, e, b, c])
         self.assertEqual(w.selected(), [4])
-        w.move([3, 4], -1)
+        w.move_tracks([3, 4], -1)
         self.assertEqual(w.collection(), [a, e, c, b, d, c])
         self.assertEqual(w.selected(), [1, 3])
         w.drop_rows(3)
@@ -3370,7 +3388,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.shuffle_order.prioritize([1, 5])
         w.search.setText("[RO]")
         w.select_rows([4])
-        w.move([4], 1)
+        w.move_tracks([4], 1)
         self.assertEqual(w.queue, [a, b, c, d, e, b])
         self.assertEqual(w.index, 5)
         self.assertEqual(w.selected(), [5])
@@ -3704,7 +3722,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         wait_for(lambda: not w.workers)
         self.assertEqual(w.queue, [DEMO] + items)
         w.start(2)
-        w.move([2], -1)
+        w.move_tracks([2], -1)
         self.assertEqual(w.index, 1)
         self.assertEqual(w.src, str(src))
         w.favorite(w.src)

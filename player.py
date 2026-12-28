@@ -787,7 +787,7 @@ class Player(QMainWindow):
                 {dst for dst, src in zip(slots, tracks, strict=True) if src in selected}
             )
 
-    def move(self, indices, delta):
+    def move_tracks(self, indices, delta):
         if self.view not in ("Queue", "Playlists") or not indices:
             return
         order = list(self.visible)

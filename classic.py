@@ -78,7 +78,7 @@ class Classic(QWidget):
         self.last_time = None
         self.timer = QTimer(self)
         self.timer.setInterval(260)
-        self.timer.timeout.connect(self.scroll)
+        self.timer.timeout.connect(self.scroll_title)
         self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.panels = {
             key: cls(self, key)
@@ -142,7 +142,7 @@ class Classic(QWidget):
             for window, rect in windows:
                 x = max(bounds.left(), min(rect.x() + dx, bounds.right() + 1 - rect.width()))
                 y = max(bounds.top(), min(rect.y() + dy, bounds.bottom() + 1 - rect.height()))
-                QWidget.move(window, x, y)
+                window.move(x, y)
 
     def save_layout(self):
         w = self.w
@@ -423,7 +423,7 @@ class Classic(QWidget):
             area = self.w.screen().availableGeometry()
             pos.setX(max(area.left(), min(pos.x(), area.right() + 1 - self.w.width())))
             pos.setY(max(area.top(), min(pos.y(), area.bottom() + 1 - self.w.height())))
-            QWidget.move(self.w, pos)
+            self.w.move(pos)
 
     def release_alignment(self):
         if not self.s["skin_aligned"]:
@@ -658,7 +658,7 @@ class Classic(QWidget):
             )
         )
 
-    def scroll(self):
+    def scroll_title(self):
         self.offset += 1
         self.panels["main"].update_display("title")
 

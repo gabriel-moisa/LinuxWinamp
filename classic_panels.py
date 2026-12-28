@@ -965,7 +965,7 @@ class Editor(Panel):
         self.rows = (h - 58) // 14
         self.sync()
         maximum = max(0, len(self.w.queue) - self.rows)
-        pressed = self.control("Queue", 258 + extra, 20, 12, h - 58, drag=self.scroll)
+        pressed = self.control("Queue", 258 + extra, 20, 12, h - 58, drag=self.scroll_to_pointer)
         thumb = 20 + round((h - 76) * self.top / max(1, maximum))
         if self.art:
             self.art.scroll_thumb(260 + extra, thumb, pressed)
@@ -1034,7 +1034,7 @@ class Editor(Panel):
             self.p.fontMetrics().elidedText(value, Qt.TextElideMode.ElideRight, width),
         )
 
-    def scroll(self, pos):
+    def scroll_to_pointer(self, pos):
         self.top = round(
             clamp((pos.y() - 29) / (self.logical_height - 76), 1)
             * max(0, len(self.w.queue) - self.rows)

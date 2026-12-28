@@ -1240,8 +1240,8 @@ class Window(Player):
         if self.view in ("Queue", "Playlists"):
             items.extend(
                 [
-                    ("Move up", lambda: self.move(indices, -1), "Alt+↑"),
-                    ("Move down", lambda: self.move(indices, 1), "Alt+↓"),
+                    ("Move up", lambda: self.move_tracks(indices, -1), "Alt+↑"),
+                    ("Move down", lambda: self.move_tracks(indices, 1), "Alt+↓"),
                     ("Move to top", lambda: self.place(indices, 0)),
                     ("Move to bottom", lambda: self.place(indices, len(self.collection()))),
                 ]
@@ -1863,7 +1863,7 @@ class Window(Player):
             "Shift+L": ("Open folder", lambda: self.folder(True)),
             "Ctrl+L": ("Open URL", self.url),
             "Ctrl+S": ("Save playlist", self.export),
-            "Ctrl+F": ("Search", self.find),
+            "Ctrl+F": ("Search", self.focus_search),
             "Ctrl+Alt+W": ("Skins", self.skins_menu),
             "Ctrl+Shift+D": ("Dock all", lambda: self.desk.dock() if self.desk else None),
             "Alt+L": (
@@ -1887,11 +1887,11 @@ class Window(Player):
             "Ctrl+Q": ("Quit", self.exit_app),
             "Alt+Up": (
                 "Move up",
-                lambda: self.move(self.edit_selection(), -1),
+                lambda: self.move_tracks(self.edit_selection(), -1),
             ),
             "Alt+Down": (
                 "Move down",
-                lambda: self.move(self.edit_selection(), 1),
+                lambda: self.move_tracks(self.edit_selection(), 1),
             ),
             "Del": ("Remove", self.remove_selected),
             "F1": ("Shortcuts", self.help),
@@ -2078,7 +2078,7 @@ class Window(Player):
                 self.jump_dialog.query.setFocus()
             return
         self.switch("Queue")
-        self.find()
+        self.focus_search()
 
     def toggle_time(self):
         self.option("remaining_time", not self.s["remaining_time"])
@@ -2178,7 +2178,7 @@ class Window(Player):
             return
         self.engine.seek(sum(int(p) * 60**i for i, p in enumerate(reversed(parts))))
 
-    def find(self):
+    def focus_search(self):
         if self.desk:
             self.desk.library()
         if self.compact:
