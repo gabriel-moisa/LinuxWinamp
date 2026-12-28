@@ -11,6 +11,7 @@ from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
 from equalizer import PRESETS, frequencies
+from panel_layout import drop_edge, snap_target
 from player import clock
 from skin import glyphs
 from widgets import icon
@@ -111,11 +112,33 @@ class Panel(QWidget):
         p.drawPolyline(QPolygon([QPoint(8, 9), QPoint(11, 6), QPoint(14, 9)]))
 
     def docking_zone(self, pos):
-        return (
-            self.key != "main"
-            and pos.y() < 15
-            and (pos.x() < 21 or abs(pos.x() - self.width() / self.scale / 2) < 58)
-        )
+        return self.key != "main" and pos.y() < 15
+
+    def position_drag(self, event, *, release=False):
+        # X11 and XWayland expose global coordinates. Keep the native
+        # mouse grab so an edge can dock without crossing another window.
+        pointer = event.globalPosition().toPoint()
+        moving = QRect(pointer - self.grip, self.size())
+        targets = {
+            key: QRect(panel.mapToGlobal(QPoint()), panel.size())
+            for key, panel in self.desk.panels.items()
+            if panel is not self and panel.isVisible()
+        }
+        key, edge = snap_target(moving, pointer, targets)
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            key = None
+        for other, panel in self.desk.panels.items():
+            highlight = edge if key == other and not release else None
+            if panel.drop_target != highlight:
+                panel.drop_target = highlight
+                panel.update()
+        if release:
+            self.down = None
+            self.releaseMouse()
+            if key:
+                self.desk.attach_at(self.key, key, edge)
+                return
+        self.move(moving.topLeft())
 
     def drag_panel(self):
         drag = QDrag(self)
@@ -124,7 +147,11 @@ class Panel(QWidget):
         drag.setMimeData(mime)
         drag.setPixmap(self.grab(QRect(0, 0, self.width(), round(14 * self.scale))))
         drag.setHotSpot(self.grip)
-        result = drag.exec(Qt.DropAction.MoveAction)
+        self.desk.drag_source = self
+        try:
+            result = drag.exec(Qt.DropAction.MoveAction)
+        finally:
+            self.desk.drag_source = None
         if (
             result == Qt.DropAction.IgnoreAction
             and not self.isWindow()
@@ -213,6 +240,9 @@ class Panel(QWidget):
 
     def mouseMoveEvent(self, event):
         pos = self.local(event)
+        if self.down == "moving":
+            self.position_drag(event)
+            return
         if self.down == "resize":
             delta = event.globalPosition().toPoint() - self.origin
             dx, dy = delta.x() * self.edges[0], delta.y() * self.edges[1]
@@ -228,8 +258,17 @@ class Panel(QWidget):
             ).manhattanLength() >= QApplication.startDragDistance():
                 self.down = None
                 if self.docking_zone(self.grip / self.scale):
-                    self.drag_panel()
-                    return
+                    if QApplication.platformName() == "xcb":
+                        if not self.isWindow():
+                            self.desk.detach(self.key)
+                        self.down = "moving"
+                        self.raise_()
+                        self.grabMouse()
+                        self.position_drag(event)
+                        return
+                    if not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+                        self.drag_panel()
+                        return
                 if self.key != "main" and not self.isWindow():
                     self.desk.detach(self.key)
                 handle = self.window().windowHandle()
@@ -260,6 +299,9 @@ class Panel(QWidget):
         self.setCursor(Qt.CursorShape.PointingHandCursor if name else Qt.CursorShape.ArrowCursor)
 
     def mouseReleaseEvent(self, event):
+        if self.down == "moving":
+            self.position_drag(event, release=True)
+            return
         name = self.down
         self.down = None
         self.update()
@@ -288,7 +330,7 @@ class Panel(QWidget):
                 self.desk.shade(self.key)
 
     def panel_source(self, event):
-        source = event.source()
+        source = event.source() or self.desk.drag_source
         if (
             event.mimeData().hasFormat(PANEL_TYPE)
             and isinstance(source, Panel)
@@ -300,13 +342,7 @@ class Panel(QWidget):
         return None
 
     def drop_edge(self, pos):
-        x = pos.x() / self.width()
-        y = pos.y() / self.height()
-        if x < 0.25:
-            return "left"
-        if x > 0.75:
-            return "right"
-        return "top" if y < 0.35 else "bottom"
+        return drop_edge(pos, self.size())
 
     def dragEnterEvent(self, event):
         if self.panel_source(event):

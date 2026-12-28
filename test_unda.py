@@ -16,16 +16,24 @@ from itertools import pairwise
 from pathlib import Path
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPoint, Qt, QTimer
+from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QMessageBox, QPushButton
+from PyQt6.QtWidgets import (
+    QApplication,
+    QCheckBox,
+    QComboBox,
+    QDoubleSpinBox,
+    QMessageBox,
+    QPushButton,
+)
 
 import desktop
 from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
+from panel_layout import snap_target
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession
@@ -33,7 +41,7 @@ from replaygain import Adjustment, asf_tags, choose_adjustment
 from skin import SHEETS, Skin
 from state import StateStore, defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
-from unda import LANGS, Window, application
+from unda import LANGS, Window, application, classic_platform
 
 
 def wait_for(predicate, timeout=3000):
@@ -1208,6 +1216,83 @@ class TestUnda(unittest.TestCase):
         d.reset()
         self.assertEqual(w.s["skin_sizes"], {})
         self.assertEqual(w.s["skin_layout"], "")
+
+    def test_classic_platform_and_full_title_drag(self):
+        w = self.w
+        path = self.classic_skin()
+        with patch.dict(
+            os.environ,
+            QT_QPA_PLATFORM="",
+            WAYLAND_DISPLAY="wayland-test",
+            DISPLAY=":9",
+            XDG_CURRENT_DESKTOP="ubuntu:GNOME",
+        ):
+            self.assertEqual(classic_platform([]), [])
+            self.assertEqual(classic_platform([path]), ["-platform", "xcb;wayland"])
+            w.set_skin(path)
+            w.save()
+            self.assertEqual(classic_platform([]), ["-platform", "xcb;wayland"])
+            os.environ["QT_QPA_PLATFORM"] = "wayland"
+            self.assertEqual(classic_platform([]), [])
+        d = w.desk
+        d.change("skin_scale", 100)
+        d.resize_panel("playlist", 507, 149)
+        d.detach("playlist")
+        p = d.panels["playlist"]
+        for x in (24, 73, 253, 378, 480):
+            self.assertTrue(p.docking_zone(QPoint(x, 7)))
+        self.assertFalse(p.docking_zone(QPoint(73, 24)))
+
+    def test_classic_snap_without_pointer_crossing_edge(self):
+        target = QRect(540, 320, 275, 116)
+        panels = {"eq": target}
+        for edge, x, y in (
+            ("top", 540, 160),
+            ("bottom", 540, 447),
+            ("left", 22, 320),
+            ("right", 826, 320),
+        ):
+            rect = QRect(x, y, 507, 149)
+            pointer = rect.topLeft() + QPoint(73, 7)
+            self.assertFalse(target.contains(pointer))
+            self.assertEqual(snap_target(rect, pointer, panels), ("eq", edge))
+        self.assertEqual(
+            snap_target(QRect(540, 510, 507, 149), QPoint(620, 517), panels), (None, None)
+        )
+        panels["playlist"] = QRect(815, 320, 275, 116)
+        self.assertEqual(
+            snap_target(QRect(314, 411, 507, 149), QPoint(674, 418), panels), ("eq", "bottom")
+        )
+
+    def test_classic_mouse_detach_and_snap_repeatedly(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 100)
+        d.resize_panel("playlist", 507, 149)
+        editor, eq = d.panels["playlist"], d.panels["eq"]
+        left = Qt.MouseButton.LeftButton
+
+        def drag(grip, destination, modifier=Qt.KeyboardModifier.NoModifier):
+            QTest.mousePress(editor, left, modifier, grip)
+            QTest.mouseMove(editor, editor.mapFromGlobal(destination))
+            QTest.mouseRelease(editor, left, modifier, editor.mapFromGlobal(destination))
+            QTest.qWait(20)
+
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            for x in (74, 377):
+                grip = QPoint(x, 8)
+                drag(grip, eq.mapToGlobal(QPoint(380, 50) + grip))
+                self.assertTrue(editor.isWindow())
+                near = eq.mapToGlobal(QPoint(0, eq.height() + 11) + grip)
+                drag(grip, near, Qt.KeyboardModifier.ShiftModifier)
+                self.assertTrue(editor.isWindow())
+                drag(grip, eq.mapToGlobal(QPoint(20, eq.height() + 9) + grip))
+                self.assertFalse(editor.isWindow())
+                self.assertEqual(editor.y(), eq.y() + eq.height())
+                self.assertEqual(editor.width(), 507)
+                self.assertIsNone(editor.down)
+                self.assertFalse(eq.drop_target)
 
     def test_classic_dock_at_each_edge(self):
         w = self.w

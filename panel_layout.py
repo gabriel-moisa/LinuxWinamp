@@ -145,3 +145,40 @@ def fit(settings, screen):
             break
         z = max(1, min(z - 0.01, int(z * min(limit_w / width, limit_h / height) * 100) / 100))
     return z, group, dims
+
+
+def snap_target(moving, pointer, panels, margin=18):
+    """Match touching edges even when the mouse stays outside the target."""
+    hits = []
+    for key, rect in panels.items():
+        if rect.contains(pointer):
+            return key, drop_edge(pointer - rect.topLeft(), rect.size())
+        overlap_x = min(moving.right(), rect.right()) - max(moving.left(), rect.left()) + 1
+        overlap_y = min(moving.bottom(), rect.bottom()) - max(moving.top(), rect.top()) + 1
+        if overlap_x >= min(28, rect.width(), moving.width()):
+            for gap, edge in (
+                (moving.top() - rect.bottom() - 1, "bottom"),
+                (rect.top() - moving.bottom() - 1, "top"),
+            ):
+                if abs(gap) <= margin:
+                    hits.append((abs(gap), -overlap_x, key, edge))
+        if overlap_y >= min(24, rect.height(), moving.height()):
+            for gap, edge in (
+                (moving.left() - rect.right() - 1, "right"),
+                (rect.left() - moving.right() - 1, "left"),
+            ):
+                if abs(gap) <= margin:
+                    hits.append((abs(gap), -overlap_y, key, edge))
+    if hits:
+        return min(hits)[2:]
+    return None, None
+
+
+def drop_edge(pos, size):
+    x = pos.x() / size.width()
+    y = pos.y() / size.height()
+    if x < 0.25:
+        return "left"
+    if x > 0.75:
+        return "right"
+    return "top" if y < 0.35 else "bottom"

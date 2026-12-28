@@ -4,9 +4,9 @@ from functools import partial
 from pathlib import Path
 from typing import ClassVar
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtGui import QCursor, QRegion, QTransform
-from PyQt6.QtWidgets import QFileDialog, QMenu, QPushButton, QWidget
+from PyQt6.QtWidgets import QApplication, QFileDialog, QMenu, QPushButton, QWidget
 
 from classic_panels import Editor, Equalizer, Extension, Main, caption
 from panel_layout import encode, extent, fit, relocate, tree
@@ -57,6 +57,7 @@ class Classic(QWidget):
         self.s = w.s
         self.skin = skin
         self.styled = None
+        self.drag_source = None
         self.row_height = w.table.verticalHeader().defaultSectionSize()
         self.scale = 1
         self.title = ""
@@ -164,9 +165,18 @@ class Classic(QWidget):
     def attach_at(self, key, target, edge):
         if key == target:
             return
+        main = self.panels["main"]
+        anchor = main.mapToGlobal(QPoint())
         layout = tree(self.s["skin_layout"], self.s["skin_wide"])
         self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
         self.change("skin_layout", encode(relocate(layout, key, target, edge)))
+        if QApplication.platformName() == "xcb":
+            # Keep the player stationary when inserting a panel on its left or above.
+            pos = anchor - main.pos()
+            area = self.w.screen().availableGeometry()
+            pos.setX(max(area.left(), min(pos.x(), area.right() + 1 - self.w.width())))
+            pos.setY(max(area.top(), min(pos.y(), area.bottom() + 1 - self.w.height())))
+            QWidget.move(self.w, pos)
         self.w.raise_()
         self.w.activateWindow()
 

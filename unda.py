@@ -2,7 +2,9 @@
 """Unda for Linux."""
 
 import gettext
+import os
 import random
+import re
 import sys
 from pathlib import Path
 
@@ -70,7 +72,7 @@ from player import Player, clock, search_key
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
 from skin import Skin
-from state import PlaylistImport, stage_playlists
+from state import PlaylistImport, config_path, stage_playlists
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import Indicator, create_tray
 from widgets import (
@@ -2165,8 +2167,29 @@ class Window(Player):
         dlg.open()
 
 
+def classic_platform(args):
+    """Use XWayland for edge snapping on local GNOME when a skin is active."""
+    if (
+        os.getenv("QT_QPA_PLATFORM")
+        or not os.getenv("WAYLAND_DISPLAY")
+        or not os.getenv("DISPLAY", "").startswith(":")
+        or "GNOME" not in os.getenv("XDG_CURRENT_DESKTOP", "").split(":")
+    ):
+        return []
+    active = len(args) == 1 and args[0].lower().endswith(".wsz") and not web(args[0])
+    if not active:
+        # Qt chooses its platform before Window reads the session. Limit this
+        # preliminary check to the settings header, before the collections.
+        try:
+            with config_path().open("rb") as stream:
+                active = bool(re.search(rb'"skin"\s*:\s*"[^"]', stream.read(4096)))
+        except OSError:
+            return []
+    return ["-platform", "xcb;wayland"] if active else []
+
+
 def application():
-    app = QApplication(["unda"])
+    app = QApplication(["unda", *classic_platform(sys.argv[1:])])
     app.setApplicationName("Unda")
     app.setDesktopFileName("unda")
     app.setStyle("Fusion")
