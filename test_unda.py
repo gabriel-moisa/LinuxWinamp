@@ -1396,6 +1396,46 @@ class TestUnda(unittest.TestCase):
         QTest.keyClick(w, Qt.Key.Key_V)
         self.assertEqual(w.engine.state, "Stopped")
 
+    def test_switch_and_stop_discard_pending_seek(self):
+        w = self.w
+        w.queue.extend([w.src] * 2)
+        w.play()
+        w.toggle_time()
+        positions = []
+        w.engine.seeked.connect(positions.append)
+
+        def drag():
+            wait_for(lambda: w.seek.isEnabled() and w.engine.duration > 0)
+            point = QPoint(w.seek.width() // 2, 10)
+            QTest.mousePress(w.seek, Qt.MouseButton.LeftButton, pos=point)
+            self.assertTrue(w.seek.isSliderDown())
+            self.assertTrue(w.elapsed.text().startswith("−0:1"))
+            self.assertEqual(positions, [])
+            return point
+
+        for automatic in (False, True):
+            point = drag()
+            w.step(1, automatic=automatic)
+            wait_for(lambda: w.engine.position > 0.1)
+            QTest.mouseRelease(w.seek, Qt.MouseButton.LeftButton, pos=point)
+            self.assertEqual(positions, [])
+            self.assertLess(w.engine.position, 2)
+        point = drag()
+        w.engine.stop()
+        QTest.mouseRelease(w.seek, Qt.MouseButton.LeftButton, pos=point)
+        self.assertEqual(positions, [])
+        self.assertEqual(w.elapsed.text(), "0:00")
+        self.assertEqual(w.seek.value(), 0)
+        self.assertFalse(w.seek.isSliderDown())
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        w.toggle()
+        point = drag()
+        QTest.mouseRelease(w.seek, Qt.MouseButton.LeftButton, pos=point)
+        self.assertEqual(len(positions), 1)
+        self.assertAlmostEqual(positions[0], 18, delta=0.5)
+        self.assertEqual(w.engine.state, "Paused")
+
     def test_language_and_theme(self):
         w = self.w
         w.resize(1150, 720)

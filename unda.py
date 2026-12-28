@@ -235,9 +235,7 @@ class Window(Player):
         self.seek.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.seek.setTracking(False)
         self.seek.valueChanged.connect(lambda v: self.engine.seek(v * self.engine.duration / 10000))
-        self.seek.sliderMoved.connect(
-            lambda v: self.elapsed.setText(clock(v * self.engine.duration / 10000))
-        )
+        self.seek.sliderMoved.connect(self.preview_seek)
         for item in (self.elapsed, self.seek, self.total):
             seek.addWidget(item)
         card.addLayout(seek)
@@ -483,20 +481,31 @@ class Window(Player):
             self.video_button.show()
         self.video.display(image)
 
+    def show_position(self, pos, duration):
+        self.elapsed.setText(
+            "−" + clock(max(0, duration - pos))
+            if self.s["remaining_time"] and duration
+            else clock(pos)
+        )
+
+    def preview_seek(self, value):
+        duration = self.engine.duration
+        self.show_position(value * duration / 10000, duration)
+
     def draw_time(self, pos, duration):
+        # Disabling a dragged slider normally commits the pending position.
+        # Never seek the old deck on stop or while switching to another track.
+        if self.seek.isEnabled() != bool(duration):
+            with QSignalBlocker(self.seek):
+                self.seek.setEnabled(bool(duration))
         if self.isMinimized() or not self.isVisible():
             return
         if not self.seek.isSliderDown():
             with QSignalBlocker(self.seek):
                 self.seek.setValue(round(10000 * pos / duration) if duration else 0)
-            self.elapsed.setText(
-                "−" + clock(max(0, duration - pos))
-                if self.s["remaining_time"] and duration
-                else clock(pos)
-            )
+            self.show_position(pos, duration)
         length = duration or self.info()["length"]
         self.total.setText(clock(length) if length else "–:––")
-        self.seek.setEnabled(bool(duration))
 
     def sync(self):
         state = self.engine.state
