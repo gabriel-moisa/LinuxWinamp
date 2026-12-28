@@ -12,6 +12,8 @@ from PyQt6.QtCore import (
     QBuffer,
     QDir,
     QIODevice,
+    QItemSelection,
+    QModelIndex,
     QObject,
     QProcess,
     QRectF,
@@ -914,6 +916,26 @@ class Playlist(QTableView):
         model.headers = headers
         model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(headers) - 1)
         self.show_fields({FIELDS[i] for i in self.widths}, len(model.sources))
+
+    def selectionChanged(self, selected, deselected):
+        # With accessibility active Qt expands every cell of a change to
+        # announce its first one. Keep the full ranges in the selection model,
+        # send the same first cells to Qt, and repaint the visible rows.
+        if all(
+            not spans or (len(spans) == 1 and spans[0].height() <= 16)
+            for spans in (selected, deselected)
+        ):
+            super().selectionChanged(selected, deselected)
+            return
+
+        def first(spans):
+            if not spans:
+                return spans
+            index = QModelIndex(spans[0].topLeft())
+            return QItemSelection(index, index)
+
+        super().selectionChanged(first(selected), first(deselected))
+        self.viewport().update()
 
     def show_fields(self, shown, count):
         self.anchor = next(i for i, key in enumerate(FIELDS) if i and key in shown)

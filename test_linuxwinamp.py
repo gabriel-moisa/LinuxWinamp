@@ -1685,6 +1685,11 @@ class TestLinuxWinamp(unittest.TestCase):
         cls.app = application()
 
     def setUp(self):
+        # A Python error inside a Qt callback may only reach sys.excepthook
+        # while the surrounding Qt operation still reports success.
+        hook = patch("sys.excepthook", side_effect=sys.excepthook)
+        self.addCleanup(hook.stop)
+        self.addCleanup(hook.start().assert_not_called)
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
