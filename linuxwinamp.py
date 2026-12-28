@@ -119,6 +119,7 @@ class Window(Player):
         self.resize(min(width, available.width() - 32), min(height, available.height() - 52))
         self.setAcceptDrops(True)
         self.wayland = QApplication.platformName().startswith("wayland")
+        self.keyboard_input = False
         self.player_exposed = self.video_exposed = True
         self.desk = None
         self.transparency = self.s["transparency"]
@@ -1927,8 +1928,37 @@ class Window(Player):
     def shuffle_click(self):
         self.option("shuffle", not self.s["shuffle"])
 
+    def prepare_wayland_menu(self, menu):
+        # A compositor may reject a popup grab made with a keyboard serial.
+        # Keep QMenu's keyboard handling but ask Qt Wayland for a non-grabbing
+        # native popup, including submenus opened from that popup.
+        flags = Qt.WindowType
+        handle = menu.windowHandle()
+        if not handle or menu.windowType() != flags.Popup:
+            return
+        parent = menu.parentWidget()
+        nested = (
+            isinstance(parent, QMenu)
+            and parent.windowHandle()
+            and parent.windowHandle().type() == flags.ToolTip
+        )
+        role = flags.ToolTip if self.keyboard_input or nested else flags.Popup
+        if handle.type() != role:
+            handle.setFlags((handle.flags() & ~flags.WindowType_Mask) | role)
+
     def eventFilter(self, obj, event):
         kind = event.type()
+        if self.wayland:
+            if kind in (QEvent.Type.KeyPress, QEvent.Type.Shortcut):
+                self.keyboard_input = True
+            elif kind in (
+                QEvent.Type.MouseButtonPress,
+                QEvent.Type.TouchBegin,
+                QEvent.Type.TabletPress,
+            ):
+                self.keyboard_input = False
+            elif kind == QEvent.Type.Show and isinstance(obj, QMenu):
+                self.prepare_wayland_menu(obj)
         if self.wayland and kind == QEvent.Type.Expose:
             # Wayland can clear WindowMinimized while the compositor still
             # withholds frames. Resume the analyzer only when exposed again.

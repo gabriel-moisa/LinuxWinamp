@@ -1670,7 +1670,7 @@ class TestLinuxWinamp(unittest.TestCase):
         w.set_skin(self.classic_skin())
         w.jump()
         dlg = w.jump_dialog
-        QTest.qWait(20)
+        wait_for(dlg.query.hasFocus)
         QTest.keyClick(dlg.query, Qt.Key.Key_PageDown)
         self.assertGreater(dlg.results.currentIndex().row(), 1)
         QTest.keyClick(dlg.query, Qt.Key.Key_PageUp)
@@ -1691,7 +1691,7 @@ class TestLinuxWinamp(unittest.TestCase):
         w.set_skin(self.classic_skin())
         w.jump()
         dlg = w.jump_dialog
-        QTest.qWait(20)
+        wait_for(dlg.query.hasFocus)
         with patch("jump.monotonic", side_effect=[0, 1]):
             dlg.query.setText("/299")
         with patch.object(w, "start") as play:
@@ -1747,7 +1747,7 @@ class TestLinuxWinamp(unittest.TestCase):
         w.set_skin(self.classic_skin())
         w.jump()
         dlg = w.jump_dialog
-        QTest.qWait(20)
+        wait_for(dlg.query.hasFocus)
         dlg.query.setText("#3")
         self.assertEqual(dlg.model.indices, [2])
         self.assertTrue(dlg.next_up.isEnabled())
@@ -2307,6 +2307,23 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertIsNone(w.desk)
         self.assertEqual(w.s["skin"], "")
         self.assertTrue(w.notice.isActive())
+
+    def test_wayland_keyboard_menus_keep_qt_navigation_without_a_pointer_grab(self):
+        w = self.w
+        menu = QMenu(w)
+        child = menu.addMenu("Submenu")
+        for surface in (menu, child):
+            surface.winId()
+        w.keyboard_input = True
+        w.prepare_wayland_menu(menu)
+        w.keyboard_input = False
+        w.prepare_wayland_menu(child)
+        for surface in (menu, child):
+            self.assertEqual(surface.windowType(), Qt.WindowType.Popup)
+            self.assertEqual(surface.windowHandle().type(), Qt.WindowType.ToolTip)
+        for surface in (menu, child):
+            w.prepare_wayland_menu(surface)
+            self.assertEqual(surface.windowHandle().type(), Qt.WindowType.Popup)
 
     def test_menus_and_settings(self):
         w = self.w
