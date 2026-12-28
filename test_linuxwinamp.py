@@ -3753,17 +3753,21 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 return False
 
         w = self.w
+        scope = w.scope
         observer = Shows()
         self.app.installEventFilter(observer)
         try:
-            w.build()
-            QTest.qWait(50)
-            w.toggle_compact()
-            w.build()
-            QTest.qWait(50)
-            self.assertTrue(w.scope.isHidden())
-            w.toggle_compact()
-            QTest.qWait(50)
+            for language in ("ro", "en"):
+                w.build()
+                self.assertIs(w.scope, scope)
+                w.toggle_compact()
+                w.s["lang"] = language
+                w.build()
+                QTest.qWait(30)
+                self.assertTrue(scope.isHidden())
+                w.toggle_compact()
+                wait_for(scope.isVisible)
+                self.assertIs(w.scope, scope)
         finally:
             self.app.removeEventFilter(observer)
         self.assertTrue(w.scope.isVisible())
