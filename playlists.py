@@ -293,8 +293,9 @@ def pls_entries(text):
     for match in re.finditer(r"(?im)^[ \t]*(file|title)([0-9]{1,9})[ \t]*=(.*)$", text):
         field = files if match[1].casefold() == "file" else titles
         field[int(match[2])] = match[3]
-    for number in sorted(files):
-        yield files[number], titles.get(number, "")
+    # PLS allows shuffled keys. Drop the source text before resolving paths
+    # and release each entry as its values move into the queue.
+    return ((files.pop(number), titles.pop(number, "")) for number in sorted(files))
 
 
 def clean_title(value):
