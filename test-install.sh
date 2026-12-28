@@ -4,14 +4,15 @@ set -eu
 cd "$(dirname "$0")"
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
-export HOME="$root/Acasă Unda" XDG_RUNTIME_DIR="$root/run"
+export HOME="$root/Acasă LinuxWinamp" XDG_RUNTIME_DIR="$root/run"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
-export QT_QPA_PLATFORM=offscreen UNDA_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
+export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 ./install.sh
-test "$HOME/.local/bin/unda" -ef unda.py
-cmp unda.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/unda.svg"
+test "$HOME/.local/bin/linuxwinamp" -ef linuxwinamp.py
+test "$HOME/.local/bin/lw" -ef linuxwinamp.py
+cmp linuxwinamp.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/linuxwinamp.svg"
 printf '#EXTM3U\n%s\n%s\n' "$PWD/demo.mp3" "$PWD/demo.mp3" >"$HOME/Muzică locală.m3u8"
 dbus-run-session -- python3 - <<'PY'
 import os
@@ -29,14 +30,16 @@ import desktop
 from media import DEMO
 from state import StateStore, config_path
 
-path = Path(os.environ["XDG_DATA_HOME"]) / "applications/unda.desktop"
+path = Path(os.environ["XDG_DATA_HOME"]) / "applications/linuxwinamp.desktop"
 launcher = GioUnix.DesktopAppInfo.new_from_filename(str(path))
+assert launcher.get_name()=="LinuxWinamp" and launcher.get_startup_wm_class()=="linuxwinamp"
+assert launcher.get_icon().to_string()=="linuxwinamp"
 assert launcher and set(launcher.get_supported_types()) == set(desktop.MIME_TYPES)
 assert {"audio/vnd.wave", "audio/x-wavpack", "application/vnd.apple.mpegurl",
         "audio/x-aiff", "video/ogg", "video/vnd.avi"} <= set(desktop.MIME_TYPES)
 bus = dbus.SessionBus()
 assert not bus.name_has_owner(desktop.NAME)
-subprocess.run([Path.home() / ".local/bin/unda", "--import-playlist",
+subprocess.run([Path.home() / ".local/bin/linuxwinamp", "--import-playlist",
                 Path.home() / "Muzică locală.m3u8"], check=True, timeout=10)
 assert launcher.launch([], None)
 def wait_owner(expected):
@@ -48,6 +51,8 @@ wait_owner(True)
 obj = bus.get_object(desktop.NAME, desktop.PATH, introspect=False)
 try:
     props = dbus.Interface(obj, desktop.PROPS)
+    assert props.Get(desktop.ROOT, "Identity") == "LinuxWinamp"
+    assert props.Get(desktop.ROOT,"DesktopEntry") == "linuxwinamp"
     assert props.Get(desktop.PLAYER, "PlaybackStatus") == "Stopped"
     assert props.Get(desktop.PLAYER, "Metadata")["xesam:url"] == Path(DEMO).as_uri()
 finally:

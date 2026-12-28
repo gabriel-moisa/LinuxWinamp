@@ -86,6 +86,9 @@ def stylesheet(c):
     QWidget {{ color: {text}; font-size: 14px; }}
     QMainWindow {{ background:transparent; }} QDialog {{ background: {bg}; }}
     QFrame#card {{background:{panel}; border:1px solid {rim}; border-radius:16px;}}
+    QListView {{background:{card}; border:1px solid {border}; border-radius:8px; padding:4px;}}
+    QListView::item {{padding:5px 7px; border-radius:4px;}}
+    QListView::item:selected {{background:{accent};color:{ink};}}
     QMenu, QComboBox QAbstractItemView {{
       background:{card}; border: 1px solid {border}; border-radius:14px; }}
     QLabel {{background:transparent;}}
@@ -265,7 +268,7 @@ class ArtworkRequest(QObject):
             # MPRIS consumers need a URL, even for an embedded image. Encode the
             # bounded preview off the UI thread and give each request its own URL.
             root = Path(os.getenv("XDG_RUNTIME_DIR") or QDir.tempPath())
-            preview = QTemporaryDir(str(root / "unda-art-XXXXXX"))
+            preview = QTemporaryDir(str(root / "linuxwinamp-art-XXXXXX"))
             if not preview.isValid() or not image.save(preview.filePath("cover.png"), "PNG"):
                 preview = None
         if not self.cancelled:
@@ -570,7 +573,8 @@ class Video(QWidget):
 class Glass(QWidget):
     """Translucent client area. The compositor blends the desktop behind it."""
 
-    def __init__(self, dark):
+    def __init__(self, dark, transparency=20):
+        self.transparency = transparency
         super().__init__()
         self.dark = dark
         self.background = None
@@ -586,7 +590,7 @@ class Glass(QWidget):
         # spectrum and progress update. Keep one native-resolution background,
         # allocated only after resizing settles and capped at 16 MiB.
         ratio = self.devicePixelRatioF()
-        key = self.size(), ratio, self.window().isMaximized()
+        key = self.size(), ratio, self.window().isMaximized(), self.transparency
         if self.background_key != key:
             self.background_key = key
             self.background = None
@@ -619,7 +623,7 @@ class Glass(QWidget):
             ["#272339", "#202133", "#13151f"] if self.dark else ["#ffeff1", "#f5f4ff", "#e1e9fa"],
         ):
             c = QColor(col)
-            c.setAlpha(208 if self.dark else 212)
+            c.setAlpha(round(255 * (100 - self.transparency) / 100))
             base.setColorAt(t, c)
         p.fillPath(path, base)
         for x, y, size, color, opacity in [
@@ -630,7 +634,9 @@ class Glass(QWidget):
         ]:
             grad = QRadialGradient(x * r.width(), y * r.height(), size * r.width())
             c = QColor(color)
-            c.setAlpha(opacity if self.dark else opacity // 2)
+            c.setAlpha(
+                round((opacity if self.dark else opacity // 2) * (100 - self.transparency) / 100)
+            )
             grad.setColorAt(0, c)
             c.setAlpha(0)
             grad.setColorAt(1, c)

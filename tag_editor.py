@@ -46,7 +46,7 @@ def write_tags(path, changes, original):
     if signature(path) != original:
         raise FileExistsError(str(path))
     with tempfile.NamedTemporaryFile(
-        dir=path.parent, prefix=".unda-", suffix=path.suffix, delete=False
+        dir=path.parent, prefix=".linuxwinamp-", suffix=path.suffix, delete=False
     ) as copy:
         temp = Path(copy.name)
     try:

@@ -24,9 +24,12 @@ CATALOG_MIN = 4096
 
 
 def config_path():
-    return (
-        Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "unda" / "state.json"
-    )
+    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
+    current = base / "linuxwinamp"
+    legacy = base / "unda"
+    if not current.exists() and legacy.is_dir():
+        return legacy / "state.json"
+    return current / "state.json"
 
 
 def add_named_list(playlists, name, rows):
@@ -56,7 +59,7 @@ def stage_playlists(files):
             raise ValueError(f"Empty playlist: {path.name}")
         add_named_list(incoming["playlists"], name, rows)
     if not incoming["playlists"]:
-        raise ValueError("Usage: unda --import-playlist FILE ...")
+        raise ValueError("Usage: linuxwinamp --import-playlist FILE ...")
     parent = config_path().parent
     parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent, prefix=".importing-") as directory:
@@ -87,6 +90,7 @@ def defaults():
     return {
         "lang": "en",
         "theme": "System",
+        "transparency": 20,
         "columns": list(DEFAULT_COLUMNS),
         "hide_empty_columns": True,
         "window_size": [],
@@ -188,7 +192,12 @@ def validate(raw):
     ):
         if state[key] not in choices:
             state[key] = fallback
-    for key, low, high in (("volume", 0, 100), ("balance", -100, 100), ("fade", 0, 12)):
+    for key, low, high in (
+        ("transparency", 0, 70),
+        ("volume", 0, 100),
+        ("balance", -100, 100),
+        ("fade", 0, 12),
+    ):
         state[key] = min(high, max(low, state[key]))
     for key, fallback in (("rg_preamp", 0.0), ("rg_untagged", -6.0)):
         value = raw.get(key)

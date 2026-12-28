@@ -1,4 +1,4 @@
-"""Dock and undock Winamp-style panels around the existing Unda player."""
+"""Dock and undock Winamp-style panels around the existing LinuxWinamp player."""
 
 from functools import partial
 from pathlib import Path
@@ -25,7 +25,7 @@ def action(menu, label, callback, checked=None):
 
 def fill_skins(w, menu):
     current = w.s["skin"]
-    action(menu, "Unda", partial(w.set_skin, ""), not current)
+    action(menu, "LinuxWinamp", partial(w.set_skin, ""), not current)
     paths = installed()
     if current and Path(current) not in paths:
         paths.append(Path(current))
@@ -259,7 +259,7 @@ class Classic(QWidget):
         colors = {key: color.name() for key, color in self.skin.colors.items()}
         self.w.bottom.setStyleSheet(
             """
-            QFrame#card {{ background:{normalbg}; border:none; border-radius:0; }}
+            QFrame#card {{ background:transparent; border:none; border-radius:0; }}
             QTableView, QLabel, QLabel#minor, QHeaderView::section {{ color:{normal}; }}
             QTableView {{ selection-color:{normal}; selection-background-color:{selectedbg}; }}
             QHeaderView::section {{ background:{selectedbg}; padding:4px; }}
@@ -379,7 +379,7 @@ class Classic(QWidget):
 
     def sync(self):
         info = self.w.now_info()
-        title = caption(info, "Unda")
+        title = caption(info, "LinuxWinamp")
         if self.w.queue:
             title = f"{self.w.index + 1}. {title}"
         if info.get("length"):
@@ -425,6 +425,7 @@ class Classic(QWidget):
             partial(self.change, "skin_wide", not self.s["skin_wide"]),
             self.s["skin_wide"],
         )
+        w.transparency_menu(menu)
         zoom = menu.addMenu(w.t("Scale"))
         action(
             zoom,
@@ -448,7 +449,7 @@ class Classic(QWidget):
                 ("Add", w.add_menu),
                 ("Columns", w.choose_columns),
                 w.add_video_menu,
-                ("Search", w.jump, "J"),
+                ("Jump to track", w.jump, "J"),
                 ("Settings", w.preferences),
                 ("Shortcuts", w.help, "F1"),
                 ("Minimize to tray", w.minimize),

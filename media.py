@@ -29,8 +29,10 @@ ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
 if vendor.exists():
     sys.path.insert(0, str(vendor / "python3/dist-packages"))
-plugins = ROOT / "vendor/unda-gst/plugins"
+plugins = ROOT / "vendor/linuxwinamp-gst/plugins"
 # Old checkouts only extracted libav into the development package tree.
+if not plugins.is_dir():
+    plugins = ROOT / "vendor/unda-gst/plugins"
 local_plugins = [plugins.resolve()] if plugins.is_dir() else list(vendor.glob("*/gstreamer-1.0"))
 if local_plugins:
     os.environ["GST_PLUGIN_PATH_1_0"] = os.pathsep.join(
@@ -418,7 +420,7 @@ class Deck:
         self.pipe = Gst.ElementFactory.make("playbin3" if adaptive else "playbin")
         sink = (
             "fakesink name=test-output sync=true"
-            if os.getenv("UNDA_TEST_SINK")
+            if os.getenv("LINUXWINAMP_TEST_SINK") or os.getenv("UNDA_TEST_SINK")
             else "autoaudiosink"
         )
         self.audio = Gst.parse_bin_from_description(

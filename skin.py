@@ -31,7 +31,10 @@ COLORS = {"normal": "#00ff00", "current": "#ffffff", "normalbg": "#000000", "sel
 
 
 def directory():
-    return Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share") / "unda/skins"
+    base = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+    current = base / "linuxwinamp/skins"
+    legacy = base / "unda/skins"
+    return legacy if not current.exists() and legacy.is_dir() else current
 
 
 def installed():

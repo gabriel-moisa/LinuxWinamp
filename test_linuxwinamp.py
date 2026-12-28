@@ -26,12 +26,14 @@ from PyQt6.QtWidgets import (
     QDoubleSpinBox,
     QMessageBox,
     QPushButton,
+    QSlider,
 )
 
 import desktop
 from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
+from linuxwinamp import LANGS, Window, application, classic_platform
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
 from panel_layout import seam, snap_target
 from playback_order import ShuffleOrder
@@ -42,7 +44,6 @@ from skin import SHEETS, Skin
 from skin_render import STYLES
 from state import StateStore, defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
-from unda import LANGS, Window, application, classic_platform
 
 
 def wait_for(predicate, timeout=3000):
@@ -213,10 +214,10 @@ class TestPlaylistFormats(unittest.TestCase):
             export_list(target, [str(self.song)] * 6000 + ["https://example.org/a\nb"])
         self.assertEqual(target.read_text(), "before")
         writer = PlaylistWriter(target, [str(self.song)], {})
-        target.write_text("changed outside Unda")
+        target.write_text("changed outside LinuxWinamp")
         writer.run()
         self.assertEqual(writer.error, "File changed")
-        self.assertEqual(target.read_text(), "changed outside Unda")
+        self.assertEqual(target.read_text(), "changed outside LinuxWinamp")
         target.unlink()
         writer = PlaylistWriter(target, [str(self.song)], {})
         target.write_text("created during export")
@@ -287,7 +288,7 @@ class TestCodecs(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        env = patch.dict(os.environ, UNDA_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
+        env = patch.dict(os.environ, LINUXWINAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
 
@@ -367,7 +368,7 @@ class TestCodecs(unittest.TestCase):
     def test_silent_tracker_module(self):
         path = self.root / "silent.mod"
         # One empty pattern, with no samples or notes.
-        header = b"Unda silence".ljust(20, b"\x00") + (bytes(29) + b"\x01") * 31
+        header = b"LinuxWinamp silence".ljust(20, b"\x00") + (bytes(29) + b"\x01") * 31
         order = bytes([1, 0]) + bytes(128)
         path.write_bytes(header + order + b"M.K." + bytes(1024))
         self.assertIn(str(path), list(expand([str(self.root)])))
@@ -416,7 +417,7 @@ class TestSignalPath(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        env = patch.dict(os.environ, UNDA_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
+        env = patch.dict(os.environ, LINUXWINAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
 
@@ -632,7 +633,7 @@ class TestState(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.path = self.root / "unda" / "state.json"
+        self.path = self.root / "linuxwinamp" / "state.json"
         self.store = StateStore(self.path)
         self.initial = self.store.load()
 
@@ -915,7 +916,7 @@ class TestTags(unittest.TestCase):
                 path = self.sample(fmt)
                 info = metadata(str(path))
                 self.assertEqual(info["title"], "Țară 🎧")
-                self.assertEqual(info["artist"], "Unda Studio")
+                self.assertEqual(info["artist"], "LinuxWinamp Studio")
                 self.assertEqual(info["genre"], "Electronic")
                 self.assertEqual(info["date"], "2026")
                 with self.assertRaises(PermissionError):
@@ -965,7 +966,7 @@ class TestTags(unittest.TestCase):
             write_tags(path, {"title": "Stale edit"}, before)
         self.assertEqual(metadata(str(path))["artist"], "Another writer")
         self.assertEqual(metadata(str(path))["title"], "Țară 🎧")
-        self.assertFalse(list(self.root.glob(".unda-*")))
+        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
 
     def test_changed_during_copy_and_no_disk_space(self):
         path = self.sample("mp3")
@@ -988,7 +989,7 @@ class TestTags(unittest.TestCase):
         ):
             write_tags(path, {"artist": "new"}, signature(path))
         self.assertEqual(path.read_bytes(), b"another version")
-        self.assertFalse(list(self.root.glob(".unda-*")))
+        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
 
 
 class TestShuffleOrder(unittest.TestCase):
@@ -1035,11 +1036,11 @@ class TestShuffleOrder(unittest.TestCase):
         self.assertEqual(order.previous(0), 3)
 
 
-class TestUnda(unittest.TestCase):
+class TestLinuxWinamp(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        os.environ["UNDA_TEST_SINK"] = "1"
+        os.environ["LINUXWINAMP_TEST_SINK"] = "1"
         cls.app = application()
 
     def setUp(self):
@@ -1102,6 +1103,76 @@ class TestUnda(unittest.TestCase):
         self.assertFalse(main.grab().isNull())
         self.assertFalse(main.vector)
         self.assertFalse(main.mask().isEmpty())
+
+    def test_classic_jump_preserves_panel_layout(self):
+        w = self.w
+        w.queue[:] = [
+            "https://example.test/one",
+            "https://example.test/two",
+            "https://example.test/one",
+        ]
+        w.lookup.stations.update({w.queue[0]: "Radio România Actualități", w.queue[1]: "Digi FM"})
+        w.s.update(
+            skin_layout="v+0 v v h main playlist thinger library eq",
+            skin_scale=100,
+            skin_sizes={"playlist": [429, 454]},
+        )
+        w.set_skin(self.classic_skin())
+        panels = w.desk.panels
+
+        def layout():
+            return {k: p.geometry() for k, p in panels.items() if p.isVisible()}
+
+        before = layout()
+        self.assertNotIn("library", before)
+        QTest.keyClick(w, Qt.Key.Key_J)
+        dlg = w.jump_dialog
+        self.assertIsNotNone(dlg)
+        self.assertEqual(layout(), before)
+        dlg.query.setText("absent")
+        self.assertFalse(dlg.play.isEnabled())
+        dlg.query.setText("actualitati romania")
+        self.assertEqual(dlg.model.indices, [0, 2])
+        QTest.keyClick(dlg.query, Qt.Key.Key_Down)
+        with patch.object(w, "start") as play:
+            QTest.keyClick(dlg.query, Qt.Key.Key_Return)
+            play.assert_called_once_with(2)
+        self.assertIsNone(w.jump_dialog)
+        w.jump()
+        QTest.keyClick(w.jump_dialog.query, Qt.Key.Key_Escape)
+        self.assertIsNone(w.jump_dialog)
+        self.assertEqual(layout(), before)
+        self.assertEqual(w.s["skin_panels"], ["eq", "playlist"])
+
+    def test_classic_transparency_preview_and_restore(self):
+        w = self.w
+        self.assertEqual(w.windowTitle(), "LW")
+        self.assertEqual(QApplication.applicationName(), "LinuxWinamp")
+        self.assertEqual(QApplication.applicationDisplayName(), "LW")
+        self.assertEqual(QApplication.desktopFileName(), "linuxwinamp")
+        w.set_transparency(0)
+        self.assertEqual(w.centralWidget().transparency, 0)
+        w.set_skin(self.classic_skin())
+        w.desk.detach("eq")
+
+        def alpha(panel):
+            return panel.grab().toImage().pixelColor(100, 50).alpha()
+
+        def adjust(dlg, layout):
+            dlg.findChild(QSlider, "transparency").setValue(40)
+            for k in ("main", "eq", "playlist"):
+                self.assertEqual(alpha(w.desk.panels[k]), 153)
+            return False
+
+        with patch.object(w, "accept_dialog", side_effect=adjust):
+            w.preferences()
+        self.assertEqual(w.transparency, 0)
+        self.assertEqual(alpha(w.desk.panels["main"]), 255)
+        w.set_transparency(25)
+        w.set_skin("")
+        self.assertEqual(w.centralWidget().transparency, 25)
+        self.assertEqual(validate(w.s)["transparency"], 25)
+        self.assertEqual(validate({"transparency": 999})["transparency"], 70)
 
     def test_classic_skin_playback_and_controls(self):
         w = self.w
@@ -1447,7 +1518,7 @@ class TestUnda(unittest.TestCase):
         code = """
 import sys
 from PyQt6.QtCore import QTimer
-from unda import application, Window
+from linuxwinamp import application, Window
 from state import StateStore
 app=application()
 w=Window()
@@ -1468,7 +1539,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 os.environ,
                 XDG_CONFIG_HOME=str(self.root / "exit"),
                 QT_QPA_PLATFORM="offscreen",
-                UNDA_TEST_SINK="1",
+                LINUXWINAMP_TEST_SINK="1",
             ),
             check=True,
             timeout=10,
@@ -2412,7 +2483,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         from PyQt6.QtWidgets import QMenu
 
         w = self.w
-        with patch("unda.QInputDialog.getText", return_value=("Rock & Roll", True)):
+        with patch("linuxwinamp.QInputDialog.getText", return_value=("Rock & Roll", True)):
             QTest.keyClick(w, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
         self.assertEqual(w.view, "Playlists")
         self.assertEqual(w.collection(), [])
@@ -2446,7 +2517,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertTrue(w.info().get("missing"))
         w.name_playlist("Saved", w.queue)
         w.favorite(old)
-        with patch("unda.QFileDialog.getOpenFileName", return_value=(str(new), "")):
+        with patch("linuxwinamp.QFileDialog.getOpenFileName", return_value=(str(new), "")):
             w.locate_file(old)
         self.assertEqual(w.queue, [str(new)] * 2)
         self.assertEqual(w.collection(), w.queue)
@@ -2473,7 +2544,9 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             export_list(*args, **kwargs)
 
         with (
-            patch("unda.QFileDialog.getSaveFileName", return_value=(str(path), "")) as dialog,
+            patch(
+                "linuxwinamp.QFileDialog.getSaveFileName", return_value=(str(path), "")
+            ) as dialog,
             patch("playlists.export_list", side_effect=delayed),
         ):
             try:
@@ -2529,7 +2602,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.visible, [1])
         self.assertEqual(model.index(0, 1).data(), names[urls[1]])
         path = self.root / "station.m3u8"
-        with patch("unda.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+        with patch("linuxwinamp.QFileDialog.getSaveFileName", return_value=(str(path), "")):
             w.export()
             wait_for(lambda: w.export_job is None)
         titles = {}
@@ -2664,7 +2737,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         a, b, c, d, e = self.filtered_stations()
         original = w.collection()
         w.append_playlist("Stations", [b])
-        with patch("unda.QInputDialog.getText", return_value=("România", True)):
+        with patch("linuxwinamp.QInputDialog.getText", return_value=("România", True)):
             w.save_results()
         self.assertEqual(w.s["playlist"], "România")
         self.assertEqual(w.collection(), [b, d, e, b])
@@ -2858,7 +2931,8 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         with (
             patch(
-                "unda.QFileDialog.getOpenFileNames", return_value=([str(station), str(local)], "")
+                "linuxwinamp.QFileDialog.getOpenFileNames",
+                return_value=([str(station), str(local)], ""),
             ) as dialog,
             patch("state.stage_playlists", side_effect=delayed),
         ):
@@ -2891,7 +2965,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             path.write_text(
                 f"[playlist]\nFile1={urls[0]}\nTitle1={title} A\nFile2={urls[1]}\nTitle2={title} B\n"
             )
-            with patch("unda.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
+            with patch("linuxwinamp.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
                 w.choose_playlists()
                 wait_for(lambda: w.import_job is None)
             self.assertEqual(w.view, "Playlists")
@@ -2909,7 +2983,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w = self.w
         path = self.root / "Mix.m3u8"
         path.write_text(f"{DEMO}\n{DEMO}\n")
-        with patch("unda.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
+        with patch("linuxwinamp.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
             w.choose_playlists()
         restarted = self.reopen()
         path.unlink()
@@ -3579,7 +3653,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         QTest.keyClicks(w.search, "circuit")
         QTest.keyClick(w.search, Qt.Key.Key_Return)
         wait_for(lambda: w.engine.duration > 0)
-        with patch("unda.QInputDialog.getText", return_value=("0:12", True)):
+        with patch("linuxwinamp.QInputDialog.getText", return_value=("0:12", True)):
             QTest.keyClick(w, Qt.Key.Key_J, Qt.KeyboardModifier.ControlModifier)
         self.assertAlmostEqual(w.engine.position, 12, delta=0.3)
         QTest.keyClick(w, Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
@@ -3656,10 +3730,10 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             QTest.qWait(20)
             self.assertEqual(art.art.toImage().pixelColor(0, 0).name(), "#00ff00")
             self.assertEqual(published, [art.url])
-            self.assertEqual(len(list(self.root.glob("unda-art-*"))), 1)
+            self.assertEqual(len(list(self.root.glob("linuxwinamp-art-*"))), 1)
             art.load("")
             self.assertIsNone(art.url)
-            self.assertEqual(list(self.root.glob("unda-art-*")), [])
+            self.assertEqual(list(self.root.glob("linuxwinamp-art-*")), [])
 
     def test_artwork_without_desktop_or_writable_runtime(self):
         from PyQt6.QtGui import QImage
@@ -3697,14 +3771,16 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.info(str(copy))["title"], "Un titlu nou")
         target = str(self.root / "track.flac")
         updates = []
-        with patch("unda.QFileDialog.getSaveFileName", return_value=(target, "FLAC (*.flac)")):
+        with patch(
+            "linuxwinamp.QFileDialog.getSaveFileName", return_value=(target, "FLAC (*.flac)")
+        ):
             w.convert(str(copy))
             w.convert_job.progress.connect(updates.append)
         wait_for(lambda: target in w.queue, 8000)
         self.assertIn(99, updates)
         self.assertAlmostEqual(w.info(target)["length"], 36, delta=0.1)
         self.assertEqual(w.info(target)["title"], "Un titlu nou")
-        self.assertEqual(list(self.root.glob(".unda-*")), [])
+        self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
 
     def test_conversion_cancel_then_retry_during_playback(self):
         w = self.w
@@ -3713,7 +3789,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         target = self.root / "cântec nou.opus"
         with (
             patch(
-                "unda.QFileDialog.getSaveFileName",
+                "linuxwinamp.QFileDialog.getSaveFileName",
                 return_value=(str(target.with_suffix("")), "Opus (*.opus)"),
             ),
             patch.object(w, "error") as warn,
@@ -3729,7 +3805,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             wait_for(lambda: w.convert_job is None)
             self.assertFalse(target.exists())
             self.assertNotIn(str(target), w.queue)
-            self.assertEqual(list(self.root.glob(".unda-*")), [])
+            self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
             position = w.engine.position
             w.convert(str(DEMO))
             wait_for(lambda: str(target) in w.queue, 8000)
@@ -3741,7 +3817,9 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w = self.w
         target = self.root / "song.wav"
         with (
-            patch("unda.QFileDialog.getSaveFileName", return_value=(str(target), "WAV (*.wav)")),
+            patch(
+                "linuxwinamp.QFileDialog.getSaveFileName", return_value=(str(target), "WAV (*.wav)")
+            ),
             patch.object(w, "error") as warn,
         ):
             bad = self.root / "bad.mp3"
@@ -3763,7 +3841,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertEqual(warn.call_count, 4)
             self.assertEqual(target.read_bytes(), b"keep")
             self.assertNotIn(str(target), w.queue)
-            self.assertEqual(list(self.root.glob(".unda-*")), [])
+            self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
 
     @unittest.skipUnless(
         Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"),
@@ -3885,7 +3963,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 if reply == "file":
                     self.send_header("Content-Length", str(interval * 2))
                 else:
-                    self.send_header("Icy-Name", "Radio Unda")
+                    self.send_header("Icy-Name", "Radio LinuxWinamp")
                     self.send_header("Icy-Genre", "Test")
                     self.send_header("Icy-MetaInt", str(interval))
                 self.end_headers()
@@ -3920,19 +3998,19 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.engine.stream.connect(lambda: titles.append(w.now_info()["title"]))
         w.add([url], True)
         wait_for(lambda: w.title.full == "Țară în soare")
-        self.assertEqual(w.info()["title"], "Radio Unda")
+        self.assertEqual(w.info()["title"], "Radio LinuxWinamp")
         self.assertEqual(w.now_info()["artist"], "Artista")
         self.assertEqual(w.now_info()["genre"], "Test")
-        self.assertEqual(w.now_info()["album"], "Radio Unda")
-        self.assertIn("Radio Unda", w.artist.full)
+        self.assertEqual(w.now_info()["album"], "Radio LinuxWinamp")
+        self.assertIn("Radio LinuxWinamp", w.artist.full)
         self.assertFalse(w.seek.isEnabled())
-        self.assertEqual(w.table.model().index(1, 1).data(), "Radio Unda")
+        self.assertEqual(w.table.model().index(1, 1).data(), "Radio LinuxWinamp")
         wait_for(lambda: w.title.full == "Next track")
         self.assertEqual(titles.count("Țară în soare"), 1)
         self.assertEqual(titles.count("Next track"), 1)
         self.assertEqual(requests, ["1"])
         w.engine.stop()
-        self.assertEqual(w.title.full, "Radio Unda")
+        self.assertEqual(w.title.full, "Radio LinuxWinamp")
         w.step(-1, keep=True)
         self.assertEqual(w.title.full, "Midnight Circuit")
 

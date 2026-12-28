@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Unda for Linux."""
+"""LinuxWinamp for Linux."""
 
 import gettext
 import os
@@ -56,6 +56,7 @@ from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_
 from columns import FIELDS as COLUMN_KEYS
 from conversion import Conversion
 from eq_dialog import EqualizerDialog
+from jump import JumpDialog
 from languages import LANGS
 from media import (
     AUDIO,
@@ -97,7 +98,7 @@ from widgets import (
 class Window(Player):
     def __init__(self, name=None):
         super().__init__()
-        self.setWindowTitle("Unda")
+        self.setWindowTitle("LW")
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         available = self.screen().availableGeometry()
@@ -105,10 +106,12 @@ class Window(Player):
         self.resize(min(width, available.width() - 32), min(height, available.height() - 52))
         self.setAcceptDrops(True)
         self.desk = None
+        self.transparency = self.s["transparency"]
         self.compact = False
         self.sorted_by = None
         self.large_size = self.size()
         self.convert_job = None
+        self.jump_dialog = None
         self.equalizer = None
         self.restore_equalizer = False
         self.shutting_down = False
@@ -235,7 +238,7 @@ class Window(Player):
         style = stylesheet(self.c)
         if QApplication.instance().styleSheet() != style:
             QApplication.instance().setStyleSheet(style)
-        root = Glass(dark)
+        root = Glass(dark, self.transparency)
         root.setObjectName("main")
         self.setCentralWidget(root)
         frame = box(root, True, 0)
@@ -252,7 +255,7 @@ class Window(Player):
         logo.setAccessibleName(self.t("Menu"))
         logo.clicked.connect(lambda: self.window_menu())
         top.addWidget(logo)
-        top.addWidget(label("Unda", "brand"))
+        top.addWidget(label("LinuxWinamp", "brand"))
         top.addStretch()
         self.add_btn = self.button("plus", "Add", self.add_menu, True)
         top.addWidget(self.add_btn)
@@ -604,7 +607,7 @@ class Window(Player):
         self.record_playback()
         if not self.video_seen:
             self.video_seen = True
-            self.video.setWindowTitle(self.info()["title"] + " — Unda")
+            self.video.setWindowTitle(self.info()["title"] + " — LinuxWinamp")
             self.video.show()
             self.video_button.show()
         self.video.display(image)
@@ -659,7 +662,7 @@ class Window(Player):
         self.play_btn.setToolTip(action + "   Space")
         self.play_btn.setAccessibleName(action)
         self.tray_play.setText(action)
-        self.tray.setToolTip("Unda — " + self.now_info()["title"])
+        self.tray.setToolTip("LW — " + self.now_info()["title"])
         self.tray_show.setText(self.t("Hide" if self.isVisible() else "Show player"))
         for btn, img, active in [
             (self.heart, "heart", self.src in self.s["favorites"]),
@@ -1123,6 +1126,7 @@ class Window(Player):
                 self.add_video_menu,
                 None,
                 ("Skins", self.skins_menu, "Ctrl+Alt+W"),
+                self.transparency_menu,
                 ("Settings", self.preferences),
                 ("Shortcuts", self.help, "F1"),
                 ("Minimize to tray", self.minimize),
@@ -1218,7 +1222,7 @@ class Window(Player):
     def files(self, replace=False, *, playlist=None):
         formats = " ".join("*." + x for x in sorted(AUDIO | VIDEO | LISTS))
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.t("Files"), "", f"Unda ({formats});;* (*)"
+            self, self.t("Files"), "", f"LinuxWinamp ({formats});;* (*)"
         )
         self.add(paths, replace, replace, playlist=playlist)
 
@@ -1238,7 +1242,7 @@ class Window(Player):
     def locate_file(self, src):
         fmt = " ".join("*." + suffix for suffix in sorted(AUDIO | VIDEO))
         path, _ = QFileDialog.getOpenFileName(
-            self, self.t("Locate file"), Path(src).name, f"Unda ({fmt});;* (*)"
+            self, self.t("Locate file"), Path(src).name, f"LinuxWinamp ({fmt});;* (*)"
         )
         if path:
             self.relocate(src, path)
@@ -1292,7 +1296,7 @@ class Window(Player):
         path, fmt = QFileDialog.getSaveFileName(
             self,
             self.t("Save playlist"),
-            "Unda",
+            "LinuxWinamp",
             "M3U8 (*.m3u8);;M3U (*.m3u);;PLS (*.pls);;XSPF (*.xspf)",
         )
         if path:
@@ -1437,6 +1441,29 @@ class Window(Player):
             self.dirty()
         dlg.deleteLater()
 
+    def preview_transparency(self, percent):
+        self.transparency = percent
+        glass = self.desk.root if self.desk else self.centralWidget()
+        glass.transparency = percent
+        glass.update()
+        if self.desk:
+            for panel in self.desk.panels.values():
+                panel.update()
+
+    def set_transparency(self, percent):
+        self.preview_transparency(percent)
+        if self.s["transparency"] != percent:
+            self.s["transparency"] = percent
+            self.dirty()
+
+    def transparency_menu(self, parent):
+        menu = parent.addMenu(self.t("Transparency"))
+        for pct in sorted({0, 10, 20, 30, 40, 50, 60, 70, self.transparency}):
+            action = menu.addAction(f"{pct}%")
+            action.setCheckable(True)
+            action.setChecked(self.transparency == pct)
+            action.triggered.connect(lambda checked=False, pct=pct: self.set_transparency(pct))
+
     def preferences(self):
         dlg, layout = self.dialog("Settings")
         layout.setSpacing(10)
@@ -1451,6 +1478,17 @@ class Window(Player):
         theme.setCurrentIndex(theme.findData(self.s["theme"]))
         form.addRow(self.t("Language"), lang)
         form.addRow(self.t("Theme"), theme)
+        adjustment = box()
+        opacity = Slider(0, 70, self.s["transparency"])
+        opacity.setObjectName("transparency")
+        opacity.setAccessibleName(self.t("Transparency"))
+        percent = label(f"{opacity.value()}%")
+        percent.setMinimumWidth(42)
+        opacity.valueChanged.connect(lambda value: percent.setText(f"{value}%"))
+        opacity.valueChanged.connect(self.preview_transparency)
+        adjustment.addWidget(opacity, 1)
+        adjustment.addWidget(percent)
+        form.addRow(self.t("Transparency"), adjustment)
         fade = QSpinBox()
         fade.setRange(0, 12)
         fade.setValue(self.s["fade"])
@@ -1506,6 +1544,7 @@ class Window(Player):
             values = {
                 "lang": lang.currentData(),
                 "theme": theme.currentData(),
+                "transparency": opacity.value(),
                 "fade": fade.value(),
                 "tray": tray.isChecked(),
                 "enqueue": enqueue.isChecked(),
@@ -1533,6 +1572,8 @@ class Window(Player):
                         self.update_caption()
                     if gain_changed:
                         self.sync()
+        elif self.transparency != self.s["transparency"]:
+            self.preview_transparency(self.s["transparency"])
         dlg.deleteLater()
 
     def eq_dialog(self):
@@ -1906,6 +1947,15 @@ class Window(Player):
         dlg.deleteLater()
 
     def jump(self):
+        if self.desk:
+            if self.jump_dialog is None:
+                self.jump_dialog = JumpDialog(self)
+                self.jump_dialog.finished.connect(lambda: setattr(self, "jump_dialog", None))
+                self.jump_dialog.open()
+            else:
+                self.jump_dialog.raise_()
+                self.jump_dialog.query.setFocus()
+            return
         self.switch("Queue")
         self.find()
 
@@ -2189,11 +2239,12 @@ def classic_platform(args):
 
 
 def application():
-    app = QApplication(["unda", *classic_platform(sys.argv[1:])])
-    app.setApplicationName("Unda")
-    app.setDesktopFileName("unda")
+    app = QApplication(["linuxwinamp", *classic_platform(sys.argv[1:])])
+    app.setApplicationName("LinuxWinamp")
+    app.setApplicationDisplayName("LW")
+    app.setDesktopFileName("linuxwinamp")
     app.setStyle("Fusion")
-    app.setWindowIcon(QIcon(str(ROOT / "unda.svg")))
+    app.setWindowIcon(QIcon(str(ROOT / "linuxwinamp.svg")))
     app.setQuitOnLastWindowClosed(False)
     return app
 
@@ -2203,17 +2254,17 @@ def main():
         try:
             stage_playlists(sys.argv[2:])
         except (OSError, ValueError, OverflowError) as err:
-            print(f"Unda — {err}", file=sys.stderr)
+            print(f"LinuxWinamp — {err}", file=sys.stderr)
             return 1
         if not desktop.notify_import():
-            print("Unda — Playlists saved for next launch")
+            print("LinuxWinamp — Playlists saved for next launch")
         return 0
     app = application()
     items = [normalize(x) for x in sys.argv[1:]]
     try:
         name = desktop.connect(items)
     except DBusException as err:
-        print(f"Unda — D-Bus · {err}", file=sys.stderr)
+        print(f"LinuxWinamp — D-Bus · {err}", file=sys.stderr)
         return 1
     if name is True:
         return 0

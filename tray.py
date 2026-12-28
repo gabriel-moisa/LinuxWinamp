@@ -45,11 +45,11 @@ class Indicator:
         self.visible = True
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.properties = {
-            "Id": GLib.Variant("s", "unda"),
+            "Id": GLib.Variant("s", "linuxwinamp"),
             "Category": GLib.Variant("s", "ApplicationStatus"),
             "Status": GLib.Variant("s", "Active"),
-            "Title": GLib.Variant("s", "Unda"),
-            "IconName": GLib.Variant("s", str(ROOT / "unda.svg")),
+            "Title": GLib.Variant("s", "LW"),
+            "IconName": GLib.Variant("s", str(ROOT / "linuxwinamp.svg")),
             "Menu": GLib.Variant("o", MENU),
             "ItemIsMenu": GLib.Variant("b", False),
         }

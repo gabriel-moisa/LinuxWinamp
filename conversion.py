@@ -15,7 +15,7 @@ class Conversion(QProcess):
         self.seconds = seconds
         self.cancelled = False
         self.stderr = b""
-        self.stage = QTemporaryDir(str(self.path.parent / ".unda-XXXXXX"))
+        self.stage = QTemporaryDir(str(self.path.parent / ".linuxwinamp-XXXXXX"))
         self.readyReadStandardOutput.connect(self.read_progress)
         self.readyReadStandardError.connect(self.read_error)
         self.finished.connect(self.finish)

@@ -7,15 +7,15 @@ if [ "${1:-}" != --isolated ]; then
 fi
 export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_RUNTIME_DIR="$XDG_CONFIG_HOME"
-export QT_QPA_PLATFORM=offscreen UNDA_TEST_SINK=1
-./unda.py &
+export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1
+./linuxwinamp.py &
 pid=$!
 cleanup() {
     kill "$pid" 2>/dev/null || true
     rm -rf "$XDG_CONFIG_HOME"
 }
 trap cleanup EXIT
-call(){ gdbus call --session --timeout 5 --dest org.mpris.MediaPlayer2.unda --object-path /org/mpris/MediaPlayer2 --method "$@"; }
+call(){ gdbus call --session --timeout 5 --dest org.mpris.MediaPlayer2.linuxwinamp --object-path /org/mpris/MediaPlayer2 --method "$@"; }
 player(){ call org.mpris.MediaPlayer2.Player."$@"; }
 getprop(){ call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player "$@"; }
 setprop(){ call org.freedesktop.DBus.Properties.Set org.mpris.MediaPlayer2.Player "$@"; }
@@ -25,7 +25,7 @@ volume_is(){
         END { exit !ok }
     '
 }
-gdbus wait --session -t 10 org.mpris.MediaPlayer2.unda
+gdbus wait --session -t 10 org.mpris.MediaPlayer2.linuxwinamp
 sleep .3
 getprop Metadata | grep -q 'Midnight Circuit'
 getprop PlaybackStatus | grep Stopped
@@ -51,10 +51,10 @@ getprop Shuffle | grep true
 if getprop Unknown 2>"$XDG_CONFIG_HOME/invalid"; then exit 1; fi
 grep -q 'UnknownProperty' "$XDG_CONFIG_HOME/invalid"
 call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 SupportedMimeTypes | grep -q 'video/x-matroska'
-./unda.py
+./linuxwinamp.py
 getprop PlaybackStatus | grep Paused
 printf '#EXTM3U\n#EXTINF:-1,Radio test\nhttps://example.org/live\n' >"$XDG_CONFIG_HOME/RADIO.m3u8"
-./unda.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"
+./linuxwinamp.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"
 getprop PlaybackStatus | grep Paused
 getprop Metadata | grep -q 'Midnight Circuit'
 player Stop
@@ -68,7 +68,7 @@ image = QImage(1200, 600, QImage.Format.Format_RGB32)
 image.fill(0xFF00FF00)
 assert image.save(sys.argv[1])
 PY
-./unda.py "$XDG_CONFIG_HOME/remote.mp3"
+./linuxwinamp.py "$XDG_CONFIG_HOME/remote.mp3"
 sleep .5
 getprop Metadata | grep -q remote.mp3
 getprop PlaybackStatus | grep Playing
@@ -81,7 +81,7 @@ from urllib.parse import unquote, urlsplit
 import dbus
 from PyQt6.QtGui import QImage
 
-player = dbus.SessionBus().get_object("org.mpris.MediaPlayer2.unda", "/org/mpris/MediaPlayer2")
+player = dbus.SessionBus().get_object("org.mpris.MediaPlayer2.linuxwinamp", "/org/mpris/MediaPlayer2")
 props = dbus.Interface(player, "org.freedesktop.DBus.Properties")
 for _ in range(50):
     metadata = props.Get("org.mpris.MediaPlayer2.Player", "Metadata")
@@ -97,12 +97,12 @@ image = QImage(str(path))
 assert (image.width(), image.height()) == (512, 256)
 assert image.pixelColor(0, 0).name() == "#00ff00"
 PY
-./unda.py "$PWD/demo.mp3"
+./linuxwinamp.py "$PWD/demo.mp3"
 sleep .5
 getprop Metadata | grep -q demo.mp3
 if getprop Metadata | grep -q mpris:artUrl; then exit 1; fi
-test -z "$(find "$XDG_RUNTIME_DIR" -name 'unda-art-*' -print -quit)"
-./unda.py "$XDG_CONFIG_HOME/remote.mp3"
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'linuxwinamp-art-*' -print -quit)"
+./linuxwinamp.py "$XDG_CONFIG_HOME/remote.mp3"
 sleep .5
 getprop Metadata | grep -q mpris:artUrl
 call org.mpris.MediaPlayer2.Quit
@@ -114,5 +114,5 @@ state = StateStore(config_path()).load()
 assert state["playlists"]["RADIO"] == ["https://example.org/live"]
 assert state["station_names"] == {"https://example.org/live": "Radio test"}
 PY
-test -z "$(find "$XDG_RUNTIME_DIR" -name 'unda-art-*' -print -quit)"
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'linuxwinamp-art-*' -print -quit)"
 echo 'MPRIS and second instance passed'

@@ -1,6 +1,6 @@
-# Unda
+# LinuxWinamp
 
-Unda is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows GNOME's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
+LinuxWinamp is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows GNOME's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
 
 ## Run on Ubuntu
 
@@ -8,7 +8,7 @@ Tested on Ubuntu 26.04.1 LTS with GNOME on Wayland. On an Ubuntu desktop that al
 
 ```sh
 ./prepare-local.sh
-./unda.py
+./linuxwinamp.py
 ```
 
 The preparation script checks for Mutagen and the required codecs. Missing dependencies go under `vendor/`. On Ubuntu 26.04, `build-codecs.sh` uses curl, the public Ubuntu package indexes and a temporary build directory. It verifies checksums for three [GStreamer 1.28.10 source archives](https://gstreamer.freedesktop.org/releases/1.28/), builds the libav, ASF, MPEG and OpenMPT plugins and checks that they load against existing runtime libraries. It runs without sudo. Development packages are unpacked only in the temporary directory. The private bundle includes the upstream licenses and is specific to the local architecture and runtime ABI. Run `./build-codecs.sh` again after changing the shared libraries. Close the player before removing an old bundle. Bundled plugins need separate updates when new upstream versions are released.
@@ -23,50 +23,54 @@ gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-tools ffmpeg
 desktop-file-utils dbus-daemon libglib2.0-bin
 ```
 
-Run `./install.sh` to add Unda to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/unda` with file paths, folders or HTTP(S) URLs.
+The LW icon identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
-Settings and collections live in `$XDG_CONFIG_HOME/unda/state.json` or `~/.config/unda/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
+Settings and collections live in `$XDG_CONFIG_HOME/linuxwinamp/state.json` or `~/.config/linuxwinamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
 
-Auto-save runs in the background. During a long import, Unda saves progress at least every ten seconds while the interface is responsive. Closing the player flushes the latest changes. Each successful save replaces the settings file atomically and keeps a previous snapshot in `state.json.bak`. If settings are unreadable, Unda tries the backup and keeps the damaged file under `state-damaged-*.json` on the next save. These files can include local paths and private stream URLs.
+Auto-save runs in the background. During a long import, LinuxWinamp saves progress at least every ten seconds while the interface is responsive. Closing the player flushes the latest changes. Each successful save replaces the settings file atomically and keeps a previous snapshot in `state.json.bak`. If settings are unreadable, LinuxWinamp tries the backup and keeps the damaged file under `state-damaged-*.json` on the next save. These files can include local paths and private stream URLs.
 
-For collections with 4,096 or more named streams, Unda stores station names and large lists in private `catalog-*.json` files next to the settings. This lets volume, theme and history updates reuse the saved list. When two snapshots share the same catalog, Unda keeps a separate `.json.bak` copy and verifies the catalog checksum when loading. Back up the entire Unda configuration folder to keep both current and previous catalogs. To move a playlist to a different player or an older Unda release, export it as M3U8.
+For collections with 4,096 or more named streams, LinuxWinamp stores station names and large lists in private `catalog-*.json` files next to the settings. This lets volume, theme and history updates reuse the saved list. When two snapshots share the same catalog, LinuxWinamp keeps a separate `.json.bak` copy and verifies the catalog checksum when loading. Back up the entire LinuxWinamp configuration folder to keep both current and previous catalogs. To move a playlist to a different player or an older LinuxWinamp release, export it as M3U8.
 
 ### Large libraries
 
-Unda displays saved paths immediately and loads tags for the remaining tracks in the background. The scanner stores local file paths, sizes, modification times and tags in `metadata.sqlite3` next to `state.json`. It rechecks files when reopening the player or importing them again. Stream URLs are excluded from this index. Removing entries from the library may leave cached tags. To clear the index, close Unda and remove `metadata.sqlite3`. Unda rebuilds it from the saved collections.
+LinuxWinamp displays saved paths immediately and loads tags for the remaining tracks in the background. The scanner stores local file paths, sizes, modification times and tags in `metadata.sqlite3` next to `state.json`. It rechecks files when reopening the player or importing them again. Stream URLs are excluded from this index. Removing entries from the library may leave cached tags. To clear the index, close LinuxWinamp and remove `metadata.sqlite3`. LinuxWinamp rebuilds it from the saved collections.
 
 ## Playback and library
 
 * Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** accepts M3U, M3U8, PLS, XSPF and common XML-based WPL, ASX and B4S files. Export to M3U, M3U8, PLS or XSPF.
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
-* Use **Add → Import playlists** or `unda --import-playlist RADIO.m3u8` to save named playlists while keeping your queue, library and playback intact. You can select multiple files. The running player reads imports in the background. Playback controls remain available while the command waits for the player to merge the lists. If the player closes before it saves the import, Unda keeps a private copy for the next launch. An identical list with the same name is reused. Different lists with the same name get a numbered suffix.
+* Use **Add → Import playlists** or `linuxwinamp --import-playlist RADIO.m3u8` to save named playlists while keeping your queue, library and playback intact. You can select multiple files. The running player reads imports in the background. Playback controls remain available while the command waits for the player to merge the lists. If the player closes before it saves the import, LinuxWinamp keeps a private copy for the next launch. An identical list with the same name is reused. Different lists with the same name get a numbered suffix.
 * Search ignores case and common accents. Saved playlists with station names starting with country tags show a country selector with station counts. Switching countries or choosing **All countries** keeps your search phrase. You can also type `[RO] bucuresti` or `[US] smooth jazz`. In a filtered named playlist, **Play** and **Add to queue** use the visible results. Clearing the search restores the full list.
-* Linux desktop controls can show the current cover through MPRIS. When artwork is available, Unda writes a PNG preview up to 512 pixels wide or tall in a private temporary directory. It removes its preview when you change tracks or quit normally. Desktop clients may keep their own copies.
+* Linux desktop controls can show the current cover through MPRIS. When artwork is available, LinuxWinamp writes a PNG preview up to 512 pixels wide or tall in a private temporary directory. It removes its preview when you change tracks or quit normally. Desktop clients may keep their own copies.
 * Right-click tracks to reorder, play next, edit tags or convert audio. Drag selected rows to rearrange the queue. Click a column heading to sort. The library collects opened tracks. Favorites and the 500 most recent distinct plays survive restart. Tracks enter History after playback begins.
-* **Convert** extracts the first audio track to FLAC, MP3, WAV, Opus or AAC. You can keep listening and cancel with Esc while FFmpeg runs. Unda stages the result beside the destination, preserves existing files and adds successful conversions to the queue. Quitting waits for an active conversion to finish.
+* **Convert** extracts the first audio track to FLAC, MP3, WAV, Opus or AAC. You can keep listening and cancel with Esc while FFmpeg runs. LinuxWinamp stages the result beside the destination, preserves existing files and adds successful conversions to the queue. Quitting waits for an active conversion to finish.
 * Shuffle plays each queue entry once per pass, including duplicate entries. **Play next** moves selected tracks behind the current entry and gives them priority in shuffle. Repeat track keeps playing the current track until you advance or change the repeat mode. Previous retraces the shuffle order, including across queue edits.
 * Use the ten-band equalizer, preamp, balance, built-in presets and custom presets. The application volume, mute and fades apply after the equalizer and peak limiter.
 * Set **Crossfade** in Settings for sequential local audio. Pausing freezes both tracks and their relative levels. Seeking during an overlap keeps the new track. Seeking near the end of a song shortens the overlap to the time remaining. Shuffle and single-track repeat disable automatic crossfading. If the next track has an unknown duration or is shorter than or equal to the selected overlap, it waits until the current track ends.
-* If a local file is missing or cannot be decoded when the queue advances automatically, Unda shows the filename and tries the next entry. The original queue stays intact. A full queue of consecutive failures stops playback even with playlist repeat enabled. Opening a failed track manually still shows the error.
+* If a local file is missing or cannot be decoded when the queue advances automatically, LinuxWinamp shows the filename and tries the next entry. The original queue stays intact. A full queue of consecutive failures stops playback even with playlist repeat enabled. Opening a failed track manually still shows the error.
 * Click the visualization to switch between spectrum and waveform.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
-* On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, Unda exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while Unda is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
+* On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinuxWinamp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinuxWinamp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
 ### Columns
 
 Click the **Columns** button beside Search or right-click a column heading. Choose the fields to show and click **Save**. The choice applies to the queue, library, playlists, favorites and history. **Reset** restores the five original fields and turns **Hide empty columns** back on.
 
-By default, a column appears when at least one visible entry has a value. Unda checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
+By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
+
+### Transparency
+
+Choose **Transparency** in the main menu or right-click a classic panel. Presets cover 0% (opaque) to 70% transparency. The slider under **Settings** previews each percentage on the player and detached modules. Cancel restores the previous value. The default is 20%. The regular interface keeps its foreground text opaque.
 
 ### Windows
 
-The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the Unda icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
+The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the LinuxWinamp icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
 
-Unda remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
+LinuxWinamp remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
 
 ### Winamp Classic skins and windows
 
-Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `unda /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/unda/skins/` (usually `~/.local/share/unda/skins/`). Choose **Unda** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, Unda opens its regular interface.
+Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `linuxwinamp /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/linuxwinamp/skins/` (usually `~/.local/share/linuxwinamp/skins/`). Choose **LinuxWinamp** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, LinuxWinamp opens its regular interface.
 
 The following skins from the Winamp Skin Museum were tested locally. The artwork remains in the original archives and is distributed separately from this repository.
 
@@ -94,11 +98,12 @@ Right-click a title bar for the panel menu. **Reset** returns to the vertical pl
 | Drag the right edge, lower edge or lower-right corner | Resize that module |
 | Double-click the lower-right corner | Restore that module’s default size |
 | Ctrl + mouse wheel on the player | Change the scale of the group |
-| J | Search the queue in the library |
+| J or F3 | Open a separate queue search without moving any panels. Type words in any order, use ↑ or ↓ and press Enter to play. Esc dismisses it |
+| Ctrl+F | Focus the search field in the media library |
 
-The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. Unda remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A blue line marks the destination. On release the dragged panel takes the height of the highlighted edge when docking left or right, or its width when docking above or below. If several adjacent panels light up, their combined edge sets the size. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
+The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinuxWinamp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A blue line marks the destination. On release the dragged panel takes the height of the highlighted edge when docking left or right, or its width when docking above or below. If several adjacent panels light up, their combined edge sets the size. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
 
-On a local GNOME Wayland desktop, launching Unda with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that Unda process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
+On a local GNOME Wayland desktop, launching LinuxWinamp with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that LinuxWinamp process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
 
 **Scale → Smooth graphics** draws scalable versions of Base 2.91, Winamp3 Classified and Winamp5 Classified. Frames, controls, displays, EQ and playlist graphics are drawn at display resolution. These versions approximate the original artwork and keep its control positions. Recognition uses the Main.bmp checksum. Other skins use filtered bitmap scaling. Turn smoothing off for the original pixel artwork.
 
@@ -106,7 +111,7 @@ The playlist editor shows the live queue while the library browses other collect
 
 Click the time for remaining time, or the analyzer for waveform and spectrum. Drag an EQ slider to change its gain and double-click to reset. **Presets → Settings** opens the full equalizer. With **Auto EQ** enabled, changing gains saves the curve for that file or stream. Starting it again recalls the saved curve. Switching Auto EQ off retains saved curves and stops automatic updates.
 
-The reader loads bitmap sheets, colours and region data from local ZIP archives. It never extracts executable content. Partial skins missing required sheets and Winamp Modern XML skins are unsupported. The library and Thinger use Unda controls inside the skin's generic frame. The desktop compositor controls the placement of detached windows, particularly on Wayland. Unda remembers which windows were detached and collapsed.
+The reader loads bitmap sheets, colours and region data from local ZIP archives. It never extracts executable content. Partial skins missing required sheets and Winamp Modern XML skins are unsupported. The library and Thinger use LinuxWinamp controls inside the skin's generic frame. The desktop compositor controls the placement of detached windows, particularly on Wayland. LinuxWinamp remembers which windows were detached and collapsed.
 
 ### Video
 
@@ -122,9 +127,9 @@ Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing add
 
 ### ReplayGain
 
-Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. Unda reads existing tags during playback. It does not scan loudness or write new ReplayGain tags.
+Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinuxWinamp reads existing tags during playback. It does not scan loudness or write new ReplayGain tags.
 
-If the selected gain is missing, Unda tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
+If the selected gain is missing, LinuxWinamp tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
 
 **Prevent clipping** limits gain using the peak tag for the chosen type. Without a peak tag, it prevents boosts above 0 dB. The equalizer, its separate preamp and the output limiter follow ReplayGain. The master volume and mute remain independent.
 
@@ -134,17 +139,17 @@ HLS manifests use GStreamer's `playbin3` and `hlsdemux2` when available. URLs wi
 
 Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls.
 
-Unda allows 12 seconds without progress while connecting or when a live ICY playback clock stalls. Each new high in startup buffering gives the connection more time. On timeout, a dropped ICY connection or a temporary server error, Unda retries up to three times with increasing delays. Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to switch off retries. Ordinary HTTP files finish like local tracks.
+LinuxWinamp allows 12 seconds without progress while connecting or when a live ICY playback clock stalls. Each new high in startup buffering gives the connection more time. On timeout, a dropped ICY connection or a temporary server error, LinuxWinamp retries up to three times with increasing delays. Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to switch off retries. Ordinary HTTP files finish like local tracks.
 
-When the queue advances automatically to a named station that fails before playback, Unda shows the station name and tries the next entry after any retries. At a station failure it stops after three consecutive failed starts or one pass through the queue, whichever comes first. Choosing a station manually, repeating a single track or losing an already playing station keeps the selection on that station if recovery fails. The playlist stays intact.
+When the queue advances automatically to a named station that fails before playback, LinuxWinamp shows the station name and tries the next entry after any retries. At a station failure it stops after three consecutive failed starts or one pass through the queue, whichever comes first. Choosing a station manually, repeating a single track or losing an already playing station keeps the selection on that station if recovery fails. The playlist stays intact.
 
 ### File details and cover art
 
 Select a track and press **Alt+3**. Edit title, artist, album, album artist, genre, date, track number and disc number on MP3, FLAC, M4A/M4B, Ogg Vorbis and Opus files. Other formats open in a read-only view. Search includes album artist, genre and date.
 
-Unda writes edits to a temporary copy beside the original, reads back the changed fields, checks for intervening file changes and replaces the file on success. This needs enough free space for a copy. Editing a symbolic link updates its target. Replacing a file leaves other hard links on the previous version.
+LinuxWinamp writes edits to a temporary copy beside the original, reads back the changed fields, checks for intervening file changes and replaces the file on success. This needs enough free space for a copy. Editing a symbolic link updates its target. Replacing a file leaves other hard links on the previous version.
 
-Embedded front covers take priority over other embedded pictures. For an external picture, use the same base name as the song or name it cover, folder or front with a JPEG or PNG extension. Previews decode in the background. Unda limits cover data to 16 MiB and previews to 48 megapixels of source image data.
+Embedded front covers take priority over other embedded pictures. For an external picture, use the same base name as the song or name it cover, folder or front with a JPEG or PNG extension. Previews decode in the background. LinuxWinamp limits cover data to 16 MiB and previews to 48 megapixels of source image data.
 
 ## Saved playlists
 
@@ -154,17 +159,17 @@ Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the
 
 While a search or country filter is active, use the three-dot menu beside Search and choose **Save results as playlist** to create a separate named copy. It preserves the order and duplicate entries. **Save playlist** (Ctrl+S) exports the entire collection to disk.
 
-Sorting, moving and dragging filtered tracks rearranges only the matching positions. Hidden entries stay in place. **Remove results** asks for confirmation with the number of entries to remove and the size of the full list. If the collection changes while the question is open, Unda cancels the removal.
+Sorting, moving and dragging filtered tracks rearranges only the matching positions. Hidden entries stay in place. **Remove results** asks for confirmation with the number of entries to remove and the size of the full list. If the collection changes while the question is open, LinuxWinamp cancels the removal.
 
-Keep an exported playlist in the folder above your albums. Unda writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
+Keep an exported playlist in the folder above your albums. LinuxWinamp writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
 
-Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. Unda checks for changes to the destination before replacing it and waits for an active export when quitting.
+Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. LinuxWinamp checks for changes to the destination before replacing it and waits for an active export when quitting.
 
-On import, Unda remembers station names from M3U or M3U8 `#EXTINF` lines, PLS `TitleN` fields and XSPF track titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
+On import, LinuxWinamp remembers station names from M3U or M3U8 `#EXTINF` lines, PLS `TitleN` fields and XSPF track titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
 
 ### Moving music from Windows
 
-Keep the music folders beside the playlist. When a Windows drive or share is missing, Unda tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across Unda. This preserves duplicates and does not change the original playlist or music files.
+Keep the music folders beside the playlist. When a Windows drive or share is missing, LinuxWinamp tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across LinuxWinamp. This preserves duplicates and does not change the original playlist or music files.
 
 The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-windows) and [XSPF specification](https://xspf.org/spec) guided interoperability. XML import reads media locations. It does not interpret scripts, timing directives, DRM or all vendor extensions.
 
@@ -192,7 +197,7 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 ## Verify
 
 ```sh
-python3 -m unittest -v test_unda
+python3 -m unittest -v test_linuxwinamp
 ./test-install.sh
 ./test-mpris.sh
 ./test-tray.py
@@ -208,8 +213,8 @@ The installation test uses a temporary home and a private session bus to verify 
 
 ## Scope and credits
 
-The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. Unda uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
+The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. LinuxWinamp uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
 
-Unda does not load Winamp Windows DLLs or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
+LinuxWinamp does not load Winamp Windows DLLs or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
 The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](icons/LICENSE).

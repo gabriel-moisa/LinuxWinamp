@@ -232,13 +232,13 @@ class VectorSkin:
         main = key == "main"
         eq = key == "eq"
         title = {
-            "main": "WINAMP",
-            "eq": "WINAMP EQUALIZER" if self.base else "EQUALIZER",
+            "main": "LinuxWinamp",
+            "eq": "LW EQUALIZER" if self.base else "EQUALIZER",
             "thinger": "THINGER",
             "library": "MEDIA LIBRARY",
             "playlist": "PLAYLIST"
             if self.silver
-            else "WINAMP PLAYLIST"
+            else "LW PLAYLIST"
             if self.base
             else "PLAYLIST EDITOR",
         }[key]
@@ -292,7 +292,7 @@ class VectorSkin:
                 label(
                     self.p,
                     QRectF(20 if main else 6, 1, 55 if main else 50, 12),
-                    title if main else "EQ",
+                    "LW" if main else "EQ",
                     8,
                     PAPER,
                 )

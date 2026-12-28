@@ -52,9 +52,12 @@ def check_tray(bus, watcher):
     tray = dbus.Interface(icon, ITEM)
     props = dbus.Interface(icon, PROPS)
     assert props.Get(ITEM, "Status") == "Active"
+    assert props.Get(ITEM, "Title").startswith("LW")
+    assert props.Get(ITEM, "Id") == "linuxwinamp"
+    assert Path(props.Get(ITEM, "IconName")).name == "linuxwinamp.svg"
     assert Path(props.Get(ITEM, "IconName")).is_file()
     menu = dbus.Interface(bus.get_object(dest, props.Get(ITEM, "Menu")), "com.canonical.dbusmenu")
-    player = bus.get_object(MPRIS + ".unda", "/org/mpris/MediaPlayer2")
+    player = bus.get_object(MPRIS + ".linuxwinamp", "/org/mpris/MediaPlayer2")
     controls = dbus.Interface(player, PROPS)
 
     def state():
@@ -71,7 +74,7 @@ def check_tray(bus, watcher):
     # This is the reply AppIndicators uses to cancel the startup sequence
     # and stop allocating tokens before subsequent menu clicks.
     try:
-        tray.ProvideXdgActivationToken("unda-private-test")
+        tray.ProvideXdgActivationToken("linuxwinamp-private-test")
     except dbus.DBusException as error:
         assert error.get_dbus_name() == "org.freedesktop.DBus.Error.UnknownMethod"
     else:
@@ -103,11 +106,13 @@ def check_tray(bus, watcher):
 def run():
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SessionBus()
-    assert not bus.name_has_owner(MPRIS + ".unda")
+    assert not bus.name_has_owner(MPRIS + ".linuxwinamp")
     assert not bus.name_has_owner(WATCHER)
     watcher = Watcher(bus)
     bus.request_name(WATCHER)
-    with subprocess.Popen([sys.executable, str(Path(__file__).with_name("unda.py"))]) as proc:
+    with subprocess.Popen(
+        [sys.executable, str(Path(__file__).with_name("linuxwinamp.py"))]
+    ) as proc:
         try:
             check_tray(bus, watcher)
             assert proc.wait(5) == 0
@@ -141,7 +146,7 @@ if __name__ == "__main__":
                 QT_QPA_PLATFORM="xcb",
                 GDK_BACKEND="x11",
                 NO_AT_BRIDGE="1",
-                UNDA_TEST_SINK="1",
+                LINUXWINAMP_TEST_SINK="1",
             )
             env.pop("WAYLAND_DISPLAY", None)
             try:

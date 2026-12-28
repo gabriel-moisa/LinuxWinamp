@@ -8,7 +8,7 @@ release=1.28.10
 for tool in cc c++ curl apt-get apt-cache dpkg-deb sha256sum tar gst-inspect-1.0; do
     command -v "$tool" >/dev/null || { echo "Missing build tool: $tool" >&2; exit 1; }
 done
-work=$(mktemp -d -t unda-build.XXXXXXXX)
+work=$(mktemp -d -t linuxwinamp-build.XXXXXXXX)
 trap 'rm -rf -- "$work"' EXIT
 cd "$work"
 mkdir debs sdk out out/lib out/plugins out/licenses
@@ -107,9 +107,9 @@ done
 
 # Publish only the validated files. Existing processes retain their mapped code.
 mkdir -p "$root/vendor"
-bundle=$(mktemp -d "$root/vendor/unda-gst-$release.XXXXXXXX")
+bundle=$(mktemp -d "$root/vendor/linuxwinamp-gst-$release.XXXXXXXX")
 cp -R out/* "$bundle/"
 printf '%s\n' "$release" > "$bundle/VERSION"
 ln -s "${bundle##*/}" "$bundle.link"
-mv -Tf "$bundle.link" "$root/vendor/unda-gst"
-echo "Unda GStreamer $release plugins ready in $bundle"
+mv -Tf "$bundle.link" "$root/vendor/linuxwinamp-gst"
+echo "LinuxWinamp GStreamer $release plugins ready in $bundle"

@@ -14,8 +14,8 @@ ROOT = "org.mpris.MediaPlayer2"
 PLAYER = ROOT + ".Player"
 PROPS = "org.freedesktop.DBus.Properties"
 PATH = "/org/mpris/MediaPlayer2"
-NAME = ROOT + ".unda"
-REMOTE = "org.unda.Player"
+NAME = ROOT + ".linuxwinamp"
+REMOTE = "org.linuxwinamp.Player"
 MIME_TYPES = (
     "audio/mpeg",
     "audio/mp2",
@@ -116,7 +116,7 @@ class Mpris(service.Object):
         self.w.engine.seeked.connect(lambda pos: self.Seeked(int(pos * 1000000)))
 
     def track_id(self):
-        return dbus.ObjectPath("/org/unda/track/" + str(self.w.serial))
+        return dbus.ObjectPath("/org/linuxwinamp/track/" + str(self.w.serial))
 
     @service.method(REMOTE, in_signature="as")
     def Activate(self, items):
@@ -222,8 +222,8 @@ class Mpris(service.Object):
                 "CanQuit": True,
                 "CanRaise": True,
                 "HasTrackList": False,
-                "Identity": "Unda",
-                "DesktopEntry": "unda",
+                "Identity": "LinuxWinamp",
+                "DesktopEntry": "linuxwinamp",
                 "SupportedUriSchemes": ["file", "http", "https"],
                 "SupportedMimeTypes": list(MIME_TYPES),
             }

@@ -59,12 +59,14 @@ def main():
     args = parser.parse_args()
     if args.seconds <= 0:
         parser.error("--seconds must be positive")
-    with tempfile.TemporaryDirectory(prefix="unda-soak-") as temp:
-        os.environ.update(QT_QPA_PLATFORM="offscreen", UNDA_TEST_SINK="1", XDG_CONFIG_HOME=temp)
+    with tempfile.TemporaryDirectory(prefix="linuxwinamp-soak-") as temp:
+        os.environ.update(
+            QT_QPA_PLATFORM="offscreen", LINUXWINAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp
+        )
         from PyQt6.QtCore import QTimer
 
+        from linuxwinamp import Window, application
         from media import DEMO
-        from unda import Window, application
 
         queue = mixed_queue(Path(temp), DEMO) if args.mixed else [DEMO, DEMO]
         app = application()

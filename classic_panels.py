@@ -16,7 +16,7 @@ from player import clock
 from skin import glyphs
 from widgets import icon
 
-PANEL_TYPE = "application/x-unda-panel"
+PANEL_TYPE = "application/x-linuxwinamp-panel"
 
 
 def clamp(n, high, low=0):
@@ -41,10 +41,11 @@ class Panel(QWidget):
         self.drop_target = None
         self.contact = None
         self.scale = 1
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        self.setWindowTitle("Unda · " + self.w.t(desk.names[key]))
+        self.setWindowTitle("LinuxWinamp · " + self.w.t(desk.names[key]))
         self.setAccessibleName(self.windowTitle())
 
     @property
@@ -60,6 +61,15 @@ class Panel(QWidget):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.smooth)
         p.scale(self.scale, self.scale)
         self.p = p
+
+    def apply_transparency(self, p):
+        # Apply alpha once to the finished panel. The system paint clip also
+        # limits this pass to the small spectrum rectangle during playback.
+        if self.w.transparency:
+            p.resetTransform()
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
+            p.fillRect(self.rect(), QColor(0, 0, 0, round(255 * (100 - self.w.transparency) / 100)))
+            p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
     def paintEvent(self, event):
         self.controls.clear()
@@ -82,6 +92,7 @@ class Panel(QWidget):
                             self.width() - 4,
                             self.height() - distance + shift,
                         )
+            self.apply_transparency(p)
             if self.drop_target:
                 edge = self.drop_target
                 vertical = edge in ("left", "right")
@@ -436,6 +447,7 @@ class Main(Panel):
                 if self.art:
                     self.art.clear_spectrum()
                 self.spectrum()
+                self.apply_transparency(p)
                 self.p = self.art = None
             return
         super().paintEvent(event)
@@ -1091,7 +1103,7 @@ class Editor(Panel):
 
 
 class Extension(Panel):
-    """Generic Winamp frame for the Unda media library and module shortcuts."""
+    """Generic Winamp frame for the LinuxWinamp media library and module shortcuts."""
 
     def draw(self):
         width = round(self.width() / self.scale)

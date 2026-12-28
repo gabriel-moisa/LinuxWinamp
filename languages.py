@@ -408,3 +408,20 @@ extend(
         "hi": "सभी जोड़ें|जोड़ने के लिए प्लेयर पर खींचें|ग्राफ़िक्स को चिकना करें",
     }
 )
+
+extend(
+    {
+        "en": "Transparency|Jump to track",
+        "ro": "Transparență|Caută în coada de redare",
+        "de": "Transparenz|Zu Titel springen",
+        "es": "Transparencia|Ir a la pista",
+        "fr": "Transparence|Aller à la piste",
+        "it": "Trasparenza|Vai al brano",
+        "pt": "Transparência|Ir para a faixa",
+        "ru": "Прозрачность|Перейти к треку",
+        "zh": "透明度|跳转到曲目",
+        "ja": "透明度|曲に移動",
+        "ar": "الشفافية|الانتقال إلى مقطع",
+        "hi": "पारदर्शिता|ट्रैक पर जाएँ",
+    }
+)
