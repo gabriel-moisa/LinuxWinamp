@@ -757,6 +757,8 @@ class TrackModel(QAbstractTableModel):
             if col != 1:
                 return self.muted
         if role == Qt.ItemDataRole.ToolTipRole and col == 1:
+            if info.get("fmt") == "RADIO":
+                return f"{info['title']}\n{src}"
             return src
         if role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole):
             if col == 0:

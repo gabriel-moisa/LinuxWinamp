@@ -339,7 +339,7 @@ class Window(Player):
                 lambda: self.files(playlist=self.s["playlist"]),
             ),
             ("play", "Play", self.play_playlist),
-            ("list-plus", "Add to queue", lambda: self.enqueue(range(len(self.collection())))),
+            ("list-plus", "Add to queue", lambda: self.enqueue(self.visible)),
             ("ellipsis", "Settings", self.playlist_menu),
         ]:
             button = self.button(image, key, action)
@@ -640,14 +640,24 @@ class Window(Player):
             combo.setCurrentText(self.s["playlist"])
             combo.setToolTip(self.s["playlist"])
             combo.setEnabled(bool(combo.count()))
-            for i, button in enumerate(self.list_actions):
-                button.setEnabled(bool(self.collection()) if i in (1, 2) else bool(combo.count()))
         for key, btn in self.tabs.items():
             btn.setCheckable(True)
             btn.setChecked(key == self.view)
-        query = self.search.text().strip().casefold()
+        query = self.search.text().strip()
         rows = self.collection()
         self.visible, seconds = self.lookup.filter_rows(rows, query)
+        if named:
+            for i, button in enumerate(self.list_actions):
+                button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
+        # Station labels often include country and format. Keep the full
+        # width available instead of showing empty artist and album columns.
+        radio = bool(rows) and all(src in self.lookup.stations for src in rows)
+        self.prepare_search(rows if radio and len(rows) > 1024 else None)
+        if self.table.isColumnHidden(2) != radio:
+            for col in (2, 3, 4):
+                self.table.setColumnHidden(col, radio)
+        width = self.table.fontMetrics().horizontalAdvance("8" * len(str(len(rows)))) + 20
+        self.table.setColumnWidth(0, max(48, width))
         active = self.active_track(rows)
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
@@ -666,7 +676,11 @@ class Window(Player):
         self.empty.setVisible(not self.visible)
         self.table.setVisible(bool(self.visible))
         n = len(self.visible)
-        self.totals = f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
+        self.totals = (
+            f"{n}   ·   {self.t('Radio stations')}"
+            if radio
+            else f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
+        )
         self.count.show_text(self.notice_text if self.notice.isActive() else self.totals)
         self.sync()
 
@@ -793,7 +807,10 @@ class Window(Player):
         field = ["", "title", "artist", "album", "length"][col]
 
         def value(i):
-            v = self.row_info(self.collection()[i])[field]
+            src = self.collection()[i]
+            if field == "title" and src in self.lookup.stations:
+                return self.lookup.stations[src].casefold()
+            v = self.row_info(src)[field]
             return v.casefold() if isinstance(v, str) else v
 
         reverse = self.sorted_by == (col, False)
@@ -1710,6 +1727,7 @@ class Window(Player):
         self.import_generation += 1
         self.redraw.stop()
         self.notice.stop()
+        self.search_timer.stop()
         if self.restorer:
             self.restorer.requestInterruption()
             self.restorer.wait()

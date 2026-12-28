@@ -1852,6 +1852,59 @@ class TestUnda(unittest.TestCase):
         self.assertFalse(list(w.config.parent.glob("import-*.json")))
         self.assertEqual(StateStore(w.config).load()["playlists"], w.s["playlists"])
 
+    def test_radio_search_and_playlist_buttons_use_visible_stations(self):
+        w = self.w
+        urls = [f"https://radio.example/{i}" for i in range(4)]
+        labels = [
+            "[RO] Europa FM · România · Europa",
+            "[RO] Muzică FM · România · Europa",
+            "[US] Radio 1 · Smooth Jazz",
+            "[US] Radio 2 · Jazz",
+        ]
+        w.s["station_names"].update(zip(urls, labels))
+        w.name_playlist("RADIO", urls)
+        self.assertTrue(all(w.table.isColumnHidden(i) for i in (2, 3, 4)))
+        self.assertIn("Radio stations", w.totals)
+        w.search.setText("europa fm")
+        self.assertEqual(w.visible, [0])
+        w.search.setText("romanIa")
+        self.assertEqual(w.visible, [0, 1])
+        w.search.setText("[ro] muzica")
+        self.assertEqual(w.visible, [1])
+        w.list_actions[2].click()
+        self.assertEqual(w.queue, [DEMO, urls[1]])
+        w.search.setText("[ro] Jazz")
+        self.assertTrue(all(not w.list_actions[i].isEnabled() for i in (1, 2)))
+        w.search.setText("[us] jazz")
+        self.assertEqual(w.visible, [2, 3])
+        with patch.object(w.engine, "start"):
+            w.list_actions[1].click()
+            self.assertEqual(w.src, urls[2])
+            self.assertEqual(w.queue, urls[2:])
+            w.activate(3)
+            self.assertEqual(w.index, 1)
+            self.assertEqual(w.src, urls[3])
+        self.assertEqual(w.collection(), urls)
+        w.switch("Library")
+        self.assertTrue(all(not w.table.isColumnHidden(i) for i in (2, 3, 4)))
+
+    def test_station_search_preparation_keeps_untouched_lists_lazy(self):
+        w = self.w
+        urls = [f"https://radio.example/{i}" for i in range(2000)]
+        w.s["station_names"].update({src: f"Station {i}" for i, src in enumerate(urls)})
+        w.name_playlist("RADIO", urls)
+        self.assertTrue(w.search_timer.isActive())
+        w.switch("Queue")
+        self.assertFalse(w.search_timer.isActive())
+        self.assertNotIn(urls[-1], w.lookup.search)
+        w.select_playlist("RADIO")
+        wait_for(lambda: not w.search_timer.isActive())
+        self.assertIn(urls[-1], w.lookup.search)
+        w.search.setText("station 1999")
+        self.assertEqual(w.visible, [1999])
+        w.sort(1)
+        self.assertFalse(set(urls) & w.lookup.keys())
+
     def test_deferred_import_owns_files_and_waits_for_durable_save(self):
         path = self.root / "Piese.m3u8"
         path.write_text("demo.mp3\ndemo.mp3\n")

@@ -272,3 +272,20 @@ extend(
         "hi": "ऑडियो ट्रैक|उपशीर्षक",
     }
 )
+
+extend(
+    {
+        "en": "Radio stations",
+        "ro": "Posturi radio",
+        "de": "Radiosender",
+        "es": "Emisoras de radio",
+        "fr": "Stations de radio",
+        "it": "Stazioni radio",
+        "pt": "Estações de rádio",
+        "ru": "Радиостанции",
+        "zh": "电台",
+        "ja": "ラジオ局",
+        "ar": "محطات الراديو",
+        "hi": "रेडियो स्टेशन",
+    }
+)

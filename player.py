@@ -1,5 +1,7 @@
 """Playback, collection and queue state. All changes to the queue run on Qt's GUI thread."""
 
+import re
+import unicodedata
 from collections import UserDict
 from pathlib import Path
 
@@ -12,6 +14,15 @@ from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
 from state import StateStore, StateWriter, collections, config_path
+
+ACCENTS = re.compile("[\u0300-\u036f]+")
+
+
+def search_key(text):
+    text = text.casefold()
+    if text.isascii():
+        return text
+    return ACCENTS.sub("", unicodedata.normalize("NFD", text))
 
 
 def clock(value):
@@ -47,25 +58,27 @@ class TrackIndex(UserDict):
         # A saved stream already has a title and no duration. Index its text
         # only when the user searches a list containing this station.
         if src in self.stations:
-            text = f"{self.stations[src]} {src}".casefold()
+            text = search_key(f"{self.stations[src]} {src}")
             self.search[src] = text
             return text
-        return src.casefold()
+        return search_key(src)
 
     def __setitem__(self, src, info):
         self.data[src] = info
         self.durations[src] = info["length"]
-        self.search[src] = " ".join(
-            (
-                info["title"],
-                info["artist"],
-                info["album"],
-                info.get("albumartist", ""),
-                info.get("genre", ""),
-                info.get("date", ""),
-                src,
+        self.search[src] = search_key(
+            " ".join(
+                (
+                    info["title"],
+                    info["artist"],
+                    info["album"],
+                    info.get("albumartist", ""),
+                    info.get("genre", ""),
+                    info.get("date", ""),
+                    src,
+                )
             )
-        ).casefold()
+        )
 
     def __delitem__(self, src):
         del self.data[src]
@@ -73,14 +86,29 @@ class TrackIndex(UserDict):
         del self.durations[src]
 
     def filter_rows(self, rows, query):
+        query = search_key(query)
         if not query:
             return range(len(rows)), sum(filter(None, map(self.durations.get, rows)))
+        # Preserve phrases such as "Europa FM". A leading country tag can
+        # narrow a station search without requiring adjacent words.
+        tag, _, rest = query.partition(" ")
+        if rest and re.fullmatch(r"\[[a-z]{2}\]", tag):
+            query = tag
+        else:
+            rest = ""
         # An entry awaiting a metadata scan can already match by filename.
         indices = [
             i
             for i, src in enumerate(rows)
             if query in (self.search.get(src) or self.search_text(src))
         ]
+        if rest:
+            phrase = rest.lstrip()
+            indices = [
+                i
+                for i in indices
+                if phrase in (self.search.get(rows[i]) or self.search_text(rows[i]))
+            ]
         return indices, sum(self.durations.get(rows[i], 0) for i in indices)
 
 
@@ -103,6 +131,9 @@ class Player(QMainWindow):
         self.restorer = None
         self.pending_tags = set()
         self.lookup = TrackIndex(self.s["station_names"])
+        self.search_rows = None
+        self.search_timer = QTimer(self)
+        self.search_timer.timeout.connect(self.prepare_search_batch)
         self.workers = []
         self.import_generation = 0
         self.shuffle_order = ShuffleOrder()
@@ -182,6 +213,26 @@ class Player(QMainWindow):
         self.restorer.finished.connect(self.restored_all)
         self.restorer.finished.connect(self.restorer.deleteLater)
         self.restorer.start()
+
+    def prepare_search(self, rows):
+        if self.search_rows is not rows:
+            self.search_timer.stop()
+            self.search_rows = rows
+            self.search_offset = 0
+        if rows and self.search_offset < len(rows) and not self.search_timer.isActive():
+            self.search_timer.start(1)
+
+    def prepare_search_batch(self):
+        # Spread Unicode normalization across event loop iterations so that
+        # opening a large station list doesn't delay the first paint.
+        rows = self.search_rows
+        end = min(self.search_offset + 512, len(rows))
+        for src in rows[self.search_offset : end]:
+            if src not in self.lookup.search:
+                self.lookup.search_text(src)
+        self.search_offset = end
+        if end == len(rows):
+            self.search_timer.stop()
 
     def restored_batch(self, rows):
         for src, info in rows:
@@ -551,8 +602,15 @@ class Player(QMainWindow):
         self.dirty()
         self.refresh_background()
 
-    def play_playlist(self, i=0):
+    def play_playlist(self, i=None):
         rows = self.s["playlists"].get(self.s["playlist"], [])
+        if self.view == "Playlists" and self.search.text().strip():
+            if i is not None and i not in self.visible:
+                return
+            i = self.visible.index(i) if i is not None else 0
+            rows = [rows[j] for j in self.visible]
+        elif i is None:
+            i = 0
         if 0 <= i < len(rows):
             self.cancel_queue_imports()
             self.queue[:] = rows
