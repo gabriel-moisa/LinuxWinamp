@@ -1311,9 +1311,9 @@ class TestUnda(unittest.TestCase):
             moving.moveTo(x, 85 + y)
             target, side = snap_target(moving, moving.topLeft() + QPoint(73, 8), stack)
             self.assertEqual(side, edge)
-            offset, _ = seam(moving, side, target, stack)
+            offset, _ = seam(moving, side, target, stack, match=False)
             d.detach("playlist")
-            d.attach_at("playlist", target, side, offset)
+            d.attach_at("playlist", target, side, offset, match=False)
             self.assertEqual(editor.y() - main.y(), 0 if y == -1 else y)
             self.assertEqual(eq.pos(), main.pos() + QPoint(0, 116))
             self.assertEqual(editor.x() - main.x(), 275 if edge == "right" else -308)
@@ -1321,12 +1321,67 @@ class TestUnda(unittest.TestCase):
         d.change("skin_scale", 110)
         self.assertEqual(editor.y() - main.y(), -44)
 
+    def test_classic_match_docked_panel_to_highlight(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 100)
+        main, eq, editor = (d.panels[k] for k in ("main", "eq", "playlist"))
+        left = Qt.MouseButton.LeftButton
+
+        def drop(x, y, modifier=Qt.KeyboardModifier.NoModifier):
+            d.detach("playlist")
+            d.resize_panel("playlist", 308, 554)
+            QTest.qWait(20)
+            grip = QPoint(73, 8)
+            dest = main.mapToGlobal(QPoint(x, y) + grip)
+            QTest.mousePress(editor, left, modifier, grip)
+            QTest.mouseMove(editor, editor.mapFromGlobal(dest))
+            QTest.mouseRelease(editor, left, modifier, editor.mapFromGlobal(dest))
+            QTest.qWait(20)
+            self.assertFalse(editor.isWindow())
+
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            drop(279, -1)
+            self.assertEqual(editor.geometry(), QRect(275, 0, 308, 232))
+            drop(-315, 47)
+            self.assertEqual(editor.geometry(), QRect(0, 0, 308, 232))
+            self.assertEqual(main.x(), 308)
+            drop(279, 112)
+            self.assertEqual(editor.geometry(), QRect(275, 116, 308, 116))
+            self.assertEqual(eq.geometry(), QRect(0, 116, 275, 116))
+            drop(279, 47, Qt.KeyboardModifier.ControlModifier)
+            self.assertEqual(editor.geometry(), QRect(275, 47, 308, 554))
+        d.detach("playlist")
+        d.resize_panel("playlist", 308, 280)
+        d.resize_panel("main", 351, 148)
+        d.attach_at("playlist", "main", "top")
+        self.assertEqual(editor.width(), 351)
+        self.assertEqual(editor.height(), 280)
+        d.resize_panel("playlist", 308, 150)
+        d.attach_at("eq", "main", "bottom")
+        self.assertEqual(eq.size(), main.size())
+        self.assertEqual(validate(w.s)["skin_sizes"]["eq"], [351, 148])
+
+    def test_classic_match_row_and_skip_gaps(self):
+        row = {
+            "main": QRect(20, 50, 275, 116),
+            "eq": QRect(295, 50, 275, 116),
+            "thinger": QRect(590, 50, 275, 116),
+        }
+        self.assertEqual(
+            seam(QRect(90, 170, 700, 140), "bottom", "eq", row),
+            (0, {"main": (0, 275), "eq": (0, 275)}),
+        )
+        self.assertEqual(
+            seam(QRect(282, 170, 290, 140), "bottom", "eq", row), (275, {"eq": (0, 275)})
+        )
+
     def test_classic_mouse_detach_and_snap_repeatedly(self):
         w = self.w
         w.set_skin(self.classic_skin())
         d = w.desk
         d.change("skin_scale", 100)
-        d.resize_panel("playlist", 507, 149)
         editor, eq = d.panels["playlist"], d.panels["eq"]
         left = Qt.MouseButton.LeftButton
 
@@ -1338,6 +1393,7 @@ class TestUnda(unittest.TestCase):
 
         with patch.object(QApplication, "platformName", return_value="xcb"):
             for x in (74, 377):
+                d.resize_panel("playlist", 507, 149)
                 grip = QPoint(x, 8)
                 drag(grip, eq.mapToGlobal(QPoint(380, 50) + grip))
                 self.assertTrue(editor.isWindow())
@@ -1347,7 +1403,9 @@ class TestUnda(unittest.TestCase):
                 drag(grip, eq.mapToGlobal(QPoint(20, eq.height() + 9) + grip))
                 self.assertFalse(editor.isWindow())
                 self.assertEqual(editor.y(), eq.y() + eq.height())
-                self.assertEqual(editor.width(), 507)
+                self.assertEqual(
+                    editor.geometry(), QRect(eq.x(), eq.y() + eq.height(), eq.width(), 149)
+                )
                 self.assertIsNone(editor.down)
                 self.assertFalse(eq.drop_target)
 

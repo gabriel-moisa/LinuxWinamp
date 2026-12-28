@@ -123,10 +123,11 @@ class Panel(QWidget):
         key, edge = snap_target(moving, pointer, targets)
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             key = None
+        match = not (event.modifiers() & Qt.KeyboardModifier.ControlModifier)
         offset, contacts = None, {}
         if key and not self.desk.panels[key].isWindow():
             group = {k: r for k, r in targets.items() if not self.desk.panels[k].isWindow()}
-            offset, contacts = seam(moving, edge, key, group)
+            offset, contacts = seam(moving, edge, key, group, match=match)
         for other, panel in self.desk.panels.items():
             highlight = (
                 edge
@@ -142,7 +143,7 @@ class Panel(QWidget):
             self.down = None
             self.releaseMouse()
             if key:
-                self.desk.attach_at(self.key, key, edge, offset)
+                self.desk.attach_at(self.key, key, edge, offset, match=match, contacts=contacts)
                 return
         self.move(moving.topLeft())
 
@@ -379,7 +380,12 @@ class Panel(QWidget):
             source = self.panel_source(event)
             if source:
                 event.acceptProposedAction()
-                self.desk.attach_at(source.key, self.key, self.drop_edge(event.position()))
+                self.desk.attach_at(
+                    source.key,
+                    self.key,
+                    self.drop_edge(event.position()),
+                    match=not (event.modifiers() & Qt.KeyboardModifier.ControlModifier),
+                )
             else:
                 event.ignore()
             return

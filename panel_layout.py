@@ -217,7 +217,7 @@ def snap_target(moving, pointer, panels, margin=18):
     return fallback
 
 
-def seam(moving, edge, target, group):
+def seam(moving, edge, target, group, *, match=True):
     """Return displacement and the shared edge segments for a physical snap."""
     horizontal = edge in ("left", "right")
     opposite = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}[edge]
@@ -234,11 +234,28 @@ def seam(moving, edge, target, group):
 
     start, end = span(moving)
     spans = {k: span(r) for k, r in group.items() if border(r, edge) == line}
-    # A few pixels of tolerance for aligning tops, bottoms and corners.
-    shift = min((v for a, b in spans.values() for v in (a - start, b - end)), key=abs)
-    if abs(shift) <= 6:
-        start += shift
-        end += shift
+    if match:
+        # Extend only over contiguous panels touching the dragged edge.
+        # Grazing the corner of the following panel shouldn't include it.
+        first, last = spans[target]
+        candidates = sorted(
+            (a, b)
+            for a, b in spans.values()
+            if min(end, b) - max(start, a) >= min(24 if horizontal else 28, b - a, end - start)
+        )
+        for a, b in reversed(candidates):
+            if b == first:
+                first = a
+        for a, b in candidates:
+            if a == last:
+                last = b
+        start, end = first, last
+    else:
+        # A few pixels of tolerance for aligning tops, bottoms and corners.
+        shift = min((v for a, b in spans.values() for v in (a - start, b - end)), key=abs)
+        if abs(shift) <= 6:
+            start += shift
+            end += shift
     contacts = {
         k: (max(start, a) - a, min(end, b) - a)
         for k, (a, b) in spans.items()

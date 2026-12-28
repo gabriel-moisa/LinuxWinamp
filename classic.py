@@ -166,7 +166,7 @@ class Classic(QWidget):
             self.w.raise_()
             self.w.activateWindow()
 
-    def attach_at(self, key, target, edge, offset=None):
+    def attach_at(self, key, target, edge, offset=None, *, match=True, contacts=()):
         if key == target:
             return
         main = self.panels["main"]
@@ -178,6 +178,24 @@ class Classic(QWidget):
             layout = alongside(layout, key, edge, round(offset * factor))
         else:
             layout = relocate(layout, key, target, edge)
+        if match:
+            panel = self.panels[key]
+            side = edge in ("left", "right")
+            targets = [self.panels[k] for k in (contacts or (target,))]
+            # Only change the dragged panel. Do not save the height of a
+            # collapsed title bar as the expanded height.
+            if not panel.shaded and not (side and all(p.shaded for p in targets)):
+                width, height = panel.width(), panel.height()
+                if side:
+                    height = sum(p.height() for p in targets)
+                    if key not in ("playlist", "library"):
+                        width = round(height * 275 / (60 if key == "thinger" else 116))
+                else:
+                    width = sum(p.width() for p in targets)
+                self.s["skin_sizes"] = {
+                    **self.s["skin_sizes"],
+                    key: self.panel_size(key, width, height),
+                }
         self.change("skin_layout", encode(layout))
         self.keep_anchor(anchor)
         self.w.raise_()
@@ -202,19 +220,22 @@ class Classic(QWidget):
                 self.change("skin_sizes", dims)
                 return
         else:
-            screen = self.w.screen().availableGeometry()
-            if key in ("playlist", "library"):
-                min_w, min_h = (480, 260) if key == "library" else (275, 116)
-                dims[key] = [
-                    min(screen.width(), max(min_w, width)),
-                    min(screen.height() - 8, max(min_h, height)),
-                ]
-            else:
-                h = 60 if key == "thinger" else 116
-                z = min(screen.width() / 275, (screen.height() - 8) / h, max(1, width / 275))
-                dims[key] = [round(275 * z), round(h * z)]
+            dims[key] = self.panel_size(key, width, height)
         if dims != self.s["skin_sizes"]:
             self.change("skin_sizes", dims)
+
+    def panel_size(self, key, width, height):
+        screen = self.w.screen().availableGeometry()
+        if key in ("playlist", "library"):
+            min_w, min_h = (480, 260) if key == "library" else (275, 116)
+            return [
+                min(screen.width(), max(min_w, width)),
+                min(screen.height() - 8, max(min_h, height)),
+            ]
+        else:
+            h = 60 if key == "thinger" else 116
+            z = min(screen.width() / 275, (screen.height() - 8) / h, max(1, width / 275))
+            return [round(275 * z), round(h * z)]
 
     def zoom(self, steps):
         self.change("skin_scale", max(100, min(400, round(self.scale * 100) + steps * 10)))

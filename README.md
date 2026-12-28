@@ -84,6 +84,7 @@ Right-click a title bar for the panel menu. **Reset** returns to the vertical pl
 | Thinger in the panel menu | Show the module shortcuts |
 | Drag the main title | Move the attached panels together |
 | Drag any free part of a secondary title bar | Move the panel away to detach it. Release over the highlighted edge of another panel to dock |
+| Ctrl + drag a secondary title bar | Dock while keeping the dragged panel’s size and the chosen offset on X11 and XWayland |
 | Shift + drag a secondary title bar | Move freely without snapping |
 | Up arrow at the left of a floating title | Return that panel to the group |
 | Ctrl+Shift+D or Dock all | Reattach the panels and keep their layout and sizes |
@@ -95,7 +96,7 @@ Right-click a title bar for the panel menu. **Reset** returns to the vertical pl
 | Ctrl + mouse wheel on the player | Change the scale of the group |
 | J | Search the queue in the library |
 
-The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. Unda remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A blue line marks the shared edge, even across a stack of panels. Slide along that edge to pick the offset. Ends align automatically within 6 logical pixels. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
+The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. Unda remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A blue line marks the destination. On release the dragged panel takes the height of the highlighted edge when docking left or right, or its width when docking above or below. If several adjacent panels light up, their combined edge sets the size. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
 
 On a local GNOME Wayland desktop, launching Unda with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that Unda process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
 
