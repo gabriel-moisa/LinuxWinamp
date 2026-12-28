@@ -18,6 +18,7 @@ from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox
 
+import desktop
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
@@ -36,6 +37,45 @@ def wait_for(predicate, timeout=3000):
             return
         QTest.qWait(20)
     raise AssertionError("Timed out waiting for " + str(predicate))
+
+
+class TestDesktop(unittest.TestCase):
+    def test_single_owner_receives_unicode_and_empty_activations(self):
+        with (
+            patch("desktop.dbus.SessionBus") as bus,
+            patch(
+                "desktop.service.BusName",
+                side_effect=desktop.dbus.exceptions.NameExistsException(desktop.NAME),
+            ),
+            patch("desktop.dbus.Interface") as interface,
+        ):
+            for paths in (["/muzică/Șoapte.mp3", "/muzică/Șoapte.mp3"], []):
+                self.assertIs(desktop.connect(paths), True)
+                activation = interface.return_value.Activate.call_args.args[0]
+                self.assertEqual(list(activation), paths)
+                self.assertEqual(activation.signature, "s")
+            bus.return_value.name_has_owner.assert_not_called()
+
+    def test_retry_only_if_owner_has_exited(self):
+        owner = object()
+        conflict = desktop.dbus.exceptions.NameExistsException(desktop.NAME)
+        with (
+            patch("desktop.dbus.SessionBus") as bus,
+            patch("desktop.service.BusName", side_effect=[conflict, owner, conflict]) as claim,
+            patch("desktop.dbus.Interface") as interface,
+        ):
+            interface.return_value.Activate.side_effect = desktop.dbus.DBusException("Busy")
+            bus.return_value.name_has_owner.return_value = False
+            self.assertIs(desktop.connect([]), owner)
+            self.assertEqual(claim.call_count, 2)
+            bus.return_value.name_has_owner.return_value = True
+            with self.assertRaises(desktop.dbus.DBusException):
+                desktop.connect([])
+            self.assertEqual(claim.call_count, 3)
+
+    def test_desktop_unavailable(self):
+        with patch("desktop.dbus.SessionBus", side_effect=desktop.dbus.DBusException("Offline")):
+            self.assertIsNone(desktop.connect([]))
 
 
 class TestPlaylistFormats(unittest.TestCase):

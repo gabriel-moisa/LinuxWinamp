@@ -5,6 +5,7 @@ import random
 import sys
 from pathlib import Path
 
+from dbus import DBusException
 from PyQt6.QtCore import (
     QEvent,
     QItemSelection,
@@ -1573,7 +1574,11 @@ def application():
 def main():
     app = application()
     items = [normalize(x) for x in sys.argv[1:]]
-    name = desktop.connect(items)
+    try:
+        name = desktop.connect(items)
+    except DBusException as err:
+        print(f"Unda — D-Bus · {err}", file=sys.stderr)
+        return 1
     if name is True:
         return 0
     window = Window(name)

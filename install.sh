@@ -7,7 +7,7 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps="$data/applications"
 icons="$data/icons/hicolor/scalable/apps"
 bin="$HOME/.local/bin"
-/usr/bin/python3 -c 'import unda, desktop'
+mime_types=$(/usr/bin/python3 -c 'import unda, desktop; print(";".join(desktop.MIME_TYPES))')
 mkdir -p "$apps" "$icons" "$bin"
 install -m 644 unda.svg "$icons/unda.svg"
 chmod +x unda.py
@@ -25,7 +25,7 @@ Icon=unda
 Terminal=false
 StartupWMClass=unda
 Categories=AudioVideo;Audio;Player;
-MimeType=audio/mpeg;audio/flac;audio/ogg;audio/opus;audio/x-wav;audio/mp4;audio/aac;audio/x-ms-wma;audio/x-mod;audio/x-xm;audio/x-s3m;audio/x-it;audio/x-vorbis+ogg;audio/x-mpegurl;application/x-mpegurl;audio/x-scpls;application/xspf+xml;application/vnd.ms-wpl;audio/x-ms-asx;video/mp4;video/webm;video/x-matroska;video/x-msvideo;video/quicktime;video/x-ms-wmv;video/mpeg;video/mp2t;
+MimeType=$mime_types;
 Keywords=Music;Video;Radio;Playlist;Equalizer;
 EOF
 desktop-file-validate "$apps/unda.desktop"

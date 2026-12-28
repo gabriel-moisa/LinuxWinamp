@@ -1,5 +1,6 @@
 """Ubuntu desktop integration. D-Bus is optional on minimal desktops."""
 
+import math
 from pathlib import Path
 
 import dbus
@@ -15,6 +16,35 @@ PROPS = "org.freedesktop.DBus.Properties"
 PATH = "/org/mpris/MediaPlayer2"
 NAME = ROOT + ".unda"
 REMOTE = "org.unda.Player"
+MIME_TYPES = (
+    "audio/mpeg",
+    "audio/flac",
+    "audio/ogg",
+    "audio/opus",
+    "audio/x-wav",
+    "audio/mp4",
+    "audio/aac",
+    "audio/x-ms-wma",
+    "audio/x-mod",
+    "audio/x-xm",
+    "audio/x-s3m",
+    "audio/x-it",
+    "audio/x-vorbis+ogg",
+    "audio/x-mpegurl",
+    "application/x-mpegurl",
+    "audio/x-scpls",
+    "application/xspf+xml",
+    "application/vnd.ms-wpl",
+    "audio/x-ms-asx",
+    "video/mp4",
+    "video/webm",
+    "video/x-matroska",
+    "video/x-msvideo",
+    "video/quicktime",
+    "video/x-ms-wmv",
+    "video/mpeg",
+    "video/mp2t",
+)
 DBusGMainLoop(set_as_default=True)
 
 
@@ -27,13 +57,25 @@ def system_theme():
 def connect(items):
     try:
         bus = dbus.SessionBus()
-        if bus.name_has_owner(NAME):
-            obj = bus.get_object(NAME, PATH)
-            dbus.Interface(obj, REMOTE).Activate(items)
-            return True
-        return service.BusName(NAME, bus=bus, do_not_queue=True)
     except dbus.DBusException:
         return None
+    # Claim the name atomically. Two concurrent launches can both observe
+    # a free name if they check ownership before requesting it.
+    for attempt in range(2):
+        try:
+            return service.BusName(NAME, bus=bus, do_not_queue=True)
+        except dbus.exceptions.NameExistsException:
+            try:
+                obj = bus.get_object(NAME, PATH, introspect=False)
+                dbus.Interface(obj, REMOTE).Activate(dbus.Array(items, signature="s"))
+                return True
+            except dbus.DBusException:
+                # The owner may have exited between the request and activation.
+                # Never start a second writer while it still owns the name.
+                if attempt or bus.name_has_owner(NAME):
+                    raise
+        except dbus.DBusException:
+            return None
 
 
 class Mpris(service.Object):
@@ -70,11 +112,13 @@ class Mpris(service.Object):
 
     @service.method(PLAYER)
     def PlayPause(self):
-        self.w.toggle()
+        if self.w.queue:
+            self.w.toggle()
 
     @service.method(PLAYER)
     def Play(self):
-        self.w.play()
+        if self.w.queue:
+            self.w.play()
 
     @service.method(PLAYER)
     def Pause(self):
@@ -112,21 +156,26 @@ class Mpris(service.Object):
 
     @service.method(PROPS, in_signature="ss", out_signature="v")
     def Get(self, interface, key):
-        return self.GetAll(interface)[key]
+        props = self.GetAll(interface)
+        if key not in props:
+            raise dbus.exceptions.DBusException(
+                "Unknown property", name="org.freedesktop.DBus.Error.UnknownProperty"
+            )
+        return props[key]
 
     @service.method(PROPS, in_signature="ssv")
     def Set(self, interface, key, value):
         if interface == PLAYER:
-            if key == "Volume":
-                self.w.set_volume(int(value * 100))
+            if key == "Volume" and isinstance(value, float) and math.isfinite(value):
+                self.w.set_volume(round(min(1.0, max(0.0, value)) * 100))
                 return
             if key == "LoopStatus" and value in ["None", "Track", "Playlist"]:
                 self.w.option("repeat", str(value))
                 return
-            if key == "Shuffle":
+            if key == "Shuffle" and isinstance(value, (bool, dbus.Boolean)):
                 self.w.option("shuffle", bool(value))
                 return
-            if key == "Rate" and value == 1:
+            if key == "Rate" and isinstance(value, float) and value == 1:
                 return
         raise dbus.exceptions.DBusException(
             "Read-only or invalid property", name="org.freedesktop.DBus.Error.InvalidArgs"
@@ -142,22 +191,7 @@ class Mpris(service.Object):
                 "Identity": "Unda",
                 "DesktopEntry": "unda",
                 "SupportedUriSchemes": ["file", "http", "https"],
-                "SupportedMimeTypes": [
-                    "audio/mpeg",
-                    "audio/flac",
-                    "audio/ogg",
-                    "audio/x-wav",
-                    "audio/x-ms-wma",
-                    "audio/x-mod",
-                    "audio/x-xm",
-                    "audio/x-it",
-                    "audio/x-s3m",
-                    "video/x-ms-wmv",
-                    "video/mpeg",
-                    "video/mp2t",
-                    "video/mp4",
-                    "video/webm",
-                ],
+                "SupportedMimeTypes": list(MIME_TYPES),
             }
         if interface != PLAYER:
             return {}
