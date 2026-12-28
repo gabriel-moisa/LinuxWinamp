@@ -158,6 +158,18 @@ LinuxWinamp displays saved paths immediately and loads tags for the remaining tr
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 * On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinuxWinamp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinuxWinamp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
+### Tray clicks
+
+With Xfce Status Tray, left-click the lightning bolt to hide or restore LinuxWinamp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.
+
+On Ubuntu, [GNOME AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) usually handles a single left click as a menu request. The optional **LinuxWinamp Tray Click** extension changes that button only on the LinuxWinamp indicator. It requires the AppIndicator host and `gir1.2-dbusmenu-glib-0.4`. Tested with GNOME Shell 46 and 50.
+
+1. Run `linuxwinamp --enable-tray-click` as your desktop user.
+2. Sign out of GNOME and back in when convenient.
+3. Run `linuxwinamp --status` and look for **Tray click  active**.
+
+GNOME loads the extension through a per-user link to the installation's `gnome` directory. Extension updates take effect at the next login. To restore the original click behavior, or before moving or uninstalling that copy, run `linuxwinamp --disable-tray-click` from the same installation.
+
 ### Columns
 
 Click the **Columns** button beside Search or right-click a column heading. Choose the fields to show and click **Save**. The choice applies to the queue, library, playlists, favorites and history. **Reset** restores the five original fields and turns **Hide empty columns** back on.

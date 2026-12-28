@@ -77,6 +77,18 @@ Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune
 3. Trage fișiere în fereastră sau apasă **Ctrl+L** și introdu adresa HTTP sau HTTPS a unui flux radio.
 4. Apasă **J**, scrie o parte din titlu și alege piesa din coada de redare. Apasă **F1** pentru lista completă de scurtături.
 
+## Pictograma din panou
+
+În Xfce cu Status Tray, un clic stânga pe fulger ascunde sau readuce playerul. Clicul dreapta deschide meniul, iar clicul pe rotiță comută între redare și pauză. Redarea continuă când ascunzi ferestrele. La revenire regăsești panourile desprinse, textul din căutarea **J**, modificările nesalvate din **Setări** și fereastra video dacă era deschisă.
+
+Pe Ubuntu cu GNOME, [AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) rezervă de obicei clicul simplu pentru meniu. Pentru același comportament ca pe Xfce, poți activa extensia opțională **LinuxWinamp Tray Click** în contul tău. Ai nevoie de AppIndicators activ și de `gir1.2-dbusmenu-glib-0.4`. Am verificat integrarea cu GNOME Shell 46 și 50.
+
+1. Rulează `linuxwinamp --enable-tray-click` fără `sudo`.
+2. Deconectează-te din GNOME și autentifică-te din nou când îți convine.
+3. Verifică dacă `linuxwinamp --status` afișează **Tray click  active**.
+
+Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME încarcă extensia printr-o legătură către folderul `gnome` din instalarea aleasă. Actualizările ei se încarcă la următoarea autentificare. Pentru a reveni la comportamentul inițial sau înainte să muți ori să dezinstalezi acea copie, rulează `linuxwinamp --disable-tray-click` din aceeași instalare.
+
 ## Ferestre, skinuri și culori
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.

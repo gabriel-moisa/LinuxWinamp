@@ -85,8 +85,12 @@ def running_build():
 
 
 def installation_status(source, data):
+    from gnome_click import status
+
     print(f"Invoked    LinuxWinamp {VERSION} · {source}")
     print("Running   ", running_build())
+    if click := status():
+        print("Tray click ", click)
     command_path = shutil.which("linuxwinamp")
     print("Terminal  ", Path(command_path).resolve() if command_path else "not on PATH")
     local = Path.home() / ".local/bin/linuxwinamp"
@@ -119,6 +123,10 @@ def installation_status(source, data):
 
 
 def cli_info(option, script):
+    if option in ("--enable-tray-click", "--disable-tray-click"):
+        from gnome_click import configure
+
+        return configure(option == "--enable-tray-click")
     if option == "--status":
         installation_status(
             script, Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -130,6 +138,8 @@ def cli_info(option, script):
 Usage
   linuxwinamp [FILE | FOLDER | URL | SKIN.wsz] ...
   linuxwinamp --import-playlist PLAYLIST ...
+  linuxwinamp --enable-tray-click    Enable single-click integration for GNOME AppIndicators
+  linuxwinamp --disable-tray-click   Restore GNOME's default tray behavior
   linuxwinamp --status
   linuxwinamp --version
   linuxwinamp --help

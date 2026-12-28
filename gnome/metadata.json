@@ -1,0 +1,8 @@
+{
+  "uuid": "linuxwinamp-click@gabriel-moisa.github.io",
+  "name": "LinuxWinamp Tray Click",
+  "description": "Toggle the player with one left click on its AppIndicator. Right click opens its menu.",
+  "url": "https://github.com/gabriel-moisa/LinuxWinamp",
+  "shell-version": ["45", "46", "47", "48", "49", "50"],
+  "version": 1
+}

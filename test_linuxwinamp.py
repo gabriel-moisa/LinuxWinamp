@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+import gnome_click
 import install_deps
 import launcher
 import linux_session
@@ -75,6 +76,66 @@ def wait_for(predicate, timeout=3000):
 
 
 class TestDesktop(unittest.TestCase):
+    def test_gnome_tray_integration_owns_only_its_link_and_setting(self):
+        helper = gnome_click
+        uuid = helper.UUID
+        manifest = json.loads((helper.SOURCE / "metadata.json").read_text())
+        self.assertEqual(manifest["uuid"], uuid)
+        settings = Mock()
+        settings.get_boolean.return_value = False
+        values = {
+            "enabled-extensions": ["ubuntu-appindicators@ubuntu.com", "other"],
+            "disabled-extensions": ["unrelated", uuid],
+        }
+        settings.get_strv.side_effect = values.__getitem__
+
+        def change(key, ids):
+            values[key] = ids
+            return True
+
+        settings.set_strv.side_effect = change
+        with tempfile.TemporaryDirectory() as temp, patch.dict(os.environ, XDG_DATA_HOME=temp):
+            path = helper.link_path()
+            helper.configure_link(path, settings, True)
+            self.assertEqual(path.readlink(), helper.SOURCE)
+            self.assertTrue((path / "extension.js").is_file())
+            helper.configure_link(path, settings, True)
+            self.assertEqual(
+                values["enabled-extensions"], ["ubuntu-appindicators@ubuntu.com", "other", uuid]
+            )
+            self.assertEqual(values["disabled-extensions"], ["unrelated"])
+            helper.configure_link(path, settings, False)
+            self.assertFalse(path.is_symlink())
+            self.assertEqual(
+                values["enabled-extensions"], ["ubuntu-appindicators@ubuntu.com", "other"]
+            )
+            self.assertEqual(values["disabled-extensions"], ["unrelated"])
+            path.symlink_to("other-checkout")
+            for enabled in (True, False):
+                with self.assertRaises(ValueError):
+                    helper.configure_link(path, settings, enabled)
+                self.assertEqual(path.readlink(), Path("other-checkout"))
+            self.assertNotIn(uuid, values["enabled-extensions"])
+
+    def test_gnome_tray_respects_extension_policy(self):
+        settings = Mock()
+        settings.get_strv.return_value = []
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / gnome_click.UUID
+            for globally_disabled in (True, False):
+                settings.get_boolean.return_value = globally_disabled
+                settings.is_writable.return_value = False
+                with self.assertRaises(ValueError):
+                    gnome_click.configure_link(path, settings, True)
+                settings.set_strv.assert_not_called()
+                self.assertFalse(path.is_symlink())
+            settings.is_writable.return_value = True
+            settings.set_strv.return_value = False
+            with self.assertRaises(ValueError):
+                gnome_click.configure_link(path, settings, True)
+            settings.revert.assert_called_once()
+            self.assertFalse(path.is_symlink())
+
     def test_desktop_session_and_qt_backend_selection(self):
         for env in (
             {"XDG_CURRENT_DESKTOP": "XFCE"},

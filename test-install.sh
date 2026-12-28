@@ -22,6 +22,10 @@ fi
 version=$(python3 -B -c 'from launcher import VERSION; print(VERSION)')
 test "$("$launcher_bin" --version)" = "LinuxWinamp $version · $PWD/linuxwinamp.py"
 "$launcher_bin" --help | grep -q -- '--import-playlist'
+"$launcher_bin" --help | grep -q -- '--enable-tray-click'
+test -r gnome/metadata.json
+test -r gnome/extension.js
+test ! -e "$XDG_DATA_HOME/gnome-shell/extensions/linuxwinamp-click@gabriel-moisa.github.io"
 cmp linuxwinamp.svg "$launcher_data/icons/hicolor/scalable/apps/linuxwinamp-bolt.svg"
 printf '#EXTM3U\n%s\n%s\n' "$PWD/demo.mp3" "$PWD/demo.mp3" >"$HOME/Muzică locală.m3u8"
 dbus-run-session -- python3 -B - <<'PY'
