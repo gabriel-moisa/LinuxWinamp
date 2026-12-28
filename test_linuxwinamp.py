@@ -5338,7 +5338,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 self.assertEqual(w.tray_show.text(), w.t("Show player"))
                 self.assertEqual(w.engine.state, "Playing")
                 w.tray_activated(reason.Trigger)
-                wait_for(w.player_visible)
+                wait_for(lambda: w.group_visible() and jump.isVisible())
                 self.assertTrue(all(widget.isVisible() for widget in windows))
                 self.assertEqual(w.tray_show.text(), w.t("Hide"))
                 self.assertEqual([widget.size() for widget in windows], sizes)
@@ -5364,6 +5364,14 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             w.toggle_window()
             self.assertTrue(w.in_tray)
             self.assertFalse(w.isVisible() or jump.isVisible() or w.desk.panels["eq"].isVisible())
+            w.toggle_window()
+            # A second click while waiting for the detached panel to map must
+            # cancel the pending dialog without discarding it.
+            self.assertTrue(w.dialog_timer.isActive())
+            w.toggle_window()
+            QTest.qWait(220)
+            self.assertFalse(w.isVisible() or jump.isVisible())
+            self.assertFalse(w.pending_frames)
             w.toggle_window()
             wait_for(jump.isVisible)
             self.assertIs(self.app.activeModalWidget(), jump)

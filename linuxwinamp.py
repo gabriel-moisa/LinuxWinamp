@@ -150,6 +150,10 @@ class Window(Player):
         self.equalizer = None
         self.in_tray = False
         self.restore_video = False
+        self.pending_frames = set()
+        self.dialog_timer = QTimer(self)
+        self.dialog_timer.setSingleShot(True)
+        self.dialog_timer.timeout.connect(self.reveal_dialogs)
         self.shutting_down = False
         self.export_job = None
         self.import_job = None
@@ -679,6 +683,12 @@ class Window(Player):
     def video_visible(self):
         return self.video_exposed and self.video.isVisible() and not self.video.isMinimized()
 
+    def visible_tools(self):
+        tools = [self.video, *self.findChildren(PlayerDialog)]
+        if self.desk:
+            tools.extend(self.desk.panels.values())
+        return [tool for tool in tools if tool.isWindow() and tool.isVisible()]
+
     def group_visible(self):
         if self.player_visible():
             return True
@@ -686,13 +696,7 @@ class Window(Player):
             return False
         # A dialog or a floating module can cover the entire player. Keep
         # the analyzer asleep, but let the tray hide the visible windows.
-        tools = self.findChildren(PlayerDialog)
-        if self.desk:
-            tools.extend(self.desk.panels.values())
-        return self.video_visible() or any(
-            tool.isWindow() and tool.isVisible() and tool.windowHandle().isExposed()
-            for tool in tools
-        )
+        return any(tool.windowHandle().isExposed() for tool in self.visible_tools())
 
     def update_show_action(self):
         self.tray_show.setText(self.t("Hide" if self.group_visible() else "Show player"))
@@ -2089,6 +2093,15 @@ class Window(Player):
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        if self.pending_frames and obj in self.pending_frames:
+            if kind == QEvent.Type.Paint and obj.isWidgetType() and (handle := obj.windowHandle()):
+                self.pending_frames.remove(obj)
+                self.pending_frames.add(handle)
+                handle.requestUpdate()
+            elif kind == QEvent.Type.UpdateRequest and obj.isWindowType():
+                self.pending_frames.remove(obj)
+                if not self.pending_frames:
+                    self.dialog_timer.start(0)
         if self.wayland:
             if kind in (QEvent.Type.KeyPress, QEvent.Type.Shortcut):
                 self.keyboard_input = True
@@ -2495,6 +2508,8 @@ class Window(Player):
         return self.tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
 
     def minimize(self):
+        self.dialog_timer.stop()
+        self.pending_frames.clear()
         if self.has_tray():
             self.in_tray = True
             for dialog in self.findChildren(PlayerDialog):
@@ -2510,6 +2525,8 @@ class Window(Player):
         self.sync()
 
     def reveal(self):
+        self.dialog_timer.stop()
+        self.pending_frames.clear()
         self.in_tray = False
         if not self.player_exposed and self.isVisible():
             # Re-map a minimized Wayland surface on an explicit Show request.
@@ -2520,6 +2537,27 @@ class Window(Player):
         if self.restore_video:
             self.restore_video = False
             self.video.show()
+        dialogs = self.findChildren(PlayerDialog)
+        for dialog in dialogs:
+            if dialog.in_tray and not dialog.isModal():
+                dialog.in_tray = False
+                dialog.show()
+        if self.wayland and any(dialog.in_tray for dialog in dialogs):
+            self.pending_frames.update(self.visible_tools())
+        if self.pending_frames:
+            # Wayland maps sibling windows asynchronously. A late panel can
+            # take focus from the search or settings dialog. Wait for the
+            # first frame of each, with a fallback for fully covered windows.
+            self.pending_frames.add(self)
+            self.dialog_timer.start(180)
+        else:
+            self.reveal_dialogs()
+        self.sync()
+
+    def reveal_dialogs(self):
+        self.pending_frames.clear()
+        if self.in_tray or not self.isVisible() or self.shutting_down:
+            return
         for dialog in self.findChildren(PlayerDialog):
             if dialog.in_tray:
                 dialog.in_tray = False
@@ -2527,7 +2565,6 @@ class Window(Player):
         target = QApplication.activeModalWidget() or self
         target.raise_()
         target.activateWindow()
-        self.sync()
 
     def closeEvent(self, event):
         if self.s["tray"] and self.has_tray():
