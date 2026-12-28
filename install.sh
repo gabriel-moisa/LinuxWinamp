@@ -3,6 +3,14 @@
 set -eu
 cd "$(dirname "$0")"
 root="$(pwd -P)"
+if [ ! -x /usr/bin/python3 ]; then
+    echo "Install your distribution's Python 3.11 or newer first." >&2
+    exit 1
+fi
+/usr/bin/python3 ./install_deps.py "$@"
+case "${1:-}" in
+    --check|--dry-run|-h|--help) exit 0 ;;
+esac
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps="$data/applications"
 icons="$data/icons/hicolor/scalable/apps"

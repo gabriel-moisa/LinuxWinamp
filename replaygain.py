@@ -32,8 +32,8 @@ def usable(key, number):
     return -128 <= number <= 128
 
 
-def asf_tags(tag):
-    """Some ASF demuxers do not forward ReplayGain comments in the audio stream."""
+def comment_gains(tag):
+    """Read ASF and Vorbis comments that older demuxers may not forward."""
     result = {}
     for key in tag:
         normalized = key.lower().removeprefix("wm/").replace("_", "-")

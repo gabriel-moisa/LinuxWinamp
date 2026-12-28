@@ -23,7 +23,21 @@ from playlists import LISTS, ext, normalize, read_playlist, web
 from radio import StreamSession, configure_http
 from replaygain import FIELDS as GAIN_FIELDS
 from replaygain import OPTIONS as GAIN_OPTIONS
-from replaygain import asf_tags, choose_adjustment, usable
+from replaygain import choose_adjustment, comment_gains, usable
+
+gi.require_version("Gst", "1.0")
+from gi.repository import GLib, Gst
+
+
+def compatible_bundle(plugins):
+    # A checkout copied from a newer desktop may contain newer binary plugins.
+    # Let the system discover its own codecs instead of shadowing them.
+    try:
+        version = (plugins.parent / "VERSION").read_text().strip().split(".")
+        return int(version[0]) == Gst.VERSION_MAJOR and int(version[1]) <= Gst.VERSION_MINOR
+    except (OSError, ValueError, IndexError):
+        return False
+
 
 ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
@@ -34,6 +48,8 @@ plugins = ROOT / "vendor/linuxwinamp-gst/plugins"
 if not plugins.is_dir():
     plugins = ROOT / "vendor/unda-gst/plugins"
 local_plugins = [plugins.resolve()] if plugins.is_dir() else list(vendor.glob("*/gstreamer-1.0"))
+if plugins.is_dir() and not compatible_bundle(plugins):
+    local_plugins = []
 if local_plugins:
     os.environ["GST_PLUGIN_PATH_1_0"] = os.pathsep.join(
         filter(None, [*map(str, local_plugins), os.getenv("GST_PLUGIN_PATH_1_0")])
@@ -41,9 +57,6 @@ if local_plugins:
 import mutagen
 from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
-
-gi.require_version("Gst", "1.0")
-from gi.repository import GLib, Gst
 
 Gst.init(None)
 
@@ -214,8 +227,8 @@ def metadata(src):
             )
             if data["fmt"] == "WAV":
                 data.update(wave_info(src))
-            elif data["fmt"] in ("WMA", "WMV"):
-                data["replaygain"] = asf_tags(tag)
+            elif data["fmt"] in ("WMA", "WMV", "FLAC", "OGG", "OGA", "OPUS"):
+                data["replaygain"] = comment_gains(tag)
             # Easy tags already map all supported fields. Looking up raw aliases
             # for every absent field triggers an expensive wildcard search.
             easy = isinstance(tag.tags, (EasyID3, EasyMP4Tags))
@@ -277,7 +290,7 @@ def cover(src):
     return None
 
 
-CACHE_VERSION = 3
+CACHE_VERSION = 4
 
 
 class TagCache:
@@ -669,6 +682,10 @@ class Engine(QObject):
             self.automatic = automatic
             self.network = StreamSession(src) if web(src) else None
             self.adaptive = hls_playlist(src) and hls_available()
+            # GStreamer 1.24's hlsdemux2 rejects file:// manifests. The
+            # original demuxer supports them through the ordinary playbin.
+            if self.adaptive and not web(src) and Gst.version()[:2] < (1, 28):
+                self.adaptive = not Gst.ElementFactory.find("hlsdemux")
         self.stop_after = False
         self.fade_out_at = None
         self.drop_old()

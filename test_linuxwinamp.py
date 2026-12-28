@@ -31,6 +31,8 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+import install_deps
+import linux_session
 import skin_render
 import themes
 from columns import DEFAULT_COLUMNS, FIELDS
@@ -42,7 +44,7 @@ from panel_layout import seam, snap_target
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession
-from replaygain import Adjustment, asf_tags, choose_adjustment
+from replaygain import Adjustment, choose_adjustment, comment_gains
 from skin import SHEETS, Skin
 from skin_render import STYLES
 from state import StateStore, defaults, stage_playlists, validate
@@ -58,6 +60,90 @@ def wait_for(predicate, timeout=3000):
 
 
 class TestDesktop(unittest.TestCase):
+    def test_desktop_session_and_qt_backend_selection(self):
+        for env in (
+            {"XDG_CURRENT_DESKTOP": "XFCE"},
+            {"DESKTOP_SESSION": "xubuntu"},
+            {"XDG_SESSION_DESKTOP": "xfce4"},
+        ):
+            self.assertEqual(linux_session.desktop_name(env), "xfce")
+        self.assertEqual(
+            linux_session.desktop_name({"XDG_CURRENT_DESKTOP": "ubuntu:GNOME"}), "gnome"
+        )
+        self.assertEqual(linux_session.desktop_name({"XDG_CURRENT_DESKTOP": "KDE"}), "kde")
+        self.assertEqual(linux_session.platforms({"DISPLAY": ":0"}), ("xcb",))
+        wl = {"WAYLAND_DISPLAY": "wayland-0"}
+        self.assertEqual(linux_session.platforms(wl, True), ("wayland",))
+        dual = dict(wl, DISPLAY=":1")
+        self.assertEqual(linux_session.platforms(dual), ("wayland", "xcb"))
+        self.assertEqual(linux_session.platforms(dual, True), ("xcb", "wayland"))
+        self.assertEqual(
+            linux_session.platforms(dict(dual, QT_QPA_PLATFORM="wayland"), True), ("wayland",)
+        )
+        self.assertEqual(linux_session.platforms({}), ())
+
+    def test_native_install_plans(self):
+        for release, manager, qt, wl in (
+            ({"ID": "ubuntu", "VERSION_ID": "24.04"}, "apt-get", "python3-pyqt6", "qt6-wayland"),
+            (
+                {"ID": "linuxmint", "ID_LIKE": "ubuntu debian"},
+                "apt-get",
+                "python3-pyqt6",
+                "qt6-wayland",
+            ),
+            ({"ID": "fedora"}, "dnf", "python3-pyqt6", "qt6-qtwayland"),
+            ({"ID": "arch"}, "pacman", "python-pyqt6", "qt6-wayland"),
+        ):
+            self.assertEqual(install_deps.manager(release), manager)
+            self.assertFalse(install_deps.command(manager, set()))
+            plan = install_deps.command(manager, {"qt", "svg", "xcb", "xfconf"})
+            self.assertIn(qt, plan)
+            self.assertIn("xfconf", plan)
+            self.assertNotIn(wl, plan)
+            self.assertIn(wl, install_deps.command(manager, {"wayland"}))
+            self.assertEqual(plan.count(qt), 1)
+        self.assertFalse(install_deps.command(install_deps.manager({"ID": "unknown"}), {"qt"}))
+        self.assertIn("gstreamer1.0-x", install_deps.command("apt-get", {"subtitles"}))
+
+    def test_foreign_binary_bundle_is_skipped(self):
+        from media import compatible_bundle
+
+        with tempfile.TemporaryDirectory() as folder:
+            version = Path(folder) / "VERSION"
+            plugins = Path(folder) / "plugins"
+            for value, expected in (
+                ("bad", False),
+                ("1.999.0", False),
+                ("2.0", False),
+                (f"{Gst.VERSION_MAJOR}.{Gst.VERSION_MINOR}.0", True),
+            ):
+                version.write_text(value)
+                self.assertEqual(compatible_bundle(plugins), expected)
+
+    def test_xfce_signal_and_cleanup(self):
+        from unittest.mock import Mock
+
+        changed = Mock()
+        with (
+            patch("desktop.desktop_name", return_value="xfce"),
+            patch("desktop.dbus.SessionBus") as session,
+        ):
+            bus = session.return_value
+            get = bus.get_object.return_value.get_dbus_method.return_value
+            get.side_effect = ["Adwaita-dark", False]
+            theme = desktop.DesktopTheme(changed)
+            self.assertTrue(theme.dark)
+            self.assertFalse(theme.composited)
+            theme.xfce_changed("xsettings", "/Net/ThemeName", "Adwaita")
+            theme.xfce_changed("xsettings", "/Net/ThemeName", "Adwaita")
+            self.assertFalse(theme.dark)
+            changed.assert_called_once()
+            theme.xfce_changed("xfwm4", "/general/use_compositing", True)
+            self.assertTrue(theme.composited)
+            theme.close()
+            theme.close()
+            bus.add_signal_receiver.return_value.remove.assert_called_once()
+
     def test_single_owner_receives_unicode_and_empty_activations(self):
         with (
             patch("desktop.dbus.SessionBus") as bus,
@@ -410,7 +496,9 @@ class TestReplayGain(unittest.TestCase):
             "REPLAYGAIN_ALBUM_PEAK": ["NaN"],
             "REPLAYGAIN_ALBUM_GAIN": ["invalid"],
         }
-        self.assertEqual(asf_tags(tags), {"replaygain-track-gain": -3.5, "r128-album-gain": -11})
+        self.assertEqual(
+            comment_gains(tags), {"replaygain-track-gain": -3.5, "r128-album-gain": -11}
+        )
 
 
 class TestSignalPath(unittest.TestCase):
@@ -1613,10 +1701,11 @@ class TestLinuxWinamp(unittest.TestCase):
             os.environ,
             QT_QPA_PLATFORM="",
             WAYLAND_DISPLAY="wayland-test",
+            XDG_SESSION_TYPE="wayland",
             DISPLAY=":9",
             XDG_CURRENT_DESKTOP="ubuntu:GNOME",
         ):
-            self.assertEqual(classic_platform([]), [])
+            self.assertEqual(classic_platform([]), ["-platform", "wayland;xcb"])
             self.assertEqual(classic_platform([path]), ["-platform", "xcb;wayland"])
             w.set_skin(path)
             w.save()

@@ -9,7 +9,7 @@ export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
 export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
-./install.sh
+./install.sh --no-deps
 test "$HOME/.local/bin/linuxwinamp" -ef linuxwinamp.py
 test "$HOME/.local/bin/lw" -ef linuxwinamp.py
 cmp linuxwinamp.svg "$XDG_DATA_HOME/icons/hicolor/scalable/apps/linuxwinamp.svg"
@@ -21,10 +21,11 @@ import time
 from pathlib import Path
 
 import dbus
-try:
+from gi.repository import Gio
+if hasattr(Gio, "DesktopAppInfo"):
+    GioUnix = Gio
+else:
     from gi.repository import GioUnix
-except ImportError:
-    from gi.repository import Gio as GioUnix
 
 import desktop
 from media import DEMO
@@ -32,7 +33,7 @@ from state import StateStore, config_path
 
 path = Path(os.environ["XDG_DATA_HOME"]) / "applications/linuxwinamp.desktop"
 launcher = GioUnix.DesktopAppInfo.new_from_filename(str(path))
-assert launcher.get_name()=="LinuxWinamp" and launcher.get_startup_wm_class()=="linuxwinamp"
+assert launcher.get_name()=="LinuxWinamp" and 'StartupWMClass=linuxwinamp' in path.read_text().splitlines()
 assert launcher.get_icon().to_string()=="linuxwinamp"
 assert launcher and set(launcher.get_supported_types()) == set(desktop.MIME_TYPES)
 assert {"audio/vnd.wave", "audio/x-wavpack", "application/vnd.apple.mpegurl",

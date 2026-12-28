@@ -1,0 +1,239 @@
+"""Probe the system Python, Qt and GStreamer before installing the launcher."""
+
+import argparse
+import ctypes
+import os
+import platform
+import shlex
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+
+from linux_session import desktop_name, platforms
+
+# Capability -> package(s). Use distro repositories, never mix Qt major
+# versions or replace the display server, compositor or audio server.
+PACKAGES = {
+    #                              APT                         DNF                         Pacman
+    "qt": ("python3-pyqt6", "python3-pyqt6", "python-pyqt6"),
+    "svg": ("python3-pyqt6.qtsvg", "python3-pyqt6 qt6-qtsvg", "python-pyqt6 qt6-svg"),
+    "xcb": ("qt6-qpa-plugins", "qt6-qtbase-gui", "qt6-base"),
+    "cursor": ("libxcb-cursor0", "xcb-util-cursor", "xcb-util-cursor"),
+    "wayland": ("qt6-wayland", "qt6-qtwayland", "qt6-wayland"),
+    "gi": ("python3-gi", "python3-gobject", "python-gobject"),
+    "gst": ("gir1.2-gstreamer-1.0", "gstreamer1", "gstreamer"),
+    "dbus": ("python3-dbus", "python3-dbus", "python-dbus"),
+    "mutagen": ("python3-mutagen", "python3-mutagen", "python-mutagen"),
+    "subtitles": ("gstreamer1.0-x", "gstreamer1-plugins-base", "gst-plugins-base"),
+    "base": ("gstreamer1.0-plugins-base", "gstreamer1-plugins-base", "gst-plugins-base"),
+    "good": ("gstreamer1.0-plugins-good", "gstreamer1-plugins-good", "gst-plugins-good"),
+    "bad": ("gstreamer1.0-plugins-bad", "gstreamer1-plugins-bad-free", "gst-plugins-bad"),
+    "ugly": ("gstreamer1.0-plugins-ugly", "gstreamer1-plugins-ugly-free", "gst-plugins-ugly"),
+    "libav": ("gstreamer1.0-libav", "gstreamer1-plugin-libav", "gst-libav"),
+    "pipewire": ("gstreamer1.0-pipewire", "pipewire-gstreamer", "gst-plugin-pipewire"),
+    "alsa": ("gstreamer1.0-alsa", "gstreamer1-plugins-base", "gst-plugins-base"),
+    "ffmpeg": ("ffmpeg", "ffmpeg-free", "ffmpeg"),
+    "launcher": ("desktop-file-utils",) * 3,
+    "xfconf": ("xfconf",) * 3,
+    "indicator": ("gir1.2-dbusmenu-glib-0.4", "libdbusmenu", "libdbusmenu-glib"),
+}
+TOOLS = ("apt-get", "dnf", "pacman")
+PLUGINS = {
+    "subtitles": "textoverlay",
+    "base": "playbin appsink audioconvert audioresample",
+    "good": "autoaudiosink souphttpsrc audioamplify equalizer-nbands audiopanorama audiodynamic spectrum",
+    "libav": "avdec_mpeg4",
+    "bad": "tsdemux mpegpsdemux openmptdec",
+    "ugly": "asfdemux",
+}
+EXTRAS = {"indicator", "xfconf", "bad", "ugly", "libav"}
+
+
+def manager(release):
+    # ID_LIKE lists compatible distributions, not necessarily in a fixed order.
+    names = [release.get("ID", ""), *release.get("ID_LIKE", "").split()]
+    for name in names:
+        if name in ("ubuntu", "debian", "linuxmint", "pop", "xubuntu"):
+            return "apt-get"
+        if name == "fedora":
+            return "dnf"
+        if name in ("arch", "manjaro", "endeavouros"):
+            return "pacman"
+    return None
+
+
+def command(tool, missing):
+    if not tool or not missing:
+        return []
+    packages = sorted({pkg for key in missing for pkg in PACKAGES[key][TOOLS.index(tool)].split()})
+    options = {
+        "apt-get": ["install", "--no-remove", "--no-install-recommends"],
+        "dnf": ["install"],
+        "pacman": ["-S", "--needed"],
+    }
+    return [tool, *options[tool], *packages]
+
+
+def has_module(name):
+    try:
+        if name == "gi.repository.Dbusmenu":
+            import gi
+
+            gi.require_version("Dbusmenu", "0.4")
+        __import__(name)
+        return True
+    except (ImportError, ValueError, OSError):
+        return False
+
+
+def qt_probe(missing, requested):
+    version = None
+    directory = None
+    try:
+        from PyQt6 import QtWidgets  # noqa: F401
+        from PyQt6.QtCore import QLibraryInfo, qVersion
+
+        version = qVersion()
+        directory = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)) / "platforms"
+    except (ImportError, OSError):
+        missing.add("qt")
+    if not version and "xcb" in requested:
+        # Newer Qt xcb plugins need libxcb-cursor even without recommends.
+        missing.add("cursor")
+    if not has_module("PyQt6.QtSvg"):
+        missing.add("svg")
+    for backend in requested:
+        if backend not in ("wayland", "xcb"):
+            continue
+        candidates = sorted(directory.glob("libq" + backend + "*.so")) if directory else []
+        for path in candidates:
+            try:
+                ctypes.CDLL(str(path))
+                break
+            except OSError as error:
+                if "libxcb-cursor" in str(error):
+                    missing.add("cursor")
+        else:
+            missing.add(backend)
+    return version
+
+
+def gst_probe(missing):
+    runtime = os.environ.get("XDG_RUNTIME_DIR")
+    pipewire = runtime and (Path(runtime) / "pipewire-0").is_socket()
+    if not has_module("gi.repository.Gio"):
+        missing.add("gi")
+    if not has_module("mutagen"):
+        vendor = Path(__file__).resolve().parent / "vendor/usr/lib/python3/dist-packages"
+        if not (vendor / "mutagen/__init__.py").is_file():
+            missing.add("mutagen")
+    try:
+        if not missing.intersection(("qt", "gi", "mutagen")):
+            # Include compatible codecs prepared locally for this checkout.
+            from media import Gst
+        else:
+            import gi
+
+            gi.require_version("Gst", "1.0")
+            from gi.repository import Gst
+
+            Gst.init(None)
+    except (ImportError, ValueError, OSError):
+        missing.update(("gst", "pipewire" if pipewire else "alsa", *PLUGINS))
+        return None
+    for key, elements in PLUGINS.items():
+        absent = [name for name in elements.split() if not Gst.ElementFactory.find(name)]
+        if absent:
+            print("GStreamer missing:", ", ".join(absent))
+            missing.add(key)
+    if Gst.version()[:2] < (1, 28) and not Gst.ElementFactory.find("hlsdemux"):
+        missing.add("bad")
+    if pipewire:
+        if not Gst.ElementFactory.find("pipewiresink"):
+            missing.add("pipewire")
+    elif not any(Gst.ElementFactory.find(f"{sink}sink") for sink in ("pulse", "pipewire", "alsa")):
+        missing.add("alsa")
+    return ".".join(map(str, Gst.version()[:3]))
+
+
+def inspect():
+    desktop = desktop_name()
+    requested = platforms(os.environ)
+    # From a text console prepare both backends. Qt decides at launch.
+    backends = requested or ("xcb", "wayland")
+    missing = set()
+    qt = qt_probe(missing, backends)
+    gst = gst_probe(missing)
+    if not has_module("dbus.mainloop.glib"):
+        missing.add("dbus")
+    if desktop == "gnome" and not has_module("gi.repository.Dbusmenu"):
+        missing.add("indicator")
+    if desktop == "xfce" and not shutil.which("xfconf-query"):
+        missing.add("xfconf")
+    if not all(shutil.which(x) for x in ("ffmpeg", "ffprobe")):
+        missing.add("ffmpeg")
+    if not all(shutil.which(x) for x in ("desktop-file-validate", "update-desktop-database")):
+        missing.add("launcher")
+    print(
+        f"LinuxWinamp · {desktop} · {'/'.join(backends)} · Qt {qt or '—'} · GStreamer {gst or '—'}"
+    )
+    if qt and tuple(map(int, qt.split(".")[:2])) < (6, 4):
+        raise SystemExit("LinuxWinamp requires Qt 6.4 or newer.")
+    if missing:
+        print("Missing capabilities:", ", ".join(sorted(missing)))
+    return missing
+
+
+def main():
+    parser = argparse.ArgumentParser(prog="./install.sh")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument(
+        "--check", action="store_true", help="verify dependencies without changing the installation"
+    )
+    group.add_argument(
+        "--dry-run", action="store_true", help="print the package plan without installing"
+    )
+    group.add_argument(
+        "--no-deps",
+        action="store_true",
+        help="register the player without invoking a package manager",
+    )
+    args = parser.parse_args()
+    if sys.version_info < (3, 11):  # noqa: UP036 - setup runs on older interpreters too
+        raise SystemExit("LinuxWinamp requires Python 3.11 or newer. Use the distribution Python.")
+    try:
+        release = platform.freedesktop_os_release()
+    except OSError:
+        release = {}
+    print(release.get("PRETTY_NAME", "Linux"), platform.machine())
+    tool = manager(release)
+    missing = inspect()
+    cmd = command(tool, missing)
+    if cmd:
+        print("Packages:", shlex.join(cmd), flush=True)
+    if args.dry_run:
+        return 0
+    if missing and not args.check and not args.no_deps and cmd and shutil.which(tool):
+        if os.geteuid() != 0:
+            if not shutil.which("sudo") or not sys.stdin.isatty():
+                raise SystemExit(
+                    "Run the package command above as administrator, then repeat ./install.sh."
+                )
+            cmd.insert(0, "sudo")
+        result = subprocess.run(cmd, check=False)
+        if result.returncode:
+            return result.returncode
+        # Re-import with the newly installed native libraries in a fresh process.
+        return subprocess.call([sys.executable, __file__, "--no-deps"])
+    if missing - EXTRAS or (args.check and missing):
+        return 1
+    if missing:
+        print("Optional codecs or desktop integration are unavailable.")
+    else:
+        print("Runtime checks passed.")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

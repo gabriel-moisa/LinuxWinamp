@@ -1,15 +1,36 @@
 # LinuxWinamp
 
-LinuxWinamp is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows GNOME's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
+LinuxWinamp is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows the desktop's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
 
-## Run on Ubuntu
+## Install on Linux
 
-Tested on Ubuntu 26.04.1 LTS with GNOME on Wayland. On an Ubuntu desktop that already has Python 3, PyQt6 with QtSvg, GStreamer (base and good plugins), PyGObject, D-Bus, FFmpeg and the C/C++ toolchain, run the following from the checkout.
+Run these commands from the checkout as your desktop user. The system interpreter must be Python 3.11 or newer and the runtime needs Qt 6.4 or newer with PyQt6.
 
 ```sh
-./prepare-local.sh
-./linuxwinamp.py
+./install.sh --dry-run
+./install.sh
+./install.sh --check
 ```
+
+The installer reads the distribution ID and desktop session, loads the available Qt platform plugins and probes the Python modules, GStreamer elements, audio backends, subtitle renderer, FFmpeg and launcher tools. It proposes packages only for missing capabilities. The normal install uses the distribution package manager in a terminal and requests sudo only for its package command. Review the proposed changes at the package manager prompt. The launcher and user settings stay in your home directory. No desktop, compositor or audio server is switched by the installer.
+
+* **--dry-run** prints the proposed command without installing packages or creating shortcuts.
+* **--check** performs the probes and returns a nonzero exit status for missing capabilities, including optional codecs.
+* **--no-deps** registers the launcher when the core dependencies are available. It skips package installation and warns about missing extras. Use this for preconfigured systems or managed deployments.
+
+Package mappings cover APT on Ubuntu, Xubuntu and Debian, DNF on Fedora and Pacman on Arch Linux. Availability varies by release and enabled repositories, especially for codecs. Other distributions can use the checks and per-user launcher with preinstalled dependencies. If you change desktops, rerun the installer to check for additional platform plugins.
+
+### Xubuntu and other desktops
+
+On Xfce the player reads the GTK theme name from Xfconf, watches for changes, and uses the panel's Status Tray if present. With Xfwm compositing disabled on X11, the player temporarily draws opaque panels and retains the saved transparency. On GNOME the player reads the desktop color preference. Other desktops use Qt's color preference or the application palette. Manual Light, Dark and custom colors remain available.
+
+The session is checked at every launch. An explicit `QT_QPA_PLATFORM` takes precedence. X11 uses XCB. A Wayland session with a local X display can use both backends. Classic skins prefer XWayland for edge snapping and the regular interface prefers native Wayland. With only a Wayland display, placement belongs to the compositor.
+
+Verification includes isolated Xfce sessions with Xfwm, Xfconf and the panel using Ubuntu 24.04 and 26.04 packages on x86-64, plus the Ubuntu 26.04 GNOME desktop. These checks do not cover every Xubuntu image, graphics driver, architecture or distribution.
+
+### Optional private codecs on Ubuntu 26.04
+
+For a checkout with the desktop dependencies and toolchain already present, run `./prepare-local.sh` to prepare local codecs, then run `./linuxwinamp.py`. Skip this step when the distribution provides the plugins. A local binary bundle built for a newer GStreamer minor release is ignored on an older runtime.
 
 The preparation script checks for Mutagen and the required codecs. Missing dependencies go under `vendor/`. On Ubuntu 26.04, `build-codecs.sh` uses curl, the public Ubuntu package indexes and a temporary build directory. It verifies checksums for three [GStreamer 1.28.10 source archives](https://gstreamer.freedesktop.org/releases/1.28/), builds the libav, ASF, MPEG and OpenMPT plugins and checks that they load against existing runtime libraries. It runs without sudo. Development packages are unpacked only in the temporary directory. The private bundle includes the upstream licenses and is specific to the local architecture and runtime ABI. Run `./build-codecs.sh` again after changing the shared libraries. Close the player before removing an old bundle. Bundled plugins need separate updates when new upstream versions are released.
 
@@ -19,7 +40,7 @@ For a distribution-managed installation, the corresponding Ubuntu package names 
 python3-pyqt6 python3-pyqt6.qtsvg qt6-wayland python3-gi python3-dbus
 python3-mutagen gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base
 gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
-gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-tools ffmpeg
+gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-x gstreamer1.0-tools ffmpeg
 desktop-file-utils dbus-daemon libglib2.0-bin
 ```
 
@@ -118,7 +139,7 @@ The active skin or custom palette also sets the colors of the menus, search, set
 
 The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinuxWinamp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A line in the current accent color marks the destination. On release the dragged panel takes the height of the highlighted edge when docking left or right, or its width when docking above or below. If several adjacent panels light up, their combined edge sets the size. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
 
-On a local GNOME Wayland desktop, launching LinuxWinamp with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that LinuxWinamp process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
+On a Wayland desktop with a local X display, launching LinuxWinamp with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that LinuxWinamp process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
 
 **Scale → Smooth graphics** draws scalable versions of Base 2.91, Winamp3 Classified and Winamp5 Classified. Frames, controls, displays, EQ and playlist graphics are drawn at display resolution. These versions approximate the original artwork and keep its control positions. Recognition uses the Main.bmp checksum. Other skins use filtered bitmap scaling. Turn smoothing off for the original pixel artwork. The main title remains LinuxWinamp in both modes, even in compact view.
 

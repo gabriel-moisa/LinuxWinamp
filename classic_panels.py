@@ -70,10 +70,11 @@ class Panel(QWidget):
     def apply_transparency(self, p):
         # Apply alpha once to the finished panel. The system paint clip also
         # limits this pass to the small spectrum rectangle during playback.
-        if self.w.transparency:
+        opacity = 100 - self.w.effective_transparency
+        if opacity < 100:
             p.resetTransform()
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_DestinationIn)
-            p.fillRect(self.rect(), QColor(0, 0, 0, round(255 * (100 - self.w.transparency) / 100)))
+            p.fillRect(self.rect(), QColor(0, 0, 0, round(255 * opacity / 100)))
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceOver)
 
     def paintEvent(self, event):

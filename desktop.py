@@ -1,6 +1,7 @@
-"""Ubuntu desktop integration. D-Bus is optional on minimal desktops."""
+"""Linux desktop integration. D-Bus is optional on minimal desktops."""
 
 import math
+from contextlib import suppress
 from pathlib import Path
 
 import dbus
@@ -8,6 +9,7 @@ from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import Gio
 
+from linux_session import desktop_name
 from media import web
 
 ROOT = "org.mpris.MediaPlayer2"
@@ -65,10 +67,75 @@ MIME_TYPES = (
 DBusGMainLoop(set_as_default=True)
 
 
-def system_theme():
-    source = Gio.SettingsSchemaSource.get_default()
-    if source and source.lookup("org.gnome.desktop.interface", True):
-        return Gio.Settings.new("org.gnome.desktop.interface")
+class DesktopTheme:
+    """Follow Xfce's active GTK theme or the desktop color preference."""
+
+    def __init__(self, changed):
+        self.dark = None
+        self.composited = True
+        self.subscription = None
+        self.settings = None
+        self.changed = changed
+        name = desktop_name()
+        if name == "xfce":
+            try:
+                bus = dbus.SessionBus()
+                service = "org.xfce.Xfconf"
+                path = "/org/xfce/Xfconf"
+                if bus.name_has_owner(service):
+                    obj = bus.get_object(service, path, introspect=False)
+                    get = obj.get_dbus_method("GetProperty", service)
+                    with suppress(dbus.DBusException):
+                        self.dark = self.is_dark(get("xsettings", "/Net/ThemeName", timeout=0.25))
+                    with suppress(dbus.DBusException):
+                        self.composited = bool(
+                            get("xfwm4", "/general/use_compositing", timeout=0.25)
+                        )
+                    self.subscription = bus.add_signal_receiver(
+                        self.xfce_changed,
+                        "PropertyChanged",
+                        service,
+                        service,
+                        path,
+                    )
+                    return
+            except dbus.DBusException:
+                pass
+        if name not in ("gnome", "cinnamon", "mate"):
+            return
+        source = Gio.SettingsSchemaSource.get_default()
+        schema = source.lookup("org.gnome.desktop.interface", True) if source else None
+        if schema and schema.has_key("color-scheme"):
+            self.settings = Gio.Settings.new_full(schema, None, None)
+            self.subscription = self.settings.connect("changed::color-scheme", self.gnome_changed)
+            self.dark = self.settings.get_string("color-scheme") == "prefer-dark"
+
+    @staticmethod
+    def is_dark(name):
+        return any(word in str(name).casefold() for word in ("dark", "black", "dusk", "night"))
+
+    def xfce_changed(self, channel, key, value):
+        if channel == "xsettings" and key == "/Net/ThemeName":
+            self.update(self.is_dark(value))
+        elif channel == "xfwm4" and key == "/general/use_compositing":
+            self.composited = bool(value)
+            self.changed()
+
+    def gnome_changed(self, settings, key):
+        self.update(settings.get_string(key) == "prefer-dark")
+
+    def update(self, dark):
+        if dark != self.dark:
+            self.dark = dark
+            self.changed()
+
+    def close(self):
+        if self.subscription is not None:
+            if self.settings:
+                self.settings.disconnect(self.subscription)
+            else:
+                self.subscription.remove()
+            self.subscription = None
 
 
 def notify_import():

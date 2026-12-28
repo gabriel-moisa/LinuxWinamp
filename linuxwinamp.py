@@ -59,6 +59,7 @@ from conversion import Conversion
 from eq_dialog import EqualizerDialog
 from jump import JumpDialog
 from languages import LANGS
+from linux_session import platforms
 from media import (
     AUDIO,
     DEMO,
@@ -130,9 +131,10 @@ class Window(Player):
         self.video.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.video.customContextMenuRequested.connect(self.video_menu)
         self.video_seen = False
-        self.settings = desktop.system_theme()
-        if self.settings:
-            self.settings.connect("changed::color-scheme", lambda *_: self.system_changed())
+        self.settings = desktop.DesktopTheme(self.system_changed)
+        hints = QApplication.styleHints()
+        if self.settings.dark is None and hasattr(hints, "colorSchemeChanged"):
+            hints.colorSchemeChanged.connect(self.system_changed)
         self.tray_menu = QMenu(self)
         self.tray = create_tray(self)
         self.info()
@@ -163,9 +165,32 @@ class Window(Player):
         if self.desk:
             self.desk.sync()
 
+    def system_dark(self):
+        if self.settings.dark is not None:
+            return self.settings.dark
+        hints = QApplication.styleHints()
+        if hasattr(hints, "colorScheme") and hints.colorScheme() != Qt.ColorScheme.Unknown:
+            return hints.colorScheme() == Qt.ColorScheme.Dark
+        # Qt 6.4 (including Xubuntu 24.04) predates colorScheme().
+        return QApplication.palette().window().color().lightness() < 128
+
+    @property
+    def effective_transparency(self):
+        if not self.settings.composited and QApplication.platformName() == "xcb":
+            return 0
+        return self.transparency
+
     def system_changed(self):
-        if self.s["theme"] == "System":
-            QTimer.singleShot(0, self.build)
+        if self.shutting_down:
+            return
+        self.preview_transparency(self.transparency)
+        if self.s["theme"] != "System":
+            return
+        glass = self.desk.root if self.desk else self.centralWidget()
+        if glass is not None:
+            glass.dark = self.system_dark()
+            if not self.desk and not self.colors:
+                self.preview_colors(None)
 
     def skins_menu(self):
         menu = QMenu(self)
@@ -228,14 +253,7 @@ class Window(Player):
             focus = self.focusWidget()
             focus_search, focus_table = focus == self.search, focus == self.table
         theme = self.s["theme"]
-        dark = theme == "Dark" or (
-            theme == "System"
-            and (
-                self.settings.get_string("color-scheme") == "prefer-dark"
-                if self.settings
-                else QApplication.styleHints().colorScheme() == Qt.ColorScheme.Dark
-            )
-        )
+        dark = theme == "Dark" or theme == "System" and self.system_dark()
         self.c = (
             themes.palette(self.colors, DARK, LIGHT) if self.colors else DARK if dark else LIGHT
         )
@@ -247,7 +265,7 @@ class Window(Player):
         style = stylesheet(self.c)
         if QApplication.instance().styleSheet() != style:
             QApplication.instance().setStyleSheet(style)
-        root = Glass(dark, self.transparency)
+        root = Glass(dark, self.effective_transparency)
         root.colors = self.colors
         root.setObjectName("main")
         self.setCentralWidget(root)
@@ -441,6 +459,8 @@ class Window(Player):
         self.playlist_combo.textActivated.connect(self.select_playlist)
         playlist_row.addWidget(self.playlist_combo, 1)
         self.country_combo = QComboBox()
+        # Do not reserve a second combo before the first country index exists.
+        self.country_combo.hide()
         self.country_combo.setAccessibleName(self.t("All countries"))
         self.country_combo.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -1470,7 +1490,7 @@ class Window(Player):
     def preview_transparency(self, percent):
         self.transparency = percent
         glass = self.desk.root if self.desk else self.centralWidget()
-        glass.transparency = percent
+        glass.transparency = self.effective_transparency
         glass.update()
         if self.desk:
             for panel in self.desk.panels.values():
@@ -2250,6 +2270,7 @@ class Window(Player):
 
     def shutdown(self):
         self.shutting_down = True
+        self.settings.close()
         if self.equalizer:
             self.equalizer.close()
         normal = self.large_size if self.compact else self.normalGeometry().size()
@@ -2303,14 +2324,12 @@ class Window(Player):
 
 
 def classic_platform(args):
-    """Use XWayland for edge snapping on local GNOME when a skin is active."""
-    if (
-        os.getenv("QT_QPA_PLATFORM")
-        or not os.getenv("WAYLAND_DISPLAY")
-        or not os.getenv("DISPLAY", "").startswith(":")
-        or "GNOME" not in os.getenv("XDG_CURRENT_DESKTOP", "").split(":")
-    ):
+    """Use XWayland for classic edge snapping when a local X display exists."""
+    if os.getenv("QT_QPA_PLATFORM"):
         return []
+    choices = platforms(os.environ)
+    if len(choices) < 2:
+        return ["-platform", choices[0]] if choices else []
     active = len(args) == 1 and args[0].lower().endswith(".wsz") and not web(args[0])
     if not active:
         # Qt chooses its platform before Window reads the session. Limit this
@@ -2319,8 +2338,8 @@ def classic_platform(args):
             with config_path().open("rb") as stream:
                 active = bool(re.search(rb'"skin"\s*:\s*"[^"]', stream.read(4096)))
         except OSError:
-            return []
-    return ["-platform", "xcb;wayland"] if active else []
+            active = False
+    return ["-platform", ";".join(platforms(os.environ, active))]
 
 
 def application():
