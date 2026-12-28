@@ -5297,6 +5297,27 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 self.assertIs(w.engine.current, deck)
         jump.reject()
 
+    def test_tray_hides_an_exposed_search_when_wayland_occludes_the_main_panel(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        w.desk.detach("eq")
+        w.jump()
+        jump = w.jump_dialog
+        wait_for(lambda: jump.windowHandle() and jump.windowHandle().isExposed())
+        w.wayland = True
+        with patch.object(w, "has_tray", return_value=True):
+            w.player_exposed = False
+            w.update_show_action()
+            self.assertFalse(w.player_visible())
+            self.assertEqual(w.tray_show.text(), w.t("Hide"))
+            w.toggle_window()
+            self.assertTrue(w.in_tray)
+            self.assertFalse(w.isVisible() or jump.isVisible() or w.desk.panels["eq"].isVisible())
+            w.toggle_window()
+            wait_for(jump.isVisible)
+            self.assertIs(self.app.activeModalWidget(), jump)
+        jump.reject()
+
     def test_tray_click_keeps_pending_settings_edits(self):
         w = self.w
         old = w.s["transparency"]

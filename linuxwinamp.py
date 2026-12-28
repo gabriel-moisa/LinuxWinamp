@@ -679,8 +679,23 @@ class Window(Player):
     def video_visible(self):
         return self.video_exposed and self.video.isVisible() and not self.video.isMinimized()
 
+    def group_visible(self):
+        if self.player_visible():
+            return True
+        if not self.wayland or self.in_tray or not self.isVisible() or self.isMinimized():
+            return False
+        # A dialog or a floating module can cover the entire player. Keep
+        # the analyzer asleep, but let the tray hide the visible windows.
+        tools = self.findChildren(PlayerDialog)
+        if self.desk:
+            tools.extend(self.desk.panels.values())
+        return self.video_visible() or any(
+            tool.isWindow() and tool.isVisible() and tool.windowHandle().isExposed()
+            for tool in tools
+        )
+
     def update_show_action(self):
-        self.tray_show.setText(self.t("Hide" if self.player_visible() else "Show player"))
+        self.tray_show.setText(self.t("Hide" if self.group_visible() else "Show player"))
 
     def update_visuals(self):
         visible = self.player_visible() and not self.compact
@@ -2094,10 +2109,11 @@ class Window(Player):
                 if self.desk:
                     self.desk.ticker()
                 self.draw_time(self.engine.position, self.engine.duration)
-                self.update_show_action()
             elif obj is self.video.windowHandle() and self.video_exposed != obj.isExposed():
                 self.video_exposed = obj.isExposed()
                 self.engine.set_video_visible(self.video_visible())
+            if obj is self.windowHandle() or not self.player_exposed:
+                self.update_show_action()
             return False
         if (
             kind == QEvent.Type.Show
@@ -2471,7 +2487,7 @@ class Window(Player):
             self.toggle()
 
     def toggle_window(self):
-        self.minimize() if self.player_visible() else self.reveal()
+        self.minimize() if self.group_visible() else self.reveal()
 
     def has_tray(self):
         if isinstance(self.tray, Indicator):
