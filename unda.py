@@ -31,6 +31,7 @@ from PyQt6.QtWidgets import (
     QFileDialog,
     QFormLayout,
     QFrame,
+    QGridLayout,
     QHeaderView,
     QInputDialog,
     QLabel,
@@ -48,6 +49,8 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_fields
+from columns import FIELDS as COLUMN_KEYS
 from conversion import Conversion
 from eq_dialog import EqualizerDialog
 from languages import LANGS
@@ -62,7 +65,7 @@ from media import (
     normalize,
     web,
 )
-from player import COUNTRY_TAG, Player, clock, search_key
+from player import Player, clock, search_key
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
 from state import PlaylistImport, stage_playlists
@@ -72,13 +75,13 @@ from widgets import (
     DARK,
     LIGHT,
     Art,
+    CaptionButton,
     ClockLabel,
     Elided,
     Glass,
     Playlist,
     Scope,
     Slider,
-    Traffic,
     Video,
     box,
     icon,
@@ -94,12 +97,15 @@ class Window(Player):
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         available = self.screen().availableGeometry()
-        self.resize(min(902, available.width() - 32), min(700, available.height() - 52))
+        width, height = self.s["window_size"] or (902, 700)
+        self.resize(min(width, available.width() - 32), min(height, available.height() - 52))
         self.setAcceptDrops(True)
         self.compact = False
         self.sorted_by = None
         self.large_size = self.size()
         self.convert_job = None
+        self.equalizer = None
+        self.restore_equalizer = False
         self.shutting_down = False
         self.export_job = None
         self.import_job = None
@@ -124,6 +130,8 @@ class Window(Player):
         if name:
             self.mpris = desktop.Mpris(name, self)
         self.build()
+        if self.s["maximized"]:
+            self.setWindowState(Qt.WindowState.WindowMaximized)
         self.shortcuts()
         self.engine.visual.connect(self.visual)
         self.engine.frame.connect(self.show_frame)
@@ -173,18 +181,24 @@ class Window(Player):
         root = Glass(dark)
         root.setObjectName("main")
         self.setCentralWidget(root)
-        layout = box(root, True, 13, 16)
-        top = box(gap=6)
-        top.setDirection(top.Direction.LeftToRight)
-        self.traffic = Traffic(self)
-        top.addWidget(self.traffic)
-        top.addSpacing(10)
-        logo = label()
-        logo.setPixmap(self.windowIcon().pixmap(25, 25))
+        frame = box(root, True, 0)
+        self.caption = QWidget()
+        self.caption.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.caption.setMouseTracking(True)
+        frame.addWidget(self.caption)
+        top = box(self.caption, gap=5)
+        logo = QPushButton()
+        logo.setObjectName("icon")
+        logo.setIcon(self.windowIcon())
+        logo.setIconSize(QSize(25, 25))
+        logo.setFixedSize(30, 34)
+        logo.setAccessibleName(self.t("Menu"))
+        logo.clicked.connect(lambda: self.window_menu())
         top.addWidget(logo)
         top.addWidget(label("Unda", "brand"))
         top.addStretch()
-        top.addWidget(self.button("plus", "Add", self.add_menu, True))
+        self.add_btn = self.button("plus", "Add", self.add_menu, True)
+        top.addWidget(self.add_btn)
         self.eq_btn = self.button("sliders-vertical", "Equalizer", self.eq_dialog, True)
         top.addWidget(self.eq_btn)
         self.compact_btn = self.button(
@@ -193,7 +207,19 @@ class Window(Player):
         top.addWidget(self.compact_btn)
         top.addWidget(self.button("settings", "Settings", self.preferences))
         top.addWidget(self.button("menu", "Menu", self.main_menu))
-        layout.addLayout(top)
+        top.addSpacing(7)
+        commands = box(gap=0)
+        self.minimize_btn = CaptionButton("minimize", self.showMinimized)
+        self.minimize_btn.describe(self.t("Minimize"))
+        self.zoom_btn = CaptionButton("maximize", self.zoom)
+        self.close_btn = CaptionButton("close", self.close)
+        for btn in (self.minimize_btn, self.zoom_btn, self.close_btn):
+            commands.addWidget(btn)
+        top.addLayout(commands)
+        self.update_caption()
+        layout = box(vertical=True, gap=13)
+        layout.setContentsMargins(16, 0, 16, 16)
+        frame.addLayout(layout, 1)
         player = QFrame()
         player.setObjectName("card")
         layout.addWidget(player)
@@ -326,6 +352,8 @@ class Window(Player):
         self.search.textChanged.connect(self.refresh)
         self.search.returnPressed.connect(self.first_result)
         nav.addWidget(self.search, 1)
+        self.columns_btn = self.button("columns", "Columns", self.choose_columns)
+        nav.addWidget(self.columns_btn)
         nav.addWidget(self.button("ellipsis", "Sort", self.list_menu))
         bottom.addLayout(nav)
         self.fit_tabs()
@@ -367,7 +395,7 @@ class Window(Player):
             self.list_actions.append(button)
             playlist_row.addWidget(button)
         bottom.addWidget(self.playlist_bar)
-        headers = ["#"] + [self.t(key) for key in ["Title", "Artist", "Album", "Time"]]
+        headers = [self.t(key) for key in COLUMNS.values()]
         self.table = Playlist(headers, self.c)
         table = self.table
         table.setShowGrid(False)
@@ -386,12 +414,11 @@ class Window(Player):
         header.setSelectionModel(QItemSelectionModel(table.model(), header))
         header.setHighlightSections(False)
         header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
-        header.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        for col, width in [(0, 48), (4, 84)]:
-            header.setSectionResizeMode(col, QHeaderView.ResizeMode.Fixed)
-            table.setColumnWidth(col, width)
+        header.setSectionResizeMode(QHeaderView.ResizeMode.Fixed)
         header.setSectionsClickable(True)
         header.sectionClicked.connect(self.sort)
+        header.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        header.customContextMenuRequested.connect(lambda _: self.choose_columns())
         bottom.addWidget(table, 1)
         self.empty = label()
         self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -410,7 +437,7 @@ class Window(Player):
         if browsing:
             if 0 <= current < len(self.visible):
                 table.selectionModel().setCurrentIndex(
-                    table.model().index(current, 1), QItemSelectionModel.SelectionFlag.NoUpdate
+                    table.row_index(current), QItemSelectionModel.SelectionFlag.NoUpdate
                 )
             self.select_rows(selection)
             if focus_search:
@@ -422,11 +449,19 @@ class Window(Player):
     def fit_tabs(self):
         if not hasattr(self, "tabs"):
             return
+        compact = self.width() < 610 + sum(
+            btn.fontMetrics().horizontalAdvance(self.t(key))
+            for btn, key in [(self.add_btn, "Add"), (self.eq_btn, "Equalizer")]
+        )
+        for btn, key in [(self.add_btn, "Add"), (self.eq_btn, "Equalizer")]:
+            btn.setText("" if compact else "  " + self.t(key))
+            btn.setMinimumWidth(36)
+            btn.setMaximumWidth(36 if compact else btn.sizeHint().width())
         widths = {
             key: btn.fontMetrics().horizontalAdvance("  " + self.t(key)) + 50
             for key, btn in self.tabs.items()
         }
-        narrow = sum(widths.values()) + 230 > self.width()
+        narrow = sum(widths.values()) + 270 > self.width()
         for key, btn in self.tabs.items():
             btn.setText("" if narrow else "  " + self.t(key))
             btn.setMaximumWidth(38 if narrow else widths[key])
@@ -654,7 +689,7 @@ class Window(Player):
         self.refresh()
         if current is not None and current in self.visible:
             self.table.selectionModel().setCurrentIndex(
-                self.table.model().index(self.visible.index(current), 1),
+                self.table.row_index(self.visible.index(current)),
                 QItemSelectionModel.SelectionFlag.NoUpdate,
             )
         if selected:
@@ -678,14 +713,16 @@ class Window(Player):
         if model.active != active:
             model.active = active
             if self.visible:
-                model.dataChanged.emit(model.index(0, 0), model.index(len(self.visible) - 1, 1))
+                model.dataChanged.emit(
+                    model.index(0, model.marker), self.table.row_index(len(self.visible) - 1)
+                )
             if (
                 self.view == "Queue"
                 and not self.search.text()
                 and not self.table.selectionModel().hasSelection()
                 and active in self.visible
             ):
-                self.table.scrollTo(model.index(self.visible.index(active), 1))
+                self.table.scrollTo(self.table.row_index(self.visible.index(active)))
         self.sync()
 
     def refresh(self):
@@ -710,22 +747,17 @@ class Window(Player):
             self.update_countries(rows, query)
             for i, button in enumerate(self.list_actions):
                 button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
-        # Station labels often include country and format. Keep the full
-        # width available instead of showing empty artist and album columns.
         stations = self.lookup.stations
         radio = bool(self.visible) and all(rows[i] in stations for i in self.visible)
         self.prepare_search(rows if stations and len(rows) > 1024 else None)
-        if self.table.isColumnHidden(2) != radio:
-            for col in (2, 3, 4):
-                self.table.setColumnHidden(col, radio)
-        width = self.table.fontMetrics().horizontalAdvance("8" * len(str(len(rows)))) + 20
-        self.table.setColumnWidth(0, max(48, width))
+        shown = visible_fields(self.s, self.lookup, rows, self.visible, radio)
+        self.table.show_fields(shown, len(rows))
         active = self.active_track(rows)
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
         model.replace(rows, self.visible, self.lookup, active)
         if self.view == "Queue" and active in self.visible:
-            self.table.scrollTo(model.index(self.visible.index(active), 1))
+            self.table.scrollTo(self.table.row_index(self.visible.index(active)))
         self.empty.setText(
             self.t(
                 "Create a playlist"
@@ -760,7 +792,7 @@ class Window(Player):
             return
         row = min(max(0, row), len(self.visible) - 1)
         self.table.setFocus()
-        index = self.table.model().index(row, 1)
+        index = self.table.row_index(row)
         flags = QItemSelectionModel.SelectionFlag
         self.table.selectionModel().setCurrentIndex(index, flags.ClearAndSelect | flags.Rows)
         self.table.scrollTo(index)
@@ -793,16 +825,22 @@ class Window(Player):
                 if start is None:
                     start = row
             elif start is not None:
-                selection.select(model.index(start, 0), model.index(row - 1, 4))
+                selection.select(
+                    model.index(start, 0), model.index(row - 1, model.columnCount() - 1)
+                )
                 start = None
         if start is not None:
-            selection.select(model.index(start, 0), model.index(len(self.visible) - 1, 4))
+            selection.select(
+                model.index(start, 0), model.index(len(self.visible) - 1, model.columnCount() - 1)
+            )
         self.table.selectionModel().select(selection, QItemSelectionModel.SelectionFlag.Select)
 
     def invert_selection(self):
         if self.visible and not self.compact:
             model = self.table.model()
-            all_rows = QItemSelection(model.index(0, 0), model.index(len(self.visible) - 1, 4))
+            all_rows = QItemSelection(
+                model.index(0, 0), model.index(len(self.visible) - 1, model.columnCount() - 1)
+            )
             self.table.selectionModel().select(all_rows, QItemSelectionModel.SelectionFlag.Toggle)
 
     def remove_selected(self):
@@ -867,20 +905,20 @@ class Window(Player):
             return
         row = self.table.currentIndex().row()
         row = max(row, 0)
-        self.table.scrollTo(self.table.model().index(row, 1))
-        rect = self.table.visualRect(self.table.model().index(row, 1))
+        self.table.scrollTo(self.table.row_index(row))
+        rect = self.table.visualRect(self.table.row_index(row))
         self.context_menu(rect.center(), keyboard=True)
 
     def sort(self, col):
         if not col:
             return
-        field = ["", "title", "artist", "album", "length"][col]
+        field = COLUMN_KEYS[col]
 
         def value(i):
             src = self.collection()[i]
             if field == "title" and src in self.lookup.stations:
                 return self.lookup.stations[src].casefold()
-            v = self.row_info(src)[field]
+            v = field_value(self.lookup.get(src) or self.row_info(src), field)
             return v.casefold() if isinstance(v, str) else v
 
         reverse = self.sorted_by == (col, False)
@@ -1025,6 +1063,7 @@ class Window(Player):
                 ("Open playlist", self.open_list),
                 ("Import playlists", self.choose_playlists),
                 ("Save playlist", self.export, "Ctrl+S"),
+                ("Columns", self.choose_columns),
                 ("Select all", self.table.selectAll, "Ctrl+A"),
                 ("Invert selection", self.invert_selection, "Ctrl+I"),
                 *(
@@ -1248,6 +1287,60 @@ class Window(Player):
         layout.addWidget(buttons)
         return dlg.exec()
 
+    def choose_columns(self):
+        dlg, layout = self.dialog("Columns")
+        dlg.setMinimumWidth(408)
+        dlg.setObjectName("columns")
+        grid = QGridLayout()
+        grid.setHorizontalSpacing(30)
+        grid.setVerticalSpacing(12)
+        panel = QFrame()
+        panel.setObjectName("card")
+        grid.setContentsMargins(14, 14, 14, 14)
+        panel.setLayout(grid)
+        layout.addWidget(panel)
+        checks = {}
+        for i, (key, caption) in enumerate(COLUMNS.items()):
+            check = QCheckBox(self.t("Row number" if key == "number" else caption))
+            check.setObjectName(key)
+            check.setChecked(key in self.s["columns"])
+            checks[key] = check
+            grid.addWidget(check, i // 2, i % 2)
+        auto = QCheckBox(self.t("Hide empty columns"))
+        auto.setObjectName("hide_empty_columns")
+        auto.setChecked(self.s["hide_empty_columns"])
+        layout.addWidget(auto)
+        buttons = QDialogButtonBox()
+        role = QDialogButtonBox.ButtonRole
+        reset = buttons.addButton(self.t("Reset"), role.ResetRole)
+        buttons.addButton(self.t("Cancel"), role.RejectRole)
+        save = buttons.addButton(self.t("Save"), role.AcceptRole)
+        save.setObjectName("saveColumns")
+        save.setDefault(True)
+        layout.addWidget(buttons)
+
+        def reset_fields():
+            for key, check in checks.items():
+                check.setChecked(key in DEFAULT_COLUMNS)
+            auto.setChecked(True)
+
+        def validate():
+            save.setEnabled(
+                any(check.isChecked() for key, check in checks.items() if key != "number")
+            )
+
+        for check in checks.values():
+            check.toggled.connect(validate)
+        reset.clicked.connect(reset_fields)
+        buttons.accepted.connect(dlg.accept)
+        buttons.rejected.connect(dlg.reject)
+        if dlg.exec():
+            self.s["columns"] = [key for key, check in checks.items() if check.isChecked()]
+            self.s["hide_empty_columns"] = auto.isChecked()
+            self.refresh_background()
+            self.dirty()
+        dlg.deleteLater()
+
     def preferences(self):
         dlg, layout = self.dialog("Settings")
         layout.setSpacing(10)
@@ -1336,17 +1429,33 @@ class Window(Player):
                     self.configure_decks()
                 if changed & {"lang", "theme"}:
                     self.build()
+                    if "lang" in changed and self.equalizer:
+                        self.equalizer.close()
+                        self.eq_dialog()
                 else:
                     if "tray" in changed:
-                        self.traffic.update_close_action(self)
+                        self.update_caption()
                     if gain_changed:
                         self.sync()
         dlg.deleteLater()
 
     def eq_dialog(self):
-        dlg = EqualizerDialog(self)
-        dlg.exec()
-        dlg.deleteLater()
+        if self.equalizer is None:
+            dlg = self.equalizer = EqualizerDialog(self)
+            dlg.setWindowFlag(Qt.WindowType.WindowMinMaxButtonsHint)
+
+            def finished():
+                self.equalizer = None
+                self.restore_equalizer = False
+                dlg.deleteLater()
+
+            dlg.finished.connect(finished)
+        dlg = self.equalizer
+        if dlg.isMinimized():
+            dlg.setWindowState(dlg.windowState() & ~Qt.WindowState.WindowMinimized)
+        dlg.show()
+        dlg.raise_()
+        dlg.activateWindow()
 
     def edit_tags(self, src):
         if src in self.tag_jobs:
@@ -1520,6 +1629,7 @@ class Window(Player):
             ),
             "Alt+V": ("Video", self.toggle_video),
             "Alt+F": ("Menu", self.main_menu),
+            "Alt+Space": ("Menu", self.window_menu),
             "Alt+3": ("Edit tags", self.tag_selected),
             "Left": ("−5 s", lambda: self.engine.seek(self.engine.position - 5)),
             "Right": ("+5 s", lambda: self.engine.seek(self.engine.position + 5)),
@@ -1570,6 +1680,8 @@ class Window(Player):
             QEvent.Type.WindowStateChange,
         ):
             if obj is self:
+                if event.type() == QEvent.Type.WindowStateChange:
+                    self.update_caption()
                 self.update_visuals()
                 self.draw_time(self.engine.position, self.engine.duration)
             elif obj is self.video:
@@ -1769,16 +1881,39 @@ class Window(Player):
         self.search.setFocus()
         self.search.selectAll()
 
+    def update_caption(self):
+        maximized = self.isMaximized()
+        self.caption.layout().setContentsMargins(
+            14, 0 if maximized else 7, 0 if maximized else 7, 8
+        )
+        self.zoom_btn.describe(self.t("Restore" if maximized else "Maximize"))
+        self.zoom_btn.update()
+        self.close_btn.describe(self.t("Hide" if self.s["tray"] and self.has_tray() else "Quit"))
+        self.centralWidget().unsetCursor()
+
+    def window_menu(self, point=None):
+        self.menu(
+            [
+                ("Restore" if self.isMaximized() else "Maximize", self.zoom),
+                ("Minimize", self.showMinimized),
+                ("Compact mode", self.toggle_compact, "Ctrl+W"),
+                None,
+                ("Hide" if self.s["tray"] and self.has_tray() else "Quit", self.close, "Alt+F4"),
+            ],
+            point if point is not None else self.mapToGlobal(QPoint(12, self.caption.height())),
+        )
+
     def zoom(self):
         self.showNormal() if self.isMaximized() else self.showMaximized()
 
     def toggle_compact(self):
         if not self.compact:
             self.restore_maximized = self.isMaximized()
+            self.large_size = (
+                self.normalGeometry().size() if self.restore_maximized else self.size()
+            )
         if self.isMaximized():
             self.showNormal()
-        if not self.compact:
-            self.large_size = self.size()
         self.compact = not self.compact
         self.compact_btn.setIcon(
             icon("maximize-2" if self.compact else "minimize-2", self.c["text"])
@@ -1807,6 +1942,9 @@ class Window(Player):
 
     def minimize(self):
         if self.has_tray():
+            if self.equalizer and self.equalizer.isVisible():
+                self.restore_equalizer = True
+                self.equalizer.hide()
             self.hide()
         else:
             self.showMinimized()
@@ -1814,8 +1952,11 @@ class Window(Player):
 
     def reveal(self):
         if self.isMinimized():
-            self.showNormal()
+            self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.show()
+        if self.restore_equalizer and self.equalizer:
+            self.restore_equalizer = False
+            self.equalizer.show()
         self.raise_()
         self.activateWindow()
         self.sync()
@@ -1833,6 +1974,12 @@ class Window(Player):
 
     def shutdown(self):
         self.shutting_down = True
+        if self.equalizer:
+            self.equalizer.close()
+        normal = self.large_size if self.compact else self.normalGeometry().size()
+        if normal.isValid() and not normal.isEmpty():
+            self.s["window_size"] = [normal.width(), normal.height()]
+        self.s["maximized"] = self.restore_maximized if self.compact else self.isMaximized()
         QApplication.instance().removeEventFilter(self)
         self.tray.hide()
         self.engine.stop()

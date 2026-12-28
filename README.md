@@ -52,6 +52,18 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 * On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, Unda exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while Unda is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
+### Columns
+
+Click the **Columns** button beside Search or right-click a column heading. Choose the fields to show and click **Save**. The choice applies to the queue, library, playlists, favorites and history. **Reset** restores the five original fields and turns **Hide empty columns** back on.
+
+By default, a column appears when at least one visible entry has a value. Unda checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
+
+### Windows
+
+The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the Unda icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
+
+Unda remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
+
 ### Video
 
 Right-click the video or press **Shift+F10** in its window to see playback controls and the available audio and subtitle tracks. The main menu also has a **Video** submenu during video playback. Press **A** to cycle audio tracks and **T** to cycle embedded subtitles, including **Off**. A brief label identifies your selection. Changes made while paused take effect on resume. The next subtitle appears when the decoder delivers its next cue. Available languages and formats depend on the file and installed plugins.

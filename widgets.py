@@ -45,6 +45,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from columns import FIELDS, field_value
 from media import ROOT, basic_info, cover
 from player import clock
 
@@ -103,6 +104,20 @@ def stylesheet(c):
     QComboBox, QSpinBox, QDoubleSpinBox {{border:1px solid {border};
       background:{card}; border-radius:8px; padding:5px 10px;}}
     QPushButton:hover, QPushButton#chip:hover, QPushButton:pressed {{background:{hover};}}
+    QPushButton#caption, QPushButton#closeWindow {{padding:0; border-radius:4px;}}
+    QPushButton#closeWindow:hover {{background:#c42b1c;}}
+    QPushButton#closeWindow:pressed {{background:#a51d14;}}
+    QDialog#columns QCheckBox {{spacing:8px;}}
+    QDialog#columns QCheckBox::indicator {{width:15px; height:15px; border-radius:4px;
+      border:1px solid {muted}; background:{field};}}
+    QDialog#columns QCheckBox::indicator:checked {{background:#ffad83; border-color:#ffad83;
+      image:url("{check}");}}
+    QDialog#columns QCheckBox::indicator:hover {{border-color:{accent};}}
+    QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
+    QPushButton#saveColumns:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
+    QScrollBar:horizontal {{height:9px; background:transparent;}}
+    QScrollBar::handle:horizontal {{background:{rail}; border-radius:4px; min-width:24px;}}
+    QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{width:0;}}
     QPushButton:checked {{background:{selected}; color:{accent};}}
     QPushButton:focus {{border:1px solid {accent};}}
     QPushButton#play {{background:{accent}; border-radius:25px; padding:0;}}
@@ -132,7 +147,7 @@ def stylesheet(c):
     QSlider::add-page:vertical {{background:{accent}; border-radius:2px;}}
     QSlider::handle:vertical {{height:12px; margin:0 -4px; border-radius:6px; background:{text};}}
     QToolTip {{color:{text}; background:{card}; border:1px solid {border};}}
-    """.format(**c)
+    """.format(check=ROOT / "icons" / "check.svg", **c)
 
 
 @lru_cache(maxsize=256)
@@ -652,57 +667,65 @@ class Glass(QWidget):
             self.unsetCursor()
 
     def mousePressEvent(self, event):
+        window = self.window()
         if event.button() == Qt.MouseButton.LeftButton:
-            handle = self.window().windowHandle()
+            handle = window.windowHandle()
             edges = self.edge(event.position())
             if edges:
                 handle.startSystemResize(edges)
-            elif event.position().y() < 60:
+            elif event.position().y() < window.caption.height():
                 handle.startSystemMove()
+        elif (
+            event.button() == Qt.MouseButton.RightButton
+            and event.position().y() < window.caption.height()
+        ):
+            window.window_menu(event.globalPosition().toPoint())
 
     def mouseDoubleClickEvent(self, event):
-        if event.position().y() < 60:
+        if (
+            event.button() == Qt.MouseButton.LeftButton
+            and event.position().y() < self.window().caption.height()
+            and not self.edge(event.position())
+        ):
             self.window().zoom()
 
 
-class Traffic(QWidget):
-    def __init__(self, window):
+class CaptionButton(QPushButton):
+    """Draw the window commands in device-independent pixels."""
+
+    def __init__(self, symbol, action):
         super().__init__()
-        self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        self.setFixedSize(64, 30)
-        layout = box(self, gap=8)
-        self.buttons = []
-        for color, tip, action in [
-            ("#ff605c", "", window.close),
-            ("#ffbd44", window.t("Minimize"), window.showMinimized),
-            ("#30cb48", window.t("Maximize"), window.zoom),
-        ]:
-            button = QPushButton()
-            button.setFixedSize(16, 16)
-            button.setToolTip(tip)
-            button.setAccessibleName(tip)
-            button.setStyleSheet(
-                "QPushButton {background:"
-                + color
-                + "; border: 1px solid rgba(0,0,0,28); border-radius:7px; margin:1px; padding:0; color:rgba(0,0,0,155); font-size:12px; font-weight:bold;}"
-            )
-            button.clicked.connect(action)
-            layout.addWidget(button)
-            self.buttons.append(button)
-        self.update_close_action(window)
+        self.symbol = symbol
+        self.setFixedSize(44, 36)
+        self.setObjectName("closeWindow" if symbol == "close" else "caption")
+        self.clicked.connect(action)
 
-    def update_close_action(self, window):
-        tip = window.t("Hide" if window.s["tray"] and window.has_tray() else "Quit")
-        self.buttons[0].setToolTip(tip)
-        self.buttons[0].setAccessibleName(tip)
+    def describe(self, text):
+        self.setToolTip(text)
+        self.setAccessibleName(text)
 
-    def enterEvent(self, event):
-        for btn, symbol in zip(self.buttons, ["×", "−", "+"]):
-            btn.setText(symbol)
-
-    def leaveEvent(self, event):
-        for btn in self.buttons:
-            btn.setText("")
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        with QPainter(self) as p:
+            p.translate(self.width() // 2, self.height() // 2)
+            pen = self.palette().buttonText().color()
+            if self.symbol == "close" and (self.underMouse() or self.isDown()):
+                pen = QColor("white")
+            p.setPen(QPen(pen, 1))
+            if self.symbol == "close":
+                p.setRenderHint(QPainter.RenderHint.Antialiasing)
+                p.drawLine(-5, -5, 5, 5)
+                p.drawLine(-5, 5, 5, -5)
+            elif self.symbol == "minimize":
+                p.drawLine(-5, 0, 5, 0)
+            elif self.window().isMaximized():
+                p.drawRect(-5, -3, 8, 8)
+                p.drawLine(-3, -5, 5, -5)
+                p.drawLine(-3, -5, -3, -3)
+                p.drawLine(5, -5, 5, 3)
+                p.drawLine(3, 3, 5, 3)
+            else:
+                p.drawRect(-5, -5, 10, 10)
 
 
 class TrackModel(QAbstractTableModel):
@@ -716,6 +739,8 @@ class TrackModel(QAbstractTableModel):
         self.current_icon = icon("audio-lines", colors["accent"])
         self.missing_icon = icon("circle-help", colors["muted"])
         self.indices = ()
+        self.marker = 0
+        self.primary = 1
 
     def replace(self, sources, indices, lookup, active):
         self.beginResetModel()
@@ -746,15 +771,15 @@ class TrackModel(QAbstractTableModel):
         src = self.sources[i]
         info = self.lookup.get(src) or basic_info(src)
         active = i == self.active or src == self.active
-        if role == Qt.ItemDataRole.DecorationRole and col == 0:
+        if role == Qt.ItemDataRole.DecorationRole and col == self.marker:
             if info.get("missing"):
                 return self.missing_icon
             if active:
                 return self.current_icon
         if role == Qt.ItemDataRole.ForegroundRole:
-            if active and col < 2:
+            if active and col in (0, self.primary):
                 return self.accent
-            if col != 1:
+            if col != self.primary:
                 return self.muted
         if role == Qt.ItemDataRole.ToolTipRole and col == 1:
             if info.get("fmt") == "RADIO":
@@ -765,7 +790,10 @@ class TrackModel(QAbstractTableModel):
                 return "" if active or info.get("missing") else str(i + 1)
             if col == 4:
                 return clock(info["length"]) if info["length"] else "–:––"
-            return info[("title", "artist", "album")[col - 1]]
+            value = field_value(info, FIELDS[col])
+            if FIELDS[col] == "bitrate":
+                return f"{value} kbps" if value else ""
+            return value
         return None
 
     def flags(self, index):
@@ -784,9 +812,59 @@ class Playlist(QTableView):
     def __init__(self, headers, colors):
         super().__init__()
         self.setModel(TrackModel(self, headers, colors))
+        self.anchor = 1
+        self.widths = {}
+        self.setWordWrap(False)
+        self.setHorizontalScrollMode(self.ScrollMode.ScrollPerPixel)
         self.setDragDropMode(self.DragDropMode.InternalMove)
         self.setDragDropOverwriteMode(False)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
+
+    def show_fields(self, shown, count):
+        self.anchor = next(i for i, key in enumerate(FIELDS) if i and key in shown)
+        self.model().marker = 0 if "number" in shown else self.anchor
+        self.model().primary = self.anchor
+        widths = {}
+        metrics = self.horizontalHeader().fontMetrics()
+        for i, key in enumerate(FIELDS):
+            if self.isColumnHidden(i) == (key in shown):
+                self.setColumnHidden(i, key not in shown)
+            if key in shown:
+                minimum = 160 if key == "title" else 110 if key in ("artist", "album") else 82
+                widths[i] = max(minimum, metrics.horizontalAdvance(self.model().headers[i]) + 26)
+        if "number" in shown:
+            width = self.fontMetrics().horizontalAdvance("8" * len(str(count))) + 20
+            widths[0] = max(48, width)
+        self.widths = widths
+        self.fit_fields()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.fit_fields()
+
+    def fit_fields(self):
+        if not self.widths:
+            return
+        free = max(0, self.viewport().width() - sum(self.widths.values()))
+        flexible = [
+            i
+            for i in self.widths
+            if FIELDS[i] in ("title", "artist", "album", "albumartist", "genre")
+        ]
+        # Give title twice the additional space. For many fields keep the
+        # labels readable and let the view scroll horizontally.
+        if 1 in flexible:
+            flexible.append(1)
+        if not flexible:
+            flexible = [self.anchor]
+        share, extra = divmod(free, len(flexible))
+        for i, width in self.widths.items():
+            width += share * flexible.count(i) + (extra if i == flexible[0] else 0)
+            if self.columnWidth(i) != width:
+                self.setColumnWidth(i, width)
+
+    def row_index(self, row):
+        return self.model().index(row, self.anchor)
 
     def dropEvent(self, event):
         if event.source() != self:

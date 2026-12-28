@@ -13,6 +13,7 @@ from uuid import uuid4
 
 from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
+from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
 from media import DEMO
@@ -85,6 +86,10 @@ def defaults():
     return {
         "lang": "en",
         "theme": "System",
+        "columns": list(DEFAULT_COLUMNS),
+        "hide_empty_columns": True,
+        "window_size": [],
+        "maximized": False,
         "tray": True,
         "volume": 55,
         "balance": 0,
@@ -177,6 +182,11 @@ def validate(raw):
         state[key] = (
             float(value) if type(value) in (float, int) and -12 <= value <= 12 else fallback
         )
+    columns = [field for field in COLUMNS if field in state["columns"]]
+    state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
+    size = state["window_size"]
+    if len(size) != 2 or not all(type(v) is int and 0 < v <= 65535 for v in size):
+        state["window_size"] = []
     if not valid_gains(state["eq"]):
         state["eq"] = [0] * 11
     state["presets"] = {

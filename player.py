@@ -9,6 +9,7 @@ from gi.repository import GLib
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMainWindow
 
+from columns import COUNTRY_TAG
 from languages import LANGS
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
@@ -16,7 +17,6 @@ from replaygain import OPTIONS as GAIN_OPTIONS
 from state import StagedImports, StateStore, StateWriter, collections, config_path
 
 ACCENTS = re.compile("[\u0300-\u036f]+")
-COUNTRY_TAG = re.compile(r"^\[([a-zA-Z]{2})\](?:\s+|$)")
 
 
 def search_key(text):

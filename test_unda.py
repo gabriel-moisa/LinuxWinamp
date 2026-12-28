@@ -16,9 +16,10 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QMessageBox
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QMessageBox, QPushButton
 
 import desktop
+from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
@@ -1328,6 +1329,118 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(w.selected(), [0])
         self.assertEqual(w.table.currentIndex().row(), 0)
 
+    def test_columns_adapt_to_visible_metadata_and_updates(self):
+        w = self.w
+        first, second = "/tmp/first.mp3", "/tmp/second.mp3"
+        w.lookup[first] = dict(w.info(), title="Empty", artist=" ", album="", length=0)
+        w.lookup[second] = dict(w.info(), title="Tagged", artist="One", album="", length=65)
+        w.name_playlist("Metadata", [first, second])
+
+        def shown():
+            return [k for i, k in enumerate(FIELDS) if not w.table.isColumnHidden(i)]
+
+        self.assertEqual(shown(), ["number", "title", "artist", "length"])
+        w.search.setText("Empty")
+        self.assertEqual(shown(), ["number", "title"])
+        w.lookup[first] = dict(w.lookup[first], album="Collection")
+        w.refresh_background()
+        self.assertEqual(shown(), ["number", "title", "album"])
+        w.search.clear()
+        self.assertEqual(shown(), list(DEFAULT_COLUMNS))
+        w.s.update(columns=["artist"], hide_empty_columns=True)
+        w.search.setText("Empty")
+        self.assertEqual(shown(), ["title"])
+        w.s["hide_empty_columns"] = False
+        w.refresh()
+        self.assertEqual(shown(), ["artist"])
+        self.assertEqual(w.table.anchor, 2)
+
+    def test_columns_dialog_radio_persistence_selection_and_reset(self):
+        from PyQt6.QtWidgets import QDialogButtonBox
+
+        w = self.w
+        urls = ["https://example.org/a", "https://example.org/b"]
+        w.s["station_names"].update(
+            zip(urls, ["[RO] News · AAC+ 192 kbps", "[US] Jazz · MP3 64 kbps"])
+        )
+        w.name_playlist("Stations", urls)
+        w.focus_list(0)
+        role = QDialogButtonBox.ButtonRole
+
+        def change():
+            dlg = self.app.activeModalWidget()
+            for key in ("number", "title", "country", "fmt", "bitrate"):
+                dlg.findChild(QCheckBox, key).click()
+            dlg.findChild(QPushButton, "saveColumns").click()
+
+        QTimer.singleShot(40, change)
+        w.columns_btn.click()
+        self.assertEqual(w.selected(), [0])
+        self.assertTrue(w.table.isColumnHidden(0))
+        self.assertEqual(w.table.anchor, 10)
+        self.assertEqual(
+            [w.table.model().index(0, i).data() for i in (10, 11, 12)], ["RO", "AAC+", "192 kbps"]
+        )
+        w.sort(12)
+        self.assertEqual(w.collection(), urls[::-1])
+        self.assertEqual(w.selected(), [1])
+        w.focus_list(0)
+        self.assertEqual(w.selected(), [0])
+        w.invert_selection()
+        self.assertEqual(w.selected(), [1])
+        w.table.selectAll()
+        self.assertEqual(w.selected(), [0, 1])
+        w.s.update(theme="Light", lang="ro")
+        w.build()
+        self.assertEqual(w.selected(), [0, 1])
+        self.assertFalse(set(urls) & w.lookup.keys())
+        w = self.reopen()
+        w.select_playlist("Stations")
+        self.assertEqual(w.table.anchor, 10)
+        self.assertEqual(w.columns_btn.accessibleName(), "Coloane")
+
+        def reset():
+            dlg = self.app.activeModalWidget()
+            buttons = dlg.findChild(QDialogButtonBox)
+            next(b for b in buttons.buttons() if buttons.buttonRole(b) == role.ResetRole).click()
+            dlg.findChild(QCheckBox, "hide_empty_columns").click()
+            dlg.findChild(QPushButton, "saveColumns").click()
+
+        QTimer.singleShot(40, reset)
+        w.table.horizontalHeader().customContextMenuRequested.emit(QPoint(2, 2))
+        self.assertEqual(w.s["columns"], list(DEFAULT_COLUMNS))
+        self.assertTrue(all(not w.table.isColumnHidden(i) for i in range(5)))
+        self.assertFalse(w.s["hide_empty_columns"])
+
+    def test_window_caption_minimize_restore_and_geometry(self):
+        w = self.w
+        w.resize(711, 579)
+        QTest.qWait(50)
+        normal = w.size()
+        self.assertLess(w.minimize_btn.x(), w.zoom_btn.x())
+        self.assertLess(w.zoom_btn.x(), w.close_btn.x())
+        self.assertEqual(w.centralWidget().edge(QPoint(2, 2)), Qt.Edge.TopEdge | Qt.Edge.LeftEdge)
+        w.zoom_btn.click()
+        QTest.qWait(50)
+        self.assertTrue(w.isMaximized())
+        self.assertEqual(w.zoom_btn.accessibleName(), w.t("Restore"))
+        self.assertFalse(w.centralWidget().edge(QPoint(2, 2)))
+        w.minimize_btn.click()
+        self.assertTrue(w.isMinimized())
+        w.reveal()
+        self.assertTrue(w.isMaximized())
+        w = self.reopen()
+        self.assertTrue(w.isMaximized())
+        QTest.mouseDClick(w.caption, Qt.MouseButton.LeftButton, pos=QPoint(130, 20))
+        QTest.qWait(60)
+        self.assertFalse(w.isMaximized())
+        self.assertEqual(w.size(), normal)
+        with patch.object(w, "menu") as menu:
+            QTest.mouseClick(w.caption, Qt.MouseButton.RightButton, pos=QPoint(130, 20))
+            menu.assert_called_once()
+            self.assertEqual(menu.call_args.args[0][0][0], "Maximize")
+        self.assertFalse(w.isMaximized())
+
     def test_large_queue_filter_and_sort(self):
         w = self.w
         original = w.info()
@@ -1613,7 +1726,7 @@ class TestUnda(unittest.TestCase):
             w.preferences()
             self.assertEqual(w.s["fade"], initial + 1)
             self.assertFalse(w.s["tray"])
-            self.assertEqual(w.traffic.buttons[0].accessibleName(), w.t("Quit"))
+            self.assertEqual(w.close_btn.accessibleName(), w.t("Quit"))
             dirty.assert_called_once()
             dirty.reset_mock()
             w.preferences()
@@ -2730,15 +2843,25 @@ class TestUnda(unittest.TestCase):
         w.play()
         wait_for(lambda: w.engine.duration > 0)
 
-        def select():
-            dlg = self.app.activeModalWidget()
-            combo = dlg.findChild(QComboBox)
-            combo.setCurrentText("Rock")
-            combo.activated.emit(combo.currentIndex())
-            dlg.accept()
-
-        QTimer.singleShot(100, select)
         w.eq_dialog()
+        dlg = w.equalizer
+        self.assertIsNone(self.app.activeModalWidget())
+        self.assertTrue(dlg.isVisible())
+        w.eq_dialog()
+        self.assertIs(w.equalizer, dlg)
+        combo = dlg.findChild(QComboBox)
+        combo.setCurrentText("Rock")
+        combo.activated.emit(combo.currentIndex())
+        w.toggle()
+        self.assertEqual(w.engine.state, "Paused")
+        with patch.object(w, "has_tray", return_value=True):
+            w.minimize()
+            self.assertFalse(dlg.isVisible())
+            w.reveal()
+            self.assertTrue(dlg.isVisible())
+        w.play()
+        dlg.accept()
+        self.assertIsNone(w.equalizer)
         self.assertEqual(w.s["eq"], PRESETS["Rock"])
         self.assertEqual(w.engine.current.bands[0].props.gain, 5)
         w.engine.seek(w.engine.duration - 0.7)

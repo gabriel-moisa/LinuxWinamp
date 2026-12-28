@@ -357,3 +357,20 @@ extend(
         "hi": "परिणाम हटाएँ|परिणामों को प्लेलिस्ट के रूप में सहेजें|सूची बदल गई है। फिर प्रयास करें।",
     }
 )
+
+extend(
+    {
+        "en": "Columns|Row number|Hide empty columns|Country|Format|Bitrate|Restore",
+        "ro": "Coloane|Număr de ordine|Ascunde coloanele goale|Țară|Format|Rată de biți|Restabilește",
+        "de": "Spalten|Zeilennummer|Leere Spalten ausblenden|Land|Format|Bitrate|Wiederherstellen",
+        "es": "Columnas|Número de fila|Ocultar columnas vacías|País|Formato|Tasa de bits|Restaurar",
+        "fr": "Colonnes|Numéro de ligne|Masquer les colonnes vides|Pays|Format|Débit|Restaurer",
+        "it": "Colonne|Numero di riga|Nascondi colonne vuote|Paese|Formato|Bitrate|Ripristina",
+        "pt": "Colunas|Número da linha|Ocultar colunas vazias|País|Formato|Taxa de bits|Restaurar",
+        "ru": "Столбцы|Номер строки|Скрывать пустые столбцы|Страна|Формат|Битрейт|Восстановить",
+        "zh": "列|行号|隐藏空列|国家或地区|格式|比特率|还原",
+        "ja": "列|行番号|空の列を隠す|国|形式|ビットレート|元に戻す",
+        "ar": "الأعمدة|رقم الصف|إخفاء الأعمدة الفارغة|البلد|التنسيق|معدل البت|استعادة",
+        "hi": "कॉलम|पंक्ति संख्या|खाली कॉलम छिपाएँ|देश|फ़ॉर्मैट|बिट दर|पुनर्स्थापित करें",
+    }
+)
