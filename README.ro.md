@@ -16,8 +16,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.0_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.0_all.deb
+sha256sum -c linuxwinamp_0.1.1_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.1_all.deb
 ```
 
 Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
@@ -59,6 +59,12 @@ Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți 
 Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.
 
 Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru alipire, modul clasic preferă XWayland când este disponibil. În Xfce pe X11, dacă ai dezactivat compoziția în Xfwm, panourile rămân opace până o reactivezi. [Detalii despre compatibilitate](README.md#xubuntu-and-other-desktops).
+
+### Căutare în modul clasic
+
+Apasă **J** sau **F3** pentru a căuta fără să muți panourile. Poți scrie cuvintele în orice ordine, cu sau fără diacritice. De exemplu, `actualitati romania` găsește „Radio România Actualități”. Pentru o poziție exactă scrie `#123`.
+
+Folosește săgețile pentru câte un rând sau **Page Up** și **Page Down** pentru câte o pagină. **Enter** pornește redarea, iar **Ctrl+Enter** mută selecția imediat după piesa curentă. Dacă apeși combinația înainte să apară primul rezultat, playerul îl așteaptă. Modifică textul sau apasă **Esc** pentru a anula comanda.
 
 ## Playlisturi și radio
 

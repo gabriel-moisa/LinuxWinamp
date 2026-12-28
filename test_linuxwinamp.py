@@ -1396,6 +1396,79 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertEqual(layout(), before)
         self.assertEqual(w.s["skin_panels"], ["eq", "playlist"])
 
+    def test_jump_delayed_match_and_keyboard_navigation(self):
+        w = self.w
+        w.queue[:] = [f"https://example.test/{i}" for i in range(300)]
+        w.lookup.stations[w.queue[-1]] = "Radio România Actualități"
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        QTest.qWait(20)
+        QTest.keyClick(dlg.query, Qt.Key.Key_PageDown)
+        self.assertGreater(dlg.results.currentIndex().row(), 1)
+        QTest.keyClick(dlg.query, Qt.Key.Key_PageUp)
+        self.assertEqual(dlg.results.currentIndex().row(), 0)
+        # Force the first scan to yield after 128 rows, independent of CPU speed.
+        with patch("jump.monotonic", side_effect=[0, 1]):
+            dlg.query.setText("actualitati radio romania")
+        self.assertEqual(dlg.model.rowCount(), 0)
+        self.assertTrue(dlg.model.timer.isActive())
+        with patch.object(w, "start") as play:
+            QTest.keyClick(dlg.query, Qt.Key.Key_Return)
+            wait_for(lambda: w.jump_dialog is None)
+            play.assert_called_once_with(299)
+
+    def test_jump_delayed_play_next_does_not_interrupt_playback(self):
+        w = self.w
+        w.queue[:] = [DEMO] + [f"https://example.test/{i}" for i in range(300)]
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        QTest.qWait(20)
+        with patch("jump.monotonic", side_effect=[0, 1]):
+            dlg.query.setText("/299")
+        with patch.object(w, "start") as play:
+            QTest.keyClick(dlg.query, Qt.Key.Key_Return, Qt.KeyboardModifier.ControlModifier)
+            wait_for(lambda: w.jump_dialog is None)
+            play.assert_not_called()
+        self.assertEqual(w.index, 0)
+        self.assertEqual(w.queue[:2], [DEMO, "https://example.test/299"])
+
+    def test_jump_pending_enter_cancelled_by_edit_or_escape(self):
+        w = self.w
+        w.queue[:] = [f"https://example.test/{i}" for i in range(300)]
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        with patch.object(w, "start") as play:
+            for edit in (True, False):
+                with patch("jump.monotonic", side_effect=[0, 1]):
+                    dlg.query.setText("/299")
+                QTest.keyClick(dlg.query, Qt.Key.Key_Return)
+                if edit:
+                    dlg.query.setText("#2")
+                    self.assertEqual(dlg.model.indices, [1])
+                else:
+                    QTest.keyClick(dlg.query, Qt.Key.Key_Escape)
+                QTest.qWait(30)
+            play.assert_not_called()
+        self.assertIsNone(w.jump_dialog)
+
+    def test_jump_refines_after_metadata_arrives(self):
+        w = self.w
+        src = "https://example.test/stream"
+        w.queue[:] = [src, DEMO, src]
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        dlg.query.setText("romani")
+        self.assertFalse(dlg.model.indices)
+        w.lookup.stations[src] = "Radio România"
+        w.lookup.station_changed(src)
+        dlg.query.setText("romania")
+        self.assertEqual(dlg.model.indices, [0, 2])
+        dlg.reject()
+
     def test_classic_jump_number_and_play_next(self):
         w = self.w
         w.queue[:] = [
@@ -3217,6 +3290,25 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.search.clear()
         self.assertFalse(w.table.isColumnHidden(2))
         self.assertNotIn(urls[-1], w.lookup)
+
+    def test_station_search_restarts_on_equal_size_queue_replacement(self):
+        w = self.w
+        old, new = (
+            [f"https://example.test/{group}/{i}" for i in range(1500)] for group in ("a", "b")
+        )
+        w.lookup.stations.update({src: f"Station {i}" for i, src in enumerate(old + new)})
+        w.queue[:] = old
+        w.refresh()
+        wait_for(lambda: not w.search_timer.isActive())
+        self.assertIn(old[-1], w.lookup.search)
+        self.assertNotIn(new[-1], w.lookup.search)
+        w.s["playlists"]["New"] = new
+        w.s["playlist"] = "New"
+        with patch.object(w.engine, "start"):
+            w.play_playlist()
+        wait_for(lambda: not w.search_timer.isActive())
+        self.assertIn(new[-1], w.lookup.search)
+        self.assertEqual(w.queue, new)
 
     def test_station_search_preparation_keeps_untouched_lists_lazy(self):
         w = self.w

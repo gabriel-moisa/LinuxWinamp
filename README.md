@@ -30,8 +30,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.0_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.0_all.deb
+sha256sum -c linuxwinamp_0.1.1_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.1_all.deb
 ```
 
 If you already have the `.deb`, run just the last command in the folder containing it.
@@ -173,11 +173,13 @@ Right-click a title bar and choose **Layouts → Save layout** to name a window 
 | Drag the right edge, lower edge or lower-right corner | Resize that module |
 | Double-click the lower-right corner | Restore that module’s default size |
 | Ctrl + mouse wheel on the player | Change the scale of the group |
-| J or F3 | Open a separate queue search without moving any panels. Type words in any order, use ↑ or ↓ and press Enter to play. Esc dismisses it |
+| J or F3 | Open a separate queue search without moving any panels. Type words in any order, use ↑ or ↓ for one row or Page Up and Page Down for a page, then press Enter to play. Esc dismisses it |
 | # followed by a row number in the J search | Go directly to that queue entry, including a duplicate |
 | Ctrl+Enter in the J search | Move the result after the playing track without stopping playback |
 | Ctrl+F | Focus the search field in the media library |
 | Ctrl+A, Shift+F10 in the playlist editor | Select the whole queue, open the row menu |
+
+In the classic queue search, **Enter** and **Ctrl+Enter** also work while the player is still looking for the first match. Editing the query or closing the dialog cancels the pending action. If there are no matches, playback continues unchanged.
 
 **Layouts → Align panels** lines up the docked modules. In side-by-side mode the playlist follows the height of the player stack and the library spans both columns. In a vertical stack the panels share a width. Toggle alignment off to return to the previous split and sizes. Manually resizing an attached panel or dropping it on a new edge resumes independent placement from the visible layout. Floating tools retain their own sizes. **Side by side** switches between the aligned arrangements.
 

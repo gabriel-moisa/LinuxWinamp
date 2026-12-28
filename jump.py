@@ -13,7 +13,7 @@ from widgets import box, label
 
 
 class Matches(QAbstractListModel):
-    finished = pyqtSignal()
+    batch_ready = pyqtSignal()
 
     def __init__(self, window, parent):
         super().__init__(parent)
@@ -21,6 +21,7 @@ class Matches(QAbstractListModel):
         self.lookup = window.lookup
         self.indices = range(len(self.sources))
         self.previous = ""
+        self.revision = self.lookup.search_revision
         self.timer = QTimer(self)
         self.timer.setInterval(1)
         self.timer.timeout.connect(self.scan)
@@ -44,7 +45,14 @@ class Matches(QAbstractListModel):
         query = search_key(text).strip()
         # Narrow a completed result set only. The previous scan can still
         # be in progress when another character is typed.
-        narrow = self.previous and query.startswith(self.previous) and not self.timer.isActive()
+        # Metadata can arrive between two keystrokes while a library is loading.
+        narrow = (
+            self.previous
+            and query.startswith(self.previous)
+            and not self.timer.isActive()
+            and self.revision == self.lookup.search_revision
+        )
+        self.revision = self.lookup.search_revision
         self.timer.stop()
         self.beginResetModel()
         self.candidates = self.indices if narrow else range(len(self.sources))
@@ -58,7 +66,8 @@ class Matches(QAbstractListModel):
         else:
             self.indices = []
             self.previous = query if not query.startswith("#") else ""
-            self.words = query.split()
+            # Check the longest word first. Most rows fail this single check.
+            self.first, *self.rest = sorted(query.split(), key=len, reverse=True)
             self.timer.start()
         self.endResetModel()
         if self.timer.isActive():
@@ -72,15 +81,24 @@ class Matches(QAbstractListModel):
     def scan(self):
         # Keep typing and playback responsive even on a cold radio index.
         end = monotonic() + 0.004
+        sources, candidates = self.sources, self.candidates
+        cached, build = self.lookup.search.get, self.lookup.search_text
+        first, rest = self.first, self.rest
         found = []
-        while self.cursor < len(self.candidates):
-            i = self.candidates[self.cursor]
-            src = self.sources[i]
-            text = self.lookup.search.get(src) or self.lookup.search_text(src)
-            if all(word in text for word in self.words):
-                found.append(i)
-            self.cursor += 1
-            if self.cursor % 128 == 0 and monotonic() >= end:
+        while self.cursor < len(candidates):
+            stop = min(self.cursor + 128, len(candidates))
+            for i in candidates[self.cursor : stop]:
+                src = sources[i]
+                text = cached(src) or build(src)
+                if first not in text:
+                    continue
+                for word in rest:
+                    if word not in text:
+                        break
+                else:
+                    found.append(i)
+            self.cursor = stop
+            if monotonic() >= end:
                 break
         if self.cursor >= len(self.candidates):
             self.timer.stop()
@@ -89,8 +107,8 @@ class Matches(QAbstractListModel):
             self.beginInsertRows(QModelIndex(), n, n + len(found) - 1)
             self.indices.extend(found)
             self.endInsertRows()
-        elif not self.timer.isActive():
-            self.finished.emit()
+        if found or not self.timer.isActive():
+            self.batch_ready.emit()
 
 
 class JumpDialog(QDialog):
@@ -139,16 +157,25 @@ class JumpDialog(QDialog):
         bottom.addWidget(self.next_up)
         bottom.addWidget(self.play)
         layout.addLayout(bottom)
-        self.query.textChanged.connect(self.model.search)
+        self.pending_action = None
+        self.query.textChanged.connect(self.search)
         self.results.activated.connect(self.accept)
-        self.model.rowsInserted.connect(self.sync)
         self.model.modelReset.connect(self.sync)
-        self.model.finished.connect(self.sync)
+        self.model.batch_ready.connect(self.sync)
         self.results.selectionModel().currentChanged.connect(self.update_actions)
         self.sync()
         if 0 <= window.index < len(self.model.sources):
             self.results.setCurrentIndex(self.model.index(window.index))
         self.query.setFocus()
+
+    def search(self, text):
+        self.pending_action = None
+        self.model.search(text)
+
+    def done(self, result):
+        self.pending_action = None
+        self.model.timer.stop()
+        super().done(result)
 
     def sync(self):
         n = self.model.rowCount()
@@ -163,13 +190,31 @@ class JumpDialog(QDialog):
         if n and not self.results.currentIndex().isValid():
             self.results.setCurrentIndex(self.model.index(0))
 
+        if self.pending_action and (n or not self.model.timer.isActive()):
+            action = self.pending_action
+            self.pending_action = None
+            if n:
+                action()
+
     def eventFilter(self, obj, event):
+        if obj is not self.query or event.type() != QEvent.Type.KeyPress:
+            return super().eventFilter(obj, event)
+        key = event.key()
         if (
-            obj is self.query
-            and event.type() == QEvent.Type.KeyPress
-            and event.key() in (Qt.Key.Key_Down, Qt.Key.Key_Up)
+            key in (Qt.Key.Key_Return, Qt.Key.Key_Enter)
+            and event.modifiers()
+            in (Qt.KeyboardModifier.NoModifier, Qt.KeyboardModifier.KeypadModifier)
+            and not self.model.rowCount()
+            and self.model.timer.isActive()
         ):
-            delta = 1 if event.key() == Qt.Key.Key_Down else -1
+            # Enter can arrive before the first match in a large, cold catalog.
+            self.pending_action = self.accept
+            return True
+        if key in (Qt.Key.Key_Down, Qt.Key.Key_Up, Qt.Key.Key_PageDown, Qt.Key.Key_PageUp):
+            delta = 1 if key in (Qt.Key.Key_Down, Qt.Key.Key_PageDown) else -1
+            if key in (Qt.Key.Key_PageDown, Qt.Key.Key_PageUp):
+                height = max(1, self.results.sizeHintForRow(0))
+                delta *= max(1, self.results.viewport().height() // height - 1)
             row = max(0, min(self.model.rowCount() - 1, self.results.currentIndex().row() + delta))
             self.results.setCurrentIndex(self.model.index(row))
             return True
@@ -184,6 +229,8 @@ class JumpDialog(QDialog):
     def enqueue(self):
         if self.next_up.isEnabled():
             self.choose(True)
+        elif not self.model.rowCount() and self.model.timer.isActive():
+            self.pending_action = self.enqueue
 
     def accept(self):
         self.choose(False)

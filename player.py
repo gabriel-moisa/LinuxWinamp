@@ -40,6 +40,7 @@ class TrackIndex(UserDict):
         super().__init__()
         self.stations = stations
         self.search = {}
+        self.search_revision = 0
         self.durations = {}
         self.country_rows = None
         self.countries = {}
@@ -67,6 +68,7 @@ class TrackIndex(UserDict):
         return search_key(src)
 
     def __setitem__(self, src, info):
+        self.search_revision += 1
         self.data[src] = info
         self.durations[src] = info["length"]
         self.search[src] = search_key(
@@ -85,6 +87,7 @@ class TrackIndex(UserDict):
 
     def __delitem__(self, src):
         del self.data[src]
+        self.search_revision += 1
         del self.search[src]
         del self.durations[src]
 
@@ -93,6 +96,7 @@ class TrackIndex(UserDict):
         if src in self.data:
             del self[src]
         else:
+            self.search_revision += 1
             self.search.pop(src, None)
 
     def country_code(self, src):
@@ -692,6 +696,10 @@ class Player(QMainWindow):
             i = 0
         if 0 <= i < len(rows):
             self.cancel_queue_imports()
+            # Replacing in place keeps the list identity but invalidates the
+            # background search cursor even if both playlists have equal sizes.
+            if self.search_rows is self.queue:
+                self.prepare_search(None)
             self.queue[:] = rows
             self.shuffle_order.reset()
             self.start(i)
