@@ -6,6 +6,7 @@ if [ "${1:-}" != --isolated ]; then
     exec dbus-run-session -- ./test-mpris.sh --isolated
 fi
 export XDG_CONFIG_HOME="$(mktemp -d)"
+export XDG_RUNTIME_DIR="$XDG_CONFIG_HOME"
 export QT_QPA_PLATFORM=offscreen UNDA_TEST_SINK=1
 ./unda.py &
 pid=$!
@@ -55,10 +56,52 @@ getprop PlaybackStatus | grep Paused
 player Stop
 getprop PlaybackStatus | grep Stopped
 cp demo.mp3 "$XDG_CONFIG_HOME/remote.mp3"
+python3 - "$XDG_CONFIG_HOME/remote.png" <<'PY'
+import sys
+from PyQt6.QtGui import QImage
+
+image = QImage(1200, 600, QImage.Format.Format_RGB32)
+image.fill(0xFF00FF00)
+assert image.save(sys.argv[1])
+PY
 ./unda.py "$XDG_CONFIG_HOME/remote.mp3"
 sleep .5
 getprop Metadata | grep -q remote.mp3
 getprop PlaybackStatus | grep Playing
+python3 - <<'PY'
+import os
+import time
+from pathlib import Path
+from urllib.parse import unquote, urlsplit
+
+import dbus
+from PyQt6.QtGui import QImage
+
+player = dbus.SessionBus().get_object("org.mpris.MediaPlayer2.unda", "/org/mpris/MediaPlayer2")
+props = dbus.Interface(player, "org.freedesktop.DBus.Properties")
+for _ in range(50):
+    metadata = props.Get("org.mpris.MediaPlayer2.Player", "Metadata")
+    if "mpris:artUrl" in metadata:
+        break
+    time.sleep(.05)
+url = urlsplit(metadata["mpris:artUrl"])
+assert url.scheme == "file"
+path = Path(unquote(url.path))
+assert path.parent.parent == Path(os.environ["XDG_RUNTIME_DIR"])
+assert not path.parent.stat().st_mode & 0o077
+image = QImage(str(path))
+assert (image.width(), image.height()) == (512, 256)
+assert image.pixelColor(0, 0).name() == "#00ff00"
+PY
+./unda.py "$PWD/demo.mp3"
+sleep .5
+getprop Metadata | grep -q demo.mp3
+if getprop Metadata | grep -q mpris:artUrl; then exit 1; fi
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'unda-art-*' -print -quit)"
+./unda.py "$XDG_CONFIG_HOME/remote.mp3"
+sleep .5
+getprop Metadata | grep -q mpris:artUrl
 call org.mpris.MediaPlayer2.Quit
 wait "$pid"
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'unda-art-*' -print -quit)"
 echo 'MPRIS and second instance passed'

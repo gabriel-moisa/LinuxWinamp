@@ -1,18 +1,21 @@
 """Drawing and controls shared by the player and its dialogs."""
 
 import math
+import os
 from functools import lru_cache
 from pathlib import Path
 
 from PyQt6.QtCore import (
     QAbstractTableModel,
     QBuffer,
+    QDir,
     QIODevice,
     QObject,
     QProcess,
     QRectF,
     QSize,
     Qt,
+    QTemporaryDir,
     QTimer,
     pyqtSignal,
 )
@@ -229,40 +232,69 @@ def cover_preview(data):
 
 
 class ArtworkRequest(QObject):
-    ready = pyqtSignal(QImage)
+    ready = pyqtSignal(QImage, object)
 
-    def __init__(self, src):
+    def __init__(self, src, share):
         super().__init__()
         self.src = src
+        self.share = share
         self.cancelled = False
 
     def run(self):
+        if self.cancelled:
+            return
+        image = cover_preview(cover(self.src))
+        preview = None
+        if self.share and not self.cancelled and not image.isNull():
+            # MPRIS consumers need a URL, even for an embedded image. Encode the
+            # bounded preview off the UI thread and give each request its own URL.
+            root = Path(os.getenv("XDG_RUNTIME_DIR") or QDir.tempPath())
+            preview = QTemporaryDir(str(root / "unda-art-XXXXXX"))
+            if not preview.isValid() or not image.save(preview.filePath("cover.png"), "PNG"):
+                preview = None
         if not self.cancelled:
-            self.ready.emit(cover_preview(cover(self.src)))
+            self.ready.emit(image, preview)
 
 
 class Art(QWidget):
-    def __init__(self, pool):
+    published = pyqtSignal()
+
+    def __init__(self, pool, share=False):
         super().__init__()
         self.setFixedSize(112, 112)
         self.pool = pool
+        self.share = share
         self.request = None
+        self.preview = None
         self.art = QPixmap()
 
-    def load(self, src):
+    def cancel(self):
         if self.request:
             self.request.cancelled = True
-        self.request = ArtworkRequest(src)
+            self.request = None
+        self.preview = None
+
+    @property
+    def url(self):
+        if self.preview:
+            return Path(self.preview.filePath("cover.png")).absolute().as_uri()
+
+    def load(self, src):
+        self.cancel()
         self.art = QPixmap()
         self.update()
         if src:
+            self.request = ArtworkRequest(src, self.share)
             self.request.ready.connect(self.display)
             self.pool.start(self.request.run)
 
-    def display(self, image):
-        if self.sender() is self.request:
+    def display(self, image, preview):
+        if self.request and self.sender() is self.request:
             self.art = QPixmap.fromImage(image)
             self.update()
+            self.preview = preview
+            if preview:
+                self.published.emit()
 
     def paintEvent(self, event):
         p = QPainter(self)

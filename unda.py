@@ -118,12 +118,12 @@ class Window(Player):
         self.tray.show()
         self.info()
         self.restore_metadata()
+        if name:
+            self.mpris = desktop.Mpris(name, self)
         self.build()
         self.shortcuts()
         self.engine.visual.connect(self.visual)
         self.engine.frame.connect(self.show_frame)
-        if name:
-            self.mpris = desktop.Mpris(name, self)
         self.sync()
         if self.state_writer.store.recovered:
             self.show_notice(self.t("Restored the backup session"))
@@ -167,6 +167,7 @@ class Window(Player):
         QApplication.instance().setStyleSheet(stylesheet(self.c))
         if hasattr(self, "scope"):
             self.scope.cancel()
+            self.art.cancel()
         root = Glass(dark)
         root.setObjectName("main")
         self.setCentralWidget(root)
@@ -195,7 +196,9 @@ class Window(Player):
         layout.addWidget(player)
         card = box(player, True, 10, 19)
         head = box(gap=17)
-        self.art = Art(self.art_pool)
+        self.art = Art(self.art_pool, share=bool(self.mpris))
+        if self.mpris:
+            self.art.published.connect(self.mpris.sync)
         head.addWidget(self.art)
         details = box(vertical=True, gap=3)
         self.status = Elided("accent")
@@ -1682,6 +1685,7 @@ class Window(Player):
         for worker in self.workers:
             worker.requestInterruption()
             worker.wait()
+        self.art.cancel()
         self.art_pool.clear()
         self.art_pool.waitForDone()
         for writer in self.tag_jobs.values():

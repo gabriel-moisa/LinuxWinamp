@@ -212,6 +212,8 @@ class Mpris(service.Object):
             )
             if e.duration or info["length"]:
                 meta["mpris:length"] = dbus.Int64((e.duration or info["length"]) * 1000000)
+            if artwork := w.art.url:
+                meta["mpris:artUrl"] = artwork
         return {
             "PlaybackStatus": e.state,
             "LoopStatus": s["repeat"],

@@ -2278,7 +2278,13 @@ class TestUnda(unittest.TestCase):
             return cover(src)
 
         art = self.w.art
-        with patch("widgets.cover", side_effect=slow_cover):
+        art.share = True
+        published = []
+        art.published.connect(lambda: published.append(art.url))
+        with (
+            patch("widgets.cover", side_effect=slow_cover),
+            patch.dict(os.environ, XDG_RUNTIME_DIR=str(self.root)),
+        ):
             try:
                 art.load(paths[0])
                 wait_for(loading.is_set)
@@ -2291,6 +2297,31 @@ class TestUnda(unittest.TestCase):
             wait_for(lambda: not self.w.art_pool.activeThreadCount())
             QTest.qWait(20)
             self.assertEqual(art.art.toImage().pixelColor(0, 0).name(), "#00ff00")
+            self.assertEqual(published, [art.url])
+            self.assertEqual(len(list(self.root.glob("unda-art-*"))), 1)
+            art.load("")
+            self.assertIsNone(art.url)
+            self.assertEqual(list(self.root.glob("unda-art-*")), [])
+
+    def test_artwork_without_desktop_or_writable_runtime(self):
+        from PyQt6.QtGui import QImage
+
+        src = self.root / "track.mp3"
+        src.touch()
+        image = QImage(80, 60, QImage.Format.Format_RGB32)
+        image.fill(0xFF112233)
+        self.assertTrue(image.save(str(src.with_suffix(".png"))))
+        art = self.w.art
+        with patch("widgets.QTemporaryDir") as make:
+            art.load(str(src))
+            wait_for(lambda: not art.art.isNull())
+            make.assert_not_called()
+        art.share = True
+        with patch.dict(os.environ, XDG_RUNTIME_DIR=str(src)):
+            art.load(str(src))
+            wait_for(lambda: not art.art.isNull())
+            self.assertIsNone(art.url)
+            self.assertEqual(art.art.toImage().pixelColor(0, 0).name(), "#112233")
 
     def test_tags_conversion(self):
         w = self.w
