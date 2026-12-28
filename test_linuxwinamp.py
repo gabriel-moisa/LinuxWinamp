@@ -3912,6 +3912,68 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         wait_for(lambda: e.position > 5.1)
         self.assertEqual(w.index, 0)
 
+    def test_hidden_audio_slows_polling_until_seek_reveal_or_fade(self):
+        w = self.w
+        e = w.engine
+        w.play()
+        wait_for(lambda: e.position > 0.3)
+        w.hide()
+        wait_for(lambda: e.timer.interval() == e.BACKGROUND_MS)
+        before = e.position
+        ticks = []
+        e.progress.connect(lambda position, _: ticks.append(position))
+        QTest.qWait(550)
+        self.assertGreater(e.position, before + 0.25)
+        self.assertLessEqual(len(ticks), 6)
+        self.assertIsNone(e.visual_mode)
+        e.seek(8)
+        self.assertEqual(e.timer.interval(), e.ACTIVE_MS)
+        wait_for(lambda: e.position >= 8 and e.timer.interval() == e.BACKGROUND_MS)
+        w.reveal()
+        self.assertEqual(e.timer.interval(), e.ACTIVE_MS)
+        self.assertEqual(e.visual_mode, "spectrum")
+        w.toggle_compact()
+        wait_for(lambda: e.timer.interval() == e.BACKGROUND_MS)
+        e.fade_stop(0.35)
+        self.assertEqual(e.timer.interval(), e.ACTIVE_MS)
+        wait_for(lambda: e.state == "Stopped")
+        self.assertFalse(e.timer.isActive())
+
+    def test_background_audio_returns_to_fast_ticks_before_crossfade(self):
+        w = self.w
+        w.queue.append(DEMO)
+        w.s["fade"] = 1
+        w.hide()
+        w.play()
+        e = w.engine
+        wait_for(lambda: e.duration and e.timer.interval() == e.BACKGROUND_MS)
+        e.seek(e.duration - 1.9)
+        wait_for(lambda: e.timer.interval() == e.BACKGROUND_MS)
+        wait_for(lambda: e.timer.interval() == e.ACTIVE_MS)
+        self.assertEqual(w.index, 0)
+        wait_for(lambda: w.index == 1)
+        self.assertIsNotNone(e.outgoing)
+        self.assertEqual(e.timer.interval(), e.ACTIVE_MS)
+        wait_for(lambda: e.outgoing is None and e.timer.interval() == e.BACKGROUND_MS)
+        self.assertGreater(e.position, 0)
+
+    def test_duration_refresh_uses_gstreamer_notifications(self):
+        w = self.w
+        e = w.engine
+        w.play()
+        wait_for(lambda: e.position > 0.3 and e.duration)
+        deck = e.current
+        with patch.object(
+            deck.pipe, "query_duration", return_value=(True, int(62 * Gst.SECOND))
+        ) as query:
+            for _ in range(10):
+                e.tick()
+            query.assert_not_called()
+            deck.bus.post(Gst.Message.new_duration_changed(deck.pipe))
+            e.tick()
+            query.assert_called_once_with(Gst.Format.TIME)
+            self.assertEqual(e.duration, 62)
+
     def test_pause_reduces_polling_and_seek_and_resume_are_immediate(self):
         w = self.w
         e = w.engine
@@ -4212,6 +4274,16 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.toggle_video()
         wait_for(lambda: video.frame.pixelColor(20, 20).red() < 10)
         self.assertEqual(w.engine.state, "Paused")
+        # A visible video still needs its normal frame cadence with the player hidden.
+        w.hide()
+        w.play()
+        wait_for(lambda: w.engine.position > 1.4)
+        self.assertTrue(w.engine.has_video)
+        self.assertEqual(w.engine.timer.interval(), w.engine.ACTIVE_MS)
+        video.hide()
+        wait_for(lambda: w.engine.timer.interval() == w.engine.BACKGROUND_MS)
+        video.show()
+        self.assertEqual(w.engine.timer.interval(), w.engine.ACTIVE_MS)
 
     def test_video(self):
         path = str(self.root / "video.mp4")

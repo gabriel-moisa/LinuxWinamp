@@ -442,7 +442,8 @@ class Deck:
             "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
             "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
-            "spectrum name=analyzer bands=256 threshold=-80 interval=40000000 ! "
+            # 257 frequency bins give a power-of-two (512 sample) FFT.
+            "spectrum name=analyzer bands=257 threshold=-80 interval=40000000 ! "
             "audioconvert ! audioresample ! " + sink,
             True,
         )
@@ -641,6 +642,7 @@ def input_error(err, source, deck):
 
 class Engine(QObject):
     ACTIVE_MS = 25
+    BACKGROUND_MS = 125
     PAUSED_MS = 200
 
     finished = pyqtSignal()
@@ -674,6 +676,38 @@ class Engine(QObject):
             self.visual_mode = mode
             if self.current:
                 self.current.visuals(mode)
+                if mode and self.state == "Playing":
+                    self.poll_every(self.ACTIVE_MS)
+
+    def set_video_visible(self, visible):
+        self.video_visible = visible
+        if visible and self.current and self.state == "Playing":
+            self.poll_every(self.ACTIVE_MS)
+
+    def poll_every(self, milliseconds):
+        # Changing a live QTimer restarts it. Avoid delaying the next tick
+        # when several UI events request the same cadence.
+        if self.timer.interval() != milliseconds:
+            self.timer.setInterval(milliseconds)
+
+    def update_cadence(self):
+        if self.state == "Paused" and not self.seek_pending:
+            interval = self.PAUSED_MS
+        elif (
+            self.visual_mode is None
+            and not (self.video_visible and self.has_video)
+            and not self.outgoing
+            and self.fade_out_at is None
+            and not self.seek_pending
+            and self.position > 0.25
+            and (not self.duration or self.duration - self.position > self.s["fade"] + 0.5)
+        ):
+            # Audio keeps its own GStreamer clock. Hidden and compact players
+            # only need coarse position updates away from a transition.
+            interval = self.BACKGROUND_MS
+        else:
+            interval = self.ACTIVE_MS
+        self.poll_every(interval)
 
     def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False):
         if reconnect:
@@ -706,6 +740,8 @@ class Engine(QObject):
         self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
         self.current.visuals(self.visual_mode)
         self.video_visible = True  # Always discover the first frame of a new source.
+        self.has_video = False
+        self.next_duration = 0
         self.last_adjustment = self.current.adjustment
         self.position = self.duration = 0
         self.seek_pending = False
@@ -748,6 +784,7 @@ class Engine(QObject):
             return
         self.fade_out_at = time.monotonic()
         self.fade_out_seconds = seconds
+        self.poll_every(self.ACTIVE_MS)
         self.changed.emit()
 
     def volume(self):
@@ -791,8 +828,8 @@ class Engine(QObject):
             self.network.resume()
         self.state = state
         self.current.pipe.set_state(target)
-        if state == "Playing" and self.timer.interval() != self.ACTIVE_MS:
-            self.timer.setInterval(self.ACTIVE_MS)
+        if state == "Playing":
+            self.poll_every(self.ACTIVE_MS)
         self.changed.emit()
 
     def stop(self):
@@ -818,8 +855,7 @@ class Engine(QObject):
             ):
                 self.position = seconds
                 self.seek_pending = True
-                if self.timer.interval() != self.ACTIVE_MS:
-                    self.timer.setInterval(self.ACTIVE_MS)
+                self.poll_every(self.ACTIVE_MS)
                 self.drop_old()
                 stopping = self.fade_out_at is not None
                 self.fade_out_at = None
@@ -840,8 +876,15 @@ class Engine(QObject):
         self.current.close()
         self.current = None
         self.position = self.duration = 0
+        self.poll_retry()
         self.changed.emit()
         return True
+
+    def poll_retry(self):
+        # A coarse timer may wake early. Recheck the deadline before starting
+        # the request and keep settings changes responsive during long waits.
+        remaining = self.network.retry_at - time.monotonic()
+        self.poll_every(max(self.ACTIVE_MS, min(250, math.ceil(remaining * 1000))))
 
     def playback_error(self, detail, *, source_error):
         network = self.network
@@ -882,6 +925,8 @@ class Engine(QObject):
                     ) as err:
                         self.stop()
                         self.error.emit(str(err))
+                else:
+                    self.poll_retry()
             return
         if (
             self.fade_out_at is not None
@@ -931,6 +976,8 @@ class Engine(QObject):
                 elif advance:
                     self.finished.emit()
                 return
+            if msg.type in (Gst.MessageType.DURATION_CHANGED, Gst.MessageType.ASYNC_DONE):
+                self.next_duration = 0
             if network and msg.type == Gst.MessageType.TAG:
                 stream_changed |= network.read_tags(msg.parse_tag())
             if network and msg.type == Gst.MessageType.BUFFERING:
@@ -972,14 +1019,20 @@ class Engine(QObject):
                 "try-pull-preroll" if self.state == "Paused" else "try-pull-sample", 0
             )
         if sample:
+            self.has_video = True
             caps = sample.get_caps().get_structure(0)
             w, h = caps.get_value("width"), caps.get_value("height")
             buf = sample.get_buffer()
             data = buf.extract_dup(0, buf.get_size())
             self.frame.emit(QImage(data, w, h, w * 4, QImage.Format.Format_RGB32).copy())
-        ok, dur = d.pipe.query_duration(Gst.Format.TIME)
-        if ok and dur > 0:
-            self.duration = dur / Gst.SECOND
+        now = time.monotonic()
+        if now >= self.next_duration:
+            ok, dur = d.pipe.query_duration(Gst.Format.TIME)
+            if ok and dur > 0:
+                self.duration = dur / Gst.SECOND
+            # Duration normally changes only on a bus notification. Also
+            # retry late headers and refresh live manifests periodically.
+            self.next_duration = now + (5 if self.duration and not network else 1)
         ok, pos = d.pipe.query_position(Gst.Format.TIME)
         if network and self.state == "Playing":
             position = pos / Gst.SECOND if ok and pos >= 0 else self.position
@@ -996,11 +1049,6 @@ class Engine(QObject):
         if ok and pos >= 0:
             self.position = pos / Gst.SECOND
             self.progress.emit(self.position, self.duration)
-        # A paused pipeline still sends messages, but its clock is stationary.
-        # Seek and resume restore the fast cadence before the next frame.
-        if (
-            self.state == "Paused"
-            and not self.seek_pending
-            and self.timer.interval() != self.PAUSED_MS
-        ):
-            self.timer.setInterval(self.PAUSED_MS)
+        # A progress handler can synchronously switch to the next track.
+        if self.current is d:
+            self.update_cadence()

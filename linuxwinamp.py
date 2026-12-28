@@ -1944,7 +1944,9 @@ class Window(Player):
                 self.update_visuals()
                 self.draw_time(self.engine.position, self.engine.duration)
             elif obj is self.video:
-                self.engine.video_visible = self.video.isVisible() and not self.video.isMinimized()
+                self.engine.set_video_visible(
+                    self.video.isVisible() and not self.video.isMinimized()
+                )
             return False
         if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
