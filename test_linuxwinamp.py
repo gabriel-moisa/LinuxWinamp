@@ -5354,6 +5354,39 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         wait_for(lambda: e.state == "Stopped")
         self.assertEqual(w.s["history"][0], short)
 
+    def test_native_tray_recovers_hidden_windows_only_if_the_host_stays_gone(self):
+        try:
+            from PyQt6.QtDBus import QDBusServiceWatcher
+        except ImportError:
+            self.skipTest("QtDBus is unavailable")
+        from tray import WATCHER, watch_native_tray
+
+        w = self.w
+        icon = QSystemTrayIcon(w)
+        watch_native_tray(w, icon)
+        watcher = icon.findChild(QDBusServiceWatcher)
+        timer = watcher.findChild(QTimer)
+        self.assertTrue(timer.isSingleShot())
+        w.play()
+        wait_for(lambda: w.engine.position > 0)
+        deck = w.engine.current
+        with patch.object(w, "has_tray", return_value=True) as available:
+            w.minimize()
+            self.assertTrue(w.in_tray)
+            watcher.serviceOwnerChanged.emit(WATCHER, ":1.4", "")
+            self.assertTrue(timer.isActive())
+            watcher.serviceOwnerChanged.emit(WATCHER, "", ":1.5")
+            wait_for(lambda: not timer.isActive())
+            self.assertFalse(w.isVisible())
+            available.return_value = False
+            watcher.serviceOwnerChanged.emit(WATCHER, ":1.5", "")
+            self.assertFalse(w.isVisible())
+            timer.start(0)
+            wait_for(w.isVisible)
+            self.assertFalse(w.in_tray)
+            self.assertIs(w.engine.current, deck)
+            self.assertEqual(w.engine.state, "Playing")
+
     def test_tray_click_hides_and_restores_detached_windows_and_search(self):
         w = self.w
         w.set_skin(self.classic_skin())

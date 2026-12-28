@@ -222,6 +222,29 @@ class Indicator:
         self.server = None
 
 
+def watch_native_tray(window, tray):
+    """Keep the player reachable if a StatusNotifier panel disappears."""
+    try:
+        from PyQt6.QtDBus import QDBusConnection, QDBusServiceWatcher
+    except ImportError:
+        return
+    watcher = QDBusServiceWatcher(WATCHER, QDBusConnection.sessionBus(), parent=tray)
+    check = QTimer(watcher)
+    check.setSingleShot(True)
+
+    def refresh():
+        if window.shutting_down:
+            return
+        window.update_caption()
+        if window.in_tray and not window.has_tray():
+            window.reveal()
+
+    # Qt re-registers the icon on panel restarts. Allow a brief handover,
+    # then check the actual tray, including a possible XEmbed fallback.
+    check.timeout.connect(refresh)
+    watcher.serviceOwnerChanged.connect(lambda _name, _old, new: check.start(250 if new else 2000))
+
+
 def create_tray(window):
     if desktop_name() == "gnome" and QApplication.platformName() in ("wayland", "xcb"):
         try:
@@ -234,6 +257,8 @@ def create_tray(window):
         except (ImportError, ValueError, GLib.Error):
             pass
     tray = QSystemTrayIcon(window.windowIcon(), window)
+    if QApplication.platformName() in ("wayland", "xcb"):
+        watch_native_tray(window, tray)
     tray.activated.connect(window.tray_activated)
     tray.setContextMenu(window.tray_menu)
     tray.show()
