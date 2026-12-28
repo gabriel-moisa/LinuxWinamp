@@ -7,6 +7,7 @@ import os
 import subprocess
 import tempfile
 import time
+from contextlib import ExitStack
 from pathlib import Path
 
 
@@ -91,9 +92,12 @@ def switch_view(w, mode, skin):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=120)
-    parser.add_argument(
+    source = parser.add_mutually_exclusive_group()
+    source.add_argument(
         "--mixed", action="store_true", help="Cycle nine formats with pauses and seeks"
     )
+    source.add_argument("--icy", action="store_true", help="Loopback ICY radio with disconnects")
+    source.add_argument("--hls", action="store_true", help="Live HLS with brief HTTP outages")
     views = parser.add_mutually_exclusive_group()
     views.add_argument("--background", action="store_true", help="Keep the player hidden")
     views.add_argument(
@@ -115,7 +119,7 @@ def main():
     if skin:
         modes.extend(["classic", "shaded", "detached"])
     modes.append("minimized")
-    with tempfile.TemporaryDirectory(prefix="linuxwinamp-soak-") as temp:
+    with tempfile.TemporaryDirectory(prefix="linuxwinamp-soak-") as temp, ExitStack() as fixtures:
         os.environ.update(
             QT_QPA_PLATFORM="offscreen",
             LINUXWINAMP_TEST_SINK="1",
@@ -124,24 +128,33 @@ def main():
             XDG_DATA_HOME=temp + "/data",
             XDG_STATE_HOME=temp + "/state",
             XDG_CACHE_HOME=temp + "/cache",
+            XDG_RUNTIME_DIR=temp,
             GSETTINGS_BACKEND="memory",
+            GIO_USE_VFS="local",
         )
         from PyQt6.QtCore import Qt, QTimer
 
-        from linuxwinamp import Window, application
+        from linuxwinamp import Window, application, run_player
         from media import DEMO
 
-        queue = mixed_queue(Path(temp), DEMO) if args.mixed else [DEMO, DEMO]
+        radio = args.hls or args.icy
+        radio_stats = {}
+        if radio:
+            from soak_stream import stream
+
+            station = stream(Path(temp) / "radio", DEMO, args.hls, radio_stats)
+            queue = [fixtures.enter_context(station)]
+        else:
+            queue = mixed_queue(Path(temp), DEMO) if args.mixed else [DEMO, DEMO]
         app = application()
         w = Window()
-        app.aboutToQuit.connect(w.shutdown)
         w.show()
         if skin and not args.cycle_ui:
             switch_view(w, "classic", skin)
         if args.background:
             w.hide()
         w.queue[:] = queue
-        w.option("repeat", "Playlist")
+        w.option("repeat", "None" if radio else "Playlist")
         w.option("fade", 1 if args.mixed else 2)
         if args.mixed:
             w.option("replaygain", "Track")
@@ -149,15 +162,31 @@ def main():
         last_tick = start
         last_cpu, last_gui = time.process_time(), time.thread_time()
         max_delay = 0
-        interval = 0.25 if args.mixed or args.cycle_ui else 1
+        interval = 0.25 if radio or args.mixed or args.cycle_ui else 1
         changes = 0
         mode = "hidden" if args.background else "classic" if w.desk else "normal"
         last_change = start
         last_report = start
         previous = None
         errors = []
-        w.engine.error.connect(errors.append)
+        # A modal error would otherwise leave an unattended test blocked.
+        w.error = errors.append
         w.engine.unplayable.connect(errors.append)
+        if radio:
+            w.option("reconnect", True)
+            radio_stats["recoveries"] = 0
+            radio_stats["titles"] = 0
+            last_title = ""
+
+            def title_changed():
+                nonlocal last_title
+                title = w.now_info()["title"]
+                if title.startswith("Piesă ") and title != last_title:
+                    radio_stats["titles"] += 1
+                    last_title = title
+
+            w.engine.stream.connect(title_changed)
+        recovering = False
         paused = sought = 0
         stats = {"pauses": 0, "seeks": 0}
 
@@ -188,7 +217,7 @@ def main():
                 errors.append(f"Master level exceeded at track {w.serial}")
 
         def check():
-            nonlocal last_change, previous, last_report
+            nonlocal last_change, previous, last_report, recovering
             nonlocal last_tick, last_cpu, last_gui, max_delay, changes, mode
             now = time.monotonic()
             max_delay = max(max_delay, now - last_tick - interval)
@@ -205,9 +234,23 @@ def main():
             current = (w.serial, w.engine.position)
             if current != previous:
                 last_change = now
-            if now - last_change > 8:
-                errors.append("No progress for eight seconds")
+            limit = 20 if radio else 8
+            if now - last_change > limit:
+                errors.append(f"No progress for {limit} seconds")
             done = now - start >= args.seconds
+            if radio:
+                if w.engine.state != "Playing":
+                    errors.append("Radio playback stopped")
+                if w.engine.current is None:
+                    recovering = True
+                elif recovering and w.engine.position > 0:
+                    radio_stats["recoveries"] += 1
+                    recovering = False
+                if done:
+                    # Require playback after the last interruption.
+                    done = w.engine.position > 0 and not recovering and now - last_change < 1
+                    if args.icy and done and args.seconds >= 8 and not radio_stats["titles"]:
+                        errors.append("No ICY titles received")
             if not previous or now - last_report >= 60 or done or errors:
                 cpu, gui = time.process_time(), time.thread_time()
                 elapsed = now - last_report
@@ -222,6 +265,7 @@ def main():
                             "tracks": w.serial,
                             "format": w.info()["fmt"],
                             **(stats if args.mixed else {}),
+                            **radio_stats,
                             "position": round(w.engine.position, 2),
                             "state": w.engine.state,
                             "view": mode,
@@ -244,11 +288,11 @@ def main():
             if errors or done:
                 app.exit(int(bool(errors)))
 
-        timer = QTimer()
+        timer = QTimer(w)
         timer.setTimerType(Qt.TimerType.PreciseTimer)
         timer.timeout.connect(check)
         timer.start(round(interval * 1000))
-        return app.exec()
+        return run_player(app, w)
 
 
 if __name__ == "__main__":
