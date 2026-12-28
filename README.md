@@ -129,6 +129,7 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 
 ```sh
 python3 -m unittest -v test_unda
+./test-install.sh
 ./test-mpris.sh
 ./test-tray.py
 dbus-run-session -- ./soak.py --seconds 120
@@ -139,7 +140,7 @@ Tests use temporary profiles and silent audio sinks. Container checks generate 2
 
 The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
 
-The optional tray test requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
+The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The optional tray test requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
 
 ## Scope and credits
 
