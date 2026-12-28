@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import (
     QApplication,
     QCheckBox,
     QComboBox,
+    QDialogButtonBox,
     QDoubleSpinBox,
     QMenu,
     QMessageBox,
@@ -39,6 +40,7 @@ import linux_session
 import skin_render
 import themes
 from columns import DEFAULT_COLUMNS, FIELDS
+from dialogs import PlayerDialog
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from jump import Matches
@@ -3553,6 +3555,42 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             error.assert_called_once_with("Setup failed")
         self.assertIs(w.engine.current, deck)
         self.assertEqual(w.engine.state, "Playing")
+
+    def test_short_settings_window_keeps_save_and_the_focused_field_reachable(self):
+        w = self.w
+        w.s["replaygain"] = "Track"
+        area = QRect(0, 0, 660, 450)
+        measurements = {}
+
+        def inspect():
+            dialog = w.findChild(PlayerDialog, "preferences")
+            fields = dialog.form
+            buttons = dialog.findChild(QDialogButtonBox)
+            measurements["height"] = dialog.height()
+            measurements["footer"] = dialog.rect().contains(buttons.geometry())
+            measurements["outside"] = not fields.isAncestorOf(buttons)
+            measurements["scroll"] = fields.verticalScrollBar().maximum()
+            last = fields.findChildren(QCheckBox)[-1]
+            fields.reveal_field(None, last)
+            pos = last.mapTo(fields.viewport(), QPoint())
+            measurements["last"] = fields.viewport().rect().contains(QRect(pos, last.size()))
+            mode = fields.findChildren(QComboBox)[-1]
+            mode.setCurrentIndex(mode.findData("Off"))
+            measurements["collapsed"] = not last.isVisible()
+            measurements["new_height"] = dialog.height()
+            dialog.reject()
+
+        with patch.object(PlayerDialog, "work_area", return_value=area):
+            QTimer.singleShot(100, inspect)
+            w.preferences()
+        self.assertLess(measurements["height"], area.height())
+        self.assertTrue(measurements["footer"])
+        self.assertTrue(measurements["outside"])
+        self.assertGreater(measurements["scroll"], 0)
+        self.assertTrue(measurements["last"])
+        self.assertTrue(measurements["collapsed"])
+        self.assertLessEqual(measurements["new_height"], measurements["height"])
+        self.assertEqual(w.s["replaygain"], "Track")
 
     def test_settings_only_update_affected_controls(self):
         from PyQt6.QtWidgets import QSpinBox

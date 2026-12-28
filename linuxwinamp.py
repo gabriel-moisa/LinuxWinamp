@@ -1544,7 +1544,8 @@ class Window(Player):
     def accept_dialog(self, dlg, layout):
         buttons = QDialogButtonBox()
         buttons.addButton(self.t("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
-        buttons.addButton(self.t("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
+        save = buttons.addButton(self.t("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
+        save.setObjectName("primary")
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         layout.addWidget(buttons)
@@ -1659,10 +1660,13 @@ class Window(Player):
             action.triggered.connect(lambda checked=False, pct=pct: self.set_transparency(pct))
 
     def preferences(self):
-        dlg, layout = self.dialog("Settings")
-        layout.setSpacing(10)
-        form = QFormLayout()
-        layout.addLayout(form)
+        dlg, frame = self.dialog("Settings")
+        dlg.setObjectName("preferences")
+        frame.setSpacing(10)
+        form = QFormLayout(dlg.scrollable_fields())
+        form.setContentsMargins(0, 0, 0, 0)
+        form.setHorizontalSpacing(12)
+        form.setVerticalSpacing(9)
         lang, theme = QComboBox(), QComboBox()
         for code, (name, _) in LANGS.items():
             lang.addItem(name, code)
@@ -1692,7 +1696,7 @@ class Window(Player):
         tray = QCheckBox(self.t("Close to tray"))
         tray.setChecked(self.s["tray"])
         tray.setEnabled(self.has_tray())
-        layout.addWidget(tray)
+        form.addRow(tray)
         click = self.tray.click_preference() if isinstance(self.tray, Indicator) else None
         if click is not None:
             single = QCheckBox(self.t("Single click on tray icon (GNOME extension)"))
@@ -1700,20 +1704,18 @@ class Window(Player):
             single.setToolTip(self.t("Sign out and back in to apply."))
             single.setChecked(click)
             single.setEnabled(click or self.has_tray())
-            layout.addWidget(single)
+            form.addRow(single)
         enqueue = QCheckBox(self.t("Enqueue on double-click"))
         enqueue.setChecked(self.s["enqueue"])
-        layout.addWidget(enqueue)
+        form.addRow(enqueue)
         reconnect = QCheckBox(self.t("Reconnect to interrupted streams"))
         reconnect.setChecked(self.s["reconnect"])
-        layout.addWidget(reconnect)
-        gain_form = QFormLayout()
-        layout.addLayout(gain_form)
+        form.addRow(reconnect)
         mode = QComboBox()
         for key in ("Off", "Track", "Album"):
             mode.addItem(self.t(key), key)
         mode.setCurrentIndex(mode.findData(self.s["replaygain"]))
-        gain_form.addRow("ReplayGain", mode)
+        form.addRow("ReplayGain", mode)
 
         def gain_field(key, caption):
             field = QDoubleSpinBox()
@@ -1722,7 +1724,7 @@ class Window(Player):
             field.setSingleStep(0.1)
             field.setSuffix(" dB")
             field.setValue(self.s[key])
-            gain_form.addRow(self.t(caption), field)
+            form.addRow(self.t(caption), field)
             return field
 
         preamp = gain_field("rg_preamp", "Preamp")
@@ -1731,18 +1733,19 @@ class Window(Player):
         protect.setChecked(self.s["rg_protect"])
         strict = QCheckBox(self.t("Use only the selected gain type"))
         strict.setChecked(self.s["rg_strict"])
-        gain_form.addRow(protect)
-        gain_form.addRow(strict)
+        form.addRow(protect)
+        form.addRow(strict)
 
         def update_gain_controls():
             enabled = mode.currentData() != "Off"
             for control in (preamp, untagged, protect, strict):
-                gain_form.setRowVisible(control, enabled)
-            dlg.adjustSize()
+                form.setRowVisible(control, enabled)
+            if dlg.isVisible():
+                dlg.fit_fields()
 
         mode.currentIndexChanged.connect(update_gain_controls)
         update_gain_controls()
-        if self.accept_dialog(dlg, layout):
+        if self.accept_dialog(dlg, frame):
             values = {
                 "lang": lang.currentData(),
                 "theme": theme.currentData(),
