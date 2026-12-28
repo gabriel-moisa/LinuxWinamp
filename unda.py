@@ -363,7 +363,6 @@ class Window(Player):
         self.bottom.setVisible(not self.compact)
         self.build_tray()
         self.art.load(self.src)
-        self.scope.preview(self.src, self.info())
         self.show_track()
         self.refresh()
 
@@ -403,7 +402,6 @@ class Window(Player):
         self.video.reset()
         self.scope.clear()
         self.art.load(self.src)
-        self.scope.preview(self.src, self.info())
         self.show_track()
         self.draw_time(0, 0)
 
@@ -423,6 +421,15 @@ class Window(Player):
             gain = deck.adjustment
             attrs.insert(1, f"RG {gain.applied:+.1f} dB · {self.t(gain.source)}")
         self.audio_info.show_text("   /   ".join(attrs))
+
+    def update_visuals(self):
+        visible = self.isVisible() and not self.isMinimized() and not self.compact
+        mode = "waveform" if self.scope.waveform else "spectrum"
+        self.engine.set_visual_mode(mode if visible else None)
+        if visible and not self.scope.live:
+            self.scope.idle_preview(self.src, self.info())
+        else:
+            self.scope.cancel()
 
     def visual(self, bins, wave):
         self.record_playback()
@@ -445,6 +452,8 @@ class Window(Player):
         self.video.display(image)
 
     def draw_time(self, pos, duration):
+        if self.isMinimized() or not self.isVisible():
+            return
         if not self.seek.isSliderDown():
             with QSignalBlocker(self.seek):
                 self.seek.setValue(round(10000 * pos / duration) if duration else 0)
@@ -503,6 +512,7 @@ class Window(Player):
             self.volume.setValue(self.s["volume"])
         self.volume.setToolTip(f"{self.t('Volume')}  {self.s['volume']}%")
         self.scope.live = state != "Stopped"
+        self.update_visuals()
         if state == "Stopped":
             self.scope.clear()
             self.video.reset()
@@ -1290,6 +1300,17 @@ class Window(Player):
         self.option("shuffle", not self.s["shuffle"])
 
     def eventFilter(self, obj, event):
+        if (obj is self or obj is self.video) and event.type() in (
+            QEvent.Type.Show,
+            QEvent.Type.Hide,
+            QEvent.Type.WindowStateChange,
+        ):
+            if obj is self:
+                self.update_visuals()
+                self.draw_time(self.engine.position, self.engine.duration)
+            elif obj is self.video:
+                self.engine.video_visible = self.video.isVisible() and not self.video.isMinimized()
+            return False
         if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
         if obj.window() not in (self, self.video):
@@ -1532,9 +1553,9 @@ class Window(Player):
 
     def shutdown(self):
         QApplication.instance().removeEventFilter(self)
-        self.scope.cancel()
         self.tray.hide()
         self.engine.stop()
+        self.scope.cancel()
         self.import_generation += 1
         self.redraw.stop()
         self.notice.stop()

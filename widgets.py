@@ -315,23 +315,39 @@ class Scope(QWidget):
         self.setMaximumSize(282, 94)
         self.setCursor(Qt.CursorShape.PointingHandCursor)
         self.job = None
+        self.preview_source = None
+        self.preview_timer = QTimer(self)
+        self.preview_timer.setSingleShot(True)
+        self.preview_timer.timeout.connect(self.preview)
         self.envelope = []
         self.live = False
         self.waveform = False
         self.clear()
 
     def cancel(self):
+        self.preview_timer.stop()
         if self.job:
             job, self.job = self.job, None
+            self.preview_source = None
             job.kill()
             job.waitForFinished(1000)
             job.deleteLater()
 
-    def preview(self, src, info):
-        # Generate the idle waveform from local audio only. Limit work for long tracks.
+    def idle_preview(self, src, info):
+        if self.preview_source == src:
+            return
         self.cancel()
+        self.preview_source = None
         self.envelope = []
-        if not (0 < info["length"] <= 600 and Path(src).is_file()):
+        if src and 0 < info["length"] <= 600:
+            # Automatic track changes briefly pass through Stopped. Avoid
+            # decoding a second copy of the song while playback starts.
+            self.next_preview = src
+            self.preview_timer.start(200)
+
+    def preview(self):
+        src = self.preview_source = self.next_preview
+        if not Path(src).is_file():
             return
         job = self.job = QProcess(self)
 
@@ -381,6 +397,8 @@ class Scope(QWidget):
     def receive(self, bins, wave):
         if len(wave):
             self.wave = wave
+            self.update()
+            return
         n = len(self.data)
         for i in range(n):
             start = int(len(bins) * (i / n) ** 2)

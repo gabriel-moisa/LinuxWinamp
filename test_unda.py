@@ -1882,6 +1882,48 @@ class TestUnda(unittest.TestCase):
         self.assertTrue(w.video.frame.isNull())
         menu.deleteLater()
 
+    def test_scope_activity_follows_visibility_and_mode(self):
+        w = self.w
+        events = []
+        w.engine.visual.connect(lambda bins, wave: events.append((len(bins), len(wave))))
+        w.play()
+        wait_for(lambda: any(w.scope.data))
+        deck = w.engine.current
+        self.assertTrue(deck.analyzer.props.post_messages)
+        self.assertIsNone(w.scope.job)
+        self.assertFalse(w.scope.preview_timer.isActive())
+        self.assertEqual(events[-1], (256, 0))
+        w.toggle_visual()
+        wait_for(lambda: len(w.scope.wave))
+        self.assertFalse(deck.analyzer.props.post_messages)
+        self.assertEqual(events[-1][0], 0)
+        w.toggle_visual()
+        for action, restore in (
+            (w.toggle_compact, w.toggle_compact),
+            (w.hide, w.show),
+            (w.showMinimized, w.showNormal),
+        ):
+            action()
+            QTest.qWait(50)
+            self.assertFalse(deck.analyzer.props.post_messages)
+            before = w.engine.position
+            events.clear()
+            QTest.qWait(160)
+            self.assertFalse(events)
+            self.assertGreater(w.engine.position, before)
+            restore()
+            wait_for(lambda: events)
+            self.assertEqual(events[-1], (256, 0))
+            self.assertTrue(deck.analyzer.props.post_messages)
+        w.hide()
+        w.engine.stop()
+        QTest.qWait(300)
+        self.assertIsNone(w.scope.job)
+        self.assertFalse(w.scope.envelope)
+        w.show()
+        wait_for(lambda: w.scope.envelope)
+        self.assertEqual(len(w.scope.envelope), 72)
+
     def test_video_fullscreen_controls_and_paused_frame(self):
         w = self.w
         path = self.root / "colour.mp4"
@@ -1919,6 +1961,13 @@ class TestUnda(unittest.TestCase):
         self.assertTrue(video.isMaximized())
         QTest.keyClick(video, Qt.Key.Key_V, Qt.KeyboardModifier.AltModifier)
         self.assertFalse(video.isVisible())
+        self.assertEqual(w.engine.state, "Paused")
+        self.assertFalse(w.engine.video_visible)
+        w.engine.seek(1)
+        wait_for(lambda: not w.engine.seek_pending)
+        self.assertGreater(video.frame.pixelColor(20, 20).red(), 240)
+        w.toggle_video()
+        wait_for(lambda: video.frame.pixelColor(20, 20).red() < 10)
         self.assertEqual(w.engine.state, "Paused")
 
     def test_video(self):

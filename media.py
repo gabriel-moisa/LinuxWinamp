@@ -404,7 +404,7 @@ class Deck:
             "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
             "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
-            "spectrum bands=256 threshold=-80 interval=40000000 ! tee name=tee "
+            "spectrum name=analyzer bands=256 threshold=-80 interval=40000000 ! tee name=tee "
             "tee. ! queue max-size-time=90000000 ! audioconvert ! audioresample ! " + sink + " "
             "tee. ! queue max-size-time=90000000 ! audioconvert ! "
             "audio/x-raw,format=S16LE,channels=1 ! appsink name=wave wait-on-eos=false sync=true async=false drop=true max-buffers=1",
@@ -420,6 +420,7 @@ class Deck:
         self.gain_tags = dict(gain_tags or {})
         self.adjustment = None
         self.wave = self.audio.get_by_name("wave")
+        self.analyzer = self.audio.get_by_name("analyzer")
         self.video = Gst.ElementFactory.make("appsink")
         self.video.props.caps = Gst.Caps.from_string(
             "video/x-raw,format=BGRA,pixel-aspect-ratio=1/1"
@@ -582,6 +583,9 @@ class Engine(QObject):
         self.s = settings
         self.current = self.outgoing = None
         self.fade_paused_at = None
+        self.visual_mode = None
+        self.next_wave = 0
+        self.video_visible = True
         self.network = None
         self.stop_after = False
         self.fade_out_at = None
@@ -589,6 +593,12 @@ class Engine(QObject):
         self.state = "Stopped"
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
+
+    def set_visual_mode(self, mode):
+        if self.visual_mode != mode:
+            self.visual_mode = mode
+            if self.current:
+                self.current.analyzer.props.post_messages = mode == "spectrum"
 
     def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False):
         self.automatic = automatic
@@ -602,9 +612,12 @@ class Engine(QObject):
         if self.current:
             if fade:
                 self.outgoing = self.current
+                self.outgoing.analyzer.props.post_messages = False
             else:
                 self.current.close()
         self.current = Deck(src, self.s, gain_tags)
+        self.current.analyzer.props.post_messages = self.visual_mode == "spectrum"
+        self.video_visible = True  # Always discover the first frame of a new source.
         self.last_adjustment = self.current.adjustment
         self.position = self.duration = 0
         self.seek_pending = False
@@ -801,7 +814,7 @@ class Engine(QObject):
                 st = msg.get_structure()
                 if network and st and st.get_name() == "http-headers":
                     stream_changed |= network.headers(st)
-                if st and st.get_name() == "spectrum":
+                if self.visual_mode == "spectrum" and st and st.get_name() == "spectrum":
                     # GI without python3-gst does not expose GstValueList.
                     spectrum = st.to_string().split("{", 1)[1].split("}", 1)[0]
         if stream_changed:
@@ -810,12 +823,17 @@ class Engine(QObject):
             self.last_adjustment = d.adjustment
             self.changed.emit()
         if spectrum:
+            self.visual.emit([float(n) for n in spectrum.split(",")], [])
+        elif self.visual_mode == "waveform" and (now := time.monotonic()) >= self.next_wave:
+            # Match the 40 ms spectrum cadence, without accumulating timer drift.
+            if now - self.next_wave > 0.04:
+                self.next_wave = now
+            self.next_wave += 0.04
             sample = d.wave.emit("try-pull-sample", 0)
-            wave = []
             if sample:
                 buf = sample.get_buffer()
                 wave = memoryview(buf.extract_dup(0, buf.get_size())).cast("h")
-            self.visual.emit([float(n) for n in spectrum.split(",")], wave)
+                self.visual.emit([], wave)
         if self.seek_pending:
             # During preroll, decoders can report the end of their buffered
             # data instead of the playback position. Don't start a fade there.
@@ -824,9 +842,11 @@ class Engine(QObject):
             self.seek_pending = False
         if d.pending_streams and self.state == "Playing":
             d.apply_streams()
-        sample = d.video.emit(
-            "try-pull-preroll" if self.state == "Paused" else "try-pull-sample", 0
-        )
+        sample = None
+        if self.video_visible:
+            sample = d.video.emit(
+                "try-pull-preroll" if self.state == "Paused" else "try-pull-sample", 0
+            )
         if sample:
             caps = sample.get_caps().get_structure(0)
             w, h = caps.get_value("width"), caps.get_value("height")
