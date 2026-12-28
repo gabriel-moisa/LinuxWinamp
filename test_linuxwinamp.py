@@ -519,6 +519,74 @@ class TestPlaylistFormats(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.parse("asx", "<asx><broken>")
 
+    def test_xspf_relative_bases_and_alternate_locations(self):
+        playlist = self.root / "stations.xspf"
+        stream = "https://radio.example/listen/ro/fm?x=a%26b&feed=1"
+        playlist.write_text(
+            '<playlist xmlns="http://xspf.org/ns/0/" xml:base="./Muzic%C4%83/">'
+            '<trackList><track xml:base="%C3%89t%C3%A9/">'
+            "<location>missing.mp3</location><location>Un%20c%C3%A2ntec.mp3</location>"
+            "</track><track><location>not_here.mp3</location></track>"
+            '<track xml:base="https://radio.example/listen/">'
+            "<location>unsupported://files.invalid/source</location>"
+            "<location>https://[broken</location>"
+            '<location xml:base="ro/">fm?x=a%26b&amp;feed=1</location>'
+            "<location>alternate</location><title>Info &amp; jazz</title></track>"
+            "<track><location>archive.mp3</location></track></trackList></playlist>"
+        )
+        names = {}
+        self.assertEqual(
+            list(read_playlist(playlist, station_names=names)),
+            [
+                str(self.song),
+                str(self.album.parent / "not_here.mp3"),
+                stream,
+                str(self.album.parent / "archive.mp3"),
+            ],
+        )
+        self.assertEqual(names, {stream: "Info & jazz"})
+
+    def test_legacy_xml_stream_names_encodings_and_alternates(self):
+        first, second = "https://radio.example/live", "https://radio.example/news"
+        header = '<?xml version="1.0" encoding="windows-1250"?>'
+        fixtures = {
+            "asx": (
+                f'<ASX><TITLE>List</TITLE><Entry><Ref HREF="mms://example.invalid/a"/>'
+                f'<Ref HREF="{first}"/><TITLE>Muzică</TITLE><Ref HREF="{second}"/></Entry>'
+                f'<Entry><Ref HREF="{second}"/></Entry></ASX>'
+            ),
+            "b4s": (
+                f'<WinampXML><playlist><entry Playstring="{first}"><Name>Muzică</Name>'
+                f'</entry><entry Playstring="{second}"/></playlist></WinampXML>'
+            ),
+            "wpl": (
+                f'<smil><body><seq><media src="{first}" title="Muzică"/>'
+                f'<media src="{second}"/></seq></body></smil>'
+            ),
+        }
+        for suffix, body in fixtures.items():
+            with self.subTest(suffix=suffix):
+                path = self.root / f"radio.{suffix}"
+                raw = (header + body).encode("cp1250")
+                path.write_bytes(raw)
+                names = {}
+                self.assertEqual(list(read_playlist(path, station_names=names)), [first, second])
+                self.assertEqual(names, {first: "Muzică"})
+                self.assertEqual(path.read_bytes(), raw)
+
+    def test_truncated_xml_never_enqueues_partial_tracks_or_changes_station_names(self):
+        track = "<track><location>https://radio.example/a</location><title>New</title></track>"
+        path = self.root / "broken.xspf"
+        for content in (
+            "<playlist>" + track * 1200 + "<track>",
+            "<!DOCTYPE playlist><playlist>" + track + "</playlist>",
+        ):
+            path.write_text(content)
+            names = {"https://radio.example/a": "Old"}
+            with self.assertRaises(ValueError):
+                next(read_playlist(path, station_names=names))
+            self.assertEqual(names, {"https://radio.example/a": "Old"})
+
     def test_portable_export_survives_moving_the_folder_with_station_names(self):
         source = self.root / "source"
         source.mkdir()

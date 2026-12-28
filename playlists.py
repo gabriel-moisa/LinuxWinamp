@@ -6,12 +6,13 @@ import re
 import unicodedata
 from html import escape
 from pathlib import Path
-from urllib.parse import quote, unquote
+from urllib.parse import quote, unquote, urljoin
 from xml.etree import ElementTree as ET
 
 from PyQt6.QtCore import QIODevice, QSaveFile, QThread, QUrl
 
 XML_LISTS = {"xspf", "asx", "wpl", "b4s"}
+XML_BASE = "{http://www.w3.org/XML/1998/namespace}base"
 LISTS = {"m3u", "m3u8", "pls", *XML_LISTS}
 WRITABLE = {"m3u", "m3u8", "pls", "xspf"}
 DRIVE = re.compile(r"^[A-Za-z]:/")
@@ -133,12 +134,31 @@ class LocalPaths:
                 return os.path.abspath(found)
         return normalize(entry, self.parent)
 
+    def alternative(self, entries, *, uri):
+        # Alternate locations describe one track. Keep a missing path for
+        # manual relocation only when none of the alternatives is usable.
+        missing = None
+        for entry in entries:
+            src = self.resolve(entry, uri=uri)
+            if src:
+                if len(entries) == 1 or web(src) or os.path.isfile(src):
+                    return src
+                missing = missing or src
+        return missing
+
 
 def decode(raw):
     if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
         return raw.decode("utf-32")
     if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         return raw.decode("utf-16")
+    if raw.startswith(b"<?xml"):
+        hint = re.match(rb"""(?i)<\?xml[^>]*\bencoding\s*=\s*['"]([\w.-]+)['"]""", raw[:512])
+        if hint:
+            try:
+                return raw.decode(hint[1].decode("ascii"))
+            except (LookupError, UnicodeError):
+                pass
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
@@ -151,28 +171,80 @@ def decode(raw):
         return raw.decode("cp1252", errors="replace")
 
 
-def xml_entries(text, kind):
+def xml_track(node, kind):
+    if kind == "wpl":
+        attrs = {name.casefold(): value for name, value in node.attrib.items()}
+        return [attrs.get("src", "")], attrs.get("title", "")
+    locations, title = [], ""
+    if kind == "b4s":
+        locations = [v for k, v in node.attrib.items() if k.casefold() == "playstring"]
+    title_tag = "name" if kind == "b4s" else "title"
+    for child in node:
+        tag = child.tag.rsplit("}", 1)[-1].casefold()
+        if tag == title_tag:
+            title = child.text or ""
+        elif kind == "xspf" and tag == "location" and child.text:
+            src = child.text.strip()
+            if src and XML_BASE in child.attrib and not SCHEME.match(src):
+                try:
+                    src = urljoin(child.get(XML_BASE), src)
+                except ValueError:
+                    continue
+            if src:
+                locations.append(src)
+        elif kind == "asx" and tag == "ref":
+            locations.extend(v for k, v in child.attrib.items() if k.casefold() == "href")
+    return locations, title
+
+
+def xml_entries(text, kind, path, resolver):
     if re.search(r"<!\s*(DOCTYPE|ENTITY)\b", text, re.IGNORECASE):
         raise ValueError("Unsupported playlist declaration")
     if kind == "asx":
         # Some Windows exporters put query strings in attributes without escaping &.
         text = re.sub(r"&(?![\w#]+;)", "&amp;", text)
+    record = {"xspf": "track", "asx": "entry", "b4s": "entry", "wpl": "media"}[kind]
+    bases = [path.absolute().as_uri()] if kind == "xspf" and "xml:base" in text else []
+    events = ("start", "end") if bases or kind == "asx" else ("end",)
+    parser = ET.XMLPullParser(events)
+    inside_entry = False
+    # Clear each XML record after extracting its fields. Publish the compact
+    # list only after parsing the closing tag, even for a multi-MB playlist.
+    rows = []
     try:
-        root = ET.fromstring(text)
+        for start in range(0, len(text), 65536):
+            parser.feed(text[start : start + 65536])
+            for event, node in parser.read_events():
+                tag = node.tag.rsplit("}", 1)[-1].casefold()
+                if event == "start":
+                    if bases:
+                        base = bases[-1]
+                        if XML_BASE in node.attrib:
+                            base = urljoin(base, node.get(XML_BASE))
+                        bases.append(base)
+                        if tag == "location":
+                            node.set(XML_BASE, base)
+                    elif kind == "asx" and tag == "entry":
+                        inside_entry = True
+                    continue
+                if bases:
+                    bases.pop()
+                if tag == record:
+                    locations, title = xml_track(node, kind)
+                    inside_entry = False
+                elif kind == "asx" and tag == "ref" and not inside_entry:
+                    locations = [v for k, v in node.attrib.items() if k.casefold() == "href"]
+                    title = ""
+                else:
+                    continue
+                src = resolver.alternative(locations, uri=kind == "xspf")
+                if src:
+                    rows.append((src, title))
+                node.clear()
+        parser.close()
     except ET.ParseError as exc:
         raise ValueError(str(exc)) from exc
-    for node in root.iter():
-        tag = node.tag.rsplit("}", 1)[-1].casefold()
-        if kind == "xspf" and tag == "track":
-            for location in node.iterfind("{*}location"):
-                if location.text and location.text.strip():
-                    yield location.text, node.findtext("{*}title") or ""
-                    break
-        elif (kind, tag) in (("asx", "ref"), ("wpl", "media"), ("b4s", "entry")):
-            attr = {"asx": "href", "wpl": "src", "b4s": "playstring"}[kind]
-            for name, value in node.attrib.items():
-                if name.casefold() == attr:
-                    yield value, ""
+    return rows
 
 
 def m3u_title(line):
@@ -223,20 +295,21 @@ def read_playlist(path, *, station_names=None):
     text = decode(path.read_bytes())
     resolver = LocalPaths(path.parent)
     if kind in XML_LISTS:
-        entries = xml_entries(text, kind)
+        entries = xml_entries(text, kind, path, resolver)
     else:
         if "\r" in text:
             text = text.replace("\r\n", "\n").replace("\r", "\n")
         if kind == "pls":
-            entries = pls_entries(text)
+            lines = pls_entries(text)
         elif re.search(r"(?im)^[ \t]*#EXT-X-", text):
             # GStreamer handles adaptive playlists as one stream.
             yield str(path)
             return
         else:
-            entries = m3u_entries(text)
-    for entry, title in entries:
-        src = resolver.resolve(entry, uri=kind == "xspf")
+            lines = m3u_entries(text)
+        entries = ((resolver.resolve(entry), title) for entry, title in lines)
+    del text
+    for src, title in entries:
         if src:
             if station_names is not None and title and web(src):
                 name = clean_title(title)
