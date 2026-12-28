@@ -55,10 +55,15 @@ def visible_fields(settings, lookup, rows, indices, radio):
     # Check only indexed tags. The scanner refreshes the model as batches
     # arrive. Never open files or expand a station catalog just to lay it out.
     if pending:
+        station_fields = pending & {"fmt", "country", "bitrate"}
         for i in indices:
             src = rows[i]
             info = lookup.data.get(src)
             if info is None:
+                # One local file can make a large radio queue a mixed list.
+                # Station titles cannot fill missing artist, album or time.
+                if not station_fields:
+                    continue
                 title = lookup.stations.get(src)
                 if not title:
                     continue
@@ -75,7 +80,10 @@ def visible_fields(settings, lookup, rows, indices, radio):
                         found.add("bitrate")
             else:
                 found = {key for key in pending if field_value(info, key)}
+            if not found:
+                continue
             shown.update(found)
+            station_fields.difference_update(found)
             pending.difference_update(found)
             if not pending:
                 break

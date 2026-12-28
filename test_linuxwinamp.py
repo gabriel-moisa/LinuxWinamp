@@ -3297,6 +3297,24 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(shown(), ["artist"])
         self.assertEqual(w.table.anchor, 2)
 
+    def test_mixed_list_checks_station_names_only_for_fields_they_can_supply(self):
+        from columns import visible_fields
+
+        w = self.w
+        url = "https://example.org/radio"
+        local = "/tmp/local.mp3"
+        w.lookup[local] = dict(w.info(), artist="Singer", album="", length=0)
+        rows = [local, url]
+        stations = Mock(wraps={url: "[RO] News · AAC+ 192 kbps"})
+        with patch.object(w.lookup, "stations", stations):
+            fields = visible_fields(w.s, w.lookup, rows, range(2), False)
+            self.assertEqual(fields, {"number", "title", "artist"})
+            stations.get.assert_not_called()
+            w.s["columns"] = ["artist", "bitrate", "country", "fmt"]
+            fields = visible_fields(w.s, w.lookup, rows, range(2), False)
+            self.assertEqual(fields, set(w.s["columns"]))
+            stations.get.assert_called_once_with(url)
+
     def test_columns_dialog_radio_persistence_selection_and_reset(self):
         from PyQt6.QtWidgets import QDialogButtonBox
 
