@@ -88,7 +88,7 @@ class TestDesktop(unittest.TestCase):
         control = (root / "packaging/control").read_text().splitlines()
         self.assertIn(f"Version: {launcher.VERSION}", control)
         with tempfile.TemporaryDirectory() as temp:
-            for option in ("--version", "--help", "-h"):
+            for option in ("--version", "--help", "-h", "--status"):
                 # Disable site packages to exercise the path before Qt, D-Bus and GStreamer.
                 result = subprocess.run(
                     [sys.executable, "-BS", root / "linuxwinamp.py", option],
@@ -100,8 +100,42 @@ class TestDesktop(unittest.TestCase):
                 )
                 self.assertIn(f"LinuxWinamp {launcher.VERSION}", result.stdout)
                 self.assertIn(str(root / "linuxwinamp.py"), result.stdout)
-                self.assertEqual("--import-playlist" in result.stdout, option != "--version")
+                self.assertEqual("--import-playlist" in result.stdout, option in ("--help", "-h"))
             self.assertFalse(list(Path(temp).iterdir()))
+
+    def test_checkout_reinstall_preserves_custom_menu_and_accepts_relocation(self):
+        with tempfile.TemporaryDirectory() as temp:
+            home = Path(temp)
+            data = home / "local data"
+            entry = install_deps.menu_entry(data)
+            entry.parent.mkdir(parents=True)
+            source = Path(__file__).resolve().with_name("linuxwinamp.py")
+            old = home / "previous checkout/linuxwinamp.py"
+            old.parent.mkdir()
+            old.touch()
+            original = launcher.desktop_entry(str(old))
+            entry.write_text(original)
+            with self.assertRaisesRegex(SystemExit, "another checkout"):
+                install_deps.check_menu(entry, source, old)
+            old.unlink()
+            install_deps.check_menu(entry, source, old)
+            custom = original + "# Keep my preferences"
+            entry.write_text(custom)
+            cmd = home / ".local/bin/linuxwinamp"
+            cmd.parent.mkdir(parents=True)
+            cmd.symlink_to(old)
+            result = subprocess.run(
+                [source.with_name("install.sh"), "--no-deps"],
+                env=dict(os.environ, HOME=temp, XDG_DATA_HOME=str(data)),
+                check=False,
+                capture_output=True,
+                text=True,
+                timeout=5,
+            )
+            self.assertNotEqual(result.returncode, 0)
+            self.assertIn("custom desktop entry", result.stderr)
+            self.assertEqual(entry.read_text(), custom)
+            self.assertEqual(cmd.readlink(), old)
 
     def test_system_launcher_switch_preserves_unmanaged_files(self):
         with tempfile.TemporaryDirectory() as temp:

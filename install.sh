@@ -15,17 +15,13 @@ data="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps="$data/applications"
 icons="$data/icons/hicolor/scalable/apps"
 bin="$HOME/.local/bin"
-if [ -L "$apps/linuxwinamp.desktop" ]; then
-    echo "Preserving a linked desktop entry. Check ./install.sh --status." >&2
-    exit 1
-fi
-if [ -e "$bin/linuxwinamp" ] || [ -L "$bin/linuxwinamp" ]; then
-    case "$(readlink "$bin/linuxwinamp" || :)" in
-        */linuxwinamp.py|/usr/bin/linuxwinamp) ;;
-        *) echo "Preserving unrelated command at $bin/linuxwinamp" >&2; exit 1 ;;
-    esac
-fi
+previous=$(readlink "$bin/linuxwinamp" || :)
 mkdir -p "$apps" "$icons" "$bin"
+entry=$(mktemp "$apps/.linuxwinamp.XXXXXX.desktop")
+trap 'rm -f -- "$entry"' EXIT
+/usr/bin/python3 launcher.py "$root/linuxwinamp.py" > "$entry"
+chmod 644 "$entry"
+desktop-file-validate "$entry"
 install -m 644 linuxwinamp.svg "$icons/linuxwinamp.svg"
 # A new theme name also refreshes pinned launchers in long-running shells.
 install -m 644 linuxwinamp.svg "$icons/linuxwinamp-bolt.svg"
@@ -34,16 +30,16 @@ ln -sfn "$root/linuxwinamp.py" "$bin/linuxwinamp"
 if [ ! -e "$bin/lw" ] && [ ! -L "$bin/lw" ]; then
     ln -s "$root/linuxwinamp.py" "$bin/lw"
 else
-    case "$(readlink "$bin/lw" || :)" in
-        */linuxwinamp.py|/usr/bin/linuxwinamp) ln -sfn "$root/linuxwinamp.py" "$bin/lw" ;;
-    esac
+    target=$(readlink "$bin/lw" || :)
+    if [ "$target" = /usr/bin/linuxwinamp ] || { [ -n "$target" ] && [ "$target" = "$previous" ]; }; then
+        ln -sfn "$root/linuxwinamp.py" "$bin/lw"
+    fi
 fi
 # Update only launchers created by this checkout.
 case "$(readlink "$bin/unda" || :)" in
     "$root/unda.py"|/usr/bin/linuxwinamp) ln -sfn "$root/linuxwinamp.py" "$bin/unda" ;;
 esac
-/usr/bin/python3 launcher.py "$root/linuxwinamp.py" > "$apps/linuxwinamp.desktop"
-desktop-file-validate "$apps/linuxwinamp.desktop"
+mv -fT "$entry" "$apps/linuxwinamp.desktop"
 if [ -f "$apps/unda.desktop" ] && grep -Fqx "Exec=\"$root/unda.py\" %U" "$apps/unda.desktop"; then
     rm -f "$apps/unda.desktop"
 fi

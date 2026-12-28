@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from launcher import VERSION, desktop_entry
+from launcher import desktop_entry, installation_status, menu_entry
 from linux_session import desktop_name, platforms
 
 # Capability -> package(s). Use distro repositories, never mix Qt major
@@ -187,32 +187,25 @@ def inspect():
     return missing
 
 
-def menu_entry(data):
-    return data / "applications/linuxwinamp.desktop"
-
-
-def installation_status(source, data):
-    print(f"Checkout   LinuxWinamp {VERSION} · {source}")
-    command_path = shutil.which("linuxwinamp")
-    print("Terminal  ", Path(command_path).resolve() if command_path else "not on PATH")
-    dirs = os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
-    for folder in [data, *map(Path, dirs.split(":"))]:
-        entry = menu_entry(folder)
-        if folder.is_absolute() and entry.is_file():
-            print("Menu      ", entry)
-            if entry.read_bytes() == desktop_entry(str(source)).encode():
-                print("Menu uses this checkout, even when a Debian package is installed.")
-            break
-    else:
-        print("Menu       no desktop entry found")
-    if shutil.which("dpkg-query"):
-        pkg = subprocess.run(
-            ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "linuxwinamp"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        print("Debian    ", pkg.stdout.strip() or "not installed")
+def check_menu(entry, source, previous=None):
+    if entry.is_symlink() or (entry.exists() and not entry.is_file()):
+        raise SystemExit(f"Preserving a linked or non-regular desktop entry at {entry}")
+    if not entry.exists():
+        return
+    content = entry.read_bytes()
+    if content == desktop_entry(str(source)).encode():
+        return
+    # Moving a checkout leaves both the old command link and its exact menu
+    # entry. Allow relocation only when the two agree and the old path is gone.
+    if (
+        previous
+        and previous.is_absolute()
+        and previous.name == "linuxwinamp.py"
+        and not previous.exists()
+        and content == desktop_entry(str(previous)).encode()
+    ):
+        return
+    raise SystemExit(f"Preserving a custom desktop entry or another checkout at {entry}")
 
 
 def use_system(source, data, bin_dir, prefix=Path("/usr")):
@@ -222,11 +215,7 @@ def use_system(source, data, bin_dir, prefix=Path("/usr")):
     if not (program.is_file() and os.access(program, os.X_OK) and system_entry.is_file()):
         raise SystemExit("Install the LinuxWinamp system package first.")
     entry = menu_entry(data)
-    if entry.is_symlink() or (
-        entry.exists()
-        and (not entry.is_file() or entry.read_bytes() != desktop_entry(str(source)).encode())
-    ):
-        raise SystemExit(f"Preserving a custom desktop entry or another checkout at {entry}")
+    check_menu(entry, source)
     links = []
     for name in ("linuxwinamp", "lw", "unda"):
         path = bin_dir / name
@@ -272,9 +261,9 @@ def main():
         help="switch this checkout's launchers to the installed system package",
     )
     args = parser.parse_args()
+    source = Path(__file__).resolve().with_name("linuxwinamp.py")
+    data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
     if args.status or args.use_system:
-        source = Path(__file__).resolve().with_name("linuxwinamp.py")
-        data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
         if args.status:
             installation_status(source, data)
         else:
@@ -282,6 +271,14 @@ def main():
         return 0
     if sys.version_info < (3, 11):  # noqa: UP036 - setup runs on older interpreters too
         raise SystemExit("LinuxWinamp requires Python 3.11 or newer. Use the distribution Python.")
+    if not (args.check or args.dry_run):
+        command_path = Path.home() / ".local/bin/linuxwinamp"
+        previous = command_path.readlink() if command_path.is_symlink() else None
+        check_menu(menu_entry(data), source, previous)
+        if previous not in (source, Path("/usr/bin/linuxwinamp")) and (
+            command_path.exists() or (previous and previous.name != "linuxwinamp.py")
+        ):
+            raise SystemExit(f"Preserving unrelated command at {command_path}")
     try:
         release = platform.freedesktop_os_release()
     except OSError:

@@ -1,8 +1,15 @@
 """Shared freedesktop entry for system packages and per-user installations."""
 
+import os
+import shutil
+import subprocess
 import sys
+from pathlib import Path
 
-VERSION = "0.1.2"
+VERSION = "0.1.3"
+BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp"
+BUS_PATH = "/org/mpris/MediaPlayer2"
+REMOTE = "org.linuxwinamp.Player"
 
 MIME_TYPES = (
     "audio/mpeg",
@@ -52,13 +59,78 @@ MIME_TYPES = (
 )
 
 
+def menu_entry(data):
+    return data / "applications/linuxwinamp.desktop"
+
+
+def running_build():
+    # Address the current owner directly so diagnostics never start a player.
+    try:
+        import dbus
+    except ImportError:
+        return "D-Bus unavailable"
+    try:
+        bus = dbus.SessionBus()
+        owner = bus.get_name_owner(BUS_NAME)
+        obj = bus.get_object(owner, BUS_PATH, introspect=False)
+        version, script = dbus.Interface(obj, REMOTE).GetBuild(timeout=1)
+        return f"LinuxWinamp {version} · {script}"
+    except dbus.DBusException as error:
+        name = error.get_dbus_name()
+        if name == "org.freedesktop.DBus.Error.NameHasNoOwner":
+            return "no player on this session bus"
+        if name == "org.freedesktop.DBus.Error.UnknownMethod":
+            return "player running · version unavailable on older builds"
+        return "could not query the session bus or player"
+
+
+def installation_status(source, data):
+    print(f"Invoked    LinuxWinamp {VERSION} · {source}")
+    print("Running   ", running_build())
+    command_path = shutil.which("linuxwinamp")
+    print("Terminal  ", Path(command_path).resolve() if command_path else "not on PATH")
+    local = Path.home() / ".local/bin/linuxwinamp"
+    if local.is_symlink() and not local.exists():
+        print(f"Broken link  {local} -> {local.readlink()}")
+        print("Reinstall the package or run ./install.sh --no-deps from the checkout.")
+    dirs = os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    for folder in [data, *map(Path, dirs.split(":"))]:
+        entry = menu_entry(folder)
+        if folder.is_absolute() and entry.is_file():
+            print("Menu      ", entry)
+            content = entry.read_bytes()
+            if content == desktop_entry("/usr/bin/linuxwinamp").encode():
+                print("Menu uses the system package.")
+            elif content == desktop_entry(str(source)).encode():
+                print("Menu uses this checkout, even when a Debian package is installed.")
+            elif folder == data:
+                print("A different local menu entry takes precedence over the system package.")
+            break
+    else:
+        print("Menu       no desktop entry found")
+    if shutil.which("dpkg-query"):
+        pkg = subprocess.run(
+            ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "linuxwinamp"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        print("Debian    ", pkg.stdout.strip() or "not installed")
+
+
 def cli_info(option, script):
+    if option == "--status":
+        installation_status(
+            script, Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+        )
+        return
     print(f"LinuxWinamp {VERSION} · {script}")
     if option != "--version":
         print("""
 Usage
   linuxwinamp [FILE | FOLDER | URL | SKIN.wsz] ...
   linuxwinamp --import-playlist PLAYLIST ...
+  linuxwinamp --status
   linuxwinamp --version
   linuxwinamp --help
 

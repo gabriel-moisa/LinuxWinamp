@@ -30,8 +30,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.2_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.2_all.deb
+sha256sum -c linuxwinamp_0.1.3_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.3_all.deb
 ```
 
 If you already have the `.deb`, run just the last command in the folder containing it.
@@ -92,7 +92,11 @@ desktop-file-utils dbus-daemon libglib2.0-bin
 
 From version 0.1.2, press **F1** for the running version, Qt version and display backend. Hover over the version to see the script path. In a terminal, `linuxwinamp --version` identifies the copy the shell would start. Both `--version` and `--help` work without a display and leave the running player alone.
 
-If the menu still opens your checkout after an APT update, run these commands from the checkout as your normal user.
+From 0.1.3, `linuxwinamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the Debian package version. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
+
+After switching launchers, **Invoked** may show the package while **Running** still shows the checkout. Choose **Quit** when you are ready to stop playback, then reopen the player. Both copies share one profile.
+
+If the menu still opens your checkout after an APT update, run the following from the checkout as your normal user.
 
 | Command | Effect |
 | --- | --- |
@@ -100,7 +104,9 @@ If the menu still opens your checkout after an APT update, run these commands fr
 | `./install.sh --use-system` | Use the installed package in the menu and redirect this checkout’s existing command links to `/usr/bin/linuxwinamp`. |
 | `./install.sh --no-deps` | Register this checkout again without installing packages. |
 
-The switch removes the local menu entry only if it matches the one generated for this checkout. A custom entry or a conflicting primary command stops the switch. The player keeps running until you choose **Quit**. Relaunch to load the selected copy. Both copies share your library, playlists and preferences.
+Both installation directions preserve custom desktop entries. If you move the checkout, rerun the installer from its new directory. It recognizes the previous launcher when the old path is gone and the old command link and generated menu entry agree.
+
+If removing the Debian package leaves a broken command link, run `./install.sh --status` from the checkout to identify it. Use `./install.sh --no-deps` to restore the checkout if the runtime is still installed. Otherwise use `./install.sh` to check and install missing dependencies.
 
 ### Commands and file associations
 
@@ -308,6 +314,8 @@ dbus-run-session -- ./soak.py --mixed --seconds 600
 Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding.
 
 The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
+
+After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The optional tray test requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
 

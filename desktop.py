@@ -9,16 +9,16 @@ from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import Gio
 
-from launcher import MIME_TYPES
+from launcher import BUS_NAME as NAME
+from launcher import BUS_PATH as PATH
+from launcher import MIME_TYPES, REMOTE, VERSION
 from linux_session import desktop_name
 from media import web
 
 ROOT = "org.mpris.MediaPlayer2"
 PLAYER = ROOT + ".Player"
 PROPS = "org.freedesktop.DBus.Properties"
-PATH = "/org/mpris/MediaPlayer2"
-NAME = ROOT + ".linuxwinamp"
-REMOTE = "org.linuxwinamp.Player"
+SCRIPT = str(Path(__file__).resolve().with_name("linuxwinamp.py"))
 DBusGMainLoop(set_as_default=True)
 
 
@@ -139,6 +139,10 @@ class Mpris(service.Object):
 
     def track_id(self):
         return dbus.ObjectPath("/org/linuxwinamp/track/" + str(self.w.serial))
+
+    @service.method(REMOTE, out_signature="ss")
+    def GetBuild(self):
+        return VERSION, SCRIPT
 
     @service.method(REMOTE, in_signature="as")
     def Activate(self, items):

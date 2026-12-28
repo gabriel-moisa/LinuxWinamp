@@ -16,8 +16,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.2_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.2_all.deb
+sha256sum -c linuxwinamp_0.1.3_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.3_all.deb
 ```
 
 Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
@@ -40,6 +40,8 @@ Prima rulare cu `--dry-run` afișează ce pachete lipsesc. Verifică lista înai
 
 Începând cu 0.1.2, apasă **F1** ca să vezi versiunea care rulează, versiunea Qt și interfața grafică folosită. Ține cursorul peste versiune pentru calea programului. În terminal, `linuxwinamp --version` arată copia pe care o va porni comanda. Atât `--version` cât și `--help` funcționează fără interfață grafică.
 
+Din versiunea 0.1.3 poți rula `linuxwinamp --status` fără să aduci fereastra în prim-plan. **Invoked** indică versiunea și calea comenzii lansate. **Running** arată playerul care deține sesiunea D-Bus. Un player mai vechi nu poate raporta versiunea exactă. Dacă ai o comandă mai veche în terminal, rulează `./install.sh --status` din sursele actualizate.
+
 Dacă ai instalat și din surse, și din pachetul Debian, rulează comenzile de mai jos din folderul proiectului, fără `sudo`.
 
 | Comandă | Ce face |
@@ -49,6 +51,8 @@ Dacă ai instalat și din surse, și din pachetul Debian, rulează comenzile de 
 | `./install.sh --no-deps` | Revine la lansarea din surse fără să instaleze pachete. |
 
 Trecerea la pachetul de sistem elimină doar intrarea locală de meniu generată de acest proiect. Dacă detectează o intrare personalizată sau o altă comandă principală, operația se oprește. Muzica continuă să ruleze. Când vrei să folosești copia aleasă, închide complet playerul din meniu și pornește-l din nou.
+
+Dacă dezinstalezi pachetul și comanda nu mai pornește, rulează `./install.sh --status` din folderul surselor. Mesajul **Broken link** identifică o scurtătură rămasă fără destinație. Rulează `./install.sh --no-deps` pentru a reveni la surse sau `./install.sh` dacă lipsesc și dependențele. Ambele metode păstrează o intrare personalizată din meniu. Dacă ai mutat folderul proiectului, instalatorul recunoaște calea veche atunci când aceasta a dispărut, iar scurtătura și intrarea de meniu indicau aceeași copie.
 
 ## Primii pași
 

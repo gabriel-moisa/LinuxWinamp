@@ -11,7 +11,11 @@ from pathlib import Path
 from launcher import VERSION, cli_info
 
 # These queries must work even when Qt or the desktop bus is unavailable.
-if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] in ("--version", "--help", "-h"):
+if (
+    __name__ == "__main__"
+    and len(sys.argv) == 2
+    and sys.argv[1] in ("--version", "--help", "-h", "--status")
+):
     sys.exit(cli_info(sys.argv[1], Path(__file__).resolve()))
 
 from dbus import DBusException

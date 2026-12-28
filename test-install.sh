@@ -38,6 +38,7 @@ else:
     from gi.repository import GioUnix
 
 import desktop
+from launcher import VERSION
 from media import DEMO
 from state import StateStore, config_path
 
@@ -49,6 +50,10 @@ assert launcher and set(launcher.get_supported_types()) == set(desktop.MIME_TYPE
 assert {"audio/vnd.wave", "audio/x-wavpack", "application/vnd.apple.mpegurl",
         "audio/x-aiff", "video/ogg", "video/vnd.avi"} <= set(desktop.MIME_TYPES)
 bus = dbus.SessionBus()
+def status():
+    return subprocess.check_output([os.environ["launcher_bin"], "--status"], text=True, timeout=5)
+
+assert "no player on this session bus" in status()
 assert not bus.name_has_owner(desktop.NAME)
 subprocess.run([os.environ["launcher_bin"], "--import-playlist",
                 Path.home() / "Muzică locală.m3u8"], check=True, timeout=10)
@@ -72,6 +77,11 @@ try:
     while props.Get(desktop.PLAYER, "Position") <= 0:
         assert time.monotonic() < end, "Demo did not start"
         time.sleep(0.05)
+    before = props.Get(desktop.PLAYER, "Position")
+    report = status()
+    assert f"Running    LinuxWinamp {VERSION} · {Path.cwd() / 'linuxwinamp.py'}" in report, report
+    assert props.Get(desktop.PLAYER, "PlaybackStatus") == "Playing"
+    assert props.Get(desktop.PLAYER, "Position") >= before
     player.Stop()
 finally:
     dbus.Interface(obj, desktop.ROOT).Quit()
