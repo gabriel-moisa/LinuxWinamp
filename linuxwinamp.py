@@ -97,7 +97,7 @@ from media import (
     web,
 )
 from player import Player, clock, search_key
-from playlists import WRITABLE, PlaylistWriter
+from playlists import WRITABLE, PlaylistWriter, valid_stream
 from replaygain import OPTIONS as GAIN_OPTIONS
 from skin import Skin
 from state import PlaylistImport, config_path
@@ -1395,9 +1395,10 @@ class Window(Player):
 
     def url(self):
         url, ok = QInputDialog.getText(self, self.t("Open URL"), "HTTP / HTTPS")
-        if ok and url.strip():
-            if web(url.strip()):
-                self.add([url.strip()], True)
+        url = url.strip()
+        if ok and url:
+            if valid_stream(url):
+                self.add([url], True)
             else:
                 self.error("HTTP / HTTPS")
 

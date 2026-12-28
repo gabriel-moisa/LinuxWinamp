@@ -445,6 +445,61 @@ class TestPlaylistFormats(unittest.TestCase):
             [str(self.root / "test.mp3"), "https://example.com/p?q=3", str(self.root / "Test.mp3")],
         )
 
+    def test_station_labels_keep_commas_after_quoted_m3u_attributes(self):
+        playlist = self.root / "radio.m3u8"
+        first = "https://radio.example/live?feed=1&name=hits"
+        second = "http://[::1]:8000/fm"
+        playlist.write_bytes(
+            (
+                '#EXTM3U\r#EXTINF:-1 tvg-name="News, Europe" group-title="A, B",Știri, sport\r'
+                f"#EXTVLCOPT:network-caching=1000\r{first}\r"
+                f'#EXTINF:0,Rock "live", 90s\r{second}\r'
+            ).encode("utf-32")
+        )
+        names = {}
+        self.assertEqual(list(read_playlist(playlist, station_names=names)), [first, second])
+        self.assertEqual(names, {first: "Știri, sport", second: 'Rock "live", 90s'})
+        self.assertEqual(
+            self.parse("m3u8", "#EXTM3U\r  #EXT-X-STREAM-INF:BANDWIDTH=200\rlo.m3u8\r"),
+            [str(self.root / "list.m3u8")],
+        )
+
+    def test_pls_with_legacy_newlines_mixed_case_and_bad_indices(self):
+        playlist = self.root / "list.pls"
+        stream = "https://radio.example/fm?channel=1&title=a=b"
+        playlist.write_text(
+            "[playlist]\rTitle02 = Știri, sport\rfile01=first.mp3\r"
+            f"File{'9' * 5000}=bad.mp3\r  fIle2 = {stream}\r"
+        )
+        names = {}
+        self.assertEqual(
+            list(read_playlist(playlist, station_names=names)),
+            [str(self.root / "first.mp3"), stream],
+        )
+        self.assertEqual(names, {stream: "Știri, sport"})
+
+    def test_malformed_streams_are_skipped_and_cannot_replace_a_playlist(self):
+        invalid = [
+            "https://",
+            "http://[::1",
+            "http://radio.invalid:400000/live",
+            "http://bad port.invalid/live",
+            "https://radio.invalid:a/fm",
+            "https://radio.invalid/li\tve",
+        ]
+        valid = [
+            "https://radio.example/FM%20Plus?x=5&station=2",
+            "HTTP://[::1]:8999/live#station",
+            "https://știri.example/fm",
+        ]
+        self.assertEqual(self.parse("m3u", "\n".join(invalid + valid)), valid)
+        path = self.root / "radio.pls"
+        path.write_text("unchanged")
+        for src in invalid:
+            with self.subTest(src=src), self.assertRaises(ValueError):
+                export_list(path, [src])
+            self.assertEqual(path.read_text(), "unchanged")
+
     def test_xml_and_adaptive_playlists(self):
         wpl = '<smil><body><seq><media src="Muzică\\Été\\Un cântec.mp3"/></seq></body></smil>'
         b4s = f'<WinampXML><playlist><entry Playstring="{self.song.as_uri()}"/></playlist></WinampXML>'

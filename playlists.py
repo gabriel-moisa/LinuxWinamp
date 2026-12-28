@@ -6,7 +6,7 @@ import re
 import unicodedata
 from html import escape
 from pathlib import Path
-from urllib.parse import quote, unquote, urlsplit
+from urllib.parse import quote, unquote
 from xml.etree import ElementTree as ET
 
 from PyQt6.QtCore import QIODevice, QSaveFile, QThread, QUrl
@@ -16,10 +16,23 @@ LISTS = {"m3u", "m3u8", "pls", *XML_LISTS}
 WRITABLE = {"m3u", "m3u8", "pls", "xspf"}
 DRIVE = re.compile(r"^[A-Za-z]:/")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
+CONTROL = re.compile(r"[\x00-\x1f\x7f]")
 
 
 def web(src):
-    return src.lower().startswith(("http://", "https://"))
+    return src[:8].lower().startswith(("http://", "https://"))
+
+
+def valid_stream(src):
+    """Validate an HTTP(S) address without rewriting its signed path or query."""
+    url = QUrl(src)
+    return bool(
+        url.isValid()
+        and url.scheme() in ("http", "https")
+        and url.host()
+        and src.rstrip() == src
+        and not CONTROL.search(src)
+    )
 
 
 def ext(src):
@@ -28,6 +41,8 @@ def ext(src):
 
 def normalize(src, base=None):
     if web(src):
+        if not valid_stream(src):
+            raise ValueError("Invalid stream URL")
         return src
     if src.lower().startswith("file:"):
         src = QUrl(src).toLocalFile()
@@ -82,10 +97,7 @@ class LocalPaths:
         if not entry or "\x00" in entry:
             return None
         if web(entry):
-            try:
-                return entry if urlsplit(entry).hostname else None
-            except ValueError:
-                return None
+            return entry if valid_stream(entry) else None
         if entry.lower().startswith("file:"):
             value = QUrl(entry)
             if value.host().casefold() == "localhost":
@@ -123,12 +135,14 @@ class LocalPaths:
 
 
 def decode(raw):
+    if raw.startswith((codecs.BOM_UTF32_LE, codecs.BOM_UTF32_BE)):
+        return raw.decode("utf-32")
     if raw.startswith((codecs.BOM_UTF16_LE, codecs.BOM_UTF16_BE)):
         return raw.decode("utf-16")
     try:
         return raw.decode("utf-8-sig")
     except UnicodeDecodeError:
-        hint = re.search(rb"(?im)^#EXTENC:\s*([\w-]+)", raw[:512])
+        hint = re.search(rb"(?i)(?:^|[\r\n])#EXTENC:[ \t]*([\w-]+)", raw[:512])
         if hint:
             try:
                 return raw.decode(hint[1].decode("ascii"))
@@ -161,12 +175,30 @@ def xml_entries(text, kind):
                     yield value, ""
 
 
+def m3u_title(line):
+    # Extended M3U attributes such as tvg-name="News, Europe" precede the
+    # delimiter. Everything after that delimiter is a literal station name.
+    prefix, _, title = line.partition(",")
+    if '"' not in prefix and "'" not in prefix:
+        return title
+    delimiter = None
+    for i, char in enumerate(line):
+        if delimiter:
+            if char == delimiter and line[i - 1] != "\\":
+                delimiter = None
+        elif char in "\"'":
+            delimiter = char
+        elif char == ",":
+            return line[i + 1 :]
+    return ""
+
+
 def m3u_entries(text):
     title = ""
-    for line in re.split(r"\r\n?|\n", text):
-        line = line.strip()
-        if line.upper().startswith("#EXTINF:"):
-            title = line.partition(",")[2]
+    for match in re.finditer(r"[^\n]+", text):
+        line = match[0].strip()
+        if line[:8].upper() == "#EXTINF:":
+            title = m3u_title(line)
         elif line and not line.startswith("#"):
             yield line, title
             title = ""
@@ -174,7 +206,7 @@ def m3u_entries(text):
 
 def pls_entries(text):
     files, titles = {}, {}
-    for match in re.finditer(r"(?im)^[ \t]*(file|title)(\d+)[ \t]*=(.*)$", text):
+    for match in re.finditer(r"(?im)^[ \t]*(file|title)([0-9]{1,9})[ \t]*=(.*)$", text):
         field = files if match[1].casefold() == "file" else titles
         field[int(match[2])] = match[3]
     for number in sorted(files):
@@ -182,7 +214,7 @@ def pls_entries(text):
 
 
 def clean_title(value):
-    return " ".join(re.sub(r"[\x00-\x1f]", " ", value).split())[:512]
+    return " ".join(CONTROL.sub(" ", value).split())[:512]
 
 
 def read_playlist(path, *, station_names=None):
@@ -192,14 +224,17 @@ def read_playlist(path, *, station_names=None):
     resolver = LocalPaths(path.parent)
     if kind in XML_LISTS:
         entries = xml_entries(text, kind)
-    elif kind == "pls":
-        entries = pls_entries(text)
     else:
-        if re.search(r"(?im)^#EXT-X-", text):
+        if "\r" in text:
+            text = text.replace("\r\n", "\n").replace("\r", "\n")
+        if kind == "pls":
+            entries = pls_entries(text)
+        elif re.search(r"(?im)^[ \t]*#EXT-X-", text):
             # GStreamer handles adaptive playlists as one stream.
             yield str(path)
             return
-        entries = m3u_entries(text)
+        else:
+            entries = m3u_entries(text)
     for entry, title in entries:
         src = resolver.resolve(entry, uri=kind == "xspf")
         if src:
@@ -212,7 +247,7 @@ def read_playlist(path, *, station_names=None):
 
 def export_location(src, parent, *, uri):
     if web(src):
-        if src.rstrip() != src or any(ord(char) < 32 for char in src):
+        if not valid_stream(src):
             raise ValueError("Invalid stream URL")
         return src
     song = Path(src)
