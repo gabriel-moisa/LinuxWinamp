@@ -16,8 +16,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.3_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.3_all.deb
+sha256sum -c linuxwinamp_0.1.4_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.4_all.deb
 ```
 
 Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
@@ -53,6 +53,22 @@ Dacă ai instalat și din surse, și din pachetul Debian, rulează comenzile de 
 Trecerea la pachetul de sistem elimină doar intrarea locală de meniu generată de acest proiect. Dacă detectează o intrare personalizată sau o altă comandă principală, operația se oprește. Muzica continuă să ruleze. Când vrei să folosești copia aleasă, închide complet playerul din meniu și pornește-l din nou.
 
 Dacă dezinstalezi pachetul și comanda nu mai pornește, rulează `./install.sh --status` din folderul surselor. Mesajul **Broken link** identifică o scurtătură rămasă fără destinație. Rulează `./install.sh --no-deps` pentru a reveni la surse sau `./install.sh` dacă lipsesc și dependențele. Ambele metode păstrează o intrare personalizată din meniu. Dacă ai mutat folderul proiectului, instalatorul recunoaște calea veche atunci când aceasta a dispărut, iar scurtătura și intrarea de meniu indicau aceeași copie.
+
+## Actualizare
+
+Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versiunea 0.1.4, poți rula comenzile de mai jos din folderul clonat cu Git, fără `sudo`. Dacă ai o copie mai veche fără `update.py` și nu ai modificări locale, descarcă prima actualizare cu `git pull --ff-only --no-overwrite-ignore`.
+
+| Comandă | Ce face |
+| --- | --- |
+| `./update.py --check` | Verifică versiunea de pe ramura Git urmărită și afișează ultimele modificări. Fișierele de lucru rămân intacte. |
+| `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
+| `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
+
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.1.4_all.deb` în folderul lui, adaptând numele la versiunea primită.
+
+Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
+
+Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune, alege **Quit**, redeschide LinuxWinamp și apasă **F1** pentru verificare.
 
 ## Primii pași
 

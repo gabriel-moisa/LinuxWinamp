@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.1.3"
+VERSION = "0.1.4"
 BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp"
 BUS_PATH = "/org/mpris/MediaPlayer2"
 REMOTE = "org.linuxwinamp.Player"

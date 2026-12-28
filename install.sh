@@ -9,7 +9,7 @@ if [ ! -x /usr/bin/python3 ]; then
 fi
 /usr/bin/python3 ./install_deps.py "$@"
 case "${1:-}" in
-    --check|--dry-run|--status|--use-system|-h|--help) exit 0 ;;
+    --check|--check-core|--dry-run|--status|--use-system|-h|--help) exit 0 ;;
 esac
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
 apps="$data/applications"

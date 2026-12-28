@@ -246,6 +246,7 @@ def main():
     group.add_argument(
         "--check", action="store_true", help="verify dependencies without changing the installation"
     )
+    group.add_argument("--check-core", action="store_true", help="check required dependencies only")
     group.add_argument(
         "--dry-run", action="store_true", help="print the package plan without installing"
     )
@@ -271,7 +272,7 @@ def main():
         return 0
     if sys.version_info < (3, 11):  # noqa: UP036 - setup runs on older interpreters too
         raise SystemExit("LinuxWinamp requires Python 3.11 or newer. Use the distribution Python.")
-    if not (args.check or args.dry_run):
+    if not (args.check or args.check_core or args.dry_run):
         command_path = Path.home() / ".local/bin/linuxwinamp"
         previous = command_path.readlink() if command_path.is_symlink() else None
         check_menu(menu_entry(data), source, previous)
@@ -291,7 +292,12 @@ def main():
         print("Packages:", shlex.join(cmd), flush=True)
     if args.dry_run:
         return 0
-    if missing and not args.check and not args.no_deps and cmd and shutil.which(tool):
+    if (
+        missing
+        and not (args.check or args.check_core or args.no_deps)
+        and cmd
+        and shutil.which(tool)
+    ):
         if os.geteuid() != 0:
             if not shutil.which("sudo") or not sys.stdin.isatty():
                 raise SystemExit(

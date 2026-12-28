@@ -18,6 +18,7 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 | Organize my music | [Library](#playback-and-library) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
 | Listen to a station or adjust the sound | [Internet radio](#internet-radio) · [Equalizer](#equalizer-and-windows-presets) · [ReplayGain](#replaygain) |
 | Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
+| Keep the player up to date | [Update instructions](#update-linuxwinamp) · [Check the running version](#which-copy-is-running) |
 | Find a command or test the player | [Keyboard shortcuts](#familiar-controls) · [Verification](#verify) · [Scope and credits](#scope-and-credits) |
 
 ## Install the Debian package
@@ -30,8 +31,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.3_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.3_all.deb
+sha256sum -c linuxwinamp_0.1.4_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.4_all.deb
 ```
 
 If you already have the `.deb`, run just the last command in the folder containing it.
@@ -85,6 +86,22 @@ gstreamer1.0-plugins-good gstreamer1.0-plugins-bad gstreamer1.0-plugins-ugly
 gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-x gstreamer1.0-tools ffmpeg
 desktop-file-utils dbus-daemon libglib2.0-bin
 ```
+
+## Update LinuxWinamp
+
+Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Git clone includes an updater. Run it from the project directory as your normal user. It contacts the upstream configured for the current branch only when you request an update or check.
+
+| Command | What it does |
+| --- | --- |
+| `./update.py --check` | Fetch the upstream branch and compare committed versions. Leave the working files and running player alone. |
+| `./update.py` | Check required runtime dependencies in a temporary copy, then advance the checkout by fast-forward. |
+| `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
+
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.1.4_all.deb` in its folder, substituting the actual file name.
+
+The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
+
+Local edits to tracked files, divergent commits or a conflict with a local file stop the update. Keep personal playlists outside the checkout or in the ignored playlist files. If the required runtime check fails, review the missing packages before retrying. `./install.sh --check-core` runs the same check for your current checkout. Optional codecs can be checked separately with `./install.sh --check`.
 
 ## Desktop launcher
 
@@ -303,7 +320,7 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 ## Verify
 
 ```sh
-python3 -m unittest -v test_linuxwinamp
+python3 -m unittest -v test_linuxwinamp test_update
 ./test-install.sh
 ./test-mpris.sh
 ./test-tray.py
