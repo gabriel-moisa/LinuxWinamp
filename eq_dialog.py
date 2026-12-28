@@ -8,7 +8,6 @@ from PyQt6.QtWidgets import (
     QAbstractSpinBox,
     QCheckBox,
     QComboBox,
-    QDialog,
     QDoubleSpinBox,
     QFileDialog,
     QInputDialog,
@@ -19,6 +18,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+from dialogs import PlayerDialog
 from equalizer import PRESETS, export_preset, frequencies, import_presets, read_presets
 from widgets import Slider, box, label
 
@@ -33,7 +33,7 @@ class GainSlider(Slider):
             super().mouseDoubleClickEvent(event)
 
 
-class EqualizerDialog(QDialog):
+class EqualizerDialog(PlayerDialog):
     def __init__(self, window):
         super().__init__(window)
         self.player = window

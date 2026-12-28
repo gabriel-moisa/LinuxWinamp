@@ -28,6 +28,7 @@ from PyQt6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QSlider,
+    QSystemTrayIcon,
 )
 
 import desktop
@@ -4614,6 +4615,88 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertIsNone(e.outgoing)
         wait_for(lambda: e.state == "Stopped")
         self.assertEqual(w.s["history"][0], short)
+
+    def test_tray_click_hides_and_restores_detached_windows_and_search(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        w.desk.detach("eq")
+        w.desk.detach("playlist")
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1 and w.player_visible())
+        deck = w.engine.current
+        w.jump()
+        jump = w.jump_dialog
+        jump.query.setText("mid")
+        windows = [w, w.desk.panels["eq"], w.desk.panels["playlist"], jump]
+        wait_for(lambda: all(widget.isVisible() for widget in windows))
+        sizes = [widget.size() for widget in windows]
+        reason = QSystemTrayIcon.ActivationReason
+        with patch.object(w, "has_tray", return_value=True):
+            w.tray_activated(reason.Context)
+            self.assertTrue(all(widget.isVisible() for widget in windows))
+            for _ in range(3):
+                w.tray_activated(reason.Trigger)
+                self.assertFalse(any(widget.isVisible() for widget in windows))
+                self.assertEqual(w.tray_show.text(), w.t("Show player"))
+                self.assertEqual(w.engine.state, "Playing")
+                w.tray_activated(reason.Trigger)
+                wait_for(w.player_visible)
+                self.assertTrue(all(widget.isVisible() for widget in windows))
+                self.assertEqual(w.tray_show.text(), w.t("Hide"))
+                self.assertEqual([widget.size() for widget in windows], sizes)
+                self.assertIs(w.jump_dialog, jump)
+                self.assertEqual(jump.query.text(), "mid")
+                self.assertIs(self.app.activeModalWidget(), jump)
+                self.assertIs(w.engine.current, deck)
+        jump.reject()
+
+    def test_tray_click_keeps_pending_settings_edits(self):
+        w = self.w
+        old = w.s["transparency"]
+        phases = []
+
+        def change():
+            dialog = self.app.activeModalWidget()
+            slider = dialog.findChild(QSlider, "transparency")
+            slider.setValue(old + 5)
+            w.toggle_window()
+            phases.append((w.isVisible(), dialog.isVisible(), w.s["transparency"]))
+
+            def finish():
+                w.toggle_window()
+                phases.append((w.isVisible(), dialog.isVisible(), slider.value()))
+                dialog.accept()
+
+            QTimer.singleShot(50, finish)
+
+        with patch.object(w, "has_tray", return_value=True):
+            QTimer.singleShot(50, change)
+            w.preferences()
+        self.assertEqual(phases, [(False, False, old), (True, True, old + 5)])
+        self.assertEqual(w.s["transparency"], old + 5)
+
+    def test_tray_click_restores_only_requested_video_windows(self):
+        w = self.w
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1 and w.player_visible())
+        image = QImage(64, 36, QImage.Format.Format_RGB32)
+        image.fill(Qt.GlobalColor.black)
+        with patch.object(w, "has_tray", return_value=True):
+            w.toggle_window()
+            w.show_frame(image)
+            self.assertFalse(w.video.isVisible())
+            self.assertFalse(w.engine.video_visible)
+            w.toggle_window()
+            wait_for(lambda: w.video_visible() and w.player_visible())
+            w.toggle_window()
+            self.assertFalse(w.video.isVisible())
+            w.toggle_window()
+            wait_for(lambda: w.video_visible() and w.player_visible())
+            w.toggle_video()
+            w.toggle_window()
+            w.toggle_window()
+            self.assertFalse(w.video.isVisible())
+            self.assertEqual(w.engine.state, "Playing")
 
     def test_equalizer_and_crossfade(self):
         w = self.w

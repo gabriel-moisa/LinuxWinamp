@@ -80,6 +80,7 @@ from classic import Classic, fill_skins
 from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_fields
 from columns import FIELDS as COLUMN_KEYS
 from conversion import Conversion
+from dialogs import PlayerDialog
 from eq_dialog import EqualizerDialog
 from jump import JumpDialog
 from languages import LANGS
@@ -145,7 +146,8 @@ class Window(Player):
         self.convert_job = None
         self.jump_dialog = None
         self.equalizer = None
-        self.restore_equalizer = False
+        self.in_tray = False
+        self.restore_video = False
         self.shutting_down = False
         self.export_job = None
         self.import_job = None
@@ -709,7 +711,12 @@ class Window(Player):
         if not self.video_seen:
             self.video_seen = True
             self.video.setWindowTitle(self.info()["title"] + " — LinuxWinamp")
-            self.video.show()
+            if self.in_tray:
+                # First frame of a new source while the player is hidden.
+                self.restore_video = True
+                self.engine.set_video_visible(False)
+            else:
+                self.video.show()
             self.video_button.show()
         self.video.display(image)
 
@@ -792,6 +799,7 @@ class Window(Player):
             self.scope.clear()
             self.video.reset()
             self.video_seen = False
+            self.restore_video = False
         self.video_button.setVisible(self.video_seen)
         self.draw_time(self.engine.position, self.engine.duration)
         if self.desk:
@@ -1524,7 +1532,7 @@ class Window(Player):
         event.acceptProposedAction()
 
     def dialog(self, key):
-        dlg = QDialog(self)
+        dlg = PlayerDialog(self)
         dlg.setWindowTitle(self.t(key))
         dlg.setMinimumWidth(360)
         layout = box(dlg, True, 16, 20)
@@ -1769,7 +1777,6 @@ class Window(Player):
 
             def finished():
                 self.equalizer = None
-                self.restore_equalizer = False
                 dlg.deleteLater()
 
             dlg.finished.connect(finished)
@@ -2443,26 +2450,37 @@ class Window(Player):
 
     def minimize(self):
         if self.has_tray():
-            if self.equalizer and self.equalizer.isVisible():
-                self.restore_equalizer = True
-                self.equalizer.hide()
+            self.in_tray = True
+            for dialog in self.findChildren(PlayerDialog):
+                if dialog.isVisible():
+                    dialog.in_tray = True
+                    dialog.hide()
+            if self.video.isVisible():
+                self.restore_video = True
+                self.video.hide()
             self.hide()
         else:
             self.showMinimized()
         self.sync()
 
     def reveal(self):
+        self.in_tray = False
         if not self.player_exposed and self.isVisible():
             # Re-map a minimized Wayland surface on an explicit Show request.
             self.hide()
         if self.isMinimized():
             self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.show()
-        if self.restore_equalizer and self.equalizer:
-            self.restore_equalizer = False
-            self.equalizer.show()
-        self.raise_()
-        self.activateWindow()
+        if self.restore_video:
+            self.restore_video = False
+            self.video.show()
+        for dialog in self.findChildren(PlayerDialog):
+            if dialog.in_tray:
+                dialog.in_tray = False
+                dialog.show()
+        target = QApplication.activeModalWidget() or self
+        target.raise_()
+        target.activateWindow()
         self.sync()
 
     def closeEvent(self, event):

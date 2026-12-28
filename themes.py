@@ -7,7 +7,6 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QColor, QIcon, QPixmap
 from PyQt6.QtWidgets import (
     QColorDialog,
-    QDialog,
     QDialogButtonBox,
     QGridLayout,
     QLabel,
@@ -16,6 +15,8 @@ from PyQt6.QtWidgets import (
     QPushButton,
     QVBoxLayout,
 )
+
+from dialogs import PlayerDialog
 
 ROLES = ("Frame", "Background", "Text", "Accent")
 BUILTIN = {
@@ -117,7 +118,7 @@ def edit(window):
         dialog.deleteLater()
 
 
-class ColorEditor(QDialog):
+class ColorEditor(PlayerDialog):
     def __init__(self, window):
         super().__init__(window)
         self.w = window

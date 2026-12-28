@@ -6,8 +6,9 @@ from time import monotonic
 
 from PyQt6.QtCore import QAbstractListModel, QEvent, QModelIndex, Qt, QTimer, pyqtSignal
 from PyQt6.QtGui import QKeySequence, QShortcut
-from PyQt6.QtWidgets import QDialog, QLineEdit, QPushButton, QTableView
+from PyQt6.QtWidgets import QLineEdit, QPushButton, QTableView
 
+from dialogs import PlayerDialog
 from player import search_key
 from widgets import box, label
 
@@ -112,7 +113,7 @@ class Matches(QAbstractListModel):
             self.batch_ready.emit()
 
 
-class JumpDialog(QDialog):
+class JumpDialog(PlayerDialog):
     def __init__(self, window):
         super().__init__(window)
         self.player = window
