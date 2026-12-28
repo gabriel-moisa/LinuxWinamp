@@ -636,6 +636,7 @@ class Classic(QWidget):
     def ticker(self):
         running = (
             self.visible()
+            and self.w.player_exposed
             and self.w.engine.state == "Playing"
             and not self.panels["main"].shaded
             and len(self.title) > 30

@@ -118,6 +118,8 @@ class Window(Player):
         width, height = self.s["window_size"] or (902, 700)
         self.resize(min(width, available.width() - 32), min(height, available.height() - 52))
         self.setAcceptDrops(True)
+        self.wayland = QApplication.platformName().startswith("wayland")
+        self.player_exposed = self.video_exposed = True
         self.desk = None
         self.transparency = self.s["transparency"]
         self.colors = themes.available(self.s).get(self.s["color_theme"])
@@ -392,7 +394,7 @@ class Window(Player):
         self.repeat = self.button("repeat", "Repeat", self.cycle)
         left.addWidget(self.shuffle)
         left.addWidget(self.repeat)
-        self.video_button = self.button("monitor", "Video", self.video.show)
+        self.video_button = self.button("monitor", "Video", self.show_video)
         left.addWidget(self.video_button)
         left.addStretch()
         controls.addLayout(left, 1)
@@ -632,8 +634,17 @@ class Window(Player):
             attrs.insert(1, f"RG {gain.applied:+.1f} dB · {self.t(gain.source)}")
         self.audio_info.show_text("   /   ".join(attrs))
 
+    def player_visible(self):
+        return self.player_exposed and self.isVisible() and not self.isMinimized()
+
+    def video_visible(self):
+        return self.video_exposed and self.video.isVisible() and not self.video.isMinimized()
+
+    def update_show_action(self):
+        self.tray_show.setText(self.t("Hide" if self.player_visible() else "Show player"))
+
     def update_visuals(self):
-        visible = self.isVisible() and not self.isMinimized() and not self.compact
+        visible = self.player_visible() and not self.compact
         if self.desk:
             visible = visible and not self.desk.panels["main"].shaded
         mode = "waveform" if self.scope.waveform else "spectrum"
@@ -682,7 +693,7 @@ class Window(Player):
         if self.seek.isEnabled() != bool(duration):
             with QSignalBlocker(self.seek):
                 self.seek.setEnabled(bool(duration))
-        if self.isMinimized() or not self.isVisible():
+        if not self.player_visible() and not (self.desk and self.desk.visible()):
             return
         if not self.seek.isSliderDown():
             with QSignalBlocker(self.seek):
@@ -716,7 +727,7 @@ class Window(Player):
         self.play_btn.setAccessibleName(action)
         self.tray_play.setText(action)
         self.tray.setToolTip("LinuxWinamp — " + self.now_info()["title"])
-        self.tray_show.setText(self.t("Hide" if self.isVisible() else "Show player"))
+        self.update_show_action()
         for btn, img, active in [
             (self.heart, "heart", self.src in self.s["favorites"]),
             (self.shuffle, "shuffle", self.s["shuffle"]),
@@ -1917,8 +1928,23 @@ class Window(Player):
         self.option("shuffle", not self.s["shuffle"])
 
     def eventFilter(self, obj, event):
+        kind = event.type()
+        if self.wayland and kind == QEvent.Type.Expose:
+            # Wayland can clear WindowMinimized while the compositor still
+            # withholds frames. Resume the analyzer only when exposed again.
+            if obj is self.windowHandle() and self.player_exposed != obj.isExposed():
+                self.player_exposed = obj.isExposed()
+                self.update_visuals()
+                if self.desk:
+                    self.desk.ticker()
+                self.draw_time(self.engine.position, self.engine.duration)
+                self.update_show_action()
+            elif obj is self.video.windowHandle() and self.video_exposed != obj.isExposed():
+                self.video_exposed = obj.isExposed()
+                self.engine.set_video_visible(self.video_visible())
+            return False
         if (
-            event.type() == QEvent.Type.Show
+            kind == QEvent.Type.Show
             and self.desk
             and isinstance(obj, QDialog)
             and obj.parentWidget() is self
@@ -1928,24 +1954,27 @@ class Window(Player):
         ):
             obj.setProperty("lwPositioned", True)
             self.desk.place_tool(obj, self.screen().availableGeometry())
-        if (obj is self or obj is self.video) and event.type() in (
+        if (obj is self or obj is self.video) and kind in (
             QEvent.Type.Show,
             QEvent.Type.Hide,
             QEvent.Type.WindowStateChange,
         ):
             if obj is self:
-                if event.type() == QEvent.Type.WindowStateChange:
+                if kind == QEvent.Type.Show:
+                    self.player_exposed = True
+                if kind == QEvent.Type.WindowStateChange:
                     self.update_caption()
                 if self.desk:
                     self.desk.visibility()
                 self.update_visuals()
                 self.draw_time(self.engine.position, self.engine.duration)
+                self.update_show_action()
             elif obj is self.video:
-                self.engine.set_video_visible(
-                    self.video.isVisible() and not self.video.isMinimized()
-                )
+                if kind == QEvent.Type.Show:
+                    self.video_exposed = True
+                self.engine.set_video_visible(self.video_visible())
             return False
-        if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
+        if kind != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
         if self.desk and obj.window() in self.desk.panels.values():
             if event.modifiers() != Qt.KeyboardModifier.NoModifier:
@@ -2090,9 +2119,19 @@ class Window(Player):
         elif self.engine.network:
             self.engine.stop()
 
+    def show_video(self):
+        if not self.video_exposed and self.video.isVisible():
+            self.video.hide()
+        if self.video.isMinimized():
+            self.video.setWindowState(self.video.windowState() & ~Qt.WindowState.WindowMinimized)
+        self.video.show()
+
     def toggle_video(self):
         if self.video_seen:
-            self.video.setVisible(not self.video.isVisible())
+            if self.video_visible():
+                self.video.hide()
+            else:
+                self.show_video()
 
     def add_video_menu(self, parent):
         if self.video_seen:
@@ -2244,7 +2283,7 @@ class Window(Player):
             self.toggle()
 
     def toggle_window(self):
-        self.minimize() if self.isVisible() and not self.isMinimized() else self.reveal()
+        self.minimize() if self.player_visible() else self.reveal()
 
     def has_tray(self):
         if isinstance(self.tray, Indicator):
@@ -2262,6 +2301,9 @@ class Window(Player):
         self.sync()
 
     def reveal(self):
+        if not self.player_exposed and self.isVisible():
+            # Re-map a minimized Wayland surface on an explicit Show request.
+            self.hide()
         if self.isMinimized():
             self.setWindowState(self.windowState() & ~Qt.WindowState.WindowMinimized)
         self.show()

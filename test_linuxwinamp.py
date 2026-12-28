@@ -16,7 +16,7 @@ from itertools import pairwise
 from pathlib import Path
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPoint, QRect, Qt, QTimer
 from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import (
@@ -2646,6 +2646,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.reveal()
         self.assertTrue(w.isMaximized())
         w = self.reopen()
+        wait_for(lambda: w.windowHandle().isExposed())
         self.assertTrue(w.isMaximized())
         QTest.mouseDClick(w.caption, Qt.MouseButton.LeftButton, pos=QPoint(130, 20))
         QTest.qWait(60)
@@ -4281,6 +4282,25 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertTrue(w.video.frame.isNull())
         menu.deleteLater()
 
+    def test_wayland_exposure_suspends_work_and_show_restores_the_player(self):
+        w = self.w
+        w.wayland = True
+        w.play()
+        wait_for(lambda: w.engine.position > 0.3)
+        handle = w.windowHandle()
+        deck = w.engine.current
+        self.assertTrue(w.player_visible())
+        with patch.object(handle, "isExposed", return_value=False):
+            w.eventFilter(handle, QEvent(QEvent.Type.Expose))
+        self.assertTrue(w.isVisible())
+        self.assertFalse(w.player_visible())
+        self.assertFalse(deck.analyzer.props.post_messages)
+        self.assertEqual(w.tray_show.text(), w.t("Show player"))
+        w.toggle_window()
+        wait_for(lambda: w.player_visible() and deck.analyzer.props.post_messages)
+        self.assertIs(w.engine.current, deck)
+        self.assertEqual(w.tray_show.text(), w.t("Hide"))
+
     def test_scope_frequency_ranges_reach_the_last_bin_and_decay(self):
         from widgets import spectrum_ranges
 
@@ -4322,11 +4342,11 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         for action, restore in (
             (w.toggle_compact, w.toggle_compact),
             (w.hide, w.show),
-            (w.showMinimized, w.showNormal),
+            (w.showMinimized, w.reveal),
         ):
             action()
             QTest.qWait(50)
-            self.assertFalse(deck.analyzer.props.post_messages)
+            wait_for(lambda: not deck.analyzer.props.post_messages)
             before = w.engine.position
             events.clear()
             QTest.qWait(160)
