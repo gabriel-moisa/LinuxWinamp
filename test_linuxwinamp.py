@@ -3670,6 +3670,48 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertFalse(w.table.isColumnHidden(2))
         self.assertNotIn(urls[-1], w.lookup)
 
+    def test_radio_filter_and_empty_columns_follow_edits_to_a_large_catalog(self):
+        w = self.w
+        urls = [f"https://radio.example/{i}" for i in range(1600)]
+        w.lookup.stations.update({src: f"Stația {i:04d}" for i, src in enumerate(urls)})
+        w.s["columns"] = ["number", "title", "country", "fmt", "bitrate", "length"]
+        w.name_playlist("Stations", urls)
+        wait_for(lambda: not w.search_timer.isActive())
+        rows = w.collection()
+
+        def shown(field):
+            return not w.table.isColumnHidden(FIELDS.index(field))
+
+        self.assertTrue(shown("fmt"))
+        self.assertFalse(shown("country"))
+        self.assertFalse(shown("bitrate"))
+        w.search.setText("STATIA 159")
+        self.assertEqual(w.visible, list(range(1590, 1600)))
+        rows.reverse()
+        w.search.setText("Stația 1599")
+        self.assertEqual(w.visible, [0])
+        rows[1] = rows[0]
+        w.refresh()
+        self.assertEqual(w.visible, [0, 1])
+        w.lookup.stations[rows[0]] = "[RO] Știri · AAC+ 96 kbps"
+        w.lookup.station_changed(rows[0])
+        w.refresh()
+        self.assertFalse(w.visible)
+        w.search.setText("stiri")
+        self.assertEqual(w.visible, [0, 1])
+        self.assertTrue(shown("country"))
+        self.assertTrue(shown("bitrate"))
+        w.search.setText("statia")
+        self.assertFalse(shown("bitrate"))
+        w.search.clear()
+        self.assertTrue(shown("bitrate"))
+        self.assertFalse(shown("length"))
+        rows[-1] = DEMO
+        w.refresh()
+        self.assertTrue(shown("length"))
+        self.assertIn("0:36", w.count.full)
+        self.assertNotIn(urls[-1], w.lookup.data)
+
     def test_station_search_restarts_on_equal_size_queue_replacement(self):
         w = self.w
         old, new = (

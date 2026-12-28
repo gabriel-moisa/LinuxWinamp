@@ -43,27 +43,44 @@ def visible_fields(settings, lookup, rows, indices, radio):
         return enabled
     shown = enabled & {"number", "title"}
     pending = enabled - shown
+    catalog = radio and lookup.large_radio_list(rows)
     if radio:
-        pending.intersection_update(("country", "fmt", "bitrate"))
+        # A saved stream has at least its generic RADIO format.
+        shown.update(enabled & {"fmt"})
+        pending.intersection_update(("country", "bitrate"))
+    if catalog:
+        pending.difference_update(lookup.empty_station_fields)
+        if lookup.country_rows == rows and not lookup.countries:
+            pending.discard("country")
     # Check only indexed tags. The scanner refreshes the model as batches
     # arrive. Never open files or expand a station catalog just to lay it out.
     if pending:
         for i in indices:
             src = rows[i]
             info = lookup.data.get(src)
-            if (
-                info is None
-                and src in lookup.stations
-                and not pending.isdisjoint(("country", "fmt", "bitrate"))
-            ):
-                info = lookup.get(src)
-            if not info:
-                continue
-            found = {key for key in pending if field_value(info, key)}
+            if info is None:
+                title = lookup.stations.get(src)
+                if not title:
+                    continue
+                # Do not synthesize thousands of dictionaries just to see if
+                # an optional field is available anywhere in a radio list.
+                found = set()
+                if "fmt" in pending:
+                    found.add("fmt")
+                if "country" in pending and COUNTRY_TAG.match(title):
+                    found.add("country")
+                if "bitrate" in pending:
+                    match = RADIO_FORMAT.search(title)
+                    if match and int(match[2] or 0):
+                        found.add("bitrate")
+            else:
+                found = {key for key in pending if field_value(info, key)}
             shown.update(found)
             pending.difference_update(found)
             if not pending:
                 break
+        if catalog and len(indices) == len(rows):
+            lookup.empty_station_fields.update(pending)
     if not shown - {"number"}:
         shown.add("title")
     return shown

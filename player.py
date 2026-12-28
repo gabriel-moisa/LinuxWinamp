@@ -45,6 +45,23 @@ class TrackIndex(UserDict):
         self.durations = {}
         self.country_rows = None
         self.countries = {}
+        self.station_rows = None
+        self.station_revision = -1
+
+    def large_radio_list(self, rows):
+        # A long playlist can be edited in place, including a same-size
+        # permutation. Keep just one ordered view of the shared search text.
+        if not self.stations or len(rows) <= 1024:
+            return False
+        if self.station_revision != self.search_revision or self.station_rows != rows:
+            self.station_rows = rows.copy()
+            self.station_revision = self.search_revision
+            self.only_stations = all(src in self.stations for src in rows)
+            self.station_texts = None
+            self.station_query = ""
+            self.station_hits = None
+            self.empty_station_fields = set()
+        return self.only_stations
 
     def get(self, src, default=None):
         if src in self.data:
@@ -63,7 +80,7 @@ class TrackIndex(UserDict):
         # A saved stream already has a title and no duration. Index its text
         # only when the user searches a list containing this station.
         if src in self.stations:
-            text = search_key(f"{self.stations[src]} {src}")
+            text = f"{search_key(self.stations[src])} {search_key(src)}"
             self.search[src] = text
             return text
         return search_key(src)
@@ -127,9 +144,12 @@ class TrackIndex(UserDict):
                 self.country_rows[i] = src
 
     def filter_rows(self, rows, query):
+        radio = self.large_radio_list(rows)
         query = search_key(query)
         if not query:
-            return range(len(rows)), sum(filter(None, map(self.durations.get, rows)))
+            return range(len(rows)), 0 if radio else sum(
+                filter(None, map(self.durations.get, rows))
+            )
         # Preserve phrases such as "Europa FM". A leading country tag can
         # narrow a station search without requiring adjacent words.
         tag = COUNTRY_TAG.match(query)
@@ -143,6 +163,18 @@ class TrackIndex(UserDict):
                 for i in candidates
                 if phrase in (self.search.get(rows[i]) or self.search_text(rows[i]))
             ], 0
+        if radio:
+            if self.station_texts is None:
+                cached = self.search.get
+                self.station_texts = [cached(src) or self.search_text(src) for src in rows]
+            texts = self.station_texts
+            if self.station_hits is not None and query.startswith(self.station_query):
+                matches = [i for i in self.station_hits if query in texts[i]]
+            else:
+                matches = [i for i, text in enumerate(texts) if query in text]
+            self.station_query = query
+            self.station_hits = matches if len(matches) < len(rows) // 2 else None
+            return matches, 0
         # An entry awaiting a metadata scan can already match by filename.
         indices = [
             i

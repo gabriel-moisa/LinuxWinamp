@@ -915,7 +915,9 @@ class Window(Player):
             self.update_countries(rows, query)
             for i, button in enumerate(self.list_actions):
                 button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
-        radio = bool(self.visible) and all(rows[i] in stations for i in self.visible)
+        radio = bool(self.visible) and (
+            self.lookup.large_radio_list(rows) or all(rows[i] in stations for i in self.visible)
+        )
         shown = visible_fields(self.s, self.lookup, rows, self.visible, radio)
         self.table.show_fields(shown, len(rows))
         active = self.active_track(rows)
