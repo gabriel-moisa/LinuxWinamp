@@ -1,0 +1,154 @@
+#!/usr/bin/python3
+"""Exercise Ubuntu's tray protocol on a private session bus and X display."""
+
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+import dbus
+from dbus import service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import Gio, GLib
+
+WATCHER = "org.kde.StatusNotifierWatcher"
+ITEM = "org.kde.StatusNotifierItem"
+MPRIS = "org.mpris.MediaPlayer2"
+PROPS = "org.freedesktop.DBus.Properties"
+
+
+class Watcher(service.Object):
+    def __init__(self, bus):
+        super().__init__(bus, "/StatusNotifierWatcher")
+        self.registrations = []
+
+    @service.method(WATCHER, in_signature="s", sender_keyword="sender")
+    def RegisterStatusNotifierItem(self, item, sender=None):
+        self.registrations.append((sender, item))
+
+    @service.method(PROPS, in_signature="ss", out_signature="v")
+    def Get(self, interface, key):
+        return dbus.Boolean(True)
+
+
+def wait_until(check):
+    context = GLib.MainContext.default()
+    end = time.monotonic() + 5
+    while time.monotonic() < end:
+        while context.pending():
+            context.iteration(False)
+        if check():
+            return
+        time.sleep(0.01)
+    raise AssertionError(f"Timed out waiting for {check}")
+
+
+def check_tray(bus, watcher):
+    wait_until(lambda: watcher.registrations)
+    dest, path = watcher.registrations[0]
+    icon = bus.get_object(dest, path)
+    tray = dbus.Interface(icon, ITEM)
+    props = dbus.Interface(icon, PROPS)
+    assert props.Get(ITEM, "Status") == "Active"
+    assert Path(props.Get(ITEM, "IconName")).is_file()
+    menu = dbus.Interface(bus.get_object(dest, props.Get(ITEM, "Menu")), "com.canonical.dbusmenu")
+    player = bus.get_object(MPRIS + ".unda", "/org/mpris/MediaPlayer2")
+    controls = dbus.Interface(player, PROPS)
+
+    def state():
+        return controls.Get(MPRIS + ".Player", "PlaybackStatus")
+
+    def labels():
+        _, root = menu.GetLayout(0, -1, dbus.Array([], signature="s"))
+        return {entry[1].get("label"): entry[0] for entry in root[2]}
+
+    def click(label):
+        wait_until(lambda: label in labels())
+        menu.Event(labels()[label], "clicked", dbus.Int32(0, variant_level=1), 0)
+
+    # This is the reply AppIndicators uses to cancel the startup sequence
+    # and stop allocating tokens before subsequent menu clicks.
+    try:
+        tray.ProvideXdgActivationToken("unda-private-test")
+    except dbus.DBusException as error:
+        assert error.get_dbus_name() == "org.freedesktop.DBus.Error.UnknownMethod"
+    else:
+        raise AssertionError("The tray accepted a launch token for a background action")
+    click("Play")
+    wait_until(lambda: state() == "Playing")
+    click("Pause")
+    wait_until(lambda: state() == "Paused")
+    tray.SecondaryActivate(0, 0)
+    wait_until(lambda: state() == "Playing")
+    click("Stop")
+    wait_until(lambda: state() == "Stopped")
+    click("Hide")
+    wait_until(lambda: "Show player" in labels())
+    tray.Activate(0, 0)
+    wait_until(lambda: "Hide" in labels())
+    click("Hide")
+    wait_until(lambda: "Show player" in labels())
+    # Losing the tray should never leave the player unreachable.
+    bus.release_name(WATCHER)
+    wait_until(lambda: "Hide" in labels())
+    bus.request_name(WATCHER)
+    wait_until(lambda: len(watcher.registrations) == 2)
+    click("Hide")
+    click("Show player")
+    click("Quit")
+
+
+def run():
+    DBusGMainLoop(set_as_default=True)
+    bus = dbus.SessionBus()
+    assert not bus.name_has_owner(MPRIS + ".unda")
+    assert not bus.name_has_owner(WATCHER)
+    watcher = Watcher(bus)
+    bus.request_name(WATCHER)
+    with subprocess.Popen([sys.executable, str(Path(__file__).with_name("unda.py"))]) as proc:
+        try:
+            check_tray(bus, watcher)
+            assert proc.wait(5) == 0
+        finally:
+            if proc.poll() is None:
+                proc.terminate()
+    print("GNOME tray, playback, startup feedback and watcher restart passed")
+
+
+if __name__ == "__main__":
+    if sys.argv[1:] == ["--isolated"]:
+        run()
+    else:
+        # A bus without activatable host services keeps the desktop portal
+        # from mounting a document filesystem inside the disposable profile.
+        sandbox = Gio.TestDBus.new(Gio.TestDBusFlags.NONE)
+        sandbox.up()
+        with tempfile.TemporaryDirectory() as home:
+            env = dict(
+                os.environ,
+                DBUS_SESSION_BUS_ADDRESS=sandbox.get_bus_address(),
+                HOME=home,
+                XDG_CONFIG_HOME=home,
+                XDG_CACHE_HOME=home,
+                XDG_DATA_HOME=home,
+                XDG_RUNTIME_DIR=home,
+                XDG_CURRENT_DESKTOP="ubuntu:GNOME",
+                GSETTINGS_BACKEND="memory",
+                GIO_USE_VFS="local",
+                XDG_SESSION_TYPE="x11",
+                QT_QPA_PLATFORM="xcb",
+                GDK_BACKEND="x11",
+                NO_AT_BRIDGE="1",
+                UNDA_TEST_SINK="1",
+            )
+            env.pop("WAYLAND_DISPLAY", None)
+            try:
+                subprocess.run(
+                    ["xvfb-run", "-a", sys.executable, __file__, "--isolated"],
+                    env=env,
+                    check=True,
+                )
+            finally:
+                sandbox.down()

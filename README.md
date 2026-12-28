@@ -46,6 +46,7 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * If a local file is missing or cannot be decoded when the queue advances automatically, Unda shows the filename and tries the next entry. The original queue stays intact. A full queue of consecutive failures stops playback even with playlist repeat enabled. Opening a failed track manually still shows the error.
 * Click the visualization to switch between spectrum and waveform.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
+* On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, Unda exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while Unda is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
 ### Video
 
@@ -123,6 +124,7 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 ```sh
 python3 -m unittest -v test_unda
 ./test-mpris.sh
+./test-tray.py
 dbus-run-session -- ./soak.py --seconds 120
 dbus-run-session -- ./soak.py --mixed --seconds 600
 ```
@@ -130,6 +132,8 @@ dbus-run-session -- ./soak.py --mixed --seconds 600
 Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding.
 
 The duration test reports playback progress, resident memory and open file descriptors. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
+
+The optional tray test requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
 
 ## Scope and credits
 

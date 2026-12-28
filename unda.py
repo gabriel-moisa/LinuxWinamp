@@ -63,6 +63,7 @@ from media import (
 from player import Player, clock
 from playlists import WRITABLE, PlaylistWriter
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
+from tray import Indicator, create_tray
 from widgets import (
     DARK,
     LIGHT,
@@ -111,11 +112,8 @@ class Window(Player):
         self.settings = desktop.system_theme()
         if self.settings:
             self.settings.connect("changed::color-scheme", lambda *_: self.system_changed())
-        self.tray = QSystemTrayIcon(self.windowIcon(), self)
-        self.tray.activated.connect(self.tray_activated)
         self.tray_menu = QMenu(self)
-        self.tray.setContextMenu(self.tray_menu)
-        self.tray.show()
+        self.tray = create_tray(self)
         self.info()
         self.restore_metadata()
         if name:
@@ -883,6 +881,8 @@ class Window(Player):
                 ("Quit", self.exit_app),
             ],
         )
+        if isinstance(self.tray, Indicator):
+            self.tray.update_menu(menu)
 
     def add_menu(self):
         self.menu(
@@ -1651,6 +1651,8 @@ class Window(Player):
         self.minimize() if self.isVisible() and not self.isMinimized() else self.reveal()
 
     def has_tray(self):
+        if isinstance(self.tray, Indicator):
+            return self.tray.isVisible()
         return self.tray.isVisible() and QSystemTrayIcon.isSystemTrayAvailable()
 
     def minimize(self):

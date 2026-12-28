@@ -1,0 +1,156 @@
+"""Use the GNOME indicator menu without starting a new desktop launch per click."""
+
+import os
+
+import gi
+from gi.repository import Gio, GLib
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
+
+from media import ROOT
+
+WATCHER = "org.kde.StatusNotifierWatcher"
+ITEM = "org.kde.StatusNotifierItem"
+PATH = "/StatusNotifierItem"
+MENU = "/MenuBar"
+
+# Ubuntu AppIndicators offers an activation token before *each* menu action.
+# Qt's tray accepts it even for Play, Stop and Hide. Those don't activate a
+# window, leaving GNOME's startup feedback running until it times out.
+# Export only supported operations. GNOME cancels the first unsupported
+# request on UnknownMethod and remembers that this item needs no tokens.
+INTERFACE = f"""
+<node>
+  <interface name="{ITEM}">
+    <property name="Id" type="s" access="read"/>
+    <property name="Category" type="s" access="read"/>
+    <property name="Status" type="s" access="read"/>
+    <property name="Title" type="s" access="read"/>
+    <property name="IconName" type="s" access="read"/>
+    <property name="Menu" type="o" access="read"/>
+    <property name="ItemIsMenu" type="b" access="read"/>
+    <method name="Activate"><arg type="i"/><arg type="i"/></method>
+    <method name="SecondaryActivate"><arg type="i"/><arg type="i"/></method>
+    <signal name="NewTitle"/>
+  </interface>
+</node>
+"""
+
+
+class Indicator:
+    def __init__(self, window, dbusmenu):
+        self.window = window
+        self.dbusmenu = dbusmenu
+        self.owner = None
+        self.visible = True
+        self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        self.properties = {
+            "Id": GLib.Variant("s", "unda"),
+            "Category": GLib.Variant("s", "ApplicationStatus"),
+            "Status": GLib.Variant("s", "Active"),
+            "Title": GLib.Variant("s", "Unda"),
+            "IconName": GLib.Variant("s", str(ROOT / "unda.svg")),
+            "Menu": GLib.Variant("o", MENU),
+            "ItemIsMenu": GLib.Variant("b", False),
+        }
+        self.server = dbusmenu.Server.new(MENU)
+        interface = Gio.DBusNodeInfo.new_for_xml(INTERFACE).interfaces[0]
+        self.registration = self.bus.register_object(
+            PATH, interface, self.activate, self.property, None
+        )
+        self.watch = Gio.bus_watch_name_on_connection(
+            self.bus, WATCHER, Gio.BusNameWatcherFlags.NONE, self.appeared, self.vanished
+        )
+
+    def property(self, bus, sender, path, interface, key):
+        return self.properties[key]
+
+    def activate(self, bus, sender, path, interface, method, params, invocation):
+        invocation.return_value(None)
+        fn = self.window.toggle_window if method == "Activate" else self.window.toggle
+        QTimer.singleShot(0, fn)
+
+    def appeared(self, bus, name, owner):
+        self.owner = owner
+        bus.call(
+            owner,
+            "/StatusNotifierWatcher",
+            WATCHER,
+            "RegisterStatusNotifierItem",
+            GLib.Variant("(s)", (PATH,)),
+            None,
+            Gio.DBusCallFlags.NONE,
+            3000,
+            None,
+            self.registered,
+            owner,
+        )
+
+    def registered(self, bus, result, owner):
+        if self.owner != owner:
+            return
+        try:
+            bus.call_finish(result)
+        except GLib.Error:
+            self.vanished(bus, WATCHER)
+        else:
+            self.visible = True
+
+    def vanished(self, bus, name):
+        self.owner = None
+        self.visible = False
+        if not self.window.isVisible() and not self.window.shutting_down:
+            self.window.show()
+            self.window.sync()
+
+    def isVisible(self):
+        return self.visible
+
+    def setToolTip(self, text):
+        if text != self.properties["Title"].get_string():
+            self.properties["Title"] = GLib.Variant("s", text)
+            self.bus.emit_signal(None, PATH, ITEM, "NewTitle", None)
+
+    def update_menu(self, menu):
+        root = self.dbusmenu.Menuitem.new()
+        for action in menu.actions():
+            item = self.dbusmenu.Menuitem.new()
+            if action.isSeparator():
+                item.property_set("type", "separator")
+            else:
+                item.property_set("label", action.text())
+                item.connect("item-activated", self.clicked, action)
+                action.changed.connect(lambda a=action, i=item: i.property_set("label", a.text()))
+            root.child_append(item)
+        self.server.set_root(root)
+
+    def clicked(self, item, timestamp, action):
+        QTimer.singleShot(0, action.trigger)
+
+    def hide(self):
+        if not self.watch:
+            return
+        self.visible = False
+        self.owner = None
+        Gio.bus_unwatch_name(self.watch)
+        self.watch = None
+        self.bus.unregister_object(self.registration)
+        self.server = None
+
+
+def create_tray(window):
+    desktops = os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
+    if "GNOME" in desktops and QApplication.platformName() in ("wayland", "xcb"):
+        try:
+            gi.require_version("Dbusmenu", "0.4")
+            from gi.repository import Dbusmenu
+
+            if QSystemTrayIcon.isSystemTrayAvailable():
+                return Indicator(window, Dbusmenu)
+        except (ImportError, ValueError, GLib.Error):
+            pass
+    tray = QSystemTrayIcon(window.windowIcon(), window)
+    tray.activated.connect(window.tray_activated)
+    tray.setContextMenu(window.tray_menu)
+    tray.show()
+    return tray
