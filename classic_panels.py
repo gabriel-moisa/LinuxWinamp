@@ -1090,7 +1090,7 @@ class Editor(Panel):
         self.origin_row = None
         super().mouseReleaseEvent(event)
 
-    def row_menu(self, i):
+    def row_menu(self, i, *, keyboard=False):
         if not 0 <= i < len(self.w.queue):
             return
         if i not in self.selection or not self.valid():
@@ -1115,7 +1115,16 @@ class Editor(Panel):
                 else ("Locate file", partial(self.w.locate_file, src))
             )
         items.extend([None, ("Remove", self.remove, "Del")])
-        self.w.menu(items)
+        anchor = None
+        if keyboard:
+            if self.isVisible() and not self.shaded:
+                self.sync()
+                if not self.top <= i < self.top + self.rows:
+                    self.shift(i - self.top - self.rows // 2)
+                anchor = self.mapToGlobal(QPoint(16, 28 + (i - self.top) * 14) * self.scale)
+            else:
+                anchor = self.desk.menu_point(self.key)
+        self.w.menu(items, anchor, panel=self)
 
     def move_to(self, dest):
         if not self.valid():
@@ -1182,9 +1191,9 @@ class Editor(Panel):
             self.select([])
         elif key == "Shift+F10":
             if self.w.queue:
-                self.row_menu(min(selection, default=self.w.index))
+                self.row_menu(min(selection, default=self.w.index), keyboard=True)
             else:
-                self.desk.menu("playlist")
+                self.desk.menu("playlist", keyboard=True)
         elif key == "Alt+3":
             if self.w.queue:
                 self.w.edit_tags(self.w.queue[min(selection, default=self.w.index)])

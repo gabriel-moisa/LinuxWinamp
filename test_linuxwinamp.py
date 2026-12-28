@@ -2325,6 +2325,39 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             w.prepare_wayland_menu(surface)
             self.assertEqual(surface.windowHandle().type(), Qt.WindowType.Popup)
 
+    def test_keyboard_menu_positions_follow_toolbar_and_classic_selection(self):
+        w = self.w
+        w.queue[:] = [DEMO] * 100
+        with patch.object(QMenu, "exec", return_value=None) as show:
+            for key, button in (("Alt+F", w.menu_btn), ("Ctrl+Alt+W", w.skins_btn)):
+                w.run_key(key)
+                self.assertEqual(
+                    show.call_args.args[-1], button.mapToGlobal(button.rect().bottomLeft())
+                )
+            w.set_skin(self.classic_skin())
+            desk = w.desk
+            main, editor = desk.panels["main"], desk.panels["playlist"]
+            QTest.qWait(50)
+            for key in ("Alt+F", "Alt+Space", "Ctrl+Alt+W"):
+                w.run_key(key)
+                self.assertTrue(main.rect().contains(main.mapFromGlobal(show.call_args.args[-1])))
+            editor.select([92])
+            editor.setFocus()
+            for detached in (False, True):
+                if detached:
+                    desk.detach("playlist")
+                    QTest.qWait(60)
+                editor.shift(-100)
+                show.reset_mock()
+                with patch.object(w, "exec_menu", wraps=w.exec_menu) as execute:
+                    QTest.keyClick(editor, Qt.Key.Key_Menu)
+                    self.assertIs(execute.call_args.args[0].parentWidget(), editor.window())
+                show.assert_called_once()
+                point = editor.mapFromGlobal(show.call_args.args[-1])
+                self.assertTrue(editor.rect().contains(point))
+                self.assertEqual(editor.row(point / editor.scale), 92)
+            self.assertEqual(list(editor.selection), [92])
+
     def test_menus_and_settings(self):
         w = self.w
         seen = []

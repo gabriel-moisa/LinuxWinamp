@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
-from PyQt6.QtGui import QColor, QCursor, QRegion, QTransform
+from PyQt6.QtGui import QColor, QRegion, QTransform
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -695,9 +695,16 @@ class Classic(QWidget):
         elif before[1] != now[1]:
             panel.update_display("seek")
 
-    def menu(self, key="main"):
+    def menu_point(self, key="main"):
+        panel = self.panels[key]
+        if not panel.isVisible():
+            panel = self.panels["main"]
+        return panel.mapToGlobal(QPoint(9, 13) * panel.scale)
+
+    def menu(self, key="main", *, keyboard=False):
         w = self.w
-        menu = QMenu(w)
+        panel = self.panels[key]
+        menu = QMenu(panel.window() if panel.isVisible() else w)
         if self.s["skin_floating"]:
             action(menu, w.t("Dock all") + "\tCtrl+Shift+D", self.dock)
         if key != "main":
@@ -752,8 +759,7 @@ class Classic(QWidget):
                 ("Quit", w.exit_app, "Ctrl+Q"),
             ],
         )
-        menu.exec(QCursor.pos())
-        menu.deleteLater()
+        w.exec_menu(menu, self.menu_point(key) if keyboard else None)
 
     def reset(self):
         self.s.update(

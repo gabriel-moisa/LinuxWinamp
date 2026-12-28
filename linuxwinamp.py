@@ -208,11 +208,13 @@ class Window(Player):
             if not self.desk and not self.colors:
                 self.preview_colors(None)
 
-    def skins_menu(self):
+    def skins_menu(self, *, keyboard=False):
         menu = QMenu(self)
         fill_skins(self, menu)
-        menu.exec(QCursor.pos())
-        menu.deleteLater()
+        if self.desk:
+            self.exec_menu(menu, self.desk.menu_point() if keyboard else None)
+        else:
+            self.exec_menu(menu, self.skins_btn)
 
     def open_items(self, items):
         if len(items) == 1 and not web(items[0]) and items[0].lower().endswith(".wsz"):
@@ -306,13 +308,15 @@ class Window(Player):
         top.addWidget(self.add_btn)
         self.eq_btn = self.button("sliders-vertical", "Equalizer", self.eq_dialog, True)
         top.addWidget(self.eq_btn)
-        top.addWidget(self.button("panels-top-left", "Skins", self.skins_menu))
+        self.skins_btn = self.button("panels-top-left", "Skins", self.skins_menu)
+        top.addWidget(self.skins_btn)
         self.compact_btn = self.button(
             "maximize-2" if self.compact else "minimize-2", "Compact mode", self.toggle_compact
         )
         top.addWidget(self.compact_btn)
         top.addWidget(self.button("settings", "Settings", self.preferences))
-        top.addWidget(self.button("menu", "Menu", self.main_menu))
+        self.menu_btn = self.button("menu", "Menu", self.main_menu)
+        top.addWidget(self.menu_btn)
         top.addSpacing(7)
         commands = box(gap=0)
         self.minimize_btn = CaptionButton("minimize", self.showMinimized)
@@ -1122,9 +1126,20 @@ class Window(Player):
             action = submenu.addAction(name.replace("&", "&&"))
             action.triggered.connect(lambda checked=False, n=name: self.append_playlist(n, tracks))
 
-    def menu(self, entries, anchor=None):
-        menu = QMenu(self)
+    def menu(self, entries, anchor=None, *, panel=None):
+        # Wayland positions a popup relative to its parent surface. A detached
+        # playlist or library has a different surface from the player.
+        if panel is None and isinstance(anchor, QWidget):
+            panel = anchor
+        if panel is None and self.desk:
+            active = QApplication.activeWindow()
+            if active in self.desk.panels.values():
+                panel = active
+        menu = QMenu(panel.window() if panel and panel.isVisible() else self)
         self.fill(menu, entries)
+        self.exec_menu(menu, anchor)
+
+    def exec_menu(self, menu, anchor=None):
         if isinstance(anchor, QWidget):
             anchor = anchor.mapToGlobal(anchor.rect().bottomLeft())
         menu.exec(anchor if isinstance(anchor, QPoint) else QCursor.pos())
@@ -1183,7 +1198,7 @@ class Window(Player):
 
     def main_menu(self):
         if self.desk:
-            self.desk.menu()
+            self.desk.menu(keyboard=True)
             return
         self.menu(
             [
@@ -1202,7 +1217,7 @@ class Window(Player):
                 ("Minimize to tray", self.minimize),
                 ("Quit", self.exit_app, "Ctrl+Q"),
             ],
-            self.sender(),
+            self.menu_btn,
         )
 
     def list_menu(self):
@@ -1277,6 +1292,7 @@ class Window(Player):
         self.menu(
             items + [None, ("Remove", lambda: self.remove(indices), "Del")],
             self.table.viewport().mapToGlobal(point) if keyboard else None,
+            panel=self.table,
         )
 
     def save_results(self):
@@ -1880,7 +1896,7 @@ class Window(Player):
             "Ctrl+L": ("Open URL", self.url),
             "Ctrl+S": ("Save playlist", self.export),
             "Ctrl+F": ("Search", self.focus_search),
-            "Ctrl+Alt+W": ("Skins", self.skins_menu),
+            "Ctrl+Alt+W": ("Skins", lambda: self.skins_menu(keyboard=True)),
             "Ctrl+Shift+D": ("Dock all", lambda: self.desk.dock() if self.desk else None),
             "Alt+L": (
                 "Library",
@@ -2066,8 +2082,8 @@ class Window(Player):
         ):
             self.search.clear()
             return True
-        if key == Qt.Key.Key_Menu and obj == self.table:
-            self.row_menu()
+        if key == Qt.Key.Key_Menu and (obj == self.table or self.desk):
+            self.run_key("Shift+F10")
             return True
         if key in (Qt.Key.Key_Enter, Qt.Key.Key_Return) and obj == self.table and self.selected():
             self.play_selection(self.selected()[0])
@@ -2271,7 +2287,7 @@ class Window(Player):
 
     def window_menu(self, point=None):
         if self.desk:
-            self.desk.menu()
+            self.desk.menu(keyboard=point is None)
             return
         self.menu(
             [
