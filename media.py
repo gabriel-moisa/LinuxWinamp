@@ -353,7 +353,8 @@ class TagCache:
 
 
 class Scanner(QThread):
-    batch = pyqtSignal(list)
+    # Hand over each batch once, without a Python -> QVariant -> Python copy.
+    batch = pyqtSignal(object)
     failed = pyqtSignal(str)
 
     def __init__(self, items, cache_path, *, restore=False):
@@ -374,14 +375,18 @@ class Scanner(QThread):
                     for src in sources:
                         if self.isInterruptionRequested():
                             return
-                        info = cache.read(src)
-                        if src in names:
-                            info["station_name"] = names[src]
+                        # A named stream needs neither a tag lookup nor a
+                        # fallback title parsed from its URL.
+                        info = {"station_name": names[src]} if src in names else cache.read(src)
                         batch.append((src, info))
-                        if len(batch) >= 256:
+                        if len(batch) >= (512 if names else 256):
                             self.batch.emit(batch)
                             batch = []
                             cache.flush()
+                            if names:
+                                # Stream rows have no file I/O. Give Qt a chance
+                                # to paint and process input between bursts.
+                                self.msleep(1)
                 except (OSError, ValueError) as err:
                     self.failed.emit(str(err))
             if batch:

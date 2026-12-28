@@ -652,8 +652,9 @@ class Window(Player):
                 button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
         # Station labels often include country and format. Keep the full
         # width available instead of showing empty artist and album columns.
-        radio = bool(rows) and all(src in self.lookup.stations for src in rows)
-        self.prepare_search(rows if radio and len(rows) > 1024 else None)
+        stations = self.lookup.stations
+        radio = bool(self.visible) and all(rows[i] in stations for i in self.visible)
+        self.prepare_search(rows if stations and len(rows) > 1024 else None)
         if self.table.isColumnHidden(2) != radio:
             for col in (2, 3, 4):
                 self.table.setColumnHidden(col, radio)

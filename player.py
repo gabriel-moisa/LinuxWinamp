@@ -237,7 +237,7 @@ class Player(QMainWindow):
         rows = self.search_rows
         end = min(self.search_offset + 512, len(rows))
         for src in rows[self.search_offset : end]:
-            if src not in self.lookup.search:
+            if src in self.lookup.stations and src not in self.lookup.search:
                 self.lookup.search_text(src)
         self.search_offset = end
         if end == len(rows):
@@ -267,7 +267,10 @@ class Player(QMainWindow):
     def index_entry(self, src, info):
         names = self.s["station_names"]
         if "station_name" in info:
-            names[src] = info["station_name"]
+            if names.get(src) != info["station_name"]:
+                names[src] = info["station_name"]
+                self.lookup.station_changed(src)
+            return
         if src in names:
             info = {**info, "title": names[src]}
         self.lookup[src] = info

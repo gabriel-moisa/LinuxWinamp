@@ -1955,6 +1955,28 @@ class TestUnda(unittest.TestCase):
         w.switch("Library")
         self.assertTrue(all(not w.table.isColumnHidden(i) for i in (2, 3, 4)))
 
+    def test_open_radio_in_mixed_library_keeps_lazy_rows_and_full_width_results(self):
+        w = self.w
+        urls = [f"https://radio.example/{i}" for i in range(1600)]
+        path = self.root / "Stations.m3u8"
+        path.write_text(
+            "".join(f"#EXTINF:-1,[RO] Stația {i}\n{url}\n" for i, url in enumerate(urls))
+        )
+        w.add([str(path)])
+        wait_for(lambda: not w.workers)
+        self.assertEqual(w.queue, [DEMO, *urls])
+        self.assertNotIn(urls[-1], w.lookup)
+        w.switch("Library")
+        wait_for(lambda: not w.search_timer.isActive())
+        self.assertIn(urls[-1], w.lookup.search)
+        w.search.setText("[ro] statia 1599")
+        self.assertEqual(w.visible, [len(urls)])
+        self.assertEqual(w.table.model().index(0, 1).data(), "[RO] Stația 1599")
+        self.assertTrue(w.table.isColumnHidden(2))
+        w.search.clear()
+        self.assertFalse(w.table.isColumnHidden(2))
+        self.assertNotIn(urls[-1], w.lookup)
+
     def test_station_search_preparation_keeps_untouched_lists_lazy(self):
         w = self.w
         urls = [f"https://radio.example/{i}" for i in range(2000)]
@@ -2036,6 +2058,20 @@ class TestUnda(unittest.TestCase):
         self.assertFalse(w.visible)
         w.save()
         self.assertEqual(StateStore(w.config).load()["station_names"][urls[1]], "Știri B")
+
+    def test_gui_import_survives_quit_before_completion_notification(self):
+        w = self.w
+        path = self.root / "Mix.m3u8"
+        path.write_text(f"{DEMO}\n{DEMO}\n")
+        with patch("unda.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
+            w.choose_playlists()
+        restarted = self.reopen()
+        path.unlink()
+        self.assertTrue(list(w.config.parent.glob("import-*.json")))
+        self.assertEqual(restarted.s["playlists"], {"Mix": [DEMO, DEMO]})
+        self.assertEqual(restarted.queue, [DEMO])
+        restarted.save()
+        self.assertFalse(list(w.config.parent.glob("import-*.json")))
 
     def test_deferred_import_owns_files_and_waits_for_durable_save(self):
         path = self.root / "Piese.m3u8"
