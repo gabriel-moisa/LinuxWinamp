@@ -385,6 +385,10 @@ class Scanner(QThread):
             cache.close()
 
 
+# GstPlayFlags.TEXT, exposed as a bit in playbin's flags property.
+PLAY_TEXT = 1 << 2
+
+
 class Deck:
     def __init__(self, src, settings, gain_tags=None):
         self.src = src
@@ -425,6 +429,7 @@ class Deck:
         self.video.props.max_buffers = 1
         self.pipe.props.video_sink = self.video
         self.pipe.props.audio_sink = self.audio
+        self.pending_streams = {}
         if web(src):
             self.pipe.connect("source-setup", configure_http)
         self.pipe.props.uri = src if web(src) else Path(src).as_uri()
@@ -441,6 +446,53 @@ class Deck:
         self.gain_probe = self.gain_pad.add_probe(
             Gst.PadProbeType.EVENT_DOWNSTREAM, self.gain_event
         )
+
+    def stream_names(self, kind):
+        names = []
+        codec = Gst.TAG_AUDIO_CODEC if kind == "audio" else Gst.TAG_SUBTITLE_CODEC
+        for i in range(self.pipe.get_property("n-" + kind)):
+            tags = self.pipe.emit(f"get-{kind}-tags", i)
+            parts = [str(i + 1)]
+            if tags:
+                for key in ("language-code", "title", codec):
+                    if tags.get_tag_size(key):
+                        value = tags.get_string(key)[1]
+                        if value:
+                            text = " ".join(value.split())[:72]
+                            parts.append(text.upper() if key == "language-code" else text)
+            names.append(" · ".join(parts))
+        return names
+
+    def selected_stream(self, kind):
+        if kind in self.pending_streams:
+            return self.pending_streams[kind]
+        if kind == "text" and not self.pipe.props.flags & PLAY_TEXT:
+            return -1
+        return self.pipe.get_property("current-" + kind)
+
+    def request_stream(self, kind, index):
+        if kind not in ("audio", "text"):
+            return False
+        count = self.pipe.get_property("n-" + kind)
+        first = -1 if kind == "text" else 0
+        if not count or not first <= index < count:
+            return False
+        self.pending_streams[kind] = index
+        return True
+
+    def apply_streams(self):
+        # A seek on a paused playbin can block during a subtitle switch.
+        # Wait for playback and let the next cue arrive without forcing a seek.
+        for kind, index in self.pending_streams.items():
+            if index >= self.pipe.get_property("n-" + kind):
+                continue
+            if kind == "text":
+                flags = int(self.pipe.props.flags)
+                if bool(flags & PLAY_TEXT) != (index >= 0):
+                    self.pipe.props.flags = flags & ~PLAY_TEXT if index < 0 else flags | PLAY_TEXT
+            if index >= 0:
+                self.pipe.set_property("current-" + kind, index)
+        self.pending_streams.clear()
 
     def gain_event(self, _pad, info):
         event = info.get_event()
@@ -764,19 +816,23 @@ class Engine(QObject):
                 buf = sample.get_buffer()
                 wave = memoryview(buf.extract_dup(0, buf.get_size())).cast("h")
             self.visual.emit([float(n) for n in spectrum.split(",")], wave)
-        sample = d.video.emit("try-pull-sample", 0)
-        if sample:
-            caps = sample.get_caps().get_structure(0)
-            w, h = caps.get_value("width"), caps.get_value("height")
-            buf = sample.get_buffer()
-            data = buf.extract_dup(0, buf.get_size())
-            self.frame.emit(QImage(data, w, h, w * 4, QImage.Format.Format_RGB32).copy())
         if self.seek_pending:
             # During preroll, decoders can report the end of their buffered
             # data instead of the playback position. Don't start a fade there.
             if d.pipe.get_state(0)[0] == Gst.StateChangeReturn.ASYNC:
                 return
             self.seek_pending = False
+        if d.pending_streams and self.state == "Playing":
+            d.apply_streams()
+        sample = d.video.emit(
+            "try-pull-preroll" if self.state == "Paused" else "try-pull-sample", 0
+        )
+        if sample:
+            caps = sample.get_caps().get_structure(0)
+            w, h = caps.get_value("width"), caps.get_value("height")
+            buf = sample.get_buffer()
+            data = buf.extract_dup(0, buf.get_size())
+            self.frame.emit(QImage(data, w, h, w * 4, QImage.Format.Format_RGB32).copy())
         ok, dur = d.pipe.query_duration(Gst.Format.TIME)
         if ok and dur > 0:
             self.duration = dur / Gst.SECOND

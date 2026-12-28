@@ -42,8 +42,14 @@ Unda displays saved paths immediately and loads tags for the remaining tracks in
 * Use the ten-band equalizer, preamp, balance, built-in presets and custom presets. The application volume, mute and fades apply after the equalizer and peak limiter.
 * Set **Crossfade** in Settings for sequential local audio. Pausing freezes both tracks and their relative levels. Seeking during an overlap keeps the new track. Seeking near the end of a song shortens the overlap to the time remaining. Shuffle and single-track repeat disable automatic crossfading. If the next track has an unknown duration or is shorter than or equal to the selected overlap, it waits until the current track ends.
 * If a local file is missing or cannot be decoded when the queue advances automatically, Unda shows the filename and tries the next entry. The original queue stays intact. A full queue of consecutive failures stops playback even with playlist repeat enabled. Opening a failed track manually still shows the error.
-* Click the visualization to switch between spectrum and waveform. Double-click video or press F in the video window to toggle full screen. Escape exits full screen.
+* Click the visualization to switch between spectrum and waveform.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
+
+### Video
+
+Right-click the video or press **Shift+F10** in its window to see playback controls and the available audio and subtitle tracks. The main menu also has a **Video** submenu during video playback. Press **A** to cycle audio tracks and **T** to cycle embedded subtitles, including **Off**. A brief label identifies your selection. Changes made while paused take effect on resume. The next subtitle appears when the decoder delivers its next cue. Available languages and formats depend on the file and installed plugins.
+
+Double-click the video or press **F** to toggle full screen. **Escape** restores the previous window state. **Alt+V** hides or shows the video without stopping playback. While paused, use the left and right arrows to preview another position.
 
 ### Equalizer and Windows presets
 

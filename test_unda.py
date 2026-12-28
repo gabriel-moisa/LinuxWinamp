@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import wave
 from array import array
+from itertools import pairwise
 from pathlib import Path
 from unittest.mock import patch
 
@@ -1730,6 +1731,155 @@ class TestUnda(unittest.TestCase):
         wait_for(lambda: w.engine.outgoing is None)
         w.engine.seek(w.engine.duration - 0.3)
         wait_for(lambda: w.engine.state == "Stopped")
+
+    def multilingual_video(self):
+        path = self.root / "video.mkv"
+        args = ["ffmpeg", "-nostdin", "-v", "error"]
+        for src in ("color=black:s=320x180:r=20:d=16", "sine=f=440:d=16", "sine=f=880:d=16"):
+            args.extend(["-f", "lavfi", "-i", src])
+        for i, words in enumerate(("Test cu diacritice șță", "English")):
+            sub = self.root / f"part{i}.srt"
+            sub.write_text(
+                "".join(
+                    f"{n + 1}\n00:00:{n:02d},000 --> 00:00:{n:02d},990\n{words}\n\n"
+                    for n in range(16)
+                )
+            )
+            args.extend(["-i", str(sub)])
+        for i in range(5):
+            args.extend(["-map", str(i)])
+        args.extend(
+            [
+                "-c:v",
+                "mpeg4",
+                "-c:a",
+                "aac",
+                "-c:s",
+                "srt",
+                "-metadata:s:a:0",
+                "language=eng",
+                "-metadata:s:a:1",
+                "language=ron",
+                "-metadata:s:a:1",
+                "title=Română & Stereo",
+                "-metadata:s:s:0",
+                "language=ron",
+                "-metadata:s:s:1",
+                "language=eng",
+                path,
+            ]
+        )
+        subprocess.run(args, timeout=10, check=True)
+        self.w.queue[:] = [str(path)]
+        self.w.start(0)
+        wait_for(lambda: self.w.video_seen)
+        return self.w.engine.current
+
+    def test_video_audio_tracks_subtitles_and_paused_seek(self):
+        from PyQt6.QtWidgets import QMenu
+
+        w = self.w
+        deck = self.multilingual_video()
+        menu = QMenu(w.video)
+        w.fill_video_menu(menu)
+        audio, text = [a.menu() for a in menu.actions() if a.menu()]
+        self.assertIn("Română && Stereo", audio.actions()[1].text())
+        self.assertTrue(audio.actions()[0].isChecked())
+        self.assertEqual(text.actions()[0].text(), "Off")
+        self.assertFalse(deck.request_stream("text", 2))
+        self.assertFalse(deck.request_stream("audio", -1))
+
+        # Check the sound that actually reached the output, not just playbin's index.
+        samples = array("f")
+
+        def capture(_pad, info):
+            buf = info.get_buffer()
+            samples.frombytes(buf.extract_dup(0, buf.get_size()))
+            return Gst.PadProbeReturn.OK
+
+        def pitch():
+            if len(samples) < 24000:
+                return 0
+            tail = samples[-24000::2]
+            return 4 * sum(x < 0 <= y for x, y in pairwise(tail))
+
+        def has_subtitle():
+            frame = w.video.frame
+            data = frame.constBits().asstring(frame.sizeInBytes())
+            return max(data[::4]) > 50
+
+        pad = deck.audio.get_by_name("tee").get_static_pad("sink")
+        probe = pad.add_probe(Gst.PadProbeType.BUFFER, capture)
+        try:
+            wait_for(lambda: abs(pitch() - 440) <= 5 and has_subtitle())
+            QTest.keyClick(w.video, Qt.Key.Key_A)
+            wait_for(lambda: abs(pitch() - 880) <= 5)
+            self.assertIn("Română & Stereo", w.video.message)
+            QTest.keyClick(w.video, Qt.Key.Key_T)
+            wait_for(lambda: deck.selected_stream("text") == 1 and has_subtitle())
+            text.actions()[0].trigger()
+            wait_for(lambda: not deck.pending_streams and not has_subtitle())
+            self.assertEqual(deck.selected_stream("text"), -1)
+            QTest.qWait(250)
+            self.assertFalse(has_subtitle())
+            QTest.keyClick(w.video, Qt.Key.Key_T)
+            wait_for(lambda: deck.selected_stream("text") == 0 and has_subtitle(), 4000)
+            w.toggle()
+            audio.actions()[0].trigger()
+            text.actions()[2].trigger()
+            w.engine.seek(3.2)
+            wait_for(lambda: not w.engine.seek_pending)
+            self.assertEqual(w.engine.state, "Paused")
+            self.assertEqual(deck.pending_streams, {"audio": 0, "text": 1})
+            w.toggle()
+            wait_for(lambda: abs(pitch() - 440) <= 5 and deck.selected_stream("text") == 1)
+            self.assertIs(w.engine.current, deck)
+        finally:
+            pad.remove_probe(probe)
+        w.engine.stop()
+        audio.actions()[1].trigger()
+        self.assertFalse(deck.pending_streams)
+        self.assertTrue(w.video.frame.isNull())
+        menu.deleteLater()
+
+    def test_video_fullscreen_controls_and_paused_frame(self):
+        w = self.w
+        path = self.root / "colour.mp4"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "color=black:s=160x96:r=20:d=5,drawbox=color=white:t=fill:enable='gte(t,2)'",
+                "-c:v",
+                "mpeg4",
+                path,
+            ],
+            check=True,
+            timeout=10,
+        )
+        w.queue[:] = [str(path)]
+        w.start(0)
+        wait_for(lambda: w.video_seen and w.engine.duration > 0)
+        video = w.video
+        QTest.keyClick(video, Qt.Key.Key_Space)
+        self.assertEqual(w.engine.state, "Paused")
+        self.assertLess(video.frame.pixelColor(20, 20).red(), 10)
+        w.engine.seek(3)
+        wait_for(lambda: video.frame.pixelColor(20, 20).red() > 240)
+        self.assertEqual(w.engine.state, "Paused")
+        video.showMaximized()
+        QTest.keyClick(video, Qt.Key.Key_F)
+        self.assertTrue(video.isFullScreen())
+        QTest.keyClick(video, Qt.Key.Key_Escape)
+        self.assertTrue(video.isMaximized())
+        QTest.keyClick(video, Qt.Key.Key_V, Qt.KeyboardModifier.AltModifier)
+        self.assertFalse(video.isVisible())
+        self.assertEqual(w.engine.state, "Paused")
 
     def test_video(self):
         path = str(self.root / "video.mp4")

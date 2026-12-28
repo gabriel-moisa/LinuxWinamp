@@ -99,6 +99,8 @@ class Window(Player):
         self.art_pool = QThreadPool(self)
         self.art_pool.setMaxThreadCount(2)
         self.video = Video()
+        self.video.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.video.customContextMenuRequested.connect(self.video_menu)
         self.video_seen = False
         self.settings = desktop.system_theme()
         if self.settings:
@@ -397,8 +399,7 @@ class Window(Player):
     def track_changed(self):
         self.serial += 1
         self.video_seen = False
-        self.video.hide()
-        self.video.frame = type(self.video.frame)()
+        self.video.reset()
         self.scope.clear()
         self.art.load(self.src)
         self.scope.preview(self.src, self.info())
@@ -503,7 +504,7 @@ class Window(Player):
         self.scope.live = state != "Stopped"
         if state == "Stopped":
             self.scope.clear()
-            self.video.hide()
+            self.video.reset()
             self.video_seen = False
         self.video_button.setVisible(self.video_seen)
         self.draw_time(self.engine.position, self.engine.duration)
@@ -811,6 +812,7 @@ class Window(Player):
                 ("Remaining time", self.toggle_time, "Ctrl+T"),
                 ("Stop after current", self.stop_later, "Ctrl+V"),
                 ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
+                self.add_video_menu,
                 None,
                 ("Settings", self.preferences),
                 ("Shortcuts", self.help, "F1"),
@@ -1201,6 +1203,13 @@ class Window(Player):
         )
 
     def shortcuts(self):
+        self.video_keys = {
+            "F": ("Full screen", self.video.toggle_fullscreen),
+            "A": ("Audio track", lambda: self.cycle_stream("audio")),
+            "T": ("Subtitles", lambda: self.cycle_stream("text")),
+            "Shift+F10": ("Menu", self.video_menu),
+            "Alt+V": ("Video", self.toggle_video),
+        }
         self.keys = {
             "Space": ("Play / Pause", self.toggle),
             "Z": ("Previous", lambda: self.step(-1)),
@@ -1285,6 +1294,14 @@ class Window(Player):
         if obj.window() not in (self, self.video):
             return False
         key = event.key()
+        if obj.window() == self.video:
+            name = QKeySequence(event.keyCombination()).toString()
+            if key == Qt.Key.Key_Menu:
+                name = "Shift+F10"
+            if name in self.video_keys:
+                if not event.isAutoRepeat():
+                    self.video_keys[name][1]()
+                return True
         if event.modifiers() not in (
             Qt.KeyboardModifier.NoModifier,
             Qt.KeyboardModifier.KeypadModifier,
@@ -1309,9 +1326,6 @@ class Window(Player):
             return True
         if key in (Qt.Key.Key_Enter, Qt.Key.Key_Return) and obj == self.table and self.selected():
             self.play_selection(self.selected()[0])
-            return True
-        if key == Qt.Key.Key_F and obj.window() == self.video:
-            self.video.showNormal() if self.video.isFullScreen() else self.video.showFullScreen()
             return True
         if obj == self.table and key in (Qt.Key.Key_Up, Qt.Key.Key_Down):
             return False
@@ -1339,7 +1353,7 @@ class Window(Player):
 
     def help(self):
         dlg, layout = self.dialog("Shortcuts")
-        table = QTableWidget(len(self.keys), 2)
+        table = QTableWidget(len(self.keys) + len(self.video_keys), 2)
         table.setMinimumSize(430, 405)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.horizontalHeader().hide()
@@ -1349,6 +1363,9 @@ class Window(Player):
             table.setItem(row, 0, QTableWidgetItem(key))
             text = " / ".join(self.t(part) for part in title.split(" / "))
             table.setItem(row, 1, QTableWidgetItem(text))
+        for row, (key, (title, _)) in enumerate(self.video_keys.items(), len(self.keys)):
+            table.setItem(row, 0, QTableWidgetItem(f"{self.t('Video')} · {key}"))
+            table.setItem(row, 1, QTableWidgetItem(self.t(title)))
         layout.addWidget(table)
         dlg.exec()
         dlg.deleteLater()
@@ -1370,6 +1387,66 @@ class Window(Player):
     def toggle_video(self):
         if self.video_seen:
             self.video.setVisible(not self.video.isVisible())
+
+    def add_video_menu(self, parent):
+        if self.video_seen:
+            self.fill_video_menu(parent.addMenu(self.t("Video")))
+
+    def video_menu(self, point=None):
+        if not self.video_seen:
+            return
+        menu = QMenu(self.video)
+        self.fill_video_menu(menu)
+        if point is None:
+            point = self.video.rect().center()
+        menu.exec(self.video.mapToGlobal(point))
+        menu.deleteLater()
+
+    def fill_video_menu(self, menu):
+        deck = self.engine.current
+        if not deck:
+            return
+        play = "Pause" if self.engine.state == "Playing" else "Play"
+        self.fill(menu, [(play, self.toggle, "Space"), ("Stop", self.engine.stop, "V"), None])
+        fullscreen = menu.addAction(self.t("Full screen") + "\tF")
+        fullscreen.setCheckable(True)
+        fullscreen.setChecked(self.video.isFullScreen())
+        fullscreen.triggered.connect(self.video.toggle_fullscreen)
+        for kind, title, key in (("audio", "Audio track", "A"), ("text", "Subtitles", "T")):
+            names = deck.stream_names(kind)
+            submenu = menu.addMenu(self.t(title) + "\t" + key)
+            submenu.setEnabled(bool(names))
+            selected = deck.selected_stream(kind)
+            for index in range(-1 if kind == "text" else 0, len(names)):
+                text = self.t("Off") if index == -1 else names[index]
+                action = submenu.addAction(text.replace("&", "&&"))
+                action.setCheckable(True)
+                action.setChecked(index == selected)
+                action.triggered.connect(
+                    lambda checked=False, k=kind, i=index: self.select_stream(deck, k, i)
+                )
+
+    def select_stream(self, deck, kind, index):
+        if deck is not self.engine.current:
+            return
+        names = deck.stream_names(kind)
+        if index >= len(names) or not deck.request_stream(kind, index):
+            return
+        title = self.t("Audio track" if kind == "audio" else "Subtitles")
+        name = self.t("Off") if index < 0 else names[index]
+        self.video.show_message(f"{title} · {name}")
+
+    def cycle_stream(self, kind):
+        deck = self.engine.current
+        if not deck:
+            return
+        count = deck.pipe.get_property("n-" + kind)
+        if not count:
+            return
+        index = deck.selected_stream(kind) + 1
+        if index >= count:
+            index = -1 if kind == "text" else 0
+        self.select_stream(deck, kind, index)
 
     def tag_selected(self):
         sel = self.selected()

@@ -13,6 +13,7 @@ from PyQt6.QtCore import (
     QRectF,
     QSize,
     Qt,
+    QTimer,
     pyqtSignal,
 )
 from PyQt6.QtGui import (
@@ -431,17 +432,43 @@ class Video(QWidget):
         super().__init__()
         self.resize(800, 450)
         self.frame = QImage()
+        self.was_maximized = False
+        self.notice = QTimer(self)
+        self.notice.setSingleShot(True)
+        self.notice.timeout.connect(self.update)
+        self.message = ""
+
+    def show_message(self, message):
+        self.message = message
+        self.notice.start(1900)
+        self.update()
+
+    def toggle_fullscreen(self):
+        if self.isFullScreen():
+            if self.was_maximized:
+                self.showMaximized()
+            else:
+                self.showNormal()
+        else:
+            self.was_maximized = self.isMaximized()
+            self.showFullScreen()
+
+    def reset(self):
+        self.hide()
+        self.frame = QImage()
+        self.notice.stop()
 
     def display(self, frame):
         self.frame = frame
         self.update()
 
     def mouseDoubleClickEvent(self, event):
-        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.toggle_fullscreen()
 
     def keyPressEvent(self, event):
-        if event.key() == Qt.Key.Key_Escape:
-            self.showNormal()
+        if event.key() == Qt.Key.Key_Escape and self.isFullScreen():
+            self.toggle_fullscreen()
         else:
             super().keyPressEvent(event)
 
@@ -460,6 +487,18 @@ class Video(QWidget):
                 ),
                 self.frame,
             )
+        if self.notice.isActive():
+            metrics = p.fontMetrics()
+            text = metrics.elidedText(
+                self.message, Qt.TextElideMode.ElideRight, max(0, self.width() - 48)
+            )
+            width = metrics.horizontalAdvance(text) + 24
+            box = QRectF((self.width() - width) / 2, 12, width, metrics.height() + 16)
+            p.setPen(Qt.PenStyle.NoPen)
+            p.setBrush(QColor(12, 12, 18, 220))
+            p.drawRoundedRect(box, 8, 8)
+            p.setPen(Qt.GlobalColor.white)
+            p.drawText(box, Qt.AlignmentFlag.AlignCenter, text)
 
 
 class Glass(QWidget):

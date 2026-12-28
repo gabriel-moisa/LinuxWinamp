@@ -255,3 +255,20 @@ extend(
         "hi": "बिना टैग|क्लिपिंग रोकें|केवल चुने हुए प्रकार का गेन इस्तेमाल करें",
     }
 )
+
+extend(
+    {
+        "en": "Audio track|Subtitles",
+        "ro": "Pistă audio|Subtitrări",
+        "de": "Tonspur|Untertitel",
+        "es": "Pista de audio|Subtítulos",
+        "fr": "Piste audio|Sous-titres",
+        "it": "Traccia audio|Sottotitoli",
+        "pt": "Faixa de áudio|Legendas",
+        "ru": "Аудиодорожка|Субтитры",
+        "zh": "音轨|字幕",
+        "ja": "音声トラック|字幕",
+        "ar": "المسار الصوتي|الترجمة",
+        "hi": "ऑडियो ट्रैक|उपशीर्षक",
+    }
+)
