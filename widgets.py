@@ -185,6 +185,7 @@ def stylesheet(c, *, classic=False):
     QMenu::item:selected, QComboBox QAbstractItemView::item:selected {{background:{hover};}}
     QMenu::separator {{height:1px; background:{border}; margin:4px;}}
     QLineEdit {{background:{field}; padding:6px 9px; border:1px solid {rim};
+      lineedit-clear-button-icon:url("{clear}");
       border-radius:8px; selection-background-color:{accent}; selection-color:{ink};}}
     QLineEdit:focus {{border:1px solid {accent};}}
     QTableView {{background:transparent; border:none; outline:none;
@@ -209,6 +210,7 @@ def stylesheet(c, *, classic=False):
         + extra
     ).format(
         check=glyph("check", c["accent"]),
+        clear=ROOT / "icons" / "clear.svg",
         up=glyph("chevron-up", c["card"]),
         down=glyph("chevron-down", c["card"]),
         nav=menu_text,
