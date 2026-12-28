@@ -5771,10 +5771,14 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 pass
 
             def do_GET(self):
-                if outage and outage.is_set() and self.path.startswith("/station.m3u8"):
-                    self.send_error(503)
-                    return
-                super().do_GET()
+                try:
+                    if outage and outage.is_set() and self.path.startswith("/station.m3u8"):
+                        self.send_error(503)
+                        return
+                    super().do_GET()
+                except (BrokenPipeError, ConnectionResetError):
+                    # A seek or stop can cancel an outstanding segment download.
+                    pass
 
             def guess_type(self, path):
                 if path.endswith(("listen", ".m3u8")):
