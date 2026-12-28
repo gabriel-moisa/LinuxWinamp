@@ -722,8 +722,8 @@ class Engine(QObject):
     stream = pyqtSignal()
     hls_error = pyqtSignal(object)
 
-    def __init__(self, settings):
-        super().__init__()
+    def __init__(self, settings, parent=None):
+        super().__init__(parent)
         self.s = settings
         self.current = self.outgoing = None
         self.fade_paused_at = None

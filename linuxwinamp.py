@@ -2551,15 +2551,24 @@ def application():
     return app
 
 
+def run_player(app, window):
+    # Save the layout and stop worker threads before Qt drains deferred deletes.
+    # The video window is independent. Destroy both trees while Qt is alive
+    # so PyQt never has to tear down a live player during interpreter shutdown.
+    app.aboutToQuit.connect(window.shutdown)
+    app.aboutToQuit.connect(window.video.deleteLater)
+    app.aboutToQuit.connect(window.deleteLater)
+    return app.exec()
+
+
 def main(name, items):
     app = application()
     window = Window(name)
-    app.aboutToQuit.connect(window.shutdown)
     window.show()
     window.sync()
     if items:
         window.open_items(items)
-    return app.exec()
+    return run_player(app, window)
 
 
 if __name__ == "__main__":

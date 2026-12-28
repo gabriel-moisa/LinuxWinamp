@@ -2344,8 +2344,9 @@ class TestLinuxWinamp(unittest.TestCase):
         path = self.classic_skin()
         code = """
 import sys
+from PyQt6 import sip
 from PyQt6.QtCore import QTimer
-from linuxwinamp import application, Window
+from linuxwinamp import application, Window, run_player
 from state import StateStore
 app=application()
 w=Window()
@@ -2353,11 +2354,13 @@ w.set_skin(sys.argv[1])
 w.show()
 w.desk.detach("eq")
 w.desk.detach("playlist")
-app.aboutToQuit.connect(w.shutdown)
+w.play()
+path=w.config
 QTimer.singleShot(100,w.exit_app)
 QTimer.singleShot(2500,lambda:app.exit(9))
-assert app.exec()==0
-settings=StateStore(w.config).load()
+assert run_player(app,w)==0
+assert sip.isdeleted(w) and sip.isdeleted(w.video) and sip.isdeleted(w.engine)
+settings=StateStore(path).load()
 assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","playlist"}
 """
         subprocess.run(

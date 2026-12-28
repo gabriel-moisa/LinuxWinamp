@@ -212,7 +212,7 @@ class Player(QMainWindow):
         self.import_generation = 0
         self.shuffle_order = ShuffleOrder()
         self.mpris = None
-        self.engine = Engine(self.s)
+        self.engine = Engine(self.s, self)
         self.engine.finished.connect(self.finish)
         self.engine.unplayable.connect(self.skip_unplayable)
         self.engine.error.connect(lambda detail: self.error(self.t(detail)))
