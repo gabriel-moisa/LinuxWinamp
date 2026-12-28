@@ -236,15 +236,17 @@ def fit(settings, screen):
         if width <= limit_w and height <= limit_h:
             break
         if z <= 1:
+            # Scale shared edges only once. Rounding each panel's size
+            # independently can leave a seam or make a row overlap a neighbour
+            # and move the EQ to the bottom of a tall playlist.
             factor = min(limit_w / width, limit_h / height)
-            group = place(
-                root,
-                {
-                    key: (max(1, int(dims[key][0] * factor)), max(1, int(dims[key][1] * factor)))
-                    for key in attached
-                },
-                factor * z / maximum,
-            )
+            for rect in group.values():
+                x, y = round(rect.x() * factor), round(rect.y() * factor)
+                right, bottom = (
+                    round((rect.right() + 1) * factor),
+                    round((rect.bottom() + 1) * factor),
+                )
+                rect.setRect(x, y, max(1, right - x), max(1, bottom - y))
             break
         z = max(1, min(z - 0.01, int(z * min(limit_w / width, limit_h / height) * 100) / 100))
     return z, group, dims

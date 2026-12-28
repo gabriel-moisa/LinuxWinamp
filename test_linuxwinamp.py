@@ -54,7 +54,7 @@ from media import (
     metadata,
     mutagen,
 )
-from panel_layout import seam, snap_target, tool_position
+from panel_layout import extent, fit, seam, snap_target, tool_position
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession, configure_hls
@@ -1358,6 +1358,27 @@ class TestShuffleOrder(unittest.TestCase):
 
 
 class TestPanelLayout(unittest.TestCase):
+    def test_classic_scale_shared_edges_with_no_rounding_gaps(self):
+        settings = defaults()
+        settings.update(
+            skin_panels=["eq", "playlist", "library"],
+            skin_scale=100,
+            skin_wide=True,
+            skin_aligned=True,
+            skin_sizes={"playlist": [405, 357]},
+        )
+        for width in range(500, 681):
+            _, panels, _ = fit(settings, QRect(0, 0, width, 640))
+            main, eq, editor, library = (panels[k] for k in ("main", "eq", "playlist", "library"))
+            self.assertEqual(extent(panels)[0], width)
+            self.assertEqual(library.width(), width)
+            self.assertEqual(main.right(), eq.right())
+            self.assertEqual(main.bottom() + 1, eq.top())
+            self.assertEqual(eq.right() + 1, editor.left())
+            self.assertEqual(editor.right(), library.right())
+            self.assertEqual(eq.bottom(), editor.bottom())
+            self.assertEqual(editor.bottom() + 1, library.top())
+
     def test_classic_place_tools_next_to_a_detached_library(self):
         area = QRect(-1400, 31, 1400, 783)
         host = QRect(-1400, 31, 275, 348)
@@ -1462,12 +1483,17 @@ class TestLinuxWinamp(unittest.TestCase):
         d.align_panels()
         self.assertTrue(d.side_by_side())
         self.assertEqual(main.width(), eq.width())
-        self.assertEqual(editor.geometry(), QRect(275, 0, 405, 232))
+        width = min(680, w.screen().availableGeometry().width())
+        split = round(275 * width / 680)
+        height = round(232 * width / 680)
+        self.assertEqual(editor.geometry(), QRect(split, 0, width - split, height))
         d.toggle("eq")
         self.assertEqual(editor.height(), main.height())
         d.toggle("eq")
         d.library()
-        self.assertEqual(library.geometry(), QRect(0, 232, 680, 290))
+        self.assertEqual(
+            library.geometry(), QRect(0, height, width, round(522 * width / 680) - height)
+        )
         d.toggle("library")
         self.assertTrue(validate(w.s)["skin_aligned"])
         d.align_panels()
@@ -2370,6 +2396,10 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertEqual(eq.y(), main.height())
         self.assertEqual(editor.y(), 0)
         self.assertEqual(editor.x(), main.width())
+        _, small, _ = fit(w.s, QRect(0, 0, 640, 640))
+        self.assertEqual(small["eq"].width(), small["main"].width())
+        self.assertEqual(small["eq"].top(), small["main"].bottom() + 1)
+        self.assertEqual(small["playlist"].left(), small["main"].right() + 1)
 
     def test_classic_exit_with_floating_tools(self):
         # Exercise the real event loop without shutting down the test runner.
@@ -3436,6 +3466,21 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertFalse(w.isMaximized())
         w.toggle_compact()
         self.assertTrue(w.isMaximized())
+
+    def test_language_change_keeps_scroll_away_from_current_row(self):
+        w = self.w
+        w.queue.extend([w.src] * 100)
+        w.refresh()
+        w.focus_list(2)
+        w.table.verticalScrollBar().setValue(50)
+        w.s["lang"] = "ro"
+        w.build()
+        wait_for(w.table.isVisible)
+        self.assertEqual(w.table.currentIndex().row(), 2)
+        self.assertEqual(w.table.verticalScrollBar().value(), 50)
+        self.assertTrue(w.table.hasAutoScroll())
+        w.focus_list(0)
+        self.assertEqual(w.table.verticalScrollBar().value(), 0)
 
     def test_named_playlist_storage_and_queue_independence(self):
         w = self.w

@@ -408,10 +408,14 @@ class Classic(QWidget):
                         width = round(height * 275 / (60 if key == "thinger" else 116))
                 else:
                     width = sum(p.width() for p in targets)
-                self.s["skin_sizes"] = {
-                    **self.s["skin_sizes"],
-                    key: self.panel_size(key, width, height),
-                }
+                sizes = self.s["skin_sizes"].copy()
+                if {key, target} == {"eq", "main"} and len(targets) == 1 and target not in sizes:
+                    # The EQ and player have the same default proportions.
+                    # Keep them linked when another module forces a smaller zoom.
+                    sizes.pop(key, None)
+                else:
+                    sizes[key] = self.panel_size(key, width, height)
+                self.s["skin_sizes"] = sizes
         self.change("skin_layout", encode(layout))
         self.keep_anchor(anchor)
         self.w.raise_()

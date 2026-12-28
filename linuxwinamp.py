@@ -573,9 +573,13 @@ class Window(Player):
         self.refresh()
         if browsing:
             if 0 <= current < len(self.visible):
+                # Don't queue a scroll to the current row on the first Show.
+                # The user may be browsing well beyond their selection.
+                table.setAutoScroll(False)
                 table.selectionModel().setCurrentIndex(
                     table.row_index(current), QItemSelectionModel.SelectionFlag.NoUpdate
                 )
+                table.setAutoScroll(True)
             self.select_rows(selection)
             if focus_search:
                 self.search.setFocus()
