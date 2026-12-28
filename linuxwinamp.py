@@ -892,6 +892,8 @@ class Window(Player):
         position = self.pending_table_position if self.waiting_search else self.table_position()
         key = self.pending_search_key
         self.refresh()
+        if self.jump_dialog:
+            self.jump_dialog.refresh_queue()
         if self.waiting_search:
             self.pending_table_position = position
             self.pending_search_key = key

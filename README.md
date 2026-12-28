@@ -234,6 +234,8 @@ Right-click a title bar and choose **Layouts → Save layout** to name a window 
 
 In the classic queue search, **Enter** and **Ctrl+Enter** also work while the player is still looking for the first match. Editing the query or closing the dialog cancels the pending action. If there are no matches, playback continues unchanged.
 
+Search results update as tracks arrive and titles load. Appending tracks keeps the selected queue entry, including its exact occurrence among duplicates. A queue change while waiting for the first result cancels the pending command.
+
 **Layouts → Align panels** lines up the docked modules. In side-by-side mode the playlist follows the height of the player stack and the library spans both columns. In a vertical stack the panels share a width. Toggle alignment off to return to the previous split and sizes. Manually resizing an attached panel or dropping it on a new edge resumes independent placement from the visible layout. Floating tools retain their own sizes. **Side by side** switches between the aligned arrangements.
 
 The active skin or custom palette also sets the colors of the menus, search, settings, library and docking controls. On X11 and XWayland, new dialogs prefer the free space beside the player and the library prefers the area below. The window manager handles placement on native Wayland.

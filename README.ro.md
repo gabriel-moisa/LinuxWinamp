@@ -114,6 +114,8 @@ Apasă **J** sau **F3** pentru a căuta fără să muți panourile. Poți scrie 
 
 Folosește săgețile pentru câte un rând sau **Page Up** și **Page Down** pentru câte o pagină. **Enter** pornește redarea, iar **Ctrl+Enter** mută selecția imediat după piesa curentă. Dacă apeși combinația înainte să apară primul rezultat, playerul îl așteaptă. Modifică textul sau apasă **Esc** pentru a anula comanda.
 
+Rezultatele din **J** se actualizează când apar piese noi sau se încarcă titlurile. La adăugarea pieselor, selecția rămâne pe aceeași poziție din coadă, inclusiv pentru duplicate. Dacă se schimbă coada în timp ce playerul așteaptă primul rezultat, comanda în așteptare se anulează.
+
 ## Playlisturi și radio
 
 Folosește **Add → Import playlists** pentru a salva o listă fără să întrerupi redarea. Din terminal poți importa un fișier propriu cu `linuxwinamp --import-playlist RADIO.m3u8`. Pachetul nu include liste personale sau un catalog de posturi.

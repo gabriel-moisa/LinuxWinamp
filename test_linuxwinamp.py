@@ -2175,6 +2175,64 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertEqual(dlg.model.indices, [0, 2])
         dlg.reject()
 
+    def test_open_jump_follows_new_titles_and_appended_rows_with_duplicates(self):
+        w = self.w
+        one, two = "https://example.test/a", "https://example.test/b"
+        w.queue[:] = [DEMO, one, two, one]
+        w.lookup.update_stations({one: "Radio România"})
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        dlg.query.setText("radio")
+        self.assertEqual(dlg.model.indices, [1, 3])
+        dlg.results.setCurrentIndex(dlg.model.index(1))
+        w.lookup.update_stations({two: "Radio Moldova"})
+        w.refresh_background()
+        self.assertEqual(dlg.model.indices, [1, 2, 3])
+        self.assertEqual(dlg.results.currentIndex().row(), 2)
+        w.queue.append(two)
+        w.refresh_background()
+        self.assertEqual(dlg.model.indices, [1, 2, 3, 4])
+        self.assertEqual(dlg.results.currentIndex().row(), 2)
+        dlg.query.setText("moldova")
+        self.assertEqual(dlg.model.indices, [2, 4])
+        w.lookup.update_stations({two: "Știri"})
+        w.refresh_background()
+        self.assertFalse(dlg.model.indices)
+        self.assertFalse(dlg.play.isEnabled())
+        dlg.reject()
+
+    def test_jump_reindex_keeps_late_selection_and_cancels_stale_enter(self):
+        w = self.w
+        urls = [f"https://example.test/old/{i:04d}" for i in range(500)]
+        w.queue[:] = urls
+        w.set_skin(self.classic_skin())
+        w.jump()
+        dlg = w.jump_dialog
+        wait_for(dlg.query.hasFocus)
+        dlg.query.setText("old")
+        wait_for(lambda: not dlg.model.timer.isActive())
+        dlg.results.setCurrentIndex(dlg.model.index(496))
+        w.lookup.update_stations({urls[0]: "Radio"})
+        with patch("jump.monotonic", side_effect=[0, 1]):
+            w.refresh_background()
+        self.assertTrue(dlg.model.timer.isActive())
+        wait_for(lambda: not dlg.model.timer.isActive())
+        self.assertEqual(dlg.results.currentIndex().row(), 496)
+        with patch.object(w, "start") as play:
+            with patch("jump.monotonic", side_effect=[0, 1]):
+                dlg.query.setText("0499")
+            QTest.keyClick(dlg.query, Qt.Key.Key_Return)
+            self.assertIsNotNone(dlg.pending_action)
+            w.queue[:] = ["https://example.test/new/0499"]
+            w.refresh_background()
+            wait_for(lambda: not dlg.model.timer.isActive())
+            self.assertIsNone(dlg.pending_action)
+            play.assert_not_called()
+            self.assertEqual(dlg.model.indices, [0])
+            self.assertIs(w.jump_dialog, dlg)
+        dlg.reject()
+
     def test_classic_jump_number_and_play_next(self):
         w = self.w
         w.queue[:] = [

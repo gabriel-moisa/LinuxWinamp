@@ -1,6 +1,7 @@
 """Find a queue entry without opening or reconfiguring the media library."""
 
 import re
+from bisect import bisect_left
 from pathlib import Path
 from time import monotonic
 
@@ -167,6 +168,7 @@ class JumpDialog(PlayerDialog):
         bottom.addWidget(self.play)
         layout.addLayout(bottom)
         self.pending_action = None
+        self.restore_index = None
         self.query.textChanged.connect(self.search)
         self.results.activated.connect(self.accept)
         self.model.modelReset.connect(self.sync)
@@ -193,7 +195,30 @@ class JumpDialog(PlayerDialog):
 
     def search(self, text):
         self.pending_action = None
+        self.restore_index = None
         self.model.search(text)
+
+    def refresh_queue(self):
+        model, queue = self.model, self.player.queue
+        changed = model.sources != queue
+        if not changed:
+            if model.revision == model.lookup.search_revision:
+                return
+            if not self.query.text().strip():
+                model.revision = model.lookup.search_revision
+                self.results.viewport().update()
+                return
+        row = self.results.currentIndex().row()
+        if 0 <= row < len(model.indices):
+            self.restore_index = model.indices[row]
+        if changed:
+            # Never apply a pending Enter to a different queue. Preserve an
+            # exact occurrence when the scanner only appended more entries.
+            self.pending_action = None
+            i = self.restore_index
+            if i is not None and (i >= len(queue) or queue[i] != model.sources[i]):
+                self.restore_index = None
+        model.reload(queue, self.query.text())
 
     def done(self, result):
         self.pending_action = None
@@ -210,7 +235,13 @@ class JumpDialog(PlayerDialog):
             if self.model.timer.isActive()
             else self.player.t("No results")
         )
-        if n and not self.results.currentIndex().isValid():
+        if self.restore_index is not None:
+            row = bisect_left(self.model.indices, self.restore_index)
+            if row < n and self.model.indices[row] == self.restore_index:
+                self.results.setCurrentIndex(self.model.index(row))
+            if row < n or not self.model.timer.isActive():
+                self.restore_index = None
+        if n and self.restore_index is None and not self.results.currentIndex().isValid():
             self.results.setCurrentIndex(self.model.index(0))
 
         if self.pending_action and (n or not self.model.timer.isActive()):
@@ -246,6 +277,8 @@ class JumpDialog(PlayerDialog):
     def update_actions(self):
         row = self.results.currentIndex().row()
         valid = 0 <= row < len(self.model.indices)
+        if valid:
+            self.restore_index = None
         self.play.setEnabled(valid)
         self.next_up.setEnabled(valid and self.model.indices[row] != self.player.index)
 
