@@ -2,6 +2,7 @@
 
 import math
 import os
+import time
 from functools import lru_cache
 from pathlib import Path
 
@@ -557,10 +558,41 @@ class Glass(QWidget):
     def __init__(self, dark):
         super().__init__()
         self.dark = dark
+        self.background = None
+        self.background_key = None
         self.setMouseTracking(True)
 
+    def hideEvent(self, event):
+        self.background = None
+        super().hideEvent(event)
+
     def paintEvent(self, event):
-        p = QPainter(self)
+        # Transparent children redraw the gradients underneath them on every
+        # spectrum and progress update. Keep one native-resolution background,
+        # allocated only after resizing settles and capped at 16 MiB.
+        ratio = self.devicePixelRatioF()
+        key = self.size(), ratio, self.window().isMaximized()
+        if self.background_key != key:
+            self.background_key = key
+            self.background = None
+            self.cache_after = time.monotonic() + 0.12
+        if self.background is None and time.monotonic() >= self.cache_after:
+            size = self.size() * ratio
+            if size.width() * size.height() <= 4 * 1024 * 1024:
+                pixmap = QPixmap(size)
+                if not pixmap.isNull():
+                    pixmap.setDevicePixelRatio(ratio)
+                    pixmap.fill(Qt.GlobalColor.transparent)
+                    with QPainter(pixmap) as painter:
+                        self.draw_background(painter)
+                    self.background = pixmap
+        with QPainter(self) as painter:
+            if self.background is None:
+                self.draw_background(painter)
+            else:
+                painter.drawPixmap(0, 0, self.background)
+
+    def draw_background(self, p):
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         r = QRectF(self.rect()).adjusted(0.5, 0.5, -0.5, -0.5)
         path = QPainterPath()

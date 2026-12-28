@@ -1468,6 +1468,26 @@ class TestUnda(unittest.TestCase):
             self.assertIs(w.table, table)
             self.assertIs(w.engine.current, deck)
 
+    def test_background_cache_tracks_window_geometry_and_visibility(self):
+        w = self.w
+        glass = w.centralWidget()
+        w.scope.cancel()
+        w.resize(675, 600)
+        QTest.qWait(170)
+        w.grab()
+        bg = glass.background
+        self.assertIsNotNone(bg)
+        self.assertEqual(bg.size(), glass.size() * glass.devicePixelRatioF())
+        w.grab()
+        self.assertIs(glass.background, bg)
+        w.resize(712, 612)
+        QTest.qWait(170)
+        w.grab()
+        self.assertIsNot(glass.background, bg)
+        self.assertEqual(glass.background.size(), glass.size() * glass.devicePixelRatioF())
+        w.hide()
+        self.assertIsNone(glass.background)
+
     def test_visualizer_never_shows_a_separate_window(self):
         from PyQt6.QtCore import QEvent, QObject
 
@@ -2019,6 +2039,26 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(e.position, 5)
         wait_for(lambda: e.position > 5.1)
         self.assertEqual(w.index, 0)
+
+    def test_pause_reduces_polling_and_seek_and_resume_are_immediate(self):
+        w = self.w
+        e = w.engine
+        w.play()
+        wait_for(lambda: e.position > 0.1)
+        w.toggle()
+        wait_for(lambda: e.timer.interval() == e.PAUSED_MS)
+        ticks = []
+        e.progress.connect(lambda pos, duration: ticks.append(pos))
+        QTest.qWait(450)
+        self.assertLessEqual(len(ticks), 3)
+        e.seek(10)
+        self.assertEqual(e.timer.interval(), e.ACTIVE_MS)
+        wait_for(lambda: e.timer.interval() == e.PAUSED_MS)
+        self.assertAlmostEqual(e.position, 10, delta=0.1)
+        self.assertEqual(e.state, "Paused")
+        w.play()
+        self.assertEqual(e.timer.interval(), e.ACTIVE_MS)
+        wait_for(lambda: e.position > 10.1)
 
     def test_seek_during_paused_overlap_keeps_new_track_paused(self):
         w = self.w
@@ -2624,6 +2664,7 @@ class TestUnda(unittest.TestCase):
             self.assertIn("1/3", w.status.full)
             w.toggle()
             self.assertEqual(w.engine.state, "Paused")
+            self.assertFalse(w.engine.timer.isActive())
             QTest.qWait(240)
             self.assertEqual(len(requests), 1)
             w.play()

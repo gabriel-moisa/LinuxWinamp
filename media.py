@@ -573,6 +573,9 @@ def input_error(err, source, deck):
 
 
 class Engine(QObject):
+    ACTIVE_MS = 25
+    PAUSED_MS = 200
+
     finished = pyqtSignal()
     unplayable = pyqtSignal(str)
     error = pyqtSignal(str)
@@ -630,7 +633,7 @@ class Engine(QObject):
         self.began = time.monotonic()
         self.volume()
         self.set_state("Playing")
-        self.timer.start(25)
+        self.timer.start(self.ACTIVE_MS)
 
     def drop_old(self):
         if self.outgoing:
@@ -670,6 +673,10 @@ class Engine(QObject):
         if not self.current:
             if self.network and self.network.retry_at is not None:
                 self.state = state
+                if state == "Paused":
+                    self.timer.stop()
+                else:
+                    self.timer.start(self.ACTIVE_MS)
                 self.changed.emit()
             return
         self.fade_out_at = None
@@ -686,6 +693,8 @@ class Engine(QObject):
         self.volume()
         self.state = state
         self.current.pipe.set_state(target)
+        if state == "Playing" and self.timer.interval() != self.ACTIVE_MS:
+            self.timer.setInterval(self.ACTIVE_MS)
         self.changed.emit()
 
     def stop(self):
@@ -711,6 +720,8 @@ class Engine(QObject):
             ):
                 self.position = seconds
                 self.seek_pending = True
+                if self.timer.interval() != self.ACTIVE_MS:
+                    self.timer.setInterval(self.ACTIVE_MS)
                 self.drop_old()
                 stopping = self.fade_out_at is not None
                 self.fade_out_at = None
@@ -873,3 +884,11 @@ class Engine(QObject):
         if ok and pos >= 0:
             self.position = pos / Gst.SECOND
             self.progress.emit(self.position, self.duration)
+        # A paused pipeline still sends messages, but its clock is stationary.
+        # Seek and resume restore the fast cadence before the next frame.
+        if (
+            self.state == "Paused"
+            and not self.seek_pending
+            and self.timer.interval() != self.PAUSED_MS
+        ):
+            self.timer.setInterval(self.PAUSED_MS)
