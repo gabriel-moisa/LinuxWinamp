@@ -917,6 +917,52 @@ class TestSignalPath(unittest.TestCase):
 
 
 class TestStreamSession(unittest.TestCase):
+    @staticmethod
+    def tags(**fields):
+        tags = Gst.TagList.new_empty()
+        for key, value in fields.items():
+            tags.add_value(Gst.TagMergeMode.REPLACE, key.replace("_", "-"), value)
+        return tags
+
+    def test_icy_title_reset_ignores_partial_tags_and_other_streams(self):
+        session = StreamSession("https://example.org/station")
+        response = Gst.Structure.new_empty("response-headers")
+        response.set_value("Icy-MetaInt", "8192")
+        response.set_value("Icy-Name", "Radio local")
+        header = Gst.Structure.new_empty("http-headers")
+        header.set_value("http-status-code", 200)
+        header.set_value("response-headers", response)
+        self.assertTrue(session.headers(header))
+        tags = self.tags(title="DJ Alpha – One — Remix", audio_codec="MP3")
+        self.assertTrue(session.read_tags(tags))
+        self.assertFalse(session.read_tags(tags))
+        partial = self.tags(genre="Jazz")
+        self.assertTrue(session.read_tags(partial))
+        self.assertFalse(session.read_tags(self.tags(audio_codec="AAC")))
+        info = session.display({})
+        self.assertEqual((info["artist"], info["title"]), ("DJ Alpha", "One — Remix"))
+        empty = self.tags(audio_codec="MP3")
+        self.assertTrue(session.read_tags(empty))
+        self.assertFalse(session.read_tags(empty))
+        self.assertEqual(session.display({})["title"], "Radio local")
+        self.assertEqual(session.tags, {"station": "Radio local", "genre": "Jazz"})
+        session.begin()
+        self.assertTrue(session.read_tags(tags))
+        self.assertFalse(session.read_tags(empty))
+        self.assertIn("title", session.tags)
+
+    def test_stream_metadata_does_not_mix_successive_tracks(self):
+        session = StreamSession("https://example.org/live")
+        session.live = True
+        self.assertTrue(session.read_tags(self.tags(title="Mix", artist="Host", album="Old")))
+        self.assertTrue(session.read_tags(self.tags(title="Gazda — Program")))
+        self.assertEqual(session.display({}), {"artist": "Gazda", "title": "Program"})
+        self.assertTrue(session.read_tags(self.tags(title="AC-DC - Live - Part 2")))
+        self.assertEqual(session.display({}), {"artist": "AC-DC", "title": "Live - Part 2"})
+        session.live = False
+        self.assertEqual(session.display({})["title"], "AC-DC - Live - Part 2")
+        self.assertFalse(session.read_tags(self.tags(audio_codec="MP3")))
+
     def test_idle_deadline_tracks_real_progress_and_protects_http_files(self):
         with patch("radio.time.monotonic", return_value=100) as now:
             session = StreamSession("https://example.org/station")
@@ -5446,12 +5492,17 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                         return
                     for i in range(2 if reply == "drop" else 7):
                         self.wfile.write(audio[i * interval : (i + 1) * interval])
-                        title = "Țară în soare" if i < 2 else "Next track"
-                        tag = f"StreamTitle='Artista - {title}';StreamUrl='';".encode()
+                        if reply == "title-break":
+                            title = (
+                                "Artist – Piesă" if i < 2 else "" if i < 4 else "Gazda — Program"
+                            )
+                        else:
+                            title = "Artista - Țară în soare" if i < 2 else "Artista - Next track"
+                        tag = f"StreamTitle='{title}';StreamUrl='';".encode()
                         size = (len(tag) + 15) // 16
                         self.wfile.write(bytes([size]) + tag.ljust(16 * size, b"\x00"))
                         self.wfile.flush()
-                    if reply == "live":
+                    if reply in ("live", "title-break"):
                         close.wait(8)
                 except ConnectionError:
                     pass
@@ -5486,6 +5537,19 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.title.full, "Radio LinuxWinamp")
         w.step(-1, keep=True)
         self.assertEqual(w.title.full, "Midnight Circuit")
+
+    def test_radio_clears_an_empty_icy_title_until_the_next_program(self):
+        w = self.w
+        url, requests = self.radio("title-break")
+        w.add([url], True)
+        wait_for(lambda: w.title.full == "Piesă")
+        self.assertEqual(w.now_info()["artist"], "Artist")
+        wait_for(lambda: w.title.full == "Radio LinuxWinamp")
+        self.assertFalse(w.now_info()["artist"])
+        wait_for(lambda: w.title.full == "Program")
+        self.assertEqual(w.now_info()["artist"], "Gazda")
+        self.assertEqual(w.info()["title"], "Radio LinuxWinamp")
+        self.assertEqual(requests, ["1"])
 
     def test_stream_retry_pause_stop_and_recovery(self):
         w = self.w

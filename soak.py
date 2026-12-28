@@ -176,14 +176,25 @@ def main():
             w.option("reconnect", True)
             radio_stats["recoveries"] = 0
             radio_stats["titles"] = 0
+            if args.icy:
+                radio_stats["title_resets"] = 0
             last_title = ""
 
             def title_changed():
                 nonlocal last_title
-                title = w.now_info()["title"]
+                info = w.now_info()
+                title = info["title"]
                 if title.startswith("Piesă ") and title != last_title:
                     radio_stats["titles"] += 1
-                    last_title = title
+                elif (
+                    args.icy
+                    and title == "LinuxWinamp test"
+                    and last_title in ("Piesă 2", "Piesă 6")
+                ):
+                    if info.get("artist"):
+                        errors.append("Previous artist still shown during station break")
+                    radio_stats["title_resets"] += 1
+                last_title = title
 
             w.engine.stream.connect(title_changed)
         recovering = False
@@ -249,8 +260,11 @@ def main():
                 if done:
                     # Require playback after the last interruption.
                     done = w.engine.position > 0 and not recovering and now - last_change < 1
-                    if args.icy and done and args.seconds >= 8 and not radio_stats["titles"]:
-                        errors.append("No ICY titles received")
+                    if args.icy and done:
+                        if args.seconds >= 8 and not radio_stats["titles"]:
+                            errors.append("No ICY titles received")
+                        if args.seconds >= 20 and not radio_stats["title_resets"]:
+                            errors.append("No ICY title reset during station break")
             if not previous or now - last_report >= 60 or done or errors:
                 cpu, gui = time.process_time(), time.thread_time()
                 elapsed = now - last_report

@@ -154,7 +154,10 @@ class Station(BaseHTTPRequestHandler):
             block = audio[offset : offset + interval]
             if len(block) < interval:
                 block += audio[: interval - len(block)]
-            tag = f"StreamTitle='Test - Piesă {i // 16}';".encode()
+            number = i // 16
+            separator = (" - ", " – ", " — ")[number % 3]
+            title = "" if number in (3, 7) else f"Test{separator}Piesă {number}"
+            tag = f"StreamTitle='{title}';".encode()
             size = (len(tag) + 15) // 16
             self.wfile.write(block + bytes([size]) + tag.ljust(size * 16, b"\0"))
             delay = start + (i + 1) * interval / rate - time.monotonic()

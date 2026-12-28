@@ -1,8 +1,11 @@
 """One HTTP playback session, including any reconnects to an ICY station."""
 
+import re
 import time
 from datetime import UTC, datetime
 from email.utils import parsedate_to_datetime
+
+TRACK_SEPARATOR = re.compile(" [-–—] ")
 
 
 def clean(text):
@@ -37,6 +40,8 @@ class StreamSession:
     def begin(self):
         # A new response may have different track tags even at the same URL.
         self.tags.clear()
+        self.icy = False
+        self.title_codec = None
         self.manifest = False
         self.hls_live = False
         self.played = 0.0
@@ -89,6 +94,8 @@ class StreamSession:
         ):
             self.manifest = True
         self.live = "content-length" not in fields and any(k.startswith("icy-") for k in fields)
+        interval = fields.get("icy-metaint", "")
+        self.icy = self.live and interval.isdigit() and bool(interval.strip("0"))
         update = {}
         for source, field in (("icy-name", "station"), ("icy-genre", "genre")):
             if fields.get(source):
@@ -100,8 +107,11 @@ class StreamSession:
 
     def read_tags(self, tags):
         update = {}
+        title_present = False
         for key in ("organization", "genre", "title", "artist", "album"):
             ok, value = tags.get_string(key)
+            if key == "title":
+                title_present = ok
             if ok and (text := clean(value)):
                 update["station" if key == "organization" else key] = text
         for key in ("nominal-bitrate", "bitrate"):
@@ -109,6 +119,25 @@ class StreamSession:
             if ok and value:
                 update["bitrate"] = round(value / 1000)
                 break
+        previous = self.tags.get("title")
+        title = update.get("title")
+        clear = False
+        if self.icy:
+            # icydemux drops an empty StreamTitle. A decoder which used to
+            # include it now sends a complete codec tag list without it.
+            # A separate bitrate or station-only message is not a reset.
+            _, codec = tags.get_string("audio-codec")
+            if title:
+                if codec or previous != title:
+                    self.title_codec = codec
+            elif title_present or (codec and codec == self.title_codec):
+                clear = True
+                self.title_codec = None
+        if self.live and previous and (clear or (title and title != previous)):
+            for key in ("title", "artist", "album"):
+                self.tags.pop(key, None)
+            self.tags.update(update)
+            return True
         return self.update(update)
 
     def update(self, tags):
@@ -123,9 +152,9 @@ class StreamSession:
         station = self.tags.get("station", "")
         if title:
             if self.live and not self.tags.get("artist"):
-                artist, sep, track = title.partition(" - ")
-                if sep and artist and track:
-                    info.update(title=track.strip(), artist=artist.strip())
+                parts = TRACK_SEPARATOR.split(title, maxsplit=1)
+                if len(parts) == 2 and all(parts):
+                    info.update(artist=parts[0], title=parts[1])
             if station and station != title and not info.get("album"):
                 info["album"] = station
         elif station:
