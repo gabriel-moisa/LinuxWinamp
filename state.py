@@ -89,6 +89,15 @@ def defaults():
         "columns": list(DEFAULT_COLUMNS),
         "hide_empty_columns": True,
         "window_size": [],
+        "skin": "",
+        "skin_scale": 0,
+        "skin_panels": ["eq", "playlist"],
+        "skin_floating": [],
+        "skin_shaded": [],
+        "skin_wide": False,
+        "skin_rows": 0,
+        "eq_auto": False,
+        "track_eq": {},
         "maximized": False,
         "tray": True,
         "volume": 55,
@@ -184,6 +193,21 @@ def validate(raw):
         )
     columns = [field for field in COLUMNS if field in state["columns"]]
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
+    if not valid_text(state["skin"]):
+        state["skin"] = ""
+    if state["skin_scale"] not in (100, 150, 200, 250, 300):
+        state["skin_scale"] = 0
+    state["skin_rows"] = max(0, min(64, state["skin_rows"]))
+    for key in ("skin_panels", "skin_floating", "skin_shaded"):
+        allowed = ("eq", "playlist", "library", "thinger")
+        if key == "skin_shaded":
+            allowed += ("main",)
+        state[key] = [name for name in allowed if name in state[key]]
+    state["track_eq"] = {
+        src: gains
+        for src, gains in state["track_eq"].items()
+        if valid_text(src) and valid_gains(gains)
+    }
     size = state["window_size"]
     if len(size) != 2 or not all(type(v) is int and 0 < v <= 65535 for v in size):
         state["window_size"] = []

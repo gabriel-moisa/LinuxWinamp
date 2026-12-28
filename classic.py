@@ -1,0 +1,373 @@
+"""Dock and undock Winamp-style panels around the existing Unda player."""
+
+from functools import partial
+from pathlib import Path
+from typing import ClassVar
+
+from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtGui import QCursor, QTransform
+from PyQt6.QtWidgets import QFileDialog, QMenu, QPushButton, QWidget
+
+from classic_panels import Editor, Equalizer, Extension, Main, caption
+from skin import directory, installed
+from widgets import icon
+
+
+def action(menu, label, callback, checked=None):
+    item = menu.addAction(label)
+    if checked is not None:
+        item.setCheckable(True)
+        item.setChecked(checked)
+    item.triggered.connect(lambda _: callback())
+
+
+def fill_skins(w, menu):
+    current = w.s["skin"]
+    action(menu, "Unda", partial(w.set_skin, ""), not current)
+    paths = installed()
+    if current and Path(current) not in paths:
+        paths.append(Path(current))
+    for path in paths:
+        action(menu, path.stem, partial(w.set_skin, str(path)), str(path) == current)
+    menu.addSeparator()
+
+    def browse():
+        path, _ = QFileDialog.getOpenFileName(
+            w, w.t("Skins"), str(directory()), "Winamp Classic (*.wsz *.WSZ)"
+        )
+        if path:
+            w.set_skin(path)
+
+    action(menu, w.t("Open files") + "…", browse)
+
+
+class Classic(QWidget):
+    names: ClassVar = {
+        "main": "Play",
+        "eq": "Equalizer",
+        "playlist": "Queue",
+        "library": "Library",
+        "thinger": "Thinger",
+    }
+
+    def __init__(self, w, skin):
+        super().__init__(w)
+        self.w = w
+        self.s = w.s
+        self.skin = skin
+        self.styled = None
+        self.row_height = w.table.verticalHeader().defaultSectionSize()
+        self.scale = 1
+        self.title = ""
+        self.offset = 0
+        self.last_time = None
+        self.timer = QTimer(self)
+        self.timer.setInterval(260)
+        self.timer.timeout.connect(self.scroll)
+        self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        self.panels = {
+            key: cls(self, key)
+            for key, cls in (
+                ("main", Main),
+                ("eq", Equalizer),
+                ("thinger", Extension),
+                ("playlist", Editor),
+                ("library", Extension),
+            )
+        }
+        self.normal_size = w.normalGeometry().size() if w.isMaximized() else w.size()
+        self.maximized = w.isMaximized()
+        if self.maximized:
+            w.setWindowState(w.windowState() & ~Qt.WindowState.WindowMaximized)
+        self.root = w.takeCentralWidget()
+        self.root.setParent(w)
+        self.root.hide()
+        w.bottom.setParent(self.panels["library"])
+        w.setCentralWidget(self)
+
+    def restore(self):
+        self.timer.stop()
+        w = self.w
+        for panel in self.panels.values():
+            panel.hide()
+        w.takeCentralWidget()
+        self.hide()
+        w.bottom.setStyleSheet("")
+        w.table.model().set_colors(w.c)
+        self.library_icons(w.c["text"], w.c["muted"])
+        w.table.verticalHeader().setDefaultSectionSize(self.row_height)
+        w.content_layout.addWidget(w.bottom, 1)
+        w.bottom.setVisible(not w.compact)
+        w.setMinimumSize(0, 0)
+        w.setMaximumSize(16777215, 16777215)
+        w.setCentralWidget(self.root)
+        self.root.show()
+        w.resize(self.normal_size)
+        if self.maximized:
+            w.setWindowState(w.windowState() | Qt.WindowState.WindowMaximized)
+        self.deleteLater()
+
+    def change(self, key, value):
+        self.s[key] = value
+        self.w.dirty()
+        self.arrange()
+        self.sync()
+
+    def flip(self, setting, key):
+        choices = self.s[setting].copy()
+        if key in choices:
+            choices.remove(key)
+        else:
+            choices.append(key)
+        self.change(setting, choices)
+
+    def toggle(self, key):
+        self.flip("skin_panels", key)
+        if key == "library" and key in self.s["skin_panels"] and self.w.view == "Queue":
+            self.w.switch("Library")
+
+    def library(self):
+        if "library" not in self.s["skin_panels"]:
+            self.flip("skin_panels", "library")
+        panel = self.panels["library"]
+        if panel.shaded:
+            self.shade("library")
+        if panel.isWindow():
+            panel.raise_()
+            panel.activateWindow()
+
+    def shade(self, key):
+        self.flip("skin_shaded", key)
+
+    def detach(self, key):
+        self.flip("skin_floating", key)
+
+    def scale_toggle(self):
+        self.change("skin_scale", 100 if self.scale > 1 else 200)
+
+    def set_rows(self, rows):
+        if self.s["skin_rows"] != rows:
+            self.change("skin_rows", rows)
+
+    def library_icons(self, foreground, search):
+        for button in self.w.bottom.findChildren(QPushButton):
+            source = button.property("iconSource")
+            if source:
+                button.setIcon(icon(source, foreground))
+        self.w.search_icon.setIcon(icon("search", search))
+
+    def style_library(self):
+        if self.styled is self.skin:
+            return
+        self.styled = self.skin
+        self.library_icons("#151726", "#354064")
+        self.w.table.verticalHeader().setDefaultSectionSize(26)
+        colors = {key: color.name() for key, color in self.skin.colors.items()}
+        self.w.bottom.setStyleSheet(
+            """
+            QFrame#card {{ background:{normalbg}; border:none; border-radius:0; }}
+            QTableView, QLabel, QLabel#minor, QHeaderView::section {{ color:{normal}; }}
+            QTableView {{ selection-color:{normal}; selection-background-color:{selectedbg}; }}
+            QHeaderView::section {{ background:{selectedbg}; padding:4px; }}
+            QPushButton, QPushButton#chip, QComboBox, QLineEdit {{
+                background:#c5c6cf; color:#151726; border:1px outset #e2e4ed; border-radius:0; }}
+            QPushButton:checked, QPushButton:pressed {{ background:#9398ab; border-style:inset; }}
+            QPushButton:hover {{ background:#dee2ef; }}
+            QLineEdit {{ background:white; border:2px inset #c5c6cf; }}
+            QScrollBar::handle:vertical {{background:#c5c6cf; border-radius:0; }}
+        """.format(**colors)
+        )
+        self.w.table.model().set_colors({"accent": colors["current"], "muted": colors["normal"]})
+
+    def arrange(self):
+        available = self.w.screen().availableGeometry()
+        s = self.s
+        shown = set(s["skin_panels"]) | {"main"}
+        floating = set(s["skin_floating"])
+        docked = shown - floating
+        wide = s["skin_wide"] and "playlist" in docked
+        heights = {"main": 116, "eq": 116, "playlist": 116, "library": 170, "thinger": 60}
+        for key in s["skin_shaded"]:
+            heights[key] = 14
+        left = sum(heights[k] for k in docked - {"library", "playlist"})
+        playlist = heights["playlist"] if "playlist" in docked else 0
+        stack = max(left, playlist) if wide else left + playlist
+        # The library needs at least 290 physical pixels for its navigation and results.
+        budget = available.height() - 8
+        scale = s["skin_scale"] / 100 or 2
+        if "library" in docked and heights["library"] > 14 and stack + 290 > budget:
+            floating.add("library")
+            docked.remove("library")
+        library = heights["library"] if "library" in docked else 0
+        width = 550 if wide or "library" in shown else 275
+        scale = min(scale, available.width() / width, budget / (stack + library))
+        if library > 14:
+            scale = min(scale, (budget - 290) / stack)
+        self.scale = z = max(1, int(scale * 2) / 2)
+        lib_width = max(550, round(680 / z))
+        if heights["library"] > 14:
+            room = budget / z - (stack if library else 0)
+            heights["library"] = max(170, round(290 / z), min(238, int(room)))
+        if heights["playlist"] > 14:
+            other = left if not wide and playlist else 0
+            if playlist and library:
+                other += heights["library"]
+            limit = max(0, int((budget / z - other - 116) / 29))
+            heights["playlist"] += 29 * min(s["skin_rows"], limit)
+            if wide and playlist:
+                heights["playlist"] = max(heights["playlist"], left)
+        bottom = right = 0
+        for key, panel in self.panels.items():
+            if key not in shown:
+                panel.hide()
+                continue
+            detached = key in floating
+            if detached != panel.isWindow():
+                pos = panel.mapToGlobal(panel.rect().topLeft())
+                panel.hide()
+                flags = (
+                    Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint
+                    if detached
+                    else Qt.WindowType.Widget
+                )
+                panel.setParent(self, flags)
+                if detached:
+                    panel.move(pos)
+            pw = lib_width if key == "library" else 275
+            ph = panel.logical_height = heights[key]
+            panel.setFixedSize(round(pw * z), round(ph * z))
+            region = self.skin.regions.get(key)
+            if region and not panel.shaded:
+                panel.setMask(QTransform.fromScale(z, z).map(region))
+            else:
+                panel.clearMask()
+            if key == "library":
+                self.style_library()
+                self.w.bottom.setGeometry(
+                    round(11 * z), round(20 * z), round((pw - 19) * z), max(1, round((ph - 34) * z))
+                )
+                self.w.bottom.setVisible(not panel.shaded)
+            if not detached:
+                x, y = (275, 0) if wide and key == "playlist" else (0, bottom)
+                panel.move(round(x * z), round(y * z))
+                bottom = max(bottom, y + ph)
+                right = max(right, x + pw)
+            panel.setVisible(not detached or self.visible())
+            panel.update()
+        self.w.setFixedSize(round(right * z), round(bottom * z))
+        self.w.fit_tabs()
+        self.w.update_visuals()
+
+    def visible(self):
+        return self.w.isVisible() and not self.w.isMinimized() and not self.w.shutting_down
+
+    def visibility(self):
+        for key, panel in self.panels.items():
+            if panel.isWindow():
+                panel.setVisible(self.visible() and key in self.s["skin_panels"])
+        self.ticker()
+
+    def ticker(self):
+        running = (
+            self.visible()
+            and self.w.engine.state == "Playing"
+            and not self.panels["main"].shaded
+            and len(self.title) > 30
+        )
+        if running != self.timer.isActive():
+            if running:
+                self.timer.start()
+            else:
+                self.timer.stop()
+
+    def editor_active(self):
+        library = self.panels["library"]
+        focus = self.w.focusWidget()
+        return not (
+            library.isVisible()
+            and (
+                library.isActiveWindow()
+                if library.isWindow()
+                else focus and library.isAncestorOf(focus)
+            )
+        )
+
+    def scroll(self):
+        self.offset += 1
+        z = self.scale
+        self.panels["main"].update(int(110 * z), int(26 * z), int(154 * z), round(9 * z))
+
+    def sync(self):
+        info = self.w.now_info()
+        title = caption(info, "Unda")
+        if self.w.queue:
+            title = f"{self.w.index + 1}. {title}"
+        if info.get("length"):
+            title += " (" + self.w.total.text() + ")"
+        if self.w.notice.isActive():
+            title = self.w.notice_text
+        if title != self.title:
+            self.offset = 0
+            self.title = title
+        self.ticker()
+        for panel in self.panels.values():
+            panel.update()
+
+    def tick(self, pos, duration):
+        now = (int(pos), round(219 * pos / duration) if duration else 0)
+        if now != self.last_time:
+            if self.last_time is None or self.last_time[0] != now[0]:
+                self.panels["playlist"].update()
+            self.last_time = now
+            self.panels["main"].update()
+
+    def menu(self, key="main"):
+        w = self.w
+        menu = QMenu(w)
+        fill_skins(w, menu.addMenu(w.t("Skins")))
+        if key != "main":
+            action(
+                menu,
+                w.t("Dock" if self.panels[key].isWindow() else "Detach"),
+                partial(self.detach, key),
+            )
+        action(menu, w.t("Compact mode"), partial(self.shade, key), self.panels[key].shaded)
+        for k, name in self.names.items():
+            if k != "main":
+                action(menu, w.t(name), partial(self.toggle, k), k in self.s["skin_panels"])
+        menu.addSeparator()
+        action(
+            menu,
+            w.t("Side by side"),
+            partial(self.change, "skin_wide", not self.s["skin_wide"]),
+            self.s["skin_wide"],
+        )
+        zoom = menu.addMenu(w.t("Scale"))
+        for size in (0, 100, 150, 200, 250, 300):
+            action(
+                zoom,
+                f"{size}%" if size else "Auto",
+                partial(self.change, "skin_scale", size),
+                self.s["skin_scale"] == size,
+            )
+        action(menu, w.t("Reset"), self.reset)
+        menu.addSeparator()
+        w.fill(
+            menu,
+            [
+                ("Add", w.add_menu),
+                ("Columns", w.choose_columns),
+                w.add_video_menu,
+                ("Search", w.jump, "J"),
+                ("Settings", w.preferences),
+                ("Shortcuts", w.help, "F1"),
+                ("Minimize to tray", w.minimize),
+                ("Quit", w.exit_app, "Ctrl+Q"),
+            ],
+        )
+        menu.exec(QCursor.pos())
+        menu.deleteLater()
+
+    def reset(self):
+        self.s.update(skin_rows=0, skin_scale=0, skin_wide=False, skin_shaded=[], skin_floating=[])
+        self.change("skin_panels", ["eq", "playlist"])

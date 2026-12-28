@@ -9,12 +9,14 @@ import subprocess
 import tempfile
 import unittest
 import wave
+import zipfile
 from array import array
 from itertools import pairwise
 from pathlib import Path
 from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt, QTimer
+from PyQt6.QtGui import QColor, QImage
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QMessageBox, QPushButton
 
@@ -27,6 +29,7 @@ from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession
 from replaygain import Adjustment, asf_tags, choose_adjustment
+from skin import SHEETS, Skin
 from state import StateStore, defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
 from unda import LANGS, Window, application
@@ -1045,6 +1048,165 @@ class TestUnda(unittest.TestCase):
         self.w.hide()
         self.w.deleteLater()
         QTest.qWait(30)
+
+    def classic_skin(self):
+        path = self.root / "sample.wsz"
+        bitmap = self.root / "sheet.bmp"
+        with zipfile.ZipFile(path, "w", zipfile.ZIP_DEFLATED) as archive:
+            image = QImage(344, 433, QImage.Format.Format_RGB32)
+            image.fill(QColor("#243586"))
+            image.save(str(bitmap))
+            for sheet in SHEETS:
+                archive.write(bitmap, "skin/" + sheet.upper() + ".BMP")
+            archive.writestr("skin/PLEDIT.TXT", "[Text]\nNormal=#abc123\nNormalBG=#000000")
+            archive.writestr(
+                "skin/REGION.TXT", "[Normal]\nNumPoints=4\nPointList=1,0 275,0 275,116 1,116"
+            )
+            archive.writestr("../ignore.html", "ignored")
+        return str(path)
+
+    def test_classic_skin_playback_and_controls(self):
+        w = self.w
+        size = w.size()
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        w.open_items([self.classic_skin()])
+        d = w.desk
+        self.assertIsNotNone(d)
+        main, eq = d.panels["main"], d.panels["eq"]
+        QTest.qWait(40)
+        self.assertEqual(d.skin.colors["normal"].name(), "#abc123")
+        self.assertFalse(main.mask().isEmpty())
+        self.assertFalse((self.root / "ignore.html").exists())
+        self.assertEqual(main.width(), round(275 * d.scale))
+
+        def press(widget, x, y):
+            QTest.mouseClick(
+                widget,
+                Qt.MouseButton.LeftButton,
+                pos=QPoint(round(x * d.scale), round(y * d.scale)),
+            )
+            QTest.qWait(15)
+
+        press(main, 115, 60)
+        self.assertLess(w.s["volume"], 10)
+        press(main, 207, 60)
+        self.assertGreater(w.s["balance"], 50)
+        press(eq, 51, 23)
+        self.assertTrue(w.s["eq_auto"])
+        press(eq, 85, 44)
+        self.assertGreater(w.s["eq"][1], 10)
+        self.assertEqual(w.s["track_eq"][w.src], w.s["eq"])
+        press(main, 228, 62)
+        self.assertFalse(eq.isVisible())
+        press(main, 228, 62)
+        self.assertTrue(eq.isVisible())
+        press(main, 71, 98)
+        wait_for(lambda: w.engine.state == "Paused")
+        self.assertFalse(d.timer.isActive())
+        press(main, 49, 98)
+        wait_for(lambda: w.engine.state == "Playing")
+        w.set_skin("")
+        QTest.qWait(30)
+        self.assertIs(w.engine.current, deck)
+        self.assertTrue(w.bottom.isVisible())
+        self.assertEqual(w.size(), size)
+
+    def test_classic_panels_and_queue_are_independent(self):
+        w = self.w
+        path = self.classic_skin()
+        w.queue.extend(["https://example.org/a", "https://example.org/b"])
+        w.refresh()
+        w.set_skin(path)
+        d = w.desk
+        d.toggle("library")
+        d.change("skin_wide", True)
+        QTest.qWait(40)
+        editor = d.panels["playlist"]
+        self.assertEqual(editor.x(), d.panels["main"].width())
+        self.assertTrue(w.bottom.isVisible())
+        self.assertEqual(w.view, "Library")
+        before = w.collection().copy()
+        w.table.selectAll()
+        QTest.mouseClick(editor, Qt.MouseButton.LeftButton, pos=QPoint(40, 40) * d.scale)
+        self.assertEqual(list(editor.selection), [1])
+        QTest.keyClick(editor, Qt.Key.Key_Delete)
+        self.assertEqual(w.queue, [DEMO, "https://example.org/b"])
+        self.assertEqual(w.collection(), before)
+        d.detach("eq")
+        d.shade("main")
+        eq = d.panels["eq"]
+        self.assertTrue(eq.isWindow())
+        self.assertEqual(d.panels["main"].height(), round(14 * d.scale))
+        w.hide()
+        self.assertFalse(eq.isVisible())
+        w.reveal()
+        self.assertTrue(eq.isVisible())
+        w.s["theme"] = "Light"
+        w.build()
+        self.assertTrue(w.desk.panels["eq"].isWindow())
+        w.shutdown()
+        w.hide()
+        other = Window()
+        try:
+            other.show()
+            QTest.qWait(45)
+            self.assertEqual(other.s["skin"], path)
+            self.assertTrue(other.desk.panels["main"].shaded)
+            self.assertTrue(other.desk.panels["eq"].isWindow())
+            other.desk.reset()
+            self.assertFalse(other.desk.panels["eq"].isWindow())
+            self.assertEqual(other.queue, w.queue)
+        finally:
+            other.shutdown()
+            other.hide()
+            other.deleteLater()
+
+    def test_classic_large_radio_scroll_and_custom_fields(self):
+        w = self.w
+        stations = [f"https://example.org/{i}" for i in range(55646)]
+        w.queue[:] = stations
+        w.lookup.stations.update(dict.fromkeys(stations, "[RO] Post · MP3 128 kbps"))
+        w.s["columns"] = ["title", "length", "country"]
+        w.refresh()
+        w.set_skin(self.classic_skin())
+        editor = w.desk.panels["playlist"]
+        QTest.qWait(20)
+        with patch.object(w.lookup, "get", wraps=w.lookup.get) as read:
+            editor.shift(len(stations))
+            editor.grab()
+            self.assertLessEqual(read.call_count, editor.rows)
+        self.assertEqual(editor.top, len(stations) - editor.rows)
+        self.assertEqual(
+            editor.row_text(0, stations[0], w.lookup.get(stations[0])),
+            ("[RO] Post · MP3 128 kbps · RO", ""),
+        )
+        self.assertFalse(w.desk.timer.isActive())
+        w.s["columns"] = ["number", "title", "length"]
+        self.assertEqual(
+            editor.row_text(6, stations[6], {"title": "Test", "length": 125}), ("7. Test", "2:05")
+        )
+
+    def test_classic_invalid_archives_keep_the_active_window(self):
+        w = self.w
+        normal = w.centralWidget()
+        bad = self.root / "broken.wsz"
+        for content in (b"", b"PK\x03\x04"):
+            bad.write_bytes(content)
+            with self.assertRaises(ValueError):
+                Skin(bad)
+        with zipfile.ZipFile(bad, "w") as archive:
+            archive.writestr("main.bmp", b"BM")
+        with patch.object(QMessageBox, "warning") as warn:
+            w.set_skin(str(bad))
+            warn.assert_called_once()
+        self.assertIs(w.centralWidget(), normal)
+        w.s["skin"] = str(bad)
+        w.build()
+        self.assertIsNone(w.desk)
+        self.assertEqual(w.s["skin"], "")
+        self.assertTrue(w.notice.isActive())
 
     def test_menus_and_settings(self):
         w = self.w

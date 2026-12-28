@@ -1,0 +1,844 @@
+"""Classic controls. All coordinates here are unscaled Winamp bitmap pixels."""
+
+import random
+from functools import partial
+from pathlib import Path
+
+from PyQt6.QtCore import QPoint, QRect, Qt
+from PyQt6.QtGui import QFont, QPainter, QPolygon
+from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
+
+from columns import DEFAULT_COLUMNS, field_value
+from equalizer import PRESETS, frequencies
+from player import clock
+from skin import glyphs
+from widgets import icon
+
+
+def clamp(n, high, low=0):
+    return min(high, max(low, n))
+
+
+def caption(info, fallback=""):
+    return " - ".join(filter(None, (info.get("artist"), info.get("title")))) or fallback
+
+
+class Panel(QWidget):
+    """The same geometry drives drawing, tooltips and hit testing."""
+
+    def __init__(self, desk, key):
+        super().__init__(desk)
+        self.desk = desk
+        self.key = key
+        self.w = desk.w
+        self.s = desk.w.s
+        self.controls = {}
+        self.down = None
+        self.setMouseTracking(True)
+        self.setAcceptDrops(True)
+        self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
+        self.setWindowTitle("Unda · " + self.w.t(desk.names[key]))
+        self.setAccessibleName(self.windowTitle())
+
+    @property
+    def shaded(self):
+        return self.key in self.s["skin_shaded"]
+
+    def paintEvent(self, event):
+        self.skin = self.desk.skin
+        self.controls.clear()
+        with QPainter(self) as p:
+            p.scale(self.desk.scale, self.desk.scale)
+            self.p = p
+            self.draw()
+            self.p = None
+
+    def blit(self, name, x, y, sx, sy, width, height):
+        self.p.drawPixmap(x, y, self.skin.sheets[name], sx, sy, width, height)
+
+    def text(self, x, y, value, limit=30):
+        for i, (u, v) in enumerate(glyphs(value[:limit])):
+            self.blit("text", x + 5 * i, y, u, v, 5, 6)
+
+    def control(self, name, x, y, width, height, click=None, drag=None, reset=None):
+        self.controls[name] = (QRect(x, y, width, height), click, drag, reset)
+        return name == self.down
+
+    def title_buttons(self):
+        self.control(
+            "Hide",
+            264,
+            2,
+            10,
+            11,
+            self.w.close if self.key == "main" else partial(self.desk.toggle, self.key),
+        )
+        self.control(
+            "Restore" if self.shaded else "Compact mode",
+            253,
+            2,
+            11,
+            11,
+            partial(self.desk.shade, self.key),
+        )
+
+    def local(self, event):
+        return QPoint(
+            int(event.position().x() / self.desk.scale), int(event.position().y() / self.desk.scale)
+        )
+
+    def hit(self, point):
+        return next(
+            (name for name, (rect, *_) in reversed(self.controls.items()) if rect.contains(point)),
+            None,
+        )
+
+    def mousePressEvent(self, event):
+        pos = self.local(event)
+        if event.button() == Qt.MouseButton.RightButton:
+            self.desk.menu(self.key)
+            return
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        self.origin = event.globalPosition().toPoint()
+        self.down = self.hit(pos)
+        if self.down:
+            drag = self.controls[self.down][2]
+            if drag:
+                drag(pos)
+        elif pos.y() < 15:
+            self.down = "title"
+        self.update()
+
+    def mouseMoveEvent(self, event):
+        pos = self.local(event)
+        if self.down == "title":
+            if (
+                event.globalPosition().toPoint() - self.origin
+            ).manhattanLength() >= QApplication.startDragDistance():
+                self.down = None
+                if self.key != "main" and not self.isWindow():
+                    self.desk.detach(self.key)
+                handle = self.window().windowHandle()
+                if handle:
+                    handle.startSystemMove()
+            return
+        if self.down in self.controls:
+            drag = self.controls[self.down][2]
+            if drag:
+                drag(pos)
+            return
+        name = self.hit(pos)
+        self.setToolTip(self.w.t(name) if name else "")
+        self.setCursor(Qt.CursorShape.PointingHandCursor if name else Qt.CursorShape.ArrowCursor)
+
+    def mouseReleaseEvent(self, event):
+        name = self.down
+        self.down = None
+        self.update()
+        if name in self.controls and (
+            name == self.hit(self.local(event)) or self.controls[name][2]
+        ):
+            click = self.controls[name][1]
+            if click:
+                click()
+
+    def mouseDoubleClickEvent(self, event):
+        pos = self.local(event)
+        name = self.hit(pos)
+        if name:
+            reset = self.controls[name][3]
+            if reset:
+                reset()
+        elif pos.y() < 15:
+            if self.isWindow():
+                self.desk.detach(self.key)
+            else:
+                self.desk.shade(self.key)
+
+    def dragEnterEvent(self, event):
+        self.w.dragEnterEvent(event)
+
+    def dropEvent(self, event):
+        self.w.drop_items(event, queue=self.key != "library")
+
+    def closeEvent(self, event):
+        event.ignore()
+        self.desk.toggle(self.key)
+
+    def wheelEvent(self, event):
+        self.w.set_volume(self.s["volume"] + round(event.angleDelta().y() / 24))
+
+    def transport(self, x, y, small=False):
+        for i, (key, fn) in enumerate(
+            (
+                ("Previous", lambda: self.w.step(-1)),
+                ("Play", self.w.play_from_key),
+                ("Pause", self.w.toggle),
+                ("Stop", self.w.engine.stop),
+                ("Next", lambda: self.w.step(1)),
+                ("Open files", lambda: self.w.files(True)),
+            )
+        ):
+            if small:
+                self.control(key, x + 10 * i, y, 10, 9, fn)
+            else:
+                dx, dy, width, height = (x + i * 23, y, 23, 18) if i < 5 else (136, 89, 22, 16)
+                pressed = self.control(key, dx, dy, width, height, fn)
+                self.blit("cbuttons", dx, dy, min(114, i * 23), 18 * pressed, width, height)
+
+
+class Main(Panel):
+    def paintEvent(self, event):
+        z = self.desk.scale
+        area = QRect(int(24 * z), int(43 * z), round(76 * z), round(17 * z))
+        if not self.shaded and event.rect() == area and self.controls:
+            with QPainter(self) as p:
+                p.scale(z, z)
+                self.p = p
+                self.blit("main", 24, 43, 24, 43, 76, 17)
+                self.spectrum()
+                self.p = None
+            return
+        super().paintEvent(event)
+
+    def draw(self):
+        w, s, e = self.w, self.s, self.w.engine
+        self.title_buttons()
+        self.control("Menu", 4, 2, 12, 11, self.desk.menu)
+        self.control("Minimize", 243, 2, 10, 11, w.showMinimized)
+        if self.shaded:
+            self.blit("titlebar", 0, 0, 27, 29, 275, 14)
+            self.text(90, 4, w.elapsed.text(), 11)
+            self.transport(168, 3, True)
+            return
+        self.blit("main", 0, 0, 0, 0, 275, 116)
+        self.blit("titlebar", 0, 0, 27, 0, 275, 14)
+        for key, x, u, v in (
+            ("Menu", 6, 0, 0),
+            ("Minimize", 244, 9, 0),
+            ("Compact mode", 254, 0, 18),
+            ("Hide", 264, 18, 0),
+        ):
+            if self.down == key:
+                self.blit("titlebar", x, 3, 9 if v else u, 18 if v else 9, 9, 9)
+        self.blit("titlebar", 10, 22, 304, 0, 8, 43)
+        for i, (name, fn) in enumerate(
+            (
+                ("Settings", w.preferences),
+                ("Add", w.add_menu),
+                ("Edit tags", lambda: w.edit_tags(w.src) if w.src else None),
+                ("Skins", self.desk.scale_toggle),
+                ("Spectrum", w.toggle_visual),
+            )
+        ):
+            self.control(name, 10, 22 + i * 9, 8, 9, fn)
+        info = w.now_info()
+        self.blit("playpaus", 24, 28, {"Playing": 0, "Paused": 9}.get(e.state, 18), 0, 9, 9)
+        self.control("Remaining time", 36, 24, 64, 16, w.toggle_time)
+        remain = s["remaining_time"] and e.duration
+        seconds = max(0, int(e.duration - e.position if remain else e.position))
+        minutes, secs = divmod(seconds, 60)
+        if minutes > 99:
+            minutes, secs = divmod(minutes, 60)
+        if remain:
+            if "nums_ex" in self.skin.sheets:
+                self.blit("nums_ex", 36, 26, 99, 0, 9, 13)
+            else:
+                self.text(38, 30, "-")
+        for x, digit in zip((48, 60, 78, 90), f"{minutes % 100:02}{secs:02}"):
+            self.blit("numbers", x, 26, 9 * int(digit), 0, 9, 13)
+        self.control(
+            "Waveform" if not s["waveform"] else "Spectrum", 24, 43, 76, 16, w.toggle_visual
+        )
+        self.spectrum()
+        title = self.desk.title
+        if len(title) > 30:
+            title += "  ***  "
+            offset = self.desk.offset % len(title)
+            title = title[offset:] + title[:offset]
+        self.text(111, 27, title)
+        self.control("Search", 110, 24, 155, 12, w.jump)
+        if info.get("bitrate"):
+            self.text(111, 43, str(info["bitrate"]), 3)
+        if info.get("rate"):
+            self.text(156, 43, str(round(info["rate"] / 1000)), 2)
+        channels = info.get("channels", 0)
+        self.blit("monoster", 212, 41, 29, 0 if channels == 1 else 12, 27, 12)
+        self.blit("monoster", 239, 41, 0, 0 if channels >= 2 else 12, 29, 12)
+        self.blit("posbar", 16, 72, 0, 0, 248, 10)
+        if e.duration:
+            pressed = self.control(
+                "Jump to time", 16, 72, 248, 10, drag=self.seek, click=self.seek_end
+            )
+            pos = self.preview if pressed else clamp(e.position / e.duration, 1)
+            self.blit("posbar", 16 + round(219 * pos), 72, 278 if pressed else 248, 0, 29, 10)
+        for i, key in enumerate(("eq", "playlist")):
+            x = 219 + 23 * i
+            pressed = self.control(
+                self.desk.names[key], x, 58, 23, 12, partial(self.desk.toggle, key)
+            )
+            self.blit(
+                "shufrep", x, 58, 23 * i + 46 * pressed, 61 + 12 * (key in s["skin_panels"]), 23, 12
+            )
+        for key, fn, x, u, width, on in (
+            ("Shuffle", w.shuffle_click, 164, 28, 47, s["shuffle"]),
+            ("Repeat", w.cycle, 210, 0, 28, s["repeat"] != "None"),
+        ):
+            pressed = self.control(key, x, 89, width, 15, fn)
+            self.blit("shufrep", x, 89, u, 15 * pressed + 30 * on, width, 15)
+        self.transport(16, 88)
+        self.control("Library", 245, 87, 24, 23, partial(self.desk.toggle, "library"))
+        v = 0 if s["mute"] else s["volume"]
+        pressed = self.control(
+            "Volume",
+            107,
+            57,
+            68,
+            13,
+            drag=lambda pos: w.set_volume(clamp(round((pos.x() - 114) * 100 / 51), 100)),
+            reset=lambda: w.option("mute", not s["mute"]),
+        )
+        self.blit("volume", 107, 57, 0, round(v * 27 / 100) * 15, 68, 13)
+        self.blit("volume", 107 + round(51 * v / 100), 58, 0 if pressed else 15, 422, 14, 11)
+        b = s["balance"]
+        sheet = "balance" if "balance" in self.skin.sheets else "volume"
+        pressed = self.control(
+            "Balance",
+            177,
+            57,
+            38,
+            13,
+            drag=lambda pos: w.option(
+                "balance", clamp(round((pos.x() - 196) * 100 / 12), 100, -100)
+            ),
+            reset=lambda: w.option("balance", 0),
+        )
+        self.blit(sheet, 177, 57, 9, round(abs(b) * 27 / 100) * 15, 38, 13)
+        self.blit(sheet, 177 + round(24 * (100 + b) / 200), 58, 0 if pressed else 15, 422, 14, 11)
+
+    preview = 0
+
+    def seek(self, pos):
+        self.preview = clamp((pos.x() - 30) / 219, 1)
+        self.update()
+
+    def seek_end(self):
+        self.w.engine.seek(self.preview * self.w.engine.duration)
+
+    def spectrum(self):
+        scope = self.w.scope
+        if not scope.live:
+            return
+        colors = self.skin.palette
+        if scope.waveform:
+            if len(scope.wave):
+                self.p.setPen(colors[20])
+                self.p.drawPolyline(
+                    QPolygon(
+                        [
+                            QPoint(
+                                24 + i,
+                                51 - round(7 * scope.wave[i * len(scope.wave) // 76] / 32768),
+                            )
+                            for i in range(76)
+                        ]
+                    )
+                )
+        else:
+            for i in range(19):
+                height = round(16 * max(scope.data[i * 48 // 19 : (i + 1) * 48 // 19]))
+                for j in range(height):
+                    self.p.fillRect(24 + 4 * i, 58 - j, 3, 1, colors[17 - j])
+
+
+class Equalizer(Panel):
+    def draw(self):
+        self.title_buttons()
+        sheet = (
+            "eqmain_iso"
+            if self.s["eq_layout"] == "ISO" and "eqmain_iso" in self.skin.sheets
+            else "eqmain"
+        )
+        if self.shaded:
+            if "eq_ex" in self.skin.sheets:
+                self.blit("eq_ex", 0, 0, 0, 0, 275, 14)
+                self.blit("eq_ex", 61 + round(self.s["volume"] * 0.94), 4, 4, 30, 3, 7)
+                self.blit("eq_ex", 185 + round(self.s["balance"] * 0.19), 4, 14, 30, 3, 7)
+                self.control(
+                    "Volume",
+                    60,
+                    2,
+                    99,
+                    10,
+                    drag=lambda p: self.w.set_volume(round((p.x() - 62) / 0.94)),
+                )
+                self.control(
+                    "Balance",
+                    165,
+                    2,
+                    43,
+                    10,
+                    drag=lambda p: self.w.option(
+                        "balance", clamp(round((p.x() - 186) / 0.19), 100, -100)
+                    ),
+                )
+            else:
+                self.blit(sheet, 0, 0, 0, 134, 275, 14)
+            return
+        self.blit(sheet, 0, 0, 0, 0, 275, 116)
+        self.blit(sheet, 0, 0, 0, 134, 275, 14)
+        for k, name, x, u, width in (
+            ("enabled", "Equalizer", 14, 10, 26),
+            ("eq_auto", "Auto EQ", 40, 36, 32),
+        ):
+            pressed = self.control(
+                name, x, 18, width, 12, lambda k=k: self.w.option(k, not self.s[k])
+            )
+            self.blit(sheet, x, 18, u + 59 * self.s[k] + 118 * pressed, 119, width, 12)
+        pressed = self.control("Presets", 217, 18, 44, 12, self.presets)
+        self.blit(sheet, 217, 18, 224, 164 + 12 * pressed, 44, 12)
+        self.blit(sheet, 86, 17, 0, 294, 113, 19)
+        self.blit(sheet, 86, 26 - round(self.s["eq"][0] * 0.75), 0, 314, 113, 1)
+        points = []
+        for i, (hz, gain) in enumerate(zip((0, *frequencies(self.s["eq_layout"])), self.s["eq"])):
+            x = 21 if not i else 78 + (i - 1) * 18
+            frame = round((12 - gain) * 27 / 24)
+            name = f"{hz:g} Hz" if hz else "Preamp"
+            pressed = self.control(
+                name,
+                x - 2,
+                37,
+                18,
+                65,
+                drag=partial(self.slide, i),
+                reset=partial(self.set_gain, i, 0),
+            )
+            self.blit(sheet, x, 38, 13 + 15 * (frame % 14), 164 + 65 * (frame // 14), 14, 63)
+            self.blit(
+                sheet, x + 1, 38 + round((12 - gain) * 52 / 24), 0, 176 if pressed else 164, 11, 11
+            )
+            if i:
+                points.append(QPoint(86 + round((i - 1) * 112 / 9), 26 - round(gain * 0.75)))
+        self.p.setPen(
+            self.skin.sheets[sheet].toImage().pixelColor(115, 303)
+            if self.skin.sheets[sheet].height() > 303
+            else self.skin.colors["normal"]
+        )
+        self.p.drawPolyline(QPolygon(points))
+
+    def slide(self, i, pos):
+        gain = clamp(round((69 - pos.y()) * 24 / 52, 1), 12, -12)
+        self.set_gain(i, gain)
+        QToolTip.showText(self.mapToGlobal(pos * self.desk.scale), f"{gain:+.1f} dB", self)
+
+    def set_gain(self, i, value):
+        gains = self.s["eq"].copy()
+        gains[i] = value
+        if gains != self.s["eq"]:
+            self.w.option("eq", gains)
+
+    def preset(self, gains):
+        self.w.option("eq", gains.copy())
+        self.w.option("enabled", True)
+
+    def presets(self):
+        self.w.menu(
+            [
+                (name, partial(self.preset, gains))
+                for name, gains in (PRESETS | self.s["presets"]).items()
+            ]
+            + [None, ("Settings", self.w.eq_dialog)]
+        )
+
+
+class Editor(Panel):
+    def __init__(self, desk, key):
+        super().__init__(desk, key)
+        self.top = 0
+        self.selection = {}
+        self.anchor = 0
+        self.active = None
+        self.rows = 4
+
+    def row_text(self, i, src, info):
+        fields = self.s["columns"]
+        if tuple(fields) == DEFAULT_COLUMNS:
+            title = caption(info)
+        else:
+            parts = []
+            for field in fields:
+                if field in ("number", "length"):
+                    continue
+                value = field_value(info, field)
+                if value:
+                    parts.append(f"{value} kbps" if field == "bitrate" else str(value))
+            title = " · ".join(parts)
+        prefix = f"{i + 1}. " if "number" in fields else ""
+        duration = clock(info["length"]) if "length" in fields and info.get("length") else ""
+        return prefix + (title or info.get("title") or Path(src).name or src), duration
+
+    def sync(self):
+        current = (self.w.index, self.w.src)
+        if current != self.active:
+            self.active = current
+            if not self.top <= self.w.index < self.top + self.rows:
+                self.top = max(0, self.w.index - self.rows // 2)
+        self.top = clamp(self.top, max(0, len(self.w.queue) - self.rows))
+
+    def draw(self):
+        h = self.logical_height
+        self.title_buttons()
+        if self.shaded:
+            for x in range(0, 225, 25):
+                self.blit("pledit", x, 0, 72, 57 if x else 42, 25, 14)
+            self.blit("pledit", 225, 0, 99, 42, 50, 14)
+            self.line(5, 0, 216, self.desk.title)
+            return
+        self.blit("pledit", 0, 0, 0, 0, 25, 20)
+        for x in range(25, 250, 25):
+            self.blit("pledit", x, 0, 127, 0, 25, 20)
+        self.blit("pledit", 87, 0, 26, 0, 100, 20)
+        self.blit("pledit", 250, 0, 153, 0, 25, 20)
+        for y in range(20, h - 38, 29):
+            self.blit("pledit", 0, y, 0, 42, 12, 29)
+            self.blit("pledit", 255, y, 31, 42, 20, 29)
+        self.blit("pledit", 0, h - 38, 0, 72, 125, 38)
+        self.blit("pledit", 125, h - 38, 126, 72, 150, 38)
+        self.p.fillRect(12, 20, 243, h - 58, self.skin.colors["normalbg"])
+        self.rows = (h - 58) // 14
+        self.sync()
+        maximum = max(0, len(self.w.queue) - self.rows)
+        pressed = self.control("Queue", 258, 20, 12, h - 58, drag=self.scroll)
+        self.blit(
+            "pledit",
+            260,
+            20 + round((h - 76) * self.top / max(1, maximum)),
+            61 if pressed else 52,
+            53,
+            8,
+            18,
+        )
+        for i in range(self.top, min(len(self.w.queue), self.top + self.rows)):
+            src = self.w.queue[i]
+            info = self.w.lookup.get(src, {})
+            title, duration = self.row_text(i, src, info)
+            y = 21 + (i - self.top) * 14
+            if self.selection.get(i) == src:
+                self.p.fillRect(12, y, 243, 14, self.skin.colors["selectedbg"])
+            current = i == self.w.index
+            self.line(15, y, 205 if duration else 237, title, current)
+            if duration:
+                self.line(217, y, 36, duration, current, True)
+        if not self.w.queue:
+            self.line(15, 21, 236, self.w.t("Drop files here"))
+        for key, x, fn in (
+            ("Add", 14, self.w.add_menu),
+            ("Remove", 43, self.remove_menu),
+            ("Select all", 72, self.select_menu),
+            ("Menu", 101, self.misc_menu),
+            ("Playlists", 232, self.list_menu),
+        ):
+            self.control(key, x, h - 30, 23, 19, fn)
+        self.text(132, h - 28, f"{self.w.index + 1 if self.w.queue else 0}/{len(self.w.queue)}", 17)
+        self.transport(131, h - 15, True)
+        self.text(194, h - 15, self.w.elapsed.text(), 6)
+        for j in (0, 1):
+            self.control(
+                "Move down" if j else "Move up",
+                258,
+                h - 37 + j * 7,
+                12,
+                7,
+                partial(self.shift, 1 if j else -1),
+            )
+        self.control(
+            "Maximize",
+            259,
+            h - 16,
+            16,
+            16,
+            drag=self.resize_list,
+            reset=partial(self.desk.set_rows, 0),
+        )
+
+    def line(self, x, y, width, value, current=False, right=False):
+        font = QFont(self.skin.font)
+        font.setPixelSize(8 if self.shaded else 10)
+        self.p.setFont(font)
+        self.p.setPen(self.skin.colors["current" if current else "normal"])
+        flags = Qt.AlignmentFlag.AlignVCenter | (
+            Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
+        )
+        self.p.drawText(
+            QRect(x, y, width, 14),
+            flags,
+            self.p.fontMetrics().elidedText(value, Qt.TextElideMode.ElideRight, width),
+        )
+
+    def resize_list(self, pos):
+        self.desk.set_rows(clamp(round((pos.y() - 108) / 29), 64))
+
+    def scroll(self, pos):
+        self.top = round(
+            clamp((pos.y() - 29) / (self.logical_height - 76), 1)
+            * max(0, len(self.w.queue) - self.rows)
+        )
+        self.update()
+
+    def shift(self, n):
+        self.top = clamp(self.top + n, max(0, len(self.w.queue) - self.rows))
+        self.update()
+
+    def wheelEvent(self, event):
+        self.shift(-round(event.angleDelta().y() / 40))
+
+    def row(self, pos):
+        if not self.shaded and 12 <= pos.x() < 255 and pos.y() >= 21:
+            i = (pos.y() - 21) // 14
+            if i < self.rows and self.top + i < len(self.w.queue):
+                return self.top + i
+        return None
+
+    def mousePressEvent(self, event):
+        i = self.row(self.local(event))
+        if i is None:
+            super().mousePressEvent(event)
+            return
+        if event.button() == Qt.MouseButton.RightButton:
+            if i not in self.selection or not self.valid():
+                self.select([i])
+            self.w.menu(
+                [
+                    ("Play", partial(self.play, i)),
+                    ("Remove", self.remove),
+                    ("Edit tags", partial(self.w.edit_tags, self.w.queue[i])),
+                    ("New playlist", self.save_selected),
+                ]
+            )
+            return
+        if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
+            self.select(range(min(self.anchor, i), max(self.anchor, i) + 1))
+        else:
+            self.anchor = i
+            if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
+                self.select(set(self.selection) ^ {i})
+            elif i not in self.selection:
+                self.select([i])
+            else:
+                self.down = "row"
+        self.origin_row = i
+
+    def mouseReleaseEvent(self, event):
+        i = self.row(self.local(event))
+        if getattr(self, "origin_row", None) is not None and i is not None:
+            if i != self.origin_row:
+                self.move_to(i + (i > self.origin_row))
+            elif self.down == "row":
+                self.select([i])
+        self.origin_row = None
+        super().mouseReleaseEvent(event)
+
+    def move_to(self, dest):
+        if not self.valid():
+            return
+        rest = [i for i in range(len(self.w.queue)) if i not in self.selection]
+        dest -= sum(i < dest for i in self.selection)
+        order = rest[:dest] + sorted(self.selection) + rest[dest:]
+        self.w.reorder(order, queue=True)
+        self.select(range(dest, dest + len(self.selection)))
+
+    def mouseDoubleClickEvent(self, event):
+        i = self.row(self.local(event))
+        if i is None:
+            super().mouseDoubleClickEvent(event)
+        else:
+            self.play(i)
+
+    def play(self, i):
+        self.w.shuffle_order.reset()
+        self.w.start(i)
+
+    def valid(self):
+        return bool(self.selection) and all(
+            i < len(self.w.queue) and self.w.queue[i] == src for i, src in self.selection.items()
+        )
+
+    def command(self, key):
+        # The library can be browsing a completely different list.
+        selection = self.selection if self.valid() else {}
+        if key == "Ctrl+S":
+            self.w.export(queue=True)
+        elif key == "Del":
+            self.remove()
+        elif key == "Ctrl+I":
+            self.select(set(range(len(self.w.queue))) - selection.keys())
+        elif key == "Ctrl+Del":
+            if selection:
+                self.w.confirm_removal(
+                    set(range(len(self.w.queue))) - selection.keys(),
+                    "Keep selected tracks",
+                    queue=True,
+                )
+                self.select([])
+        elif key in ("Ctrl+R", "Ctrl+Shift+R"):
+            order = list(reversed(range(len(self.w.queue))))
+            if key == "Ctrl+Shift+R":
+                random.shuffle(order)
+            self.w.reorder(order, queue=True)
+            self.select([])
+        elif key in ("Ctrl+Alt+Home", "Ctrl+Alt+End", "Alt+Up", "Alt+Down"):
+            if selection:
+                self.move_to(
+                    {
+                        "Ctrl+Alt+Home": 0,
+                        "Ctrl+Alt+End": len(self.w.queue),
+                        "Alt+Up": max(0, min(selection) - 1),
+                        "Alt+Down": min(len(self.w.queue), max(selection) + 2),
+                    }[key]
+                )
+        elif key == "Q":
+            self.w.enqueue(selection, True, queue=True)
+            self.select([])
+        elif key == "Shift+F10":
+            self.desk.menu("playlist")
+        elif key == "Alt+3":
+            if self.w.queue:
+                self.w.edit_tags(self.w.queue[min(selection, default=self.w.index)])
+        elif key in ("Return", "Enter"):
+            if selection:
+                self.play(min(selection))
+        elif key in ("Home", "End", "PgUp", "PgDown"):
+            self.shift(
+                {
+                    "Home": -len(self.w.queue),
+                    "End": len(self.w.queue),
+                    "PgUp": -self.rows,
+                    "PgDown": self.rows,
+                }[key]
+            )
+        else:
+            return False
+        return True
+
+    def save_selected(self):
+        if self.valid():
+            self.w.prompt_playlist([self.selection[i] for i in sorted(self.selection)])
+
+    def select(self, indices):
+        self.selection = {i: self.w.queue[i] for i in indices if 0 <= i < len(self.w.queue)}
+        self.update()
+
+    def remove(self):
+        if self.valid():
+            self.w.remove(self.selection, queue=True)
+        self.select([])
+
+    def remove_menu(self):
+        self.w.menu(
+            [
+                ("Remove", self.remove),
+                (
+                    "Clear",
+                    lambda: self.w.confirm_removal(range(len(self.w.queue)), "Clear", queue=True),
+                ),
+            ]
+        )
+
+    def select_menu(self):
+        self.w.menu(
+            [
+                ("Select all", lambda: self.select(range(len(self.w.queue)))),
+                (
+                    "Invert selection",
+                    lambda: self.select(set(range(len(self.w.queue))) - self.selection.keys()),
+                ),
+                ("Reset", lambda: self.select([])),
+            ]
+        )
+
+    def misc_menu(self):
+        self.w.menu(
+            [
+                ("Search", self.w.jump),
+                ("Columns", self.w.choose_columns),
+                ("Library", partial(self.desk.toggle, "library")),
+                ("Settings", self.w.preferences),
+                ("Skins", self.w.skins_menu),
+            ]
+        )
+
+    def list_menu(self):
+        self.w.menu(
+            [
+                ("Open playlist", self.w.open_list),
+                ("Save playlist", lambda: self.w.export(queue=True)),
+                ("New playlist", lambda: self.w.prompt_playlist(self.w.queue)),
+                None,
+            ]
+            + [(name, partial(self.load, name)) for name in self.s["playlists"]]
+        )
+
+    def load(self, name):
+        self.w.select_playlist(name)
+        self.select([])
+        self.w.play_playlist()
+
+
+class Extension(Panel):
+    """Generic Winamp frame for the Unda media library and module shortcuts."""
+
+    def draw(self):
+        width = round(self.width() / self.desk.scale)
+        height = self.logical_height
+        self.p.fillRect(0, 0, width, height, self.skin.colors["normalbg"])
+        title = "MEDIA LIBRARY" if self.key == "library" else "THINGER"
+        if "gen" in self.skin.sheets:
+            self.frame(width, height, title)
+        else:
+            self.text(width // 2 - len(title) * 2, 4, title)
+            self.text(width - 10, 4, "X")
+        self.control("Hide", width - 14, 0, 14, 14, partial(self.desk.toggle, self.key))
+        if self.shaded or self.key == "library":
+            return
+        for i, (name, image, fn) in enumerate(
+            (
+                ("Add", "folder-plus", self.w.add_menu),
+                ("Library", "library", partial(self.desk.toggle, "library")),
+                ("Equalizer", "sliders-vertical", partial(self.desk.toggle, "eq")),
+                ("Queue", "list-music", partial(self.desk.toggle, "playlist")),
+                ("Video", "monitor", self.w.toggle_video),
+                ("Settings", "settings", self.w.preferences),
+                ("Skins", "panels-top-left", self.w.skins_menu),
+            )
+        ):
+            x = 12 + i * 37
+            pressed = self.control(name, x, 20, 31, 27, fn)
+            self.p.drawPixmap(
+                x + 4, 21 + pressed, icon(image, self.skin.colors["normal"].name()).pixmap(24, 24)
+            )
+
+    def frame(self, width, height, title):
+        glyphs = [self.skin.letters.get(c, (0, 4)) for c in title]
+        start = (width - sum(w for x, w in glyphs)) // 2
+        for x in range(0, width, 25):
+            self.blit("gen", x, 0, 104, 0, 25, 20)
+        self.blit("gen", 0, 0, 0, 0, 25, 20)
+        self.blit("gen", width - 25, 0, 130, 0, 25, 20)
+        self.blit("gen", start - 25, 0, 26, 0, 25, 20)
+        pos = start
+        for x, w in glyphs:
+            self.blit("gen", pos, 0, 52, 0, w, 20)
+            if x:
+                self.blit("gen", pos, 3, x, 88, w, 8)
+            pos += w
+        self.blit("gen", pos, 0, 78, 0, 25, 20)
+        if self.shaded:
+            return
+        for y in range(20, height - 14, 29):
+            self.blit("gen", 0, y, 127, 42, 11, 29)
+            self.blit("gen", width - 8, y, 139, 42, 8, 29)
+        for x in range(125, width - 125, 25):
+            self.blit("gen", x, height - 14, 127, 72, 25, 14)
+        self.blit("gen", 0, height - 14, 0, 42, 125, 14)
+        self.blit("gen", width - 125, height - 14, 0, 57, 125, 14)

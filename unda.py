@@ -49,6 +49,7 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+from classic import Classic, fill_skins
 from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_fields
 from columns import FIELDS as COLUMN_KEYS
 from conversion import Conversion
@@ -68,6 +69,7 @@ from media import (
 from player import Player, clock, search_key
 from playlists import WRITABLE, PlaylistWriter
 from replaygain import OPTIONS as GAIN_OPTIONS
+from skin import Skin
 from state import PlaylistImport, stage_playlists
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import Indicator, create_tray
@@ -100,6 +102,7 @@ class Window(Player):
         width, height = self.s["window_size"] or (902, 700)
         self.resize(min(width, available.width() - 32), min(height, available.height() - 52))
         self.setAcceptDrops(True)
+        self.desk = None
         self.compact = False
         self.sorted_by = None
         self.large_size = self.size()
@@ -112,7 +115,7 @@ class Window(Player):
         self.tag_jobs = {}
         self.notice = QTimer(self)
         self.notice.setSingleShot(True)
-        self.notice.timeout.connect(lambda: self.count.show_text(self.totals))
+        self.notice.timeout.connect(self.clear_notice)
         self.notice_text = ""
         self.art_pool = QThreadPool(self)
         self.art_pool.setMaxThreadCount(2)
@@ -130,7 +133,7 @@ class Window(Player):
         if name:
             self.mpris = desktop.Mpris(name, self)
         self.build()
-        if self.s["maximized"]:
+        if self.s["maximized"] and not self.desk:
             self.setWindowState(Qt.WindowState.WindowMaximized)
         self.shortcuts()
         self.engine.visual.connect(self.visual)
@@ -141,16 +144,68 @@ class Window(Player):
         elif self.state_writer.store.damaged:
             self.show_notice(self.t("Unreadable settings. Using defaults."))
 
+    def clear_notice(self):
+        self.count.show_text(self.totals)
+        if self.desk:
+            self.desk.sync()
+
     def show_notice(self, message):
         self.notice_text = message
         self.count.show_text(message)
         self.notice.start(10000)
+        if self.desk:
+            self.desk.sync()
 
     def system_changed(self):
         if self.s["theme"] == "System":
             QTimer.singleShot(0, self.build)
 
+    def skins_menu(self):
+        menu = QMenu(self)
+        fill_skins(self, menu)
+        menu.exec(QCursor.pos())
+        menu.deleteLater()
+
+    def open_items(self, items):
+        if len(items) == 1 and not web(items[0]) and items[0].lower().endswith(".wsz"):
+            self.set_skin(items[0])
+            return
+        super().open_items(items)
+
+    def set_skin(self, path, *, startup=False):
+        if path:
+            try:
+                skin = Skin(path)
+            except ValueError as error:
+                message = f"{self.t('Invalid skin')} · {Path(path).name} ({error})"
+                if startup:
+                    self.s["skin"] = ""
+                    self.show_notice(message)
+                else:
+                    QMessageBox.warning(self, self.t("Skins"), message)
+                return
+            if self.compact:
+                self.toggle_compact()
+            if self.desk:
+                self.desk.skin = skin
+            else:
+                self.desk = Classic(self, skin)
+                if startup:
+                    self.desk.maximized = self.s["maximized"]
+            self.desk.arrange()
+        elif self.desk:
+            desk, self.desk = self.desk, None
+            desk.restore()
+        self.s["skin"] = path
+        if not startup:
+            self.dirty()
+        self.sync()
+
     def build(self):
+        if self.desk:
+            desk, self.desk = self.desk, None
+            self.s["maximized"] = desk.maximized
+            desk.restore()
         browsing = hasattr(self, "table")
         if browsing:
             query = self.search.text()
@@ -201,6 +256,7 @@ class Window(Player):
         top.addWidget(self.add_btn)
         self.eq_btn = self.button("sliders-vertical", "Equalizer", self.eq_dialog, True)
         top.addWidget(self.eq_btn)
+        top.addWidget(self.button("panels-top-left", "Skins", self.skins_menu))
         self.compact_btn = self.button(
             "maximize-2" if self.compact else "minimize-2", "Compact mode", self.toggle_compact
         )
@@ -317,6 +373,7 @@ class Window(Player):
         controls.addLayout(right, 1)
         card.addLayout(controls)
 
+        self.content_layout = layout
         self.bottom = QFrame()
         self.bottom.setObjectName("card")
         layout.addWidget(self.bottom, 1)
@@ -340,7 +397,7 @@ class Window(Player):
         self.search = QLineEdit()
         self.search.setMinimumWidth(94)
         self.search.setMaximumWidth(195)
-        self.search.addAction(
+        self.search_icon = self.search.addAction(
             icon("search", self.c["muted"]), QLineEdit.ActionPosition.LeadingPosition
         )
         self.search.setClearButtonEnabled(True)
@@ -446,6 +503,9 @@ class Window(Player):
                 table.setFocus()
             table.verticalScrollBar().setValue(offset)
 
+        if self.s["skin"]:
+            self.set_skin(self.s["skin"], startup=True)
+
     def fit_tabs(self):
         if not hasattr(self, "tabs"):
             return
@@ -461,7 +521,7 @@ class Window(Player):
             key: btn.fontMetrics().horizontalAdvance("  " + self.t(key)) + 50
             for key, btn in self.tabs.items()
         }
-        narrow = sum(widths.values()) + 270 > self.width()
+        narrow = sum(widths.values()) + 270 > (self.bottom.width() if self.desk else self.width())
         for key, btn in self.tabs.items():
             btn.setText("" if narrow else "  " + self.t(key))
             btn.setMaximumWidth(38 if narrow else widths[key])
@@ -472,6 +532,7 @@ class Window(Player):
 
     def button(self, image, key, fn, caption=False, size=18):
         btn = QPushButton("  " + self.t(key) if caption else "")
+        btn.setProperty("iconSource", image)
         btn.setObjectName("chip" if caption else "icon")
         btn.setToolTip(self.t(key))
         btn.setAccessibleName(self.t(key))
@@ -512,17 +573,24 @@ class Window(Player):
 
     def update_visuals(self):
         visible = self.isVisible() and not self.isMinimized() and not self.compact
+        if self.desk:
+            visible = visible and not self.desk.panels["main"].shaded
         mode = "waveform" if self.scope.waveform else "spectrum"
         self.engine.set_visual_mode(mode if visible else None)
-        if visible and not self.scope.live:
+        if visible and not self.scope.live and not self.desk:
             self.scope.idle_preview(self.src, self.info())
         else:
             self.scope.cancel()
 
     def visual(self, bins, wave):
         self.record_playback()
-        if self.scope.isVisible():
+        if self.scope.isVisible() or (self.desk and self.desk.visible()):
             self.scope.receive(bins, wave)
+            if self.desk:
+                z = self.desk.scale
+                self.desk.panels["main"].update(
+                    int(24 * z), int(43 * z), round(76 * z), round(17 * z)
+                )
 
     def toggle_visual(self):
         self.scope.waveform = not self.scope.waveform
@@ -564,6 +632,8 @@ class Window(Player):
             self.show_position(pos, duration)
         length = duration or self.info()["length"]
         self.total.setText(clock(length) if length else "–:––")
+        if self.desk:
+            self.desk.tick(pos, duration)
 
     def sync(self):
         state = self.engine.state
@@ -618,6 +688,10 @@ class Window(Player):
             self.video_seen = False
         self.video_button.setVisible(self.video_seen)
         self.draw_time(self.engine.position, self.engine.duration)
+        if self.desk:
+            self.desk.sync()
+        if self.equalizer:
+            self.equalizer.sync_controls()
         if self.mpris:
             self.mpris.sync()
 
@@ -858,17 +932,17 @@ class Window(Player):
         if selected and unwanted:
             self.confirm_removal(unwanted, "Keep selected tracks")
 
-    def confirm_removal(self, indices, title):
+    def confirm_removal(self, indices, title, *, queue=False):
         if not indices:
             return
-        rows = self.collection()
+        rows = self.queue if queue else self.collection()
         original = rows.copy()
         action = self.t("Remove results" if title == "Remove results" else "Remove")
         if (
             QMessageBox.question(
                 self,
                 self.t(title),
-                f"{self.t(self.view)}\n{action} · {len(indices)} / {len(original)}?",
+                f"{self.t('Queue' if queue else self.view)}\n{action} · {len(indices)} / {len(original)}?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
@@ -876,8 +950,8 @@ class Window(Player):
         ):
             # The nested dialog event loop may have reordered history or
             # accepted more scanner results while the question was open.
-            if rows is self.collection() and rows == original:
-                self.remove(indices)
+            if (queue or rows is self.collection()) and rows == original:
+                self.remove(indices, queue=queue)
             else:
                 self.refresh_background()
                 self.show_notice(self.t("List changed. Try again."))
@@ -893,6 +967,8 @@ class Window(Player):
         self.reorder_visible(tracks, set(self.selected()))
 
     def show_collection(self, key):
+        if self.desk:
+            self.desk.library()
         if self.compact:
             self.toggle_compact()
         self.switch(key)
@@ -1032,6 +1108,9 @@ class Window(Player):
         )
 
     def main_menu(self):
+        if self.desk:
+            self.desk.menu()
+            return
         self.menu(
             [
                 ("Search", self.jump, "J"),
@@ -1041,6 +1120,7 @@ class Window(Player):
                 ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
                 self.add_video_menu,
                 None,
+                ("Skins", self.skins_menu, "Ctrl+Alt+W"),
                 ("Settings", self.preferences),
                 ("Shortcuts", self.help, "F1"),
                 ("Minimize to tray", self.minimize),
@@ -1203,7 +1283,7 @@ class Window(Player):
         if path:
             self.add([path], replace=True)
 
-    def export(self):
+    def export(self, *, queue=False):
         if self.export_job:
             self.show_notice(f"{self.t('Saving')} · {Path(self.export_job.path).name}")
             return
@@ -1230,7 +1310,10 @@ class Window(Player):
                     return
             try:
                 job = PlaylistWriter(
-                    path, self.collection(), self.lookup.data, self.lookup.stations
+                    path,
+                    self.queue if queue else self.collection(),
+                    self.lookup.data,
+                    self.lookup.stations,
                 )
             except OSError as err:
                 return self.error(str(err))
@@ -1255,7 +1338,20 @@ class Window(Player):
             event.acceptProposedAction()
 
     def dropEvent(self, event):
-        if self.view == "Playlists" and not self.s["playlist"] and not self.prompt_playlist():
+        self.drop_items(event)
+
+    def drop_items(self, event, *, queue=False):
+        urls = event.mimeData().urls()
+        if (
+            len(urls) == 1
+            and urls[0].isLocalFile()
+            and urls[0].toLocalFile().lower().endswith(".wsz")
+        ):
+            self.set_skin(urls[0].toLocalFile())
+            event.acceptProposedAction()
+            return
+        named = not queue and self.view == "Playlists"
+        if named and not self.s["playlist"] and not self.prompt_playlist():
             event.ignore()
             return
         self.add(
@@ -1264,9 +1360,7 @@ class Window(Player):
                 for u in event.mimeData().urls()
                 if u.scheme() in ["file", "http", "https"]
             ],
-            playlist=self.s["playlist"]
-            if self.view == "Playlists" and self.s["playlist"]
-            else None,
+            playlist=self.s["playlist"] if named and self.s["playlist"] else None,
         )
         event.acceptProposedAction()
 
@@ -1641,9 +1735,23 @@ class Window(Player):
             "Ctrl+L": ("Open URL", self.url),
             "Ctrl+S": ("Save playlist", self.export),
             "Ctrl+F": ("Search", self.find),
-            "Alt+L": ("Library", lambda: self.show_collection("Library")),
-            "Alt+E": ("Queue", lambda: self.show_collection("Queue")),
-            "Alt+G": ("Equalizer", self.eq_dialog),
+            "Ctrl+Alt+W": ("Skins", self.skins_menu),
+            "Alt+L": (
+                "Library",
+                lambda: (
+                    self.desk.toggle("library") if self.desk else self.show_collection("Library")
+                ),
+            ),
+            "Alt+E": (
+                "Queue",
+                lambda: (
+                    self.desk.toggle("playlist") if self.desk else self.show_collection("Queue")
+                ),
+            ),
+            "Alt+G": (
+                "Equalizer",
+                lambda: self.desk.toggle("eq") if self.desk else self.eq_dialog(),
+            ),
             "Ctrl+W": ("Compact mode", self.toggle_compact),
             "Ctrl+P": ("Settings", self.preferences),
             "Ctrl+Q": ("Quit", self.exit_app),
@@ -1659,12 +1767,17 @@ class Window(Player):
             "F1": ("Shortcuts", self.help),
         }
         # Keep text editing shortcuts and arrows available to Qt input controls.
-        for key, (title, fn) in self.keys.items():
+        for key in self.keys:
             if "+" in key or key in ("F1", "F3"):
                 shortcut = QShortcut(QKeySequence(key), self)
                 shortcut.setAutoRepeat(key in ("Alt+Up", "Alt+Down"))
-                shortcut.activated.connect(fn)
+                shortcut.activated.connect(lambda key=key: self.run_key(key))
         QApplication.instance().installEventFilter(self)
+
+    def run_key(self, key):
+        if self.desk and self.desk.editor_active() and self.desk.panels["playlist"].command(key):
+            return
+        self.keys[key][1]()
 
     def activate_queue_offset(self, offset):
         self.shuffle_order.reset()
@@ -1682,6 +1795,8 @@ class Window(Player):
             if obj is self:
                 if event.type() == QEvent.Type.WindowStateChange:
                     self.update_caption()
+                if self.desk:
+                    self.desk.visibility()
                 self.update_visuals()
                 self.draw_time(self.engine.position, self.engine.duration)
             elif obj is self.video:
@@ -1689,7 +1804,15 @@ class Window(Player):
             return False
         if event.type() != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
-        if obj.window() not in (self, self.video):
+        if self.desk and obj.window() in self.desk.panels.values():
+            if event.modifiers() != Qt.KeyboardModifier.NoModifier and not isinstance(
+                obj, (QComboBox, QLineEdit)
+            ):
+                name = QKeySequence(event.keyCombination()).toString()
+                if name in self.keys:
+                    self.run_key(name)
+                    return True
+        elif obj.window() not in (self, self.video):
             return False
         key = event.key()
         if obj.window() == self.video:
@@ -1748,9 +1871,15 @@ class Window(Player):
                 "8": "Up",
                 "9": "Right",
             }.get(name, name)
+        if (
+            self.desk
+            and obj == self.desk.panels["playlist"]
+            and name in ("Return", "Enter", "Home", "End", "PgUp", "PgDown")
+        ):
+            return obj.command(name)
         if name in self.keys:
             if not event.isAutoRepeat() or name in ("Left", "Right", "Up", "Down"):
-                self.keys[name][1]()
+                self.run_key(name)
             return True
         return False
 
@@ -1876,6 +2005,8 @@ class Window(Player):
         self.engine.seek(sum(int(p) * 60**i for i, p in enumerate(reversed(parts))))
 
     def find(self):
+        if self.desk:
+            self.desk.library()
         if self.compact:
             self.toggle_compact()
         self.search.setFocus()
@@ -1892,6 +2023,9 @@ class Window(Player):
         self.centralWidget().unsetCursor()
 
     def window_menu(self, point=None):
+        if self.desk:
+            self.desk.menu()
+            return
         self.menu(
             [
                 ("Restore" if self.isMaximized() else "Maximize", self.zoom),
@@ -1907,6 +2041,9 @@ class Window(Player):
         self.showNormal() if self.isMaximized() else self.showMaximized()
 
     def toggle_compact(self):
+        if self.desk:
+            self.desk.shade("main")
+            return
         if not self.compact:
             self.restore_maximized = self.isMaximized()
             self.large_size = (
@@ -1977,9 +2114,16 @@ class Window(Player):
         if self.equalizer:
             self.equalizer.close()
         normal = self.large_size if self.compact else self.normalGeometry().size()
+        if self.desk:
+            self.desk.visibility()
+            normal = self.desk.normal_size
         if normal.isValid() and not normal.isEmpty():
             self.s["window_size"] = [normal.width(), normal.height()]
-        self.s["maximized"] = self.restore_maximized if self.compact else self.isMaximized()
+        self.s["maximized"] = (
+            self.desk.maximized
+            if self.desk
+            else (self.restore_maximized if self.compact else self.isMaximized())
+        )
         QApplication.instance().removeEventFilter(self)
         self.tray.hide()
         self.engine.stop()

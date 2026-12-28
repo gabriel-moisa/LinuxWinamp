@@ -64,6 +64,38 @@ The top-right buttons minimize, maximize or restore, and close the player. Doubl
 
 Unda remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
 
+### Winamp Classic skins and windows
+
+Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `unda /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/unda/skins/` (usually `~/.local/share/unda/skins/`). Choose **Unda** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, Unda opens its regular interface.
+
+The following skins from the Winamp Skin Museum were tested locally. The artwork remains in the original archives and is distributed separately from this repository.
+
+* [Winamp3 Classified v5.5](https://skins.webamp.org/skin/cd251187a5e6ff54ce938d26f1f2de02/Winamp3_Classified_v5.5.wsz) by Steve Gedikian, John Slegers, PeterPan and Wildrose-Wally
+* [Base 2.91](https://skins.webamp.org/skin/5e4f10275dcb1fb211d4a8b4f1bda236)
+* [Winamp5 Classified v5.5](https://skins.webamp.org/skin/b0fb83cc20af3abe264291bb17fb2a13/Winamp5_Classified_v5.5.wsz) by Sven Kistner, Zarko Jovic, GuidoD and Wildrose-Wally
+
+Right-click a title bar for the panel menu. **Reset** returns to the vertical player, equalizer and playlist. **Side by side** puts the playlist to the right of the player. The library fits below them. **Scale** selects a maximum size, subject to screen space. The native bitmap size of the main panel is 275 × 116 pixels.
+
+| Control | Action |
+| --- | --- |
+| EQ or Alt+G | Show or hide the ten-band equalizer |
+| PL or Alt+E | Show or hide the queue editor |
+| Lightning bolt or Alt+L | Show or hide the media library |
+| Thinger in the panel menu | Show the module shortcuts |
+| Drag the main title | Move the attached panels together |
+| Drag another title or choose Detach | Open that module in its own tool window |
+| Double-click a detached title or choose Dock | Rejoin the group |
+| Double-click an attached title | Collapse that panel to a narrow strip or expand it |
+| Ctrl+W | Collapse or expand the main player |
+| Drag the lower-right playlist grip | Change the playlist height in steps |
+| J | Search the queue in the library |
+
+The playlist editor shows the live queue while the library browses other collections. Double-click a track to play it. Use Ctrl or Shift to select several rows, drag to move them, or use the bottom buttons to add, remove, select, open and save lists. The default classic display combines artist and title and shows duration when known. **Columns** in the panel menu also applies to the classic editor. A track with no data in the selected fields falls back to its title or filename.
+
+Click the time for remaining time, or the analyzer for waveform and spectrum. Drag an EQ slider to change its gain and double-click to reset. **Presets → Settings** opens the full equalizer. With **Auto EQ** enabled, changing gains saves the curve for that file or stream. Starting it again recalls the saved curve. Switching Auto EQ off retains saved curves and stops automatic updates.
+
+The reader loads bitmap sheets, colours and region data from local ZIP archives. It never extracts executable content. Partial skins missing required sheets and Winamp Modern XML skins are unsupported. The library and Thinger use Unda controls inside the skin's generic frame. The desktop compositor controls the placement of detached windows, particularly on Wayland. Unda remembers which windows were detached and collapsed.
+
 ### Video
 
 Right-click the video or press **Shift+F10** in its window to see playback controls and the available audio and subtitle tracks. The main menu also has a **Video** submenu during video playback. Press **A** to cycle audio tracks and **T** to cycle embedded subtitles, including **Off**. A brief label identifies your selection. Changes made while paused take effect on resume. The next subtitle appears when the decoder delivers its next cue. Available languages and formats depend on the file and installed plugins.
@@ -166,6 +198,6 @@ The installation test uses a temporary home and a private session bus to verify 
 
 The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. Unda uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
 
-The initial version does not load Winamp Windows DLLs, skins or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
+Unda does not load Winamp Windows DLLs or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
 The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](icons/LICENSE).

@@ -734,13 +734,16 @@ class TrackModel(QAbstractTableModel):
     def __init__(self, parent, headers, colors):
         super().__init__(parent)
         self.headers = headers
+        self.set_colors(colors)
+        self.indices = ()
+        self.marker = 0
+        self.primary = 1
+
+    def set_colors(self, colors):
         self.accent = QColor(colors["accent"])
         self.muted = QColor(colors["muted"])
         self.current_icon = icon("audio-lines", colors["accent"])
         self.missing_icon = icon("circle-help", colors["muted"])
-        self.indices = ()
-        self.marker = 0
-        self.primary = 1
 
     def replace(self, sources, indices, lookup, active):
         self.beginResetModel()

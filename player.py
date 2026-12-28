@@ -347,6 +347,8 @@ class Player(QMainWindow):
     def option(self, key, value):
         changed = self.s.get(key) != value
         self.s[key] = value
+        if key == "eq" and self.s["eq_auto"] and self.src:
+            self.s["track_eq"][self.src] = value.copy()
         if key in ["volume", "mute"]:
             self.engine.volume()
         elif key in ("balance", "eq", "enabled", "eq_layout", *GAIN_OPTIONS):
@@ -444,6 +446,8 @@ class Player(QMainWindow):
             self.failed_starts = 0
         self.index = index
         src = self.src
+        if self.s["eq_auto"] and src in self.s["track_eq"]:
+            self.s["eq"] = self.s["track_eq"][src].copy()
         self.track_changed()
         try:
             self.engine.start(
@@ -718,19 +722,20 @@ class Player(QMainWindow):
         self.shuffle_order.reset()
         self.start(i)
 
-    def remove(self, indices):
+    def remove(self, indices, *, queue=False):
         if not indices:
             return
-        rows = self.collection()
+        view = "Queue" if queue else self.view
+        rows = self.queue if queue else self.collection()
         removed = set(indices)
-        playing = self.view == "Queue" and self.index in removed
+        playing = view == "Queue" and self.index in removed
         if playing:
             self.engine.stop()
         survivors = [i for i in range(len(rows)) if i not in removed]
         rows[:] = [rows[i] for i in survivors]
-        if self.view == "Library":
+        if view == "Library":
             self.library_paths = set(rows)
-        if self.view == "Queue":
+        if view == "Queue":
             self.index = max(
                 0, min(len(rows) - 1, self.index - sum(i < self.index for i in removed))
             )
@@ -742,11 +747,12 @@ class Player(QMainWindow):
         self.refresh()
         self.dirty()
 
-    def reorder(self, order):
+    def reorder(self, order, *, queue=False):
         if not order:
             return
-        rows = self.collection()
-        if self.view == "Queue":
+        view = "Queue" if queue else self.view
+        rows = self.queue if queue else self.collection()
+        if view == "Queue":
             self.index = order.index(self.index)
             self.shuffle_order.remap({old: new for new, old in enumerate(order)})
         rows[:] = [rows[i] for i in order]
@@ -785,14 +791,14 @@ class Player(QMainWindow):
                 order[i], order[j] = order[j], order[i]
         self.reorder_visible(order, selected)
 
-    def enqueue(self, indices, next_up=False):
+    def enqueue(self, indices, next_up=False, *, queue=False):
         if not indices:
             return
-        if next_up and self.view == "Queue":
+        if next_up and (queue or self.view == "Queue"):
             selected = set(indices) - {self.index}
             order = [i for i in range(len(self.queue)) if i not in selected]
             pos = order.index(self.index) + 1
-            self.reorder(order[:pos] + sorted(selected) + order[pos:])
+            self.reorder(order[:pos] + sorted(selected) + order[pos:], queue=queue)
             if self.s["shuffle"]:
                 self.shuffle_order.prioritize(range(pos, pos + len(selected)))
             return

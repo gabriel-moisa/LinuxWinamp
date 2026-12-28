@@ -49,6 +49,10 @@ class EqualizerDialog(QDialog):
         self.enabled.setChecked(self.settings["enabled"])
         self.enabled.toggled.connect(partial(window.option, "enabled"))
         top.addWidget(self.enabled)
+        self.auto = QCheckBox(self.t("Auto EQ"))
+        self.auto.setChecked(self.settings["eq_auto"])
+        self.auto.toggled.connect(partial(window.option, "eq_auto"))
+        top.addWidget(self.auto)
         body.addLayout(top)
 
         bar = box(gap=6)
@@ -130,6 +134,29 @@ class EqualizerDialog(QDialog):
         body.addWidget(pan_widget)
         for button in self.findChildren(QPushButton):
             button.setAutoDefault(False)
+
+    def sync_controls(self):
+        for control, key in (
+            (self.enabled, "enabled"),
+            (self.auto, "eq_auto"),
+            (self.balance, "balance"),
+        ):
+            with QSignalBlocker(control):
+                if key != "balance":
+                    control.setChecked(self.settings[key])
+                else:
+                    control.setValue(self.settings[key])
+                    self.balance_value.setText(str(self.settings[key]))
+        changed = False
+        for i, gain in enumerate(self.settings["eq"]):
+            if self.sliders[i].value() != round(10 * gain):
+                with QSignalBlocker(self.sliders[i]), QSignalBlocker(self.values[i]):
+                    self.sliders[i].setValue(round(10 * gain))
+                    self.values[i].setValue(gain)
+                self.update_gain_text(i)
+                changed = True
+        if changed:
+            self.identify()
 
     @property
     def presets(self):

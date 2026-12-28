@@ -374,3 +374,20 @@ extend(
         "hi": "कॉलम|पंक्ति संख्या|खाली कॉलम छिपाएँ|देश|फ़ॉर्मैट|बिट दर|पुनर्स्थापित करें",
     }
 )
+
+extend(
+    {
+        "en": "Skins|Invalid skin|Dock|Detach|Side by side|Scale|Auto EQ",
+        "ro": "Aspecte Winamp|Aspect incompatibil|Atașează|Desprinde|Alăturat|Scară|Egalizare automată",
+        "de": "Skins|Ungültiger Skin|Andocken|Abtrennen|Nebeneinander|Skalierung|Automatischer EQ",
+        "es": "Pieles|Piel no válida|Acoplar|Separar|En paralelo|Escala|Ecualización automática",
+        "fr": "Habillages|Habillage invalide|Ancrer|Détacher|Côte à côte|Échelle|Égalisation automatique",
+        "it": "Skin|Skin non valida|Aggancia|Sgancia|Affianca|Scala|Equalizzazione automatica",
+        "pt": "Aparências|Aparência inválida|Ancorar|Separar|Lado a lado|Escala|Equalização automática",
+        "ru": "Обложки|Неверная обложка|Закрепить|Отсоединить|Рядом|Масштаб|Автоэквалайзер",
+        "zh": "皮肤|无效皮肤|停靠|分离|并排|缩放|自动均衡",
+        "ja": "スキン|無効なスキン|固定|切り離す|横に並べる|倍率|自動イコライザー",
+        "ar": "المظاهر|مظهر غير صالح|إرساء|فصل|جنباً إلى جنب|المقياس|معادل تلقائي",
+        "hi": "स्किन|अमान्य स्किन|जोड़ें|अलग करें|साथ-साथ|स्केल|स्वचालित इक्वलाइज़र",
+    }
+)
