@@ -1870,6 +1870,20 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertFalse(w.s["skin_aligned"])
         self.assertEqual(editor.y(), d.panels["eq"].geometry().bottom() + 1)
 
+    def test_classic_library_is_styled_once_at_its_fitted_size(self):
+        w = self.w
+        w.s.update(skin_panels=["library"], skin_scale=150)
+        with patch.object(w.bottom, "setStyleSheet", wraps=w.bottom.setStyleSheet) as apply:
+            w.set_skin(self.classic_skin())
+            apply.assert_called_once()
+            scale = w.desk.panels["library"].scale
+            font = max(11, min(16, round(10 * scale)))
+            self.assertEqual(w.table.verticalHeader().defaultSectionSize(), font + 10)
+            self.assertIn(f"font-size:{font}px", w.bottom.styleSheet())
+            w.set_colors("Forest")
+            self.assertEqual(apply.call_count, 2)
+            self.assertIn("#8ff7a0", w.bottom.styleSheet())
+
     def test_classic_palette_follows_library_and_dialogs(self):
         w = self.w
         app = QApplication.instance()

@@ -276,8 +276,7 @@ class Window(Player):
                     self.desk = Classic(self, skin)
                     if startup:
                         self.desk.maximized = self.s["maximized"]
-                self.desk.update_colors()
-                self.desk.arrange()
+                self.desk.update_colors(arrange=True)
                 if opening:
                     self.desk.restore_positions()
         elif self.desk:

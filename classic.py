@@ -482,7 +482,7 @@ class Classic(QWidget):
                 button.setIcon(icon(source, foreground))
         self.w.search_icon.setIcon(icon("search", search))
 
-    def update_colors(self):
+    def update_colors(self, *, arrange=False):
         self.colors = self.skin.colors
         self.spectrum_colors = self.skin.palette
         if self.w.colors:
@@ -520,6 +520,11 @@ class Classic(QWidget):
         if app.styleSheet() != style:
             app.setStyleSheet(style)
         self.styled = None
+        if arrange:
+            # Fit the actual library panel before styling its controls. An
+            # initial pass at the previous zoom would repolish every child.
+            self.arrange()
+            return
         if "library" in self.s["skin_panels"]:
             self.style_library()
         for panel in self.panels.values():
