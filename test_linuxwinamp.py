@@ -40,7 +40,19 @@ from columns import DEFAULT_COLUMNS, FIELDS
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from linuxwinamp import LANGS, Window, application, classic_platform
-from media import AUDIO, DEMO, TRACKERS, VIDEO, Deck, Gst, cover, expand, metadata, mutagen
+from media import (
+    AUDIO,
+    DEMO,
+    TRACKERS,
+    VIDEO,
+    VISUAL_MS,
+    Deck,
+    Gst,
+    cover,
+    expand,
+    metadata,
+    mutagen,
+)
 from panel_layout import seam, snap_target
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
@@ -654,6 +666,40 @@ class TestSignalPath(unittest.TestCase):
                     self.assertIsNone(deck.wave_probe)
                 finally:
                     deck.close()
+
+    def test_long_waveform_buffers_follow_the_display_and_drop_old_samples(self):
+        deck = Deck(DEMO, defaults())
+        self.addCleanup(deck.close)
+        deck.visuals("waveform")
+
+        def chunk(values):
+            samples = array("f")
+            for value in values:
+                samples.extend([value] * (48 * VISUAL_MS * 2))
+            return Gst.Buffer.new_wrapped(samples.tobytes())
+
+        deck.wave.append(chunk([0.25, 0.5, 0.75]))
+        self.assertEqual(deck.waveform()[0], 8192)
+        self.assertEqual(deck.waveform()[0], 16384)
+        deck.wave.append(chunk([-0.5, -0.75]))
+        self.assertEqual(deck.waveform()[0], -16384)
+        deck.visuals(None)
+        self.assertFalse(deck.waveform())
+
+    def test_spectrum_bursts_are_bounded_and_flushed_on_mode_change(self):
+        deck = Deck(DEMO, defaults())
+        self.addCleanup(deck.close)
+        deck.visuals("spectrum")
+        for value in range(5):
+            st = Gst.Structure.new_from_string(f"spectrum, magnitude=(float){{-{value}, -45}};")
+            deck.spectra.append(Gst.Message.new_element(deck.analyzer, st))
+        self.assertEqual(len(deck.spectra), 3)
+        self.assertEqual(deck.spectrum(True), [-2, -45])
+        self.assertEqual(deck.spectrum(False), [-4, -45])
+        self.assertFalse(deck.spectra)
+        deck.spectra.append(Gst.Message.new_element(deck.analyzer, st))
+        deck.visuals("waveform")
+        self.assertFalse(deck.spectra)
 
     def measure(self, path, level=1, **options):
         deck = Deck(str(path), {**defaults(), **options}, metadata(str(path)).get("replaygain"))
@@ -4014,6 +4060,9 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         e = w.engine
         w.play()
         wait_for(lambda: e.position > 0.3)
+        self.assertEqual(e.timer.interval(), VISUAL_MS)
+        self.assertEqual(e.timer.timerType(), Qt.TimerType.PreciseTimer)
+        self.assertEqual(e.current.analyzer.props.interval, VISUAL_MS * Gst.MSECOND)
         w.hide()
         wait_for(lambda: e.timer.interval() == e.BACKGROUND_MS)
         before = e.position

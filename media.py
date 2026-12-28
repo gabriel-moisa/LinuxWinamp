@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 import gi
-from PyQt6.QtCore import QObject, QThread, QTimer, pyqtSignal
+from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
 from equalizer import PRESETS, frequencies
@@ -424,6 +424,9 @@ def hls_playlist(src):
     return path.lower().endswith((".m3u8", ".m3u"))
 
 
+VISUAL_MS = 40
+
+
 class Deck:
     def __init__(self, src, settings, gain_tags=None, *, adaptive=False):
         self.src = src
@@ -443,7 +446,7 @@ class Deck:
             "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
             # 257 frequency bins give a power-of-two (512 sample) FFT.
-            "spectrum name=analyzer bands=257 threshold=-80 interval=40000000 ! "
+            f"spectrum name=analyzer bands=257 threshold=-80 interval={VISUAL_MS * Gst.MSECOND} ! "
             "audioconvert ! audioresample ! " + sink,
             True,
         )
@@ -459,6 +462,9 @@ class Deck:
         self.wave_pad = self.master.get_static_pad("src")
         self.wave_probe = None
         self.wave = deque(maxlen=1)
+        self.wave_tail = None
+        # A FLAC decoder can send three spectrum messages in one audio buffer.
+        self.spectra = deque(maxlen=3)
         self.analyzer = self.audio.get_by_name("analyzer")
         self.video = Gst.ElementFactory.make("appsink")
         self.video.props.caps = Gst.Caps.from_string(
@@ -494,7 +500,23 @@ class Deck:
         elif mode != "waveform" and self.wave_probe:
             self.wave_pad.remove_probe(self.wave_probe)
             self.wave_probe = None
-            self.wave.clear()
+        self.clear_visuals()
+
+    def clear_visuals(self):
+        self.spectra.clear()
+        self.wave.clear()
+        self.wave_tail = None
+
+    def spectrum(self, sequential):
+        if not sequential:
+            # Video and transitions follow the faster transport clock.
+            frame = self.spectra.pop()
+            self.spectra.clear()
+        else:
+            frame = self.spectra.popleft()
+        # GI without python3-gst does not expose GstValueList.
+        values = frame.get_structure().to_string().partition("{")[2].partition("}")[0]
+        return list(map(float, values.split(","))) if values else []
 
     def capture_wave(self, _pad, info):
         # Keep only the newest stereo buffer. Skip sample conversion entirely
@@ -503,15 +525,20 @@ class Deck:
         return Gst.PadProbeReturn.OK
 
     def waveform(self):
-        if not self.wave:
+        if self.wave:
+            buf, offset = self.wave.pop(), 0
+        elif self.wave_tail:
+            buf, offset = self.wave_tail
+        else:
             return []
-        buf = self.wave.pop()
-        # The master supplies interleaved F32 stereo. Bound the work for
-        # large decoder buffers and average L/R into the scope's S16 scale.
-        size = min(buf.get_size() // 8, 4096) * 8
+        # The master supplies 48 kHz interleaved F32 stereo. Draw one interval
+        # at a time from longer buffers until the decoder supplies a newer one.
+        remaining = (buf.get_size() - offset) // 8 * 8
+        size = min(remaining, 48 * VISUAL_MS * 8)
+        self.wave_tail = (buf, offset + size) if remaining > size else None
         if not size:
             return []
-        values = memoryview(buf.extract_dup(0, size)).cast("f")
+        values = memoryview(buf.extract_dup(offset, size)).cast("f")
         step = 2 * max(1, len(values) // 1024)
         return [(values[i] + values[i + 1]) * 16384 for i in range(0, len(values), step)]
 
@@ -688,23 +715,25 @@ class Engine(QObject):
         # Changing a live QTimer restarts it. Avoid delaying the next tick
         # when several UI events request the same cadence.
         if self.timer.interval() != milliseconds:
+            self.timer.setTimerType(
+                Qt.TimerType.PreciseTimer if milliseconds == VISUAL_MS else Qt.TimerType.CoarseTimer
+            )
             self.timer.setInterval(milliseconds)
 
     def update_cadence(self):
         if self.state == "Paused" and not self.seek_pending:
             interval = self.PAUSED_MS
         elif (
-            self.visual_mode is None
-            and not (self.video_visible and self.has_video)
+            not (self.video_visible and self.has_video)
             and not self.outgoing
             and self.fade_out_at is None
             and not self.seek_pending
             and self.position > 0.25
             and (not self.duration or self.duration - self.position > self.s["fade"] + 0.5)
         ):
-            # Audio keeps its own GStreamer clock. Hidden and compact players
-            # only need coarse position updates away from a transition.
-            interval = self.BACKGROUND_MS
+            # Audio keeps its own GStreamer clock. Follow the analyzer's
+            # 40 ms frames when visible, and poll more slowly in the background.
+            interval = VISUAL_MS if self.visual_mode else self.BACKGROUND_MS
         else:
             interval = self.ACTIVE_MS
         self.poll_every(interval)
@@ -830,6 +859,8 @@ class Engine(QObject):
         self.current.pipe.set_state(target)
         if state == "Playing":
             self.poll_every(self.ACTIVE_MS)
+        else:
+            self.current.clear_visuals()
         self.changed.emit()
 
     def stop(self):
@@ -855,6 +886,7 @@ class Engine(QObject):
             ):
                 self.position = seconds
                 self.seek_pending = True
+                self.current.clear_visuals()
                 self.poll_every(self.ACTIVE_MS)
                 self.drop_old()
                 stopping = self.fade_out_at is not None
@@ -905,6 +937,24 @@ class Engine(QObject):
         else:
             self.error.emit(detail)
 
+    def show_visual(self, deck):
+        if self.state != "Playing":
+            return
+        timed = self.timer.interval() == VISUAL_MS
+        if self.visual_mode == "spectrum" and deck.spectra:
+            self.visual.emit(deck.spectrum(timed), [])
+        elif self.visual_mode == "waveform":
+            now = time.monotonic()
+            if not timed and now < self.next_wave:
+                return
+            # During video and fades the transport polls faster than the scope.
+            period = VISUAL_MS / 1000
+            if timed or now - self.next_wave > period:
+                self.next_wave = now
+            self.next_wave += period
+            if wave := deck.waveform():
+                self.visual.emit([], wave)
+
     def tick(self):
         d = self.current
         network = self.network
@@ -941,7 +991,6 @@ class Engine(QObject):
             self.volume()
         elif self.outgoing or self.fade_out_at is not None:
             self.volume()
-        spectrum = None
         stream_changed = False
         while (msg := d.bus.pop()) is not None:
             if msg.type == Gst.MessageType.ERROR:
@@ -989,22 +1038,13 @@ class Engine(QObject):
                 if network and st and st.get_name() == "http-headers":
                     stream_changed |= network.headers(st)
                 if self.visual_mode == "spectrum" and st and st.get_name() == "spectrum":
-                    # GI without python3-gst does not expose GstValueList.
-                    spectrum = st.to_string().split("{", 1)[1].split("}", 1)[0]
+                    d.spectra.append(msg)
         if stream_changed:
             self.stream.emit()
         if d.adjustment != self.last_adjustment:
             self.last_adjustment = d.adjustment
             self.changed.emit()
-        if spectrum:
-            self.visual.emit([float(n) for n in spectrum.split(",")], [])
-        elif self.visual_mode == "waveform" and (now := time.monotonic()) >= self.next_wave:
-            # Match the 40 ms spectrum cadence, without accumulating timer drift.
-            if now - self.next_wave > 0.04:
-                self.next_wave = now
-            self.next_wave += 0.04
-            if wave := d.waveform():
-                self.visual.emit([], wave)
+        self.show_visual(d)
         if self.seek_pending:
             # During preroll, decoders can report the end of their buffered
             # data instead of the playback position. Don't start a fade there.
