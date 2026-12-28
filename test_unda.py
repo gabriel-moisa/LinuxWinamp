@@ -16,7 +16,7 @@ from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox
+from PyQt6.QtWidgets import QCheckBox, QComboBox, QDoubleSpinBox, QMessageBox
 
 import desktop
 from eq_dialog import EqualizerDialog
@@ -1979,6 +1979,107 @@ class TestUnda(unittest.TestCase):
         self.assertEqual(w.collection(), urls)
         w.switch("Library")
         self.assertTrue(all(not w.table.isColumnHidden(i) for i in (2, 3, 4)))
+
+    def filtered_stations(self):
+        w = self.w
+        urls = [f"https://radio.example/{i}" for i in range(5)]
+        titles = ["[US] News One", "[RO] Z", "[GB] News Two", "[RO] A", "[RO] B"]
+        w.s["station_names"].update(zip(urls, titles))
+        w.name_playlist("Stations", [*urls, urls[2]])
+        w.search.setText("[RO]")
+        self.assertEqual(w.visible, [1, 3, 4])
+        return urls
+
+    def test_country_sort_move_and_drop_leave_hidden_rows_in_place(self):
+        w = self.w
+        a, b, c, d, e = self.filtered_stations()
+        country_options = w.country_options
+        w.select_rows([1])
+        w.sort(1)
+        self.assertEqual(w.collection(), [a, d, c, e, b, c])
+        self.assertEqual(w.selected(), [4])
+        w.move([3, 4], -1)
+        self.assertEqual(w.collection(), [a, e, c, b, d, c])
+        self.assertEqual(w.selected(), [1, 3])
+        w.drop_rows(3)
+        self.assertEqual(w.collection(), [a, d, c, e, b, c])
+        self.assertEqual(w.selected(), [3, 4])
+        w.place([4], 0)
+        self.assertEqual(w.collection(), [a, b, c, d, e, c])
+        self.assertEqual(w.selected(), [1])
+        self.assertEqual(w.queue, [DEMO])
+        self.assertIs(w.country_options, country_options)
+        w.search.setText("news")
+        self.assertEqual(w.visible, [0, 2, 5])
+        w.arrange()
+        self.assertEqual(w.collection(), [c, b, c, d, e, a])
+        w.search.setText("[US]")
+        self.assertEqual(w.visible, [5])
+
+    def test_filtered_queue_edits_follow_duplicate_occurrences_and_shuffle_requests(self):
+        w = self.w
+        a, b, c, d, e = self.filtered_stations()
+        w.queue[:] = [a, b, c, d, b, e]
+        w.index = 4
+        w.switch("Queue")
+        w.option("shuffle", True)
+        w.shuffle_order.prioritize([1, 5])
+        w.search.setText("[RO]")
+        w.select_rows([4])
+        w.move([4], 1)
+        self.assertEqual(w.queue, [a, b, c, d, e, b])
+        self.assertEqual(w.index, 5)
+        self.assertEqual(w.selected(), [5])
+        w.sort(1)
+        self.assertEqual(w.queue, [a, d, c, e, b, b])
+        self.assertEqual(w.index, 5)
+        self.assertEqual(w.shuffle_order.next(5, 6, False), 4)
+        self.assertEqual(w.shuffle_order.next(4, 6, False), 3)
+        w.search.setText("[US]")
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            w.clear_list()
+        self.assertEqual(w.queue, [d, c, e, b, b])
+        self.assertEqual(w.index, 4)
+        self.assertEqual(w.src, b)
+
+    def test_save_results_as_playlist_preserves_duplicates_and_queue(self):
+        w = self.w
+        a, b, c, d, e = self.filtered_stations()
+        original = w.collection()
+        w.append_playlist("Stations", [b])
+        with patch("unda.QInputDialog.getText", return_value=("România", True)):
+            w.save_results()
+        self.assertEqual(w.s["playlist"], "România")
+        self.assertEqual(w.collection(), [b, d, e, b])
+        self.assertEqual(original, [a, b, c, d, e, c, b])
+        self.assertEqual(w.queue, [DEMO])
+        w.save()
+        self.assertEqual(StateStore(w.config).load()["playlists"]["România"], [b, d, e, b])
+
+    def test_filtered_clear_respects_confirmation_and_list_changes(self):
+        w = self.w
+        a, b, c, d, e = self.filtered_stations()
+        yes = QMessageBox.StandardButton.Yes
+        with patch.object(QMessageBox, "question", return_value=yes) as confirm:
+            w.search.setText("[FR]")
+            w.clear_list()
+            confirm.assert_not_called()
+            w.search.setText("[RO]")
+            confirm.return_value = QMessageBox.StandardButton.No
+            w.clear_list()
+            self.assertEqual(w.collection(), [a, b, c, d, e, c])
+            self.assertIn("3", confirm.call_args.args[2])
+            self.assertEqual(confirm.call_args.args[-1], QMessageBox.StandardButton.No)
+            confirm.side_effect = lambda *args: w.collection().insert(0, c) or yes
+            w.clear_list()
+            self.assertEqual(w.collection(), [c, a, b, c, d, e, c])
+            w.refresh()
+            confirm.side_effect = None
+            confirm.return_value = yes
+            w.clear_list()
+            self.assertEqual(w.collection(), [c, a, c, c])
+            self.assertFalse(w.visible)
+            self.assertEqual(w.queue, [DEMO])
 
     def test_country_picker_preserves_phrase_and_filters_queue_actions(self):
         w = self.w

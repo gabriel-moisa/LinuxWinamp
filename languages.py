@@ -340,3 +340,20 @@ extend(
         "hi": "स्ट्रीम का समय समाप्त हो गया",
     }
 )
+
+extend(
+    {
+        "en": "Remove results|Save results as playlist|List changed. Try again.",
+        "ro": "Elimină rezultatele|Salvează rezultatele ca listă|Lista s-a schimbat. Încearcă din nou.",
+        "de": "Ergebnisse entfernen|Ergebnisse als Wiedergabeliste speichern|Liste geändert. Erneut versuchen.",
+        "es": "Quitar resultados|Guardar resultados como lista|La lista ha cambiado. Inténtalo de nuevo.",
+        "fr": "Retirer les résultats|Enregistrer les résultats comme liste|La liste a changé. Réessayez.",
+        "it": "Rimuovi risultati|Salva risultati come playlist|La lista è cambiata. Riprova.",
+        "pt": "Remover resultados|Salvar resultados como lista|A lista mudou. Tente novamente.",
+        "ru": "Удалить результаты|Сохранить результаты как плейлист|Список изменился. Повторите попытку.",
+        "zh": "移除搜索结果|将结果保存为播放列表|列表已更改，请重试。",
+        "ja": "検索結果を削除|検索結果をプレイリストとして保存|リストが変更されました。もう一度お試しください。",
+        "ar": "إزالة النتائج|حفظ النتائج كقائمة تشغيل|تغيرت القائمة. حاول مرة أخرى.",
+        "hi": "परिणाम हटाएँ|परिणामों को प्लेलिस्ट के रूप में सहेजें|सूची बदल गई है। फिर प्रयास करें।",
+    }
+)

@@ -96,6 +96,10 @@ Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the
 
 ### Exporting playlists
 
+While a search or country filter is active, use the three-dot menu beside Search and choose **Save results as playlist** to create a separate named copy. It preserves the order and duplicate entries. **Save playlist** (Ctrl+S) exports the entire collection to disk.
+
+Sorting, moving and dragging filtered tracks rearranges only the matching positions. Hidden entries stay in place. **Remove results** asks for confirmation with the number of entries to remove and the size of the full list. If the collection changes while the question is open, Unda cancels the removal.
+
 Keep an exported playlist in the folder above your albums. Unda writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
 
 Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. Unda checks for changes to the destination before replacing it and waits for an active export when quitting.

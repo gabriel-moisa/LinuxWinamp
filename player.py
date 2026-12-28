@@ -95,18 +95,31 @@ class TrackIndex(UserDict):
         else:
             self.search.pop(src, None)
 
+    def country_code(self, src):
+        tag = COUNTRY_TAG.match(self.stations.get(src, ""))
+        return tag[1].upper() if tag else None
+
     def country_index(self, rows):
         # Keep only the most recent list. Comparing the snapshot also catches
         # in-place edits, including a reorder that leaves the length intact.
         if self.country_rows != rows:
             countries = {}
             for i, src in enumerate(rows):
-                tag = COUNTRY_TAG.match(self.stations.get(src, ""))
-                if tag:
-                    countries.setdefault(tag[1].upper(), []).append(i)
+                if code := self.country_code(src):
+                    countries.setdefault(code, []).append(i)
             self.country_rows = rows.copy()
             self.countries = countries
         return self.countries
+
+    def reorder_subset(self, rows, slots, tracks):
+        values = [rows[i] for i in tracks]
+        # A permutation within a single country preserves every country slot.
+        # A mixed search can move tags between slots, so rebuild on refresh.
+        reuse = self.country_rows == rows and len({self.country_code(src) for src in values}) == 1
+        for i, src in zip(slots, values, strict=True):
+            rows[i] = src
+            if reuse:
+                self.country_rows[i] = src
 
     def filter_rows(self, rows, query):
         query = search_key(query)
@@ -661,10 +674,9 @@ class Player(QMainWindow):
         if self.view not in ("Queue", "Playlists") or not indices:
             return
         picked = set(indices)
-        rest = [i for i in range(len(self.collection())) if i not in picked]
+        rest = [i for i in self.visible if i not in picked]
         dest = sum(i < at for i in rest)
-        self.reorder(rest[:dest] + sorted(picked) + rest[dest:])
-        self.select_rows(set(range(dest, dest + len(picked))))
+        self.reorder_visible(rest[:dest] + sorted(picked) + rest[dest:], picked)
 
     def activate(self, i):
         if self.view == "Playlists":
@@ -713,17 +725,37 @@ class Player(QMainWindow):
         self.refresh()
         self.dirty()
 
+    def reorder_visible(self, tracks, selected):
+        # Track each occurrence by its original position, including duplicates.
+        slots = self.visible
+        if not slots or len(slots) != len(tracks):
+            return
+        rows = self.collection()
+        if self.view != "Queue" and len(slots) < len(rows):
+            self.lookup.reorder_subset(rows, slots, tracks)
+            self.refresh()
+            self.dirty()
+        else:
+            order = list(range(len(rows)))
+            for dst, src in zip(slots, tracks, strict=True):
+                order[dst] = src
+            self.reorder(order)
+        if selected:
+            self.select_rows(
+                {dst for dst, src in zip(slots, tracks, strict=True) if src in selected}
+            )
+
     def move(self, indices, delta):
         if self.view not in ("Queue", "Playlists") or not indices:
             return
-        order = list(range(len(self.collection())))
+        order = list(self.visible)
         selected = set(indices)
-        for i in sorted(indices, reverse=delta > 0):
+        positions = [pos for pos, index in enumerate(order) if index in selected]
+        for i in reversed(positions) if delta > 0 else positions:
             j = i + delta
             if 0 <= j < len(order) and order[j] not in selected:
                 order[i], order[j] = order[j], order[i]
-        self.reorder(order)
-        self.select_rows({j for j, i in enumerate(order) if i in selected})
+        self.reorder_visible(order, selected)
 
     def enqueue(self, indices, next_up=False):
         if not indices:

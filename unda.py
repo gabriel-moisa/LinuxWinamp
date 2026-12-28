@@ -811,34 +811,42 @@ class Window(Player):
             return
         selected = set(self.selected())
         unwanted = set(self.visible) - selected
+        if selected and unwanted:
+            self.confirm_removal(unwanted, "Keep selected tracks")
+
+    def confirm_removal(self, indices, title):
+        if not indices:
+            return
+        rows = self.collection()
+        original = rows.copy()
+        action = self.t("Remove results" if title == "Remove results" else "Remove")
         if (
-            selected
-            and unwanted
-            and QMessageBox.question(
+            QMessageBox.question(
                 self,
-                self.t("Keep selected tracks"),
-                self.t("Remove") + f" · {len(unwanted)}?",
+                self.t(title),
+                f"{self.t(self.view)}\n{action} · {len(indices)} / {len(original)}?",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No,
             )
             == QMessageBox.StandardButton.Yes
         ):
-            self.remove(unwanted)
+            # The nested dialog event loop may have reordered history or
+            # accepted more scanner results while the question was open.
+            if rows is self.collection() and rows == original:
+                self.remove(indices)
+            else:
+                self.refresh_background()
+                self.show_notice(self.t("List changed. Try again."))
 
     def arrange(self, shuffle=False):
         if self.view not in ("Queue", "Playlists") or self.compact:
             return
-        order = list(range(len(self.collection())))
         tracks = list(self.visible)
         if shuffle:
             random.shuffle(tracks)
         else:
             tracks.reverse()
-        selected = set(self.selected())
-        for i, j in zip(self.visible, tracks, strict=True):
-            order[i] = j
-        self.reorder(order)
-        self.select_rows({j for j, i in enumerate(order) if i in selected})
+        self.reorder_visible(tracks, set(self.selected()))
 
     def show_collection(self, key):
         if self.compact:
@@ -871,7 +879,8 @@ class Window(Player):
 
         reverse = self.sorted_by == (col, False)
         self.sorted_by = (col, reverse)
-        self.reorder(sorted(range(len(self.collection())), key=value, reverse=reverse))
+        tracks = sorted(self.visible, key=value, reverse=reverse)
+        self.reorder_visible(tracks, set(self.selected()))
 
     def prompt_playlist(self, tracks=(), rename=False):
         initial = self.s["playlist"] if rename else ""
@@ -997,10 +1006,16 @@ class Window(Player):
         )
 
     def list_menu(self):
+        filtered = bool(self.search.text().strip())
         self.menu(
             [
                 ("New playlist", self.prompt_playlist, "Ctrl+N"),
                 ("Save queue as playlist", lambda: self.prompt_playlist(list(self.queue))),
+                *(
+                    [("Save results as playlist", self.save_results)]
+                    if filtered and self.visible
+                    else []
+                ),
                 ("Open playlist", self.open_list),
                 ("Import playlists", self.choose_playlists),
                 ("Save playlist", self.export, "Ctrl+S"),
@@ -1016,7 +1031,7 @@ class Window(Player):
                     else []
                 ),
                 ("Remove", self.remove_selected, "Del"),
-                ("Clear", self.clear_list),
+                ("Remove results" if filtered else "Clear", self.clear_list),
             ],
             self.sender(),
         )
@@ -1063,15 +1078,15 @@ class Window(Player):
             self.table.viewport().mapToGlobal(point) if keyboard else None,
         )
 
+    def save_results(self):
+        if self.visible:
+            rows = self.collection()
+            self.prompt_playlist([rows[i] for i in self.visible])
+
     def clear_list(self):
-        if (
-            self.collection()
-            and QMessageBox.question(
-                self, "Unda", self.t("Clear") + " · " + self.t(self.view) + "?"
-            )
-            == QMessageBox.StandardButton.Yes
-        ):
-            self.remove(range(len(self.collection())))
+        self.confirm_removal(
+            self.visible, "Remove results" if self.search.text().strip() else "Clear"
+        )
 
     def files(self, replace=False, *, playlist=None):
         formats = " ".join("*." + x for x in sorted(AUDIO | VIDEO | LISTS))
