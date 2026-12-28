@@ -83,12 +83,21 @@ Right-click a title bar for the panel menu. **Reset** returns to the vertical pl
 | Lightning bolt or Alt+L | Show or hide the media library |
 | Thinger in the panel menu | Show the module shortcuts |
 | Drag the main title | Move the attached panels together |
-| Drag another title or choose Detach | Open that module in its own tool window |
+| Drag either end of a secondary title bar | Detach the panel or move it freely |
+| Drag the middle of a secondary title over another panel | Dock on the highlighted edge. Drop in the middle to stack below |
+| Up arrow at the left of a floating title | Return that panel to the group |
+| Ctrl+Shift+D or Dock all | Reattach the panels and keep their layout and sizes |
 | Double-click a detached title or choose Dock | Rejoin the group |
 | Double-click an attached title | Collapse that panel to a narrow strip or expand it |
 | Ctrl+W | Collapse or expand the main player |
-| Drag the lower-right playlist grip | Change the playlist height in steps |
+| Drag the right edge, lower edge or lower-right corner | Resize that module |
+| Double-click the lower-right corner | Restore that module’s default size |
+| Ctrl + mouse wheel on the player | Change the scale of the group |
 | J | Search the queue in the library |
+
+The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. Unda remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. Free placement of separate windows is managed by the desktop.
+
+**Scale → Smooth graphics** enables interpolation for bitmap artwork. On the three tested skins the title ticker, timer digits and transport buttons are drawn at display resolution. The silver Winamp5 skin also uses scalable EQ labels and round knobs. Turn smoothing off for the original pixel artwork.
 
 The playlist editor shows the live queue while the library browses other collections. Double-click a track to play it. Use Ctrl or Shift to select several rows, drag to move them, or use the bottom buttons to add, remove, select, open and save lists. The default classic display combines artist and title and shows duration when known. **Columns** in the panel menu also applies to the classic editor. A track with no data in the selected fields falls back to its title or filename.
 

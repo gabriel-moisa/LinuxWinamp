@@ -391,3 +391,20 @@ extend(
         "hi": "स्किन|अमान्य स्किन|जोड़ें|अलग करें|साथ-साथ|स्केल|स्वचालित इक्वलाइज़र",
     }
 )
+
+extend(
+    {
+        "en": "Dock all|Drag onto player to dock|Smooth graphics",
+        "ro": "Atașează toate ferestrele|Trage pe player pentru a atașa|Netezire grafică",
+        "de": "Alle andocken|Zum Andocken auf den Player ziehen|Grafiken glätten",
+        "es": "Acoplar todo|Arrastra al reproductor para acoplar|Suavizar gráficos",
+        "fr": "Tout ancrer|Glisser sur le lecteur pour ancrer|Lisser les graphismes",
+        "it": "Aggancia tutto|Trascina sul lettore per agganciare|Smussa grafica",
+        "pt": "Ancorar tudo|Arraste para o leitor para ancorar|Suavizar gráficos",
+        "ru": "Закрепить все|Перетащите на плеер для закрепления|Сглаживание графики",
+        "zh": "全部停靠|拖到播放器上以停靠|平滑图形",
+        "ja": "すべて固定|プレーヤーにドラッグして固定|描画を滑らかにする",
+        "ar": "إرساء الكل|اسحب إلى المشغل للإرساء|تنعيم الرسومات",
+        "hi": "सभी जोड़ें|जोड़ने के लिए प्लेयर पर खींचें|ग्राफ़िक्स को चिकना करें",
+    }
+)

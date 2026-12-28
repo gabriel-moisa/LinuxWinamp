@@ -17,6 +17,7 @@ from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, valid_gains
 from languages import LANGS
 from media import DEMO
+from panel_layout import PANELS, encode, tree
 from playlists import LISTS, ext, read_playlist, web
 
 CATALOG_MIN = 4096
@@ -91,11 +92,14 @@ def defaults():
         "window_size": [],
         "skin": "",
         "skin_scale": 0,
+        "skin_smooth": True,
         "skin_panels": ["eq", "playlist"],
         "skin_floating": [],
         "skin_shaded": [],
         "skin_wide": False,
         "skin_rows": 0,
+        "skin_layout": "",
+        "skin_sizes": {},
         "eq_auto": False,
         "track_eq": {},
         "maximized": False,
@@ -195,8 +199,18 @@ def validate(raw):
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
     if not valid_text(state["skin"]):
         state["skin"] = ""
-    if state["skin_scale"] not in (100, 150, 200, 250, 300):
+    if not 100 <= state["skin_scale"] <= 400:
         state["skin_scale"] = 0
+    if state["skin_layout"]:
+        state["skin_layout"] = encode(tree(state["skin_layout"], state["skin_wide"]))
+    state["skin_sizes"] = {
+        key: size
+        for key, size in state["skin_sizes"].items()
+        if key in PANELS
+        and isinstance(size, list)
+        and len(size) == 2
+        and all(type(n) is int and 40 <= n <= 16384 for n in size)
+    }
     state["skin_rows"] = max(0, min(64, state["skin_rows"]))
     for key in ("skin_panels", "skin_floating", "skin_shaded"):
         allowed = ("eq", "playlist", "library", "thinger")

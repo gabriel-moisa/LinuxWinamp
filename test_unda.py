@@ -6,6 +6,7 @@ import math
 import os
 import random
 import subprocess
+import sys
 import tempfile
 import unittest
 import wave
@@ -1162,6 +1163,116 @@ class TestUnda(unittest.TestCase):
             other.shutdown()
             other.hide()
             other.deleteLater()
+
+    def test_classic_resize_each_panel_and_restore(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 100)
+        main, eq, editor = (d.panels[k] for k in ("main", "eq", "playlist"))
+
+        def resize(panel, dx, dy):
+            start = panel.rect().bottomRight() - QPoint(9, 9)
+            end = start + QPoint(dx, dy)
+            QTest.mousePress(panel, Qt.MouseButton.LeftButton, pos=start)
+            QTest.mouseMove(panel, end)
+            QTest.mouseRelease(panel, Qt.MouseButton.LeftButton, pos=end)
+            QTest.qWait(20)
+
+        resize(main, 55, 18)
+        self.assertEqual(main.width(), 330)
+        self.assertEqual(eq.width(), 275)
+        resize(eq, 70, 20)
+        self.assertEqual(eq.width(), 345)
+        resize(editor, 90, 84)
+        self.assertEqual(editor.width(), 365)
+        self.assertGreater(editor.rows, 4)
+        d.attach_at("playlist", "main", "right")
+        self.assertEqual(editor.x(), main.width())
+        self.assertEqual(editor.y(), main.y())
+        before = w.s["skin_sizes"].copy()
+        d.detach("eq")
+        d.detach("playlist")
+        QTest.qWait(20)
+        QTest.mouseClick(eq, Qt.MouseButton.LeftButton, pos=QPoint(10, 6))
+        self.assertFalse(eq.isWindow())
+        self.assertTrue(editor.isWindow())
+        w.run_key("Ctrl+Shift+D")
+        self.assertFalse(editor.isWindow())
+        self.assertEqual(before, w.s["skin_sizes"])
+        w.save()
+        settings = StateStore(w.config).load()
+        self.assertEqual(settings["skin_sizes"], before)
+        self.assertEqual(settings["skin_layout"], w.s["skin_layout"])
+        self.assertTrue(settings["skin_layout"])
+        d.reset()
+        self.assertEqual(w.s["skin_sizes"], {})
+        self.assertEqual(w.s["skin_layout"], "")
+
+    def test_classic_dock_at_each_edge(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        d = w.desk
+        d.change("skin_scale", 125)
+        main, eq, editor = (d.panels[k] for k in ("main", "eq", "playlist"))
+        for edge, x, y in (
+            ("left", 5, 40),
+            ("right", 330, 40),
+            ("top", 150, 5),
+            ("bottom", 150, 110),
+        ):
+            d.detach("eq")
+            self.assertEqual(main.drop_edge(QPoint(x, y)), edge)
+            d.attach_at("eq", "main", edge)
+            self.assertFalse(eq.isWindow())
+            self.assertFalse(eq.geometry().intersects(main.geometry()))
+            self.assertFalse(editor.geometry().intersects(eq.geometry()))
+            a, b = (eq, main) if edge in ("left", "top") else (main, eq)
+            if edge in ("left", "right"):
+                self.assertEqual(a.x() + a.width(), b.x())
+            else:
+                self.assertEqual(a.y() + a.height(), b.y())
+        d.change("skin_smooth", False)
+        self.assertFalse(w.grab().isNull())
+        d.change("skin_smooth", True)
+        d.attach_at("playlist", "main", "right")
+        d.resize_panel("playlist", 350, 305)
+        self.assertEqual(eq.y(), main.height())
+        self.assertEqual(editor.y(), 0)
+        self.assertEqual(editor.x(), main.width())
+
+    def test_classic_exit_with_floating_tools(self):
+        # Exercise the real event loop without shutting down the test runner.
+        path = self.classic_skin()
+        code = """
+import sys
+from PyQt6.QtCore import QTimer
+from unda import application, Window
+from state import StateStore
+app=application()
+w=Window()
+w.set_skin(sys.argv[1])
+w.show()
+w.desk.detach("eq")
+w.desk.detach("playlist")
+app.aboutToQuit.connect(w.shutdown)
+QTimer.singleShot(100,w.exit_app)
+QTimer.singleShot(2500,lambda:app.exit(9))
+assert app.exec()==0
+settings=StateStore(w.config).load()
+assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","playlist"}
+"""
+        subprocess.run(
+            [sys.executable, "-c", code, path],
+            env=dict(
+                os.environ,
+                XDG_CONFIG_HOME=str(self.root / "exit"),
+                QT_QPA_PLATFORM="offscreen",
+                UNDA_TEST_SINK="1",
+            ),
+            check=True,
+            timeout=10,
+        )
 
     def test_classic_large_radio_scroll_and_custom_fields(self):
         w = self.w

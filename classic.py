@@ -5,10 +5,11 @@ from pathlib import Path
 from typing import ClassVar
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QCursor, QTransform
+from PyQt6.QtGui import QCursor, QRegion, QTransform
 from PyQt6.QtWidgets import QFileDialog, QMenu, QPushButton, QWidget
 
 from classic_panels import Editor, Equalizer, Extension, Main, caption
+from panel_layout import encode, extent, fit, relocate, tree
 from skin import directory, installed
 from widgets import icon
 
@@ -98,6 +99,7 @@ class Classic(QWidget):
         w.table.verticalHeader().setDefaultSectionSize(self.row_height)
         w.content_layout.addWidget(w.bottom, 1)
         w.bottom.setVisible(not w.compact)
+        w.clearMask()
         w.setMinimumSize(0, 0)
         w.setMaximumSize(16777215, 16777215)
         w.setCentralWidget(self.root)
@@ -108,6 +110,14 @@ class Classic(QWidget):
         self.deleteLater()
 
     def change(self, key, value):
+        if key == "skin_wide":
+            self.s["skin_layout"] = ""
+        if key == "skin_scale" and self.s["skin_sizes"]:
+            factor = (value or 200) / (self.s["skin_scale"] or 200)
+            self.s["skin_sizes"] = {
+                k: [max(40, round(n * factor)) for n in size]
+                for k, size in self.s["skin_sizes"].items()
+            }
         self.s[key] = value
         self.w.dirty()
         self.arrange()
@@ -140,14 +150,54 @@ class Classic(QWidget):
         self.flip("skin_shaded", key)
 
     def detach(self, key):
-        self.flip("skin_floating", key)
+        if key != "main" and key not in self.s["skin_floating"]:
+            self.flip("skin_floating", key)
+
+    def dock(self, *keys):
+        floating = self.s["skin_floating"]
+        remaining = [key for key in floating if key not in keys] if keys else []
+        if remaining != floating:
+            self.change("skin_floating", remaining)
+            self.w.raise_()
+            self.w.activateWindow()
+
+    def attach_at(self, key, target, edge):
+        if key == target:
+            return
+        layout = tree(self.s["skin_layout"], self.s["skin_wide"])
+        self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
+        self.change("skin_layout", encode(relocate(layout, key, target, edge)))
+        self.w.raise_()
+        self.w.activateWindow()
+
+    def resize_panel(self, key, width, height):
+        dims = self.s["skin_sizes"].copy()
+        if width is None:
+            dims.pop(key, None)
+            if key == "playlist":
+                self.s["skin_rows"] = 0
+                self.change("skin_sizes", dims)
+                return
+        else:
+            screen = self.w.screen().availableGeometry()
+            if key in ("playlist", "library"):
+                min_w, min_h = (480, 260) if key == "library" else (275, 116)
+                dims[key] = [
+                    min(screen.width(), max(min_w, width)),
+                    min(screen.height() - 8, max(min_h, height)),
+                ]
+            else:
+                h = 60 if key == "thinger" else 116
+                z = min(screen.width() / 275, (screen.height() - 8) / h, max(1, width / 275))
+                dims[key] = [round(275 * z), round(h * z)]
+        if dims != self.s["skin_sizes"]:
+            self.change("skin_sizes", dims)
+
+    def zoom(self, steps):
+        self.change("skin_scale", max(100, min(400, round(self.scale * 100) + steps * 10)))
 
     def scale_toggle(self):
         self.change("skin_scale", 100 if self.scale > 1 else 200)
-
-    def set_rows(self, rows):
-        if self.s["skin_rows"] != rows:
-            self.change("skin_rows", rows)
 
     def library_icons(self, foreground, search):
         for button in self.w.bottom.findChildren(QPushButton):
@@ -184,39 +234,10 @@ class Classic(QWidget):
         s = self.s
         shown = set(s["skin_panels"]) | {"main"}
         floating = set(s["skin_floating"])
-        docked = shown - floating
-        wide = s["skin_wide"] and "playlist" in docked
-        heights = {"main": 116, "eq": 116, "playlist": 116, "library": 170, "thinger": 60}
-        for key in s["skin_shaded"]:
-            heights[key] = 14
-        left = sum(heights[k] for k in docked - {"library", "playlist"})
-        playlist = heights["playlist"] if "playlist" in docked else 0
-        stack = max(left, playlist) if wide else left + playlist
-        # The library needs at least 290 physical pixels for its navigation and results.
-        budget = available.height() - 8
-        scale = s["skin_scale"] / 100 or 2
-        if "library" in docked and heights["library"] > 14 and stack + 290 > budget:
-            floating.add("library")
-            docked.remove("library")
-        library = heights["library"] if "library" in docked else 0
-        width = 550 if wide or "library" in shown else 275
-        scale = min(scale, available.width() / width, budget / (stack + library))
-        if library > 14:
-            scale = min(scale, (budget - 290) / stack)
-        self.scale = z = max(1, int(scale * 2) / 2)
-        lib_width = max(550, round(680 / z))
-        if heights["library"] > 14:
-            room = budget / z - (stack if library else 0)
-            heights["library"] = max(170, round(290 / z), min(238, int(room)))
-        if heights["playlist"] > 14:
-            other = left if not wide and playlist else 0
-            if playlist and library:
-                other += heights["library"]
-            limit = max(0, int((budget / z - other - 116) / 29))
-            heights["playlist"] += 29 * min(s["skin_rows"], limit)
-            if wide and playlist:
-                heights["playlist"] = max(heights["playlist"], left)
-        bottom = right = 0
+        self.scale, group, dimensions = fit(s, available)
+        mask = QRegion()
+        for rect in group.values():
+            mask |= QRegion(rect)
         for key, panel in self.panels.items():
             if key not in shown:
                 panel.hide()
@@ -233,9 +254,21 @@ class Classic(QWidget):
                 panel.setParent(self, flags)
                 if detached:
                     panel.move(pos)
-            pw = lib_width if key == "library" else 275
-            ph = panel.logical_height = heights[key]
-            panel.setFixedSize(round(pw * z), round(ph * z))
+            if detached:
+                width, height = dimensions[key]
+            else:
+                rect = group[key]
+                width, height = rect.width(), rect.height()
+                panel.move(rect.topLeft())
+            panel.setFixedSize(width, height)
+            z = width / 275
+            if key in ("playlist", "library"):
+                z = min(z, self.scale)
+                if key == "playlist" and not panel.shaded:
+                    z = min(z, height / 116)
+            panel.scale = z
+            panel.logical_width = pw = round(width / z)
+            panel.logical_height = ph = round(height / z)
             region = self.skin.regions.get(key)
             if region and not panel.shaded:
                 panel.setMask(QTransform.fromScale(z, z).map(region))
@@ -247,14 +280,13 @@ class Classic(QWidget):
                     round(11 * z), round(20 * z), round((pw - 19) * z), max(1, round((ph - 34) * z))
                 )
                 self.w.bottom.setVisible(not panel.shaded)
-            if not detached:
-                x, y = (275, 0) if wide and key == "playlist" else (0, bottom)
-                panel.move(round(x * z), round(y * z))
-                bottom = max(bottom, y + ph)
-                right = max(right, x + pw)
             panel.setVisible(not detached or self.visible())
             panel.update()
-        self.w.setFixedSize(round(right * z), round(bottom * z))
+        self.w.setFixedSize(*extent(group))
+        if mask.rectCount() > 1:
+            self.w.setMask(mask)
+        else:
+            self.w.clearMask()
         self.w.fit_tabs()
         self.w.update_visuals()
 
@@ -294,7 +326,7 @@ class Classic(QWidget):
 
     def scroll(self):
         self.offset += 1
-        z = self.scale
+        z = self.panels["main"].scale
         self.panels["main"].update(int(110 * z), int(26 * z), int(154 * z), round(9 * z))
 
     def sync(self):
@@ -324,13 +356,16 @@ class Classic(QWidget):
     def menu(self, key="main"):
         w = self.w
         menu = QMenu(w)
-        fill_skins(w, menu.addMenu(w.t("Skins")))
+        if self.s["skin_floating"]:
+            action(menu, w.t("Dock all") + "\tCtrl+Shift+D", self.dock)
         if key != "main":
+            floating = key in self.s["skin_floating"]
             action(
                 menu,
-                w.t("Dock" if self.panels[key].isWindow() else "Detach"),
-                partial(self.detach, key),
+                w.t("Dock" if floating else "Detach"),
+                partial(self.dock if floating else self.detach, key),
             )
+        fill_skins(w, menu.addMenu(w.t("Skins")))
         action(menu, w.t("Compact mode"), partial(self.shade, key), self.panels[key].shaded)
         for k, name in self.names.items():
             if k != "main":
@@ -343,7 +378,14 @@ class Classic(QWidget):
             self.s["skin_wide"],
         )
         zoom = menu.addMenu(w.t("Scale"))
-        for size in (0, 100, 150, 200, 250, 300):
+        action(
+            zoom,
+            w.t("Smooth graphics"),
+            partial(self.change, "skin_smooth", not self.s["skin_smooth"]),
+            self.s["skin_smooth"],
+        )
+        zoom.addSeparator()
+        for size in (0, 100, 125, 150, 175, 200, 225, 250, 300, 350, 400):
             action(
                 zoom,
                 f"{size}%" if size else "Auto",
@@ -369,5 +411,13 @@ class Classic(QWidget):
         menu.deleteLater()
 
     def reset(self):
-        self.s.update(skin_rows=0, skin_scale=0, skin_wide=False, skin_shaded=[], skin_floating=[])
+        self.s.update(
+            skin_layout="",
+            skin_sizes={},
+            skin_rows=0,
+            skin_scale=0,
+            skin_wide=False,
+            skin_shaded=[],
+            skin_floating=[],
+        )
         self.change("skin_panels", ["eq", "playlist"])

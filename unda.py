@@ -587,7 +587,7 @@ class Window(Player):
         if self.scope.isVisible() or (self.desk and self.desk.visible()):
             self.scope.receive(bins, wave)
             if self.desk:
-                z = self.desk.scale
+                z = self.desk.panels["main"].scale
                 self.desk.panels["main"].update(
                     int(24 * z), int(43 * z), round(76 * z), round(17 * z)
                 )
@@ -1736,6 +1736,7 @@ class Window(Player):
             "Ctrl+S": ("Save playlist", self.export),
             "Ctrl+F": ("Search", self.find),
             "Ctrl+Alt+W": ("Skins", self.skins_menu),
+            "Ctrl+Shift+D": ("Dock all", lambda: self.desk.dock() if self.desk else None),
             "Alt+L": (
                 "Library",
                 lambda: (
@@ -2107,7 +2108,9 @@ class Window(Player):
             event.accept()
 
     def exit_app(self):
-        QApplication.instance().quit()
+        # A detached tool can veto Qt's close-all request. Exit the GUI loop
+        # directly so aboutToQuit saves the original visibility of every panel.
+        QApplication.instance().exit(0)
 
     def shutdown(self):
         self.shutting_down = True

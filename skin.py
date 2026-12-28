@@ -63,9 +63,17 @@ def region(text, name):
 
 
 class Skin:
+    def part(self, name, x, y, width, height):
+        # Isolate sprites before interpolating to avoid bleeding from adjacent frames.
+        key = (name, x, y, width, height)
+        if key not in self.parts:
+            self.parts[key] = self.sheets[name].copy(x, y, width, height)
+        return self.parts[key]
+
     def __init__(self, path):
         self.path = str(path)
         self.sheets = {}
+        self.parts = {}
         texts = {}
         try:
             if Path(path).stat().st_size > 8_000_000 or not Path(path).is_file():
@@ -101,6 +109,8 @@ class Skin:
                         image = reader.read()
                         if image.isNull():
                             raise ValueError(name)
+                        if key == "main":
+                            self.artwork = entry.CRC
                         self.sheets[key] = QPixmap.fromImage(image)
                     else:
                         texts[name] = data.decode("latin1")
