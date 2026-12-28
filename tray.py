@@ -44,6 +44,10 @@ class Indicator:
         self.dbusmenu = dbusmenu
         self.owner = None
         self.visible = False
+        self.request_id = 0
+        self.registration_retry = QTimer(window)
+        self.registration_retry.setSingleShot(True)
+        self.registration_retry.timeout.connect(self.register_item)
         self.click_job = None
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.properties = {
@@ -102,13 +106,22 @@ class Indicator:
 
     def activate(self, bus, sender, path, interface, method, params, invocation):
         invocation.return_value(None)
+        # GNOME can discover the icon on its own before registration replies.
+        if sender == self.owner:
+            self.confirm_host()
         fn = self.window.toggle_window if method == "Activate" else self.window.toggle
         QTimer.singleShot(0, fn)
 
     def appeared(self, bus, name, owner):
         self.owner = owner
-        bus.call(
-            owner,
+        self.registration_retry.stop()
+        self.retry_delays = iter((150, 500, 1500))
+        self.register_item()
+
+    def register_item(self):
+        self.request_id += 1
+        self.bus.call(
+            self.owner,
             "/StatusNotifierWatcher",
             WATCHER,
             "RegisterStatusNotifierItem",
@@ -118,22 +131,31 @@ class Indicator:
             3000,
             None,
             self.registered,
-            owner,
+            self.request_id,
         )
 
-    def registered(self, bus, result, owner):
-        if self.owner != owner:
+    def registered(self, bus, result, request_id):
+        # Shell can release and reacquire the name on the same connection.
+        if not self.owner or request_id != self.request_id:
             return
         try:
             bus.call_finish(result)
         except GLib.Error:
-            self.vanished(bus, WATCHER)
+            # The watcher can own its name before it exports its object.
+            if not self.visible and (delay := next(self.retry_delays, None)):
+                self.registration_retry.start(delay)
         else:
+            self.confirm_host()
+
+    def confirm_host(self):
+        self.registration_retry.stop()
+        if not self.visible:
             self.visible = True
             self.window.update_caption()
 
     def vanished(self, bus, name):
         self.owner = None
+        self.registration_retry.stop()
         if not self.visible:
             return
         self.visible = False
@@ -191,6 +213,7 @@ class Indicator:
             self.click_job.waitForFinished()
         if not self.watch:
             return
+        self.registration_retry.stop()
         self.visible = False
         self.owner = None
         Gio.bus_unwatch_name(self.watch)

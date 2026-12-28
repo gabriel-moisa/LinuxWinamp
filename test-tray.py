@@ -23,9 +23,18 @@ class Watcher(service.Object):
     def __init__(self, bus):
         super().__init__(bus, "/StatusNotifierWatcher")
         self.registrations = []
+        self.failures_left = 0
+        self.attempts = 0
 
     @service.method(WATCHER, in_signature="s", sender_keyword="sender")
     def RegisterStatusNotifierItem(self, item, sender=None):
+        self.attempts += 1
+        if self.failures_left:
+            self.failures_left -= 1
+            raise dbus.DBusException(
+                "The watcher object is still starting",
+                name="org.freedesktop.DBus.Error.UnknownObject",
+            )
         self.registrations.append((sender, item))
 
     @service.method(PROPS, in_signature="ss", out_signature="v")
@@ -104,10 +113,41 @@ def check_tray(bus, watcher, report_close):
     # Losing the tray should never leave the player unreachable.
     bus.release_name(WATCHER)
     wait_until(lambda: "Hide" in labels())
+    # A restarting shell may already own the name while its D-Bus object
+    # is not ready. It can also restart again during the first retry.
+    if report_close:
+        watcher.failures_left = 1
+        bus.request_name(WATCHER)
+        wait_until(lambda: not watcher.failures_left)
+        bus.release_name(WATCHER)
+        time.sleep(0.04)
+    watcher.failures_left = 2
+    attempts = watcher.attempts
     bus.request_name(WATCHER)
     wait_until(lambda: len(watcher.registrations) == 2)
-    click("Hide")
-    click("Show player")
+    assert watcher.attempts == attempts + 3
+    tray.Activate(0, 0)
+    wait_until(lambda: "Show player" in labels())
+    tray.Activate(0, 0)
+    wait_until(lambda: "Hide" in labels())
+    assert len(watcher.registrations) == 2
+    if report_close:
+        # A shell can discover the item independently even if its watcher
+        # never accepts a registration. Bound the retries, and honor a real
+        # host click once it found the item.
+        bus.release_name(WATCHER)
+        attempts = watcher.attempts
+        watcher.failures_left = 5
+        bus.request_name(WATCHER)
+        wait_until(lambda: watcher.attempts == attempts + 4)
+        tray.Activate(0, 0)
+        wait_until(lambda: "Show player" in labels())
+        bus.release_name(WATCHER)
+        wait_until(lambda: "Hide" in labels())
+        watcher.failures_left = 0
+        bus.request_name(WATCHER)
+        wait_until(lambda: len(watcher.registrations) == 3)
+        assert watcher.attempts == attempts + 5
     menu.Event(0, "opened", dbus.Int32(0, variant_level=1), 0)
     click("Quit")
     if report_close:
