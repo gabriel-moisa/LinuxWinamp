@@ -2217,10 +2217,74 @@ class TestUnda(unittest.TestCase):
         wait_for(lambda: not w.tag_jobs)
         self.assertEqual(w.info(str(copy))["title"], "Un titlu nou")
         target = str(self.root / "track.flac")
+        updates = []
         with patch("unda.QFileDialog.getSaveFileName", return_value=(target, "FLAC (*.flac)")):
             w.convert(str(copy))
+            w.convert_job.progress.connect(updates.append)
         wait_for(lambda: target in w.queue, 8000)
+        self.assertIn(99, updates)
         self.assertAlmostEqual(w.info(target)["length"], 36, delta=0.1)
+        self.assertEqual(w.info(target)["title"], "Un titlu nou")
+        self.assertEqual(list(self.root.glob(".unda-*")), [])
+
+    def test_conversion_cancel_then_retry_during_playback(self):
+        w = self.w
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        target = self.root / "cântec nou.opus"
+        with (
+            patch(
+                "unda.QFileDialog.getSaveFileName",
+                return_value=(str(target.with_suffix("")), "Opus (*.opus)"),
+            ),
+            patch.object(w, "error") as warn,
+        ):
+            w.convert(str(DEMO))
+            job = w.convert_job
+            self.assertTrue(w.conversion_dialog.isVisible())
+            self.assertFalse(w.conversion_dialog.isModal())
+            w.convert(str(DEMO))
+            self.assertIs(job, w.convert_job)
+            self.assertFalse(target.exists())
+            QTest.keyClick(w.conversion_dialog, Qt.Key.Key_Escape)
+            wait_for(lambda: w.convert_job is None)
+            self.assertFalse(target.exists())
+            self.assertNotIn(str(target), w.queue)
+            self.assertEqual(list(self.root.glob(".unda-*")), [])
+            position = w.engine.position
+            w.convert(str(DEMO))
+            wait_for(lambda: str(target) in w.queue, 8000)
+            self.assertGreater(w.engine.position, position)
+            self.assertEqual(w.src, str(DEMO))
+            warn.assert_not_called()
+
+    def test_conversion_failure_and_destination_conflict(self):
+        w = self.w
+        target = self.root / "song.wav"
+        with (
+            patch("unda.QFileDialog.getSaveFileName", return_value=(str(target), "WAV (*.wav)")),
+            patch.object(w, "error") as warn,
+        ):
+            bad = self.root / "bad.mp3"
+            bad.write_bytes(b"bad")
+            w.convert(str(bad))
+            wait_for(lambda: w.convert_job is None)
+            self.assertFalse(target.exists())
+            self.assertEqual(warn.call_count, 1)
+            with patch.dict(os.environ, PATH=str(self.root)):
+                w.convert(str(DEMO))
+                wait_for(lambda: w.convert_job is None)
+            self.assertFalse(target.exists())
+            self.assertEqual(warn.call_count, 2)
+            w.convert(str(DEMO))
+            target.write_bytes(b"keep")
+            wait_for(lambda: w.convert_job is None)
+            self.assertEqual(warn.call_count, 3)
+            w.convert(str(DEMO))
+            self.assertEqual(warn.call_count, 4)
+            self.assertEqual(target.read_bytes(), b"keep")
+            self.assertNotIn(str(target), w.queue)
+            self.assertEqual(list(self.root.glob(".unda-*")), [])
 
     def radio(self, *answers):
         import threading

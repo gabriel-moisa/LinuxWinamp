@@ -11,7 +11,6 @@ from PyQt6.QtCore import (
     QItemSelection,
     QItemSelectionModel,
     QPoint,
-    QProcess,
     QSignalBlocker,
     QSize,
     Qt,
@@ -32,9 +31,11 @@ from PyQt6.QtWidgets import (
     QFrame,
     QHeaderView,
     QInputDialog,
+    QLabel,
     QLineEdit,
     QMenu,
     QMessageBox,
+    QProgressDialog,
     QPushButton,
     QSizePolicy,
     QSpinBox,
@@ -45,6 +46,7 @@ from PyQt6.QtWidgets import (
 )
 
 import desktop
+from conversion import Conversion
 from eq_dialog import EqualizerDialog
 from languages import LANGS
 from media import (
@@ -92,6 +94,7 @@ class Window(Player):
         self.compact = False
         self.large_size = self.size()
         self.convert_job = None
+        self.shutting_down = False
         self.export_job = None
         self.tag_jobs = {}
         self.notice = QTimer(self)
@@ -1197,7 +1200,8 @@ class Window(Player):
 
     def convert(self, src):
         if self.convert_job:
-            return self.error("FFmpeg …")
+            self.conversion_dialog.raise_()
+            return self.conversion_dialog.activateWindow()
         path, fmt = QFileDialog.getSaveFileName(
             self,
             self.t("Convert"),
@@ -1209,28 +1213,42 @@ class Window(Player):
         suffix = fmt.split("*")[1].rstrip(")")
         if not path.lower().endswith(suffix):
             path += suffix
-        if Path(path).exists():
+        if Path(path).exists() or Path(path).is_symlink():
             return self.error(path + " · " + self.t("Name") + "?")
-        job = self.convert_job = QProcess(self)
+        seconds = self.info(src)["length"]
+        job = self.convert_job = Conversion(path, seconds, self)
+        dialog = self.conversion_dialog = QProgressDialog(
+            "", self.t("Cancel"), 0, 100 if seconds else 0, self
+        )
+        dialog.setWindowTitle(self.t("Convert"))
+        name = QLabel()
+        name.setTextFormat(Qt.TextFormat.PlainText)
+        name.setText(
+            name.fontMetrics().elidedText(Path(path).name, Qt.TextElideMode.ElideMiddle, 360)
+        )
+        name.setToolTip(path)
+        dialog.setLabel(name)
+        dialog.setValue(0)
+        dialog.canceled.connect(job.cancel)
+        dialog.rejected.connect(job.cancel)
+        job.progress.connect(dialog.setValue)
 
-        def done(code):
-            if self.convert_job is None:
-                return
+        def done(message):
             self.convert_job = None
-            if code:
-                self.error(
-                    bytes(job.readAllStandardError()).decode(errors="replace") or job.errorString()
-                )
+            self.conversion_dialog = None
+            dialog.hide()
+            dialog.deleteLater()
+            job.deleteLater()
+            if self.shutting_down or job.cancelled:
+                return
+            if message:
+                self.error(message)
             else:
                 self.add([path])
-            job.deleteLater()
 
-        job.finished.connect(done)
-        job.errorOccurred.connect(lambda _: done(1))
-        self.count.show_text("FFmpeg …")
-        job.start(
-            "ffmpeg", ["-nostdin", "-v", "error", "-n", "-i", src, "-map", "0:a:0", "-vn", path]
-        )
+        job.completed.connect(done)
+        dialog.show()
+        job.encode(src)
 
     def shortcuts(self):
         self.video_keys = {
@@ -1571,6 +1589,7 @@ class Window(Player):
         QApplication.instance().quit()
 
     def shutdown(self):
+        self.shutting_down = True
         QApplication.instance().removeEventFilter(self)
         self.tray.hide()
         self.engine.stop()
