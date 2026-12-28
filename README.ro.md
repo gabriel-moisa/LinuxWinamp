@@ -1,0 +1,73 @@
+# LinuxWinamp
+
+**Construit cu OpenAI Codex** · [Manual complet în engleză](README.md)
+
+LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.
+
+[@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
+
+## Instalare pe Ubuntu și Xubuntu
+
+Pe Ubuntu și Xubuntu 24.04 sau 26.04, poți genera pachetul `.deb` direct din codul public. Deschide un terminal și rulează comenzile de mai jos. Dacă ai deja pachetul, deschide terminalul în folderul lui și rulează doar ultima comandă.
+
+```sh
+sudo apt install git python3 dpkg desktop-file-utils
+git clone https://github.com/gabriel-moisa/LinuxWinamp.git
+cd LinuxWinamp
+./packaging/build-deb.sh
+cd .build/release
+sha256sum -c linuxwinamp_0.1.0_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.0_all.deb
+```
+
+Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
+
+### Instalare pentru utilizatorul curent
+
+Ca alternativă la pachetul Debian, poți rula aplicația din surse. Ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4 sau mai nou. Scriptul poate identifica dependențele prin APT, DNF și Pacman. Disponibilitatea codecurilor depinde de distribuție.
+
+```sh
+git clone https://github.com/gabriel-moisa/LinuxWinamp.git
+cd LinuxWinamp
+./install.sh --dry-run
+./install.sh
+./install.sh --check
+```
+
+Prima rulare cu `--dry-run` afișează ce pachete lipsesc. Verifică lista înainte de instalare. Păstrează folderul proiectului, fiindcă scurtătura pornește aplicația de acolo. Dacă îl muți, rulează din nou `./install.sh`. Ambele metode de instalare folosesc același profil.
+
+## Primii pași
+
+1. Apasă **Play** pentru a verifica sunetul cu demonstrația inclusă de 36 de secunde.
+2. Apasă **Ctrl+P** și alege **Română** în setările de limbă. La prima pornire, interfața este în engleză.
+3. Trage fișiere în fereastră sau apasă **Ctrl+L** și introdu adresa HTTP sau HTTPS a unui flux radio.
+4. Apasă **J**, scrie o parte din titlu și alege piesa din coada de redare. Apasă **F1** pentru lista completă de scurtături.
+
+## Ferestre, skinuri și culori
+
+Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
+
+| Acțiune | Comandă |
+| --- | --- |
+| Afișează sau ascunde egalizatorul | **Alt+G** |
+| Afișează sau ascunde playlistul | **Alt+E** |
+| Afișează sau ascunde biblioteca | **Alt+L** |
+| Desprinde un panou | Trage de o zonă liberă din bara lui de titlu. |
+| Lipește panoul la loc | Trage-l spre marginea altui panou și eliberează când marginea se evidențiază. |
+| Mută tot grupul | Trage de bara de titlu a playerului principal. |
+
+Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.
+
+Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru alipire, modul clasic preferă XWayland când este disponibil. În Xfce pe X11, dacă ai dezactivat compoziția în Xfwm, panourile rămân opace până o reactivezi. [Detalii despre compatibilitate](README.md#xubuntu-and-other-desktops).
+
+## Playlisturi și radio
+
+Folosește **Add → Import playlists** pentru a salva o listă fără să întrerupi redarea. Din terminal poți importa un fișier propriu cu `linuxwinamp --import-playlist RADIO.m3u8`. Pachetul nu include liste personale sau un catalog de posturi.
+
+Cu clic dreapta pe antetul listei alegi coloanele vizibile. Implicit, câmpurile fără valori în rezultatele afișate sunt ascunse. Pentru a salva doar posturile filtrate, deschide meniul de lângă căutare și alege **Save results as playlist**. **Ctrl+S** exportă întreaga colecție.
+
+## Copii de siguranță și diagnostic
+
+Închide aplicația și copiază tot folderul `~/.config/linuxwinamp/` sau `$XDG_CONFIG_HOME/linuxwinamp/` dacă ai configurat această variabilă. Pentru colecții mari, fișierele `catalog-*.json` conțin o parte din date. Păstrează separat fișierele audio. Profilul poate conține căi locale și adrese radio private.
+
+Dacă întâmpini probleme, verifică [instrucțiunile de testare](README.md#verify). Într-o [sesizare pe GitHub](https://github.com/gabriel-moisa/LinuxWinamp/issues), include distribuția, versiunea, mediul desktop, tipul sesiunii X11 sau Wayland și pașii de reproducere. Elimină adresele private din exemple și capturi.

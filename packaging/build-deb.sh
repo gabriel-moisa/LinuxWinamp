@@ -24,7 +24,7 @@ install -m 644 classic.py classic_panels.py columns.py conversion.py desktop.py 
 install -m 644 icons/*.svg icons/LICENSE "$app/icons/"
 install -m 644 linuxwinamp.svg "$icons/linuxwinamp-bolt.svg"
 install -m 644 linuxwinamp.svg "$icons/linuxwinamp.svg"
-install -m 644 README.md "$doc/README.md"
+install -m 644 README.md README.ro.md "$doc/"
 {
     printf '%s\n' 'LinuxWinamp' 'Source: https://github.com/gabriel-moisa/LinuxWinamp' \
         'No distribution license has been specified for the application.' '' 'Toolbar icons:'

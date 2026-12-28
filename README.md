@@ -1,26 +1,54 @@
 # LinuxWinamp
 
-LinuxWinamp is a Linux desktop media player built with PyQt6, GStreamer and FFmpeg. It uses a translucent window, follows the desktop's light or dark preference, and starts in English. Open Settings to select one of 12 languages. The first launch loads an original 36-second demo and waits for Play.
+**Built with OpenAI Codex** · [Ghid în limba română](README.ro.md)
+
+LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a single window or load a classic Winamp `.wsz` skin to arrange the player, ten-band equalizer, playlist and library as separate, dockable panels.
+
+[@gabriel-moisa](https://github.com/gabriel-moisa) built LinuxWinamp with OpenAI Codex. Codex helped implement the player, write and run tests, build the Debian package and prepare this documentation. Playback runs locally using PyQt6, GStreamer and FFmpeg. You can use the player without an OpenAI account or API key.
+
+## Quick start
+
+Choose one installation method. For a system-wide Ubuntu installation, [build the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
+
+On first launch, press **Play** to hear the included 36-second demo. Drag in a music folder or press **Ctrl+L** to open a radio stream. Press **Ctrl+P** to choose one of 12 interface languages. The default is English. The regular interface follows your desktop’s light or dark preference until you choose a theme.
+
+| I want to… | Guide |
+| --- | --- |
+| Arrange the player and equalizer | [Classic skins and docking](#winamp-classic-skins-and-windows) · [Colors](#colors) · [Transparency](#transparency) |
+| Organize my music | [Library](#playback-and-library) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
+| Listen to a station or adjust the sound | [Internet radio](#internet-radio) · [Equalizer](#equalizer-and-windows-presets) · [ReplayGain](#replaygain) |
+| Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
+| Find a command or test the player | [Keyboard shortcuts](#familiar-controls) · [Verification](#verify) · [Scope and credits](#scope-and-credits) |
 
 ## Install the Debian package
 
-On Ubuntu or Xubuntu 24.04 and 26.04, open a terminal in the folder containing the package and run
+To build the package on Ubuntu or Xubuntu 24.04 or 26.04, run the following in a terminal. If you already have the source, start in the project directory and skip the clone and directory change.
 
 ```sh
+sudo apt install git python3 dpkg desktop-file-utils
+git clone https://github.com/gabriel-moisa/LinuxWinamp.git
+cd LinuxWinamp
+./packaging/build-deb.sh
+cd .build/release
+sha256sum -c linuxwinamp_0.1.0_all.deb.sha256
 sudo apt install ./linuxwinamp_0.1.0_all.deb
 ```
+
+If you already have the `.deb`, run just the last command in the folder containing it.
 
 Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, media associations and the demo. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linuxwinamp`.
 
 If you also ran `./install.sh` from a checkout, the per-user menu entry and `~/.local/bin/linuxwinamp` can still point to that checkout. Quit the running player first and use `/usr/bin/linuxwinamp` to test the packaged copy. Both installations share one profile and one running instance.
 
-To build the package from source, run `./packaging/build-deb.sh` with Python 3, dpkg and desktop-file-utils installed. This writes the package and its SHA-256 checksum to `.build/release/`. Run `./test-install.sh --system` after installing the package to verify the launcher, playlist import and playback in a temporary profile with a silent output.
+From the project root, run `./test-install.sh --system` after installing the package to verify the launcher, playlist import and playback in a temporary profile with a silent output.
 
 ## Install from a checkout on Linux
 
-Run these commands from the checkout as your desktop user. The system interpreter must be Python 3.11 or newer and the runtime needs Qt 6.4 or newer with PyQt6.
+Run these commands as your desktop user with Git installed. Skip the first two lines if you are already in the project directory. The system interpreter must be Python 3.11 or newer and the runtime needs Qt 6.4 or newer with PyQt6.
 
 ```sh
+git clone https://github.com/gabriel-moisa/LinuxWinamp.git
+cd LinuxWinamp
 ./install.sh --dry-run
 ./install.sh
 ./install.sh --check
@@ -58,7 +86,11 @@ gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-x gstreamer1.0-tools ffmpe
 desktop-file-utils dbus-daemon libglib2.0-bin
 ```
 
+## Desktop launcher
+
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
+
+## Settings and backups
 
 Settings and collections live in `$XDG_CONFIG_HOME/linuxwinamp/state.json` or `~/.config/linuxwinamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
 
@@ -267,4 +299,4 @@ The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-
 
 LinuxWinamp does not load Winamp Windows DLLs or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
-The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](icons/LICENSE).
+The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/icons/LICENSE).
