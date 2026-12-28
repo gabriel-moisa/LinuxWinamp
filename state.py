@@ -6,7 +6,7 @@ import re
 import shutil
 import tempfile
 import zlib
-from contextlib import suppress
+from contextlib import ExitStack, suppress
 from functools import partial
 from itertools import islice
 from pathlib import Path
@@ -434,8 +434,8 @@ class StateStore:
         # The two session snapshots may safely share an immutable catalog.
         if len(state.get("station_names", {})) < CATALOG_MIN:
             if state.get("station_names"):
-                return {**state, "station_names": saved_stations(state)}
-            return state
+                state = {**state, "station_names": saved_stations(state)}
+            return state, None
         original = state
         state = {**state, "playlists": state["playlists"].copy(), "station_names": {}}
         catalog = {"playlists": {}, "station_names": original["station_names"]}
@@ -454,22 +454,30 @@ class StateStore:
         ):
             names = saved_stations(original)
             if len(names) < CATALOG_MIN:
-                return {**original, "station_names": names}
+                return {**original, "station_names": names}, None
             catalog["station_names"] = names
             changed = self.catalog != catalog
+        prepared = None
         if changed or not self.catalog_path.is_file():
             token = uuid4().hex
             path = self.catalog_file({"catalog": token})
             tmp = Path(directory) / "catalog"
             self.write_json(tmp, catalog)
             checksum = zlib.crc32(tmp.read_bytes())
-            tmp.replace(path)
-            self.remember_catalog(path, snapshot(catalog), checksum)
-        state["catalog"] = self.catalog_path.stem.removeprefix("catalog-")
-        state["catalog_crc32"] = self.checksum
-        return state
+            prepared = path, snapshot(catalog), checksum
+        else:
+            path, checksum = self.catalog_path, self.checksum
+        state["catalog"] = path.stem.removeprefix("catalog-")
+        state["catalog_crc32"] = checksum
+        return state, prepared
 
-    def protect_catalog(self, state, directory, previous):
+    @staticmethod
+    def remove_catalog(path):
+        for file in (path, path.with_suffix(".json.bak")):
+            with suppress(OSError):
+                file.unlink(missing_ok=True)
+
+    def protect_catalog(self, state, directory):
         # When both snapshots depend on one file, give the backup a separate
         # inode. Subsequent volume and history writes reuse this copy.
         path = self.catalog_file(state)
@@ -478,7 +486,7 @@ class StateStore:
         mirror = path.with_suffix(".json.bak")
         if mirror.is_file():
             return
-        if path != previous and self.path.is_file():
+        if path != self.catalog_path and self.path.is_file():
             return
         copy = Path(directory) / "mirror"
         with path.open("rb") as source, copy.open("wb") as target:
@@ -500,12 +508,20 @@ class StateStore:
     def write(self, state):
         parent = self.path.parent
         parent.mkdir(mode=0o700, parents=True, exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=parent, prefix=".saving-") as directory:
+        with (
+            tempfile.TemporaryDirectory(dir=parent, prefix=".saving-") as directory,
+            ExitStack() as rollback,
+        ):
             tmp = Path(directory) / "snapshot"
-            previous_catalog = self.catalog_path
-            state = self.pack(state, directory)
+            state, prepared = self.pack(state, directory)
             self.write_json(tmp, state)
-            self.protect_catalog(state, directory, previous_catalog)
+            if prepared:
+                # Until a snapshot refers to the new catalog, a failed save
+                # must neither strand a large file nor advance the cache.
+                path = prepared[0]
+                (Path(directory) / "catalog").replace(path)
+                rollback.callback(self.remove_catalog, path)
+            self.protect_catalog(state, directory)
             retired = None
             if self.damaged and self.path.is_file():
                 with tempfile.NamedTemporaryFile(
@@ -533,7 +549,11 @@ class StateStore:
                 shutil.copyfile(tmp, previous)
                 previous.chmod(0o600)
                 previous.replace(self.backup)
+                rollback.pop_all()
             tmp.replace(self.path)
+            rollback.pop_all()
+            if prepared:
+                self.remember_catalog(*prepared)
             self.damaged = False
             fd = os.open(parent, os.O_RDONLY | os.O_DIRECTORY)
             try:
@@ -543,8 +563,7 @@ class StateStore:
             if retired and retired != self.catalog_file(state):
                 with suppress(OSError, ValueError, RecursionError):
                     if retired != self.catalog_file(json.loads(self.backup.read_bytes())):
-                        retired.unlink(missing_ok=True)
-                        retired.with_suffix(".json.bak").unlink(missing_ok=True)
+                        self.remove_catalog(retired)
 
 
 def staged_files(parent, pending):

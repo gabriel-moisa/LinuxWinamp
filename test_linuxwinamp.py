@@ -1380,6 +1380,57 @@ class TestState(unittest.TestCase):
         self.assertNotIn(urls[2], self.store.load()["station_names"])
 
     @patch("state.CATALOG_MIN", 2)
+    def test_failed_radio_saves_leave_no_partial_catalogs_or_stale_cache(self):
+        state = self.initial
+        urls = ["https://example.org/a", "https://example.org/b"]
+        state.update(station_names=dict(zip(urls, ["Unu", "Doi"])), queue=urls)
+        self.store.write(state)
+        first = self.store.catalog_path
+        saved = self.path.read_bytes()
+        files = set(self.path.parent.iterdir())
+        replace = Path.replace
+
+        for target in (self.store.backup, self.path):
+
+            def no_space(path, dest, blocked=target):
+                if dest == blocked:
+                    raise OSError("No space left")
+                return replace(path, dest)
+
+            with patch.object(Path, "replace", no_space):
+                for title in ("Trei", "Patru"):
+                    state["station_names"][urls[0]] = title
+                    with self.assertRaises(OSError):
+                        self.store.write(state)
+                    self.assertEqual(self.path.read_bytes(), saved)
+                    self.assertEqual(self.store.catalog_path, first)
+                    self.assertEqual(set(self.path.parent.iterdir()), files)
+                    self.assertEqual(StateStore(self.path).load()["station_names"][urls[0]], "Unu")
+
+        self.store.write(state)
+        self.assertEqual(StateStore(self.path).load(), state)
+
+    @patch("state.CATALOG_MIN", 2)
+    def test_interrupted_first_save_keeps_the_catalog_referenced_by_its_backup(self):
+        state = self.initial
+        urls = ["https://example.org/a", "https://example.org/b"]
+        state.update(station_names=dict(zip(urls, ["Unu", "Doi"])), queue=urls)
+        replace = Path.replace
+
+        def no_space(path, dest):
+            if dest == self.path:
+                raise OSError("No space left")
+            return replace(path, dest)
+
+        with patch.object(Path, "replace", no_space), self.assertRaises(OSError):
+            self.store.write(state)
+        self.assertFalse(self.path.exists())
+        self.assertEqual(self.store.load(), state)
+        self.assertTrue(self.store.recovered)
+        self.store.write(state)
+        self.assertEqual(StateStore(self.path).load(), state)
+
+    @patch("state.CATALOG_MIN", 2)
     def test_unreferenced_catalog_expires_only_after_backup_rotates(self):
         state = self.initial
         urls = ["https://example.org/a", "https://example.org/b"]
