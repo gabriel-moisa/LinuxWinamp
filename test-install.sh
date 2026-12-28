@@ -19,6 +19,9 @@ else
     test "$launcher_bin" -ef linuxwinamp.py
     test "$HOME/.local/bin/lw" -ef linuxwinamp.py
 fi
+version=$(python3 -B -c 'from launcher import VERSION; print(VERSION)')
+test "$("$launcher_bin" --version)" = "LinuxWinamp $version · $PWD/linuxwinamp.py"
+"$launcher_bin" --help | grep -q -- '--import-playlist'
 cmp linuxwinamp.svg "$launcher_data/icons/hicolor/scalable/apps/linuxwinamp-bolt.svg"
 printf '#EXTM3U\n%s\n%s\n' "$PWD/demo.mp3" "$PWD/demo.mp3" >"$HOME/Muzică locală.m3u8"
 dbus-run-session -- python3 -B - <<'PY'

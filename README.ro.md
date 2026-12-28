@@ -16,8 +16,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.1_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.1_all.deb
+sha256sum -c linuxwinamp_0.1.2_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.2_all.deb
 ```
 
 Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
@@ -35,6 +35,20 @@ cd LinuxWinamp
 ```
 
 Prima rulare cu `--dry-run` afișează ce pachete lipsesc. Verifică lista înainte de instalare. Păstrează folderul proiectului, fiindcă scurtătura pornește aplicația de acolo. Dacă îl muți, rulează din nou `./install.sh`. Ambele metode de instalare folosesc același profil.
+
+### Cum verifici versiunea care pornește
+
+Începând cu 0.1.2, apasă **F1** ca să vezi versiunea care rulează, versiunea Qt și interfața grafică folosită. Ține cursorul peste versiune pentru calea programului. În terminal, `linuxwinamp --version` arată copia pe care o va porni comanda. Atât `--version` cât și `--help` funcționează fără interfață grafică.
+
+Dacă ai instalat și din surse, și din pachetul Debian, rulează comenzile de mai jos din folderul proiectului, fără `sudo`.
+
+| Comandă | Ce face |
+| --- | --- |
+| `./install.sh --status` | Verifică sursele, comanda din terminal, intrarea din meniu și versiunea instalată prin APT. |
+| `./install.sh --use-system` | Activează intrarea din meniul sistemului și redirecționează scurtăturile create de proiect către `/usr/bin/linuxwinamp`. |
+| `./install.sh --no-deps` | Revine la lansarea din surse fără să instaleze pachete. |
+
+Trecerea la pachetul de sistem elimină doar intrarea locală de meniu generată de acest proiect. Dacă detectează o intrare personalizată sau o altă comandă principală, operația se oprește. Muzica continuă să ruleze. Când vrei să folosești copia aleasă, închide complet playerul din meniu și pornește-l din nou.
 
 ## Primii pași
 

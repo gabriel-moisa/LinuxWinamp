@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
 
 import desktop
 import install_deps
+import launcher
 import linux_session
 import skin_render
 import themes
@@ -81,6 +82,76 @@ class TestDesktop(unittest.TestCase):
             linux_session.platforms(dict(dual, QT_QPA_PLATFORM="wayland"), True), ("wayland",)
         )
         self.assertEqual(linux_session.platforms({}), ())
+
+    def test_cli_info_needs_no_runtime_or_desktop(self):
+        root = Path(__file__).resolve().parent
+        control = (root / "packaging/control").read_text().splitlines()
+        self.assertIn(f"Version: {launcher.VERSION}", control)
+        with tempfile.TemporaryDirectory() as temp:
+            for option in ("--version", "--help", "-h"):
+                # Disable site packages to exercise the path before Qt, D-Bus and GStreamer.
+                result = subprocess.run(
+                    [sys.executable, "-BS", root / "linuxwinamp.py", option],
+                    env={"HOME": temp},
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=True,
+                )
+                self.assertIn(f"LinuxWinamp {launcher.VERSION}", result.stdout)
+                self.assertIn(str(root / "linuxwinamp.py"), result.stdout)
+                self.assertEqual("--import-playlist" in result.stdout, option != "--version")
+            self.assertFalse(list(Path(temp).iterdir()))
+
+    def test_system_launcher_switch_preserves_unmanaged_files(self):
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            source = root / "Acasă 100%/linuxwinamp.py"
+            user = root / "user"
+            system = root / "usr"
+            entry = install_deps.menu_entry(user)
+            system_entry = install_deps.menu_entry(system / "share")
+            program = system / "bin/linuxwinamp"
+            for folder in (user / "bin", entry.parent, program.parent, system_entry.parent):
+                folder.mkdir(parents=True)
+            command = user / "bin/linuxwinamp"
+            alias = user / "bin/lw"
+            legacy = user / "bin/unda"
+            command.symlink_to(source)
+            alias.write_text("custom")
+            legacy.symlink_to(source)
+            generated = launcher.desktop_entry(str(source))
+            entry.write_text(generated)
+
+            def switch():
+                install_deps.use_system(source, user, user / "bin", system)
+
+            with self.assertRaisesRegex(SystemExit, "Install"):
+                switch()
+            program.touch(mode=0o755)
+            system_entry.write_text(launcher.desktop_entry(str(program)))
+            entry.write_text(generated + "# custom")
+            with self.assertRaisesRegex(SystemExit, "desktop entry"):
+                switch()
+            self.assertEqual(command.readlink(), source)
+            self.assertTrue(entry.read_text().endswith("# custom"))
+            entry.write_text(generated)
+            command.unlink()
+            command.write_text("custom")
+            with self.assertRaisesRegex(SystemExit, "command"):
+                switch()
+            self.assertTrue(entry.is_file())
+            self.assertEqual(legacy.readlink(), source)
+            command.unlink()
+            command.symlink_to(source)
+            with patch("install_deps.shutil.which", return_value=None):
+                switch()
+                switch()
+            self.assertFalse(entry.exists())
+            self.assertEqual(alias.read_text(), "custom")
+            self.assertEqual(command.readlink(), program)
+            self.assertEqual(legacy.readlink(), program)
+            self.assertTrue(system_entry.is_file())
 
     def test_native_install_plans(self):
         for release, manager, qt, wl in (
@@ -1355,6 +1426,26 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertFalse(main.grab().isNull())
         self.assertFalse(main.vector)
         self.assertFalse(main.mask().isEmpty())
+
+    def test_shortcuts_identify_running_copy(self):
+        from PyQt6.QtWidgets import QLabel
+
+        w = self.w
+        seen = []
+
+        def inspect():
+            dialog = self.app.activeModalWidget()
+            for item in dialog.findChildren(QLabel):
+                if launcher.VERSION in item.text():
+                    seen.append((item.text(), item.toolTip()))
+            dialog.reject()
+
+        QTimer.singleShot(0, inspect)
+        w.help()
+        self.assertEqual(self.app.applicationVersion(), launcher.VERSION)
+        self.assertEqual(len(seen), 1)
+        self.assertIn(self.app.platformName(), seen[0][0])
+        self.assertEqual(Path(seen[0][1]), Path(__file__).resolve().with_name("linuxwinamp.py"))
 
     def test_classic_jump_preserves_panel_layout(self):
         w = self.w

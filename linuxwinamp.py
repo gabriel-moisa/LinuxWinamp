@@ -8,6 +8,12 @@ import re
 import sys
 from pathlib import Path
 
+from launcher import VERSION, cli_info
+
+# These queries must work even when Qt or the desktop bus is unavailable.
+if __name__ == "__main__" and len(sys.argv) == 2 and sys.argv[1] in ("--version", "--help", "-h"):
+    sys.exit(cli_info(sys.argv[1], Path(__file__).resolve()))
+
 from dbus import DBusException
 from PyQt6.QtCore import (
     QEvent,
@@ -20,6 +26,7 @@ from PyQt6.QtCore import (
     Qt,
     QThreadPool,
     QTimer,
+    qVersion,
 )
 from PyQt6.QtGui import QCursor, QIcon, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
@@ -2033,6 +2040,13 @@ class Window(Player):
 
     def help(self):
         dlg, layout = self.dialog("Shortcuts")
+        build = label(
+            f"LinuxWinamp {VERSION}  ·  Qt {qVersion()} / {QApplication.platformName()}  ·  Built with OpenAI Codex"
+        )
+        build.setWordWrap(True)
+        build.setToolTip(str(Path(__file__).resolve()))
+        build.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(build)
         table = QTableWidget(len(self.keys) + len(self.video_keys), 2)
         table.setMinimumSize(430, 405)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -2345,6 +2359,7 @@ def classic_platform(args):
 def application():
     app = QApplication(["linuxwinamp", *classic_platform(sys.argv[1:])])
     app.setApplicationName("LinuxWinamp")
+    app.setApplicationVersion(VERSION)
     app.setApplicationDisplayName("LinuxWinamp")
     app.setDesktopFileName("linuxwinamp")
     app.setStyle("Fusion")

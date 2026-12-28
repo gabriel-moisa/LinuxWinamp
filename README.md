@@ -30,8 +30,8 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.1_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.1_all.deb
+sha256sum -c linuxwinamp_0.1.2_all.deb.sha256
+sudo apt install ./linuxwinamp_0.1.2_all.deb
 ```
 
 If you already have the `.deb`, run just the last command in the folder containing it.
@@ -87,6 +87,22 @@ desktop-file-utils dbus-daemon libglib2.0-bin
 ```
 
 ## Desktop launcher
+
+### Which copy is running?
+
+From version 0.1.2, press **F1** for the running version, Qt version and display backend. Hover over the version to see the script path. In a terminal, `linuxwinamp --version` identifies the copy the shell would start. Both `--version` and `--help` work without a display and leave the running player alone.
+
+If the menu still opens your checkout after an APT update, run these commands from the checkout as your normal user.
+
+| Command | Effect |
+| --- | --- |
+| `./install.sh --status` | Show the checkout, terminal target, menu entry and Debian package version without changing them. |
+| `./install.sh --use-system` | Use the installed package in the menu and redirect this checkout’s existing command links to `/usr/bin/linuxwinamp`. |
+| `./install.sh --no-deps` | Register this checkout again without installing packages. |
+
+The switch removes the local menu entry only if it matches the one generated for this checkout. A custom entry or a conflicting primary command stops the switch. The player keeps running until you choose **Quit**. Relaunch to load the selected copy. Both copies share your library, playlists and preferences.
+
+### Commands and file associations
 
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 

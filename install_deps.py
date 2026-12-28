@@ -9,7 +9,9 @@ import shutil
 import subprocess
 import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 
+from launcher import VERSION, desktop_entry
 from linux_session import desktop_name, platforms
 
 # Capability -> package(s). Use distro repositories, never mix Qt major
@@ -185,8 +187,72 @@ def inspect():
     return missing
 
 
+def menu_entry(data):
+    return data / "applications/linuxwinamp.desktop"
+
+
+def installation_status(source, data):
+    print(f"Checkout   LinuxWinamp {VERSION} · {source}")
+    command_path = shutil.which("linuxwinamp")
+    print("Terminal  ", Path(command_path).resolve() if command_path else "not on PATH")
+    dirs = os.getenv("XDG_DATA_DIRS") or "/usr/local/share:/usr/share"
+    for folder in [data, *map(Path, dirs.split(":"))]:
+        entry = menu_entry(folder)
+        if folder.is_absolute() and entry.is_file():
+            print("Menu      ", entry)
+            if entry.read_bytes() == desktop_entry(str(source)).encode():
+                print("Menu uses this checkout, even when a Debian package is installed.")
+            break
+    else:
+        print("Menu       no desktop entry found")
+    if shutil.which("dpkg-query"):
+        pkg = subprocess.run(
+            ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "linuxwinamp"],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        print("Debian    ", pkg.stdout.strip() or "not installed")
+
+
+def use_system(source, data, bin_dir, prefix=Path("/usr")):
+    """Retire only shortcuts that this checkout can identify as its own."""
+    program = prefix / "bin/linuxwinamp"
+    system_entry = menu_entry(prefix / "share")
+    if not (program.is_file() and os.access(program, os.X_OK) and system_entry.is_file()):
+        raise SystemExit("Install the LinuxWinamp system package first.")
+    entry = menu_entry(data)
+    if entry.is_symlink() or (
+        entry.exists()
+        and (not entry.is_file() or entry.read_bytes() != desktop_entry(str(source)).encode())
+    ):
+        raise SystemExit(f"Preserving a custom desktop entry or another checkout at {entry}")
+    links = []
+    for name in ("linuxwinamp", "lw", "unda"):
+        path = bin_dir / name
+        target = path.readlink() if path.is_symlink() else None
+        if target == source:
+            links.append(path)
+        elif name == "linuxwinamp" and target != program and (path.exists() or target):
+            raise SystemExit(f"Preserving unrelated command at {path}")
+    # Preflight all paths before switching. Keep shell aliases and cached
+    # executable paths usable. The system desktop entry follows APT updates.
+    if links:
+        with TemporaryDirectory(dir=bin_dir) as temp:
+            for path in links:
+                (Path(temp) / path.name).symlink_to(program)
+            for path in links:
+                (Path(temp) / path.name).replace(path)
+    if entry.exists():
+        entry.unlink()
+        if shutil.which("update-desktop-database"):
+            subprocess.run(["update-desktop-database", str(entry.parent)], check=True)
+    print(f"System launcher selected · {program}")
+    print("Quit LinuxWinamp before relaunching. The running player is unchanged.")
+
+
 def main():
-    parser = argparse.ArgumentParser(prog="./install.sh")
+    parser = argparse.ArgumentParser(prog="./install.sh", allow_abbrev=False)
     group = parser.add_mutually_exclusive_group()
     group.add_argument(
         "--check", action="store_true", help="verify dependencies without changing the installation"
@@ -199,7 +265,21 @@ def main():
         action="store_true",
         help="register the player without invoking a package manager",
     )
+    group.add_argument("--status", action="store_true", help="show launchers and package version")
+    group.add_argument(
+        "--use-system",
+        action="store_true",
+        help="switch this checkout's launchers to the installed system package",
+    )
     args = parser.parse_args()
+    if args.status or args.use_system:
+        source = Path(__file__).resolve().with_name("linuxwinamp.py")
+        data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+        if args.status:
+            installation_status(source, data)
+        else:
+            use_system(source, data, Path.home() / ".local/bin")
+        return 0
     if sys.version_info < (3, 11):  # noqa: UP036 - setup runs on older interpreters too
         raise SystemExit("LinuxWinamp requires Python 3.11 or newer. Use the distribution Python.")
     try:

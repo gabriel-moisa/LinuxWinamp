@@ -2,6 +2,8 @@
 
 import sys
 
+VERSION = "0.1.2"
+
 MIME_TYPES = (
     "audio/mpeg",
     "audio/mp2",
@@ -48,6 +50,21 @@ MIME_TYPES = (
     "video/mpeg",
     "video/mp2t",
 )
+
+
+def cli_info(option, script):
+    print(f"LinuxWinamp {VERSION} · {script}")
+    if option != "--version":
+        print("""
+Usage
+  linuxwinamp [FILE | FOLDER | URL | SKIN.wsz] ...
+  linuxwinamp --import-playlist PLAYLIST ...
+  linuxwinamp --version
+  linuxwinamp --help
+
+Import saves named playlists without replacing the queue.
+Press F1 in the running player for its version and keyboard shortcuts.
+""")
 
 
 def desktop_entry(executable):
