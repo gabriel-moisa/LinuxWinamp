@@ -57,7 +57,7 @@ from media import (
 from panel_layout import seam, snap_target
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
-from radio import StreamSession
+from radio import StreamSession, configure_hls
 from replaygain import Adjustment, choose_adjustment, comment_gains
 from skin import SHEETS, Skin
 from skin_render import STYLES
@@ -894,7 +894,11 @@ class TestStreamSession(unittest.TestCase):
         self.assertTrue(stream.schedule(disconnected=True))
         stream.begin()
         self.assertFalse(stream.schedule(disconnected=True))
-        stream.progress(30, 29)
+        with patch("radio.time.monotonic", return_value=100) as now:
+            stream.resume()
+            for second in range(1, 31):
+                now.return_value += 1
+                stream.progress(second, second - 1)
         self.assertTrue(stream.schedule(disconnected=True))
         stream.begin()
         stream.server_delay = 600
@@ -910,6 +914,39 @@ class TestStreamSession(unittest.TestCase):
         stream.progress(2, 1)
         self.assertFalse(stream.schedule(disconnected=True))
         self.assertFalse(stream.schedule(network_error=True))
+
+    def test_sliding_hls_window_does_not_restore_retries_on_clock_jumps_or_eos(self):
+        with patch("radio.time.monotonic", return_value=100) as now:
+            stream = StreamSession("https://example.org/live.m3u8")
+            stream.hls_live = True
+            stream.attempts = 2
+            now.return_value += 0.1
+            stream.progress(7200, 0)
+            self.assertEqual(stream.attempts, 2)
+            self.assertFalse(stream.schedule(disconnected=True))
+            now.return_value += 100
+            stream.resume()
+            now.return_value += 0.1
+            stream.progress(7300, 7200)
+            self.assertEqual(stream.attempts, 2)
+            now.return_value += 13
+            stream.progress(7300, 7300)
+            self.assertTrue(stream.timed_out)
+            self.assertTrue(stream.schedule(network_error=True))
+            stream.begin()
+            self.assertFalse(stream.hls_live)
+            self.assertFalse(stream.schedule(network_error=True))
+
+    def test_adaptive_download_backoff_is_optional_on_older_plugins(self):
+        element = Mock()
+        element.find_property.return_value = None
+        configure_hls(None, element, {"reconnect": True})
+        element.set_property.assert_not_called()
+        element.find_property.return_value = True
+        for enabled, count in ((True, 3), (False, 0)):
+            configure_hls(None, element, {"reconnect": enabled})
+            element.set_property.assert_any_call("retry-backoff-factor", 1.0)
+            element.set_property.assert_any_call("max-retries", count)
 
 
 class TestState(unittest.TestCase):
@@ -4942,11 +4979,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertNotIn(str(target), w.queue)
             self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
 
-    @unittest.skipUnless(
-        Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"),
-        "Adaptive HLS plugin is unavailable",
-    )
-    def test_hls_manifest_with_query_and_extensionless_fallback(self):
+    def hls_server(self, outage=None):
         import threading
         from functools import partial
         from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -4968,17 +5001,27 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 "hls",
                 "-hls_time",
                 "1",
+                "-hls_list_size",
+                "0",
                 "-hls_segment_type",
                 "fmp4",
                 str(manifest),
             ],
             check=True,
         )
+        if outage:
+            manifest.write_bytes(manifest.read_bytes().replace(b"#EXT-X-ENDLIST", b""))
         (self.root / "listen").write_bytes(manifest.read_bytes())
 
         class Station(SimpleHTTPRequestHandler):
             def log_message(self, *args):
                 pass
+
+            def do_GET(self):
+                if outage and outage.is_set() and self.path.startswith("/station.m3u8"):
+                    self.send_error(503)
+                    return
+                super().do_GET()
 
             def guess_type(self, path):
                 if path.endswith(("listen", ".m3u8")):
@@ -4989,7 +5032,14 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
         self.addCleanup(server.server_close)
         self.addCleanup(server.shutdown)
-        base = f"http://127.0.0.1:{server.server_port}/"
+        return manifest, f"http://127.0.0.1:{server.server_port}/"
+
+    @unittest.skipUnless(
+        Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"),
+        "Adaptive HLS plugin is unavailable",
+    )
+    def test_hls_manifest_with_query_and_extensionless_fallback(self):
+        manifest, base = self.hls_server()
         w = self.w
         errors = []
         w.engine.error.connect(errors.append)
@@ -5001,6 +5051,8 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 self.assertFalse(errors)
                 self.assertEqual(w.queue, [src])
                 self.assertGreater(w.engine.duration, 4)
+                if w.engine.network:
+                    self.assertFalse(w.engine.network.hls_live)
                 self.assertEqual(w.s["history"][0], src)
                 w.cycle_stream("text")
                 w.toggle()
@@ -5011,6 +5063,37 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.add([DEMO], True, replace=True)
         wait_for(lambda: w.engine.position > 0.1)
         self.assertFalse(w.engine.current.adaptive)
+
+    @unittest.skipUnless(
+        Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"),
+        "Adaptive HLS plugin is unavailable",
+    )
+    def test_live_hls_recovers_after_a_failed_playlist_refresh(self):
+        import threading
+
+        outage = threading.Event()
+        _, base = self.hls_server(outage)
+        url = base + "station.m3u8?channel=1"
+        w = self.w
+        # Turn retries on after startup. This exercises the player's recovery
+        # path even if the demuxer can handle short outages internally.
+        w.s["reconnect"] = False
+        with patch.object(w, "error") as warning:
+            w.add([url], True, replace=True)
+            wait_for(lambda: w.engine.position > 0.1 and w.engine.network.hls_live)
+            first = w.engine.current
+            w.option("reconnect", True)
+            outage.set()
+            wait_for(lambda: w.engine.current is None, 10000)
+            outage.clear()
+            self.assertIsNotNone(w.engine.network)
+            self.assertEqual(w.engine.network.attempts, 1)
+            wait_for(lambda: w.engine.position > 0.1)
+            self.assertIsNot(w.engine.current, first)
+            self.assertEqual(w.queue, [url])
+            self.assertEqual(w.s["history"], [url])
+            warning.assert_not_called()
+            w.engine.stop()
 
     def radio(self, *answers):
         import threading
@@ -5052,6 +5135,8 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 requests.append(self.headers.get("Icy-MetaData"))
                 if isinstance(reply, int):
                     self.send_error(reply)
+                    return
+                if reply == "disconnect":
                     return
                 if reply == "stall":
                     close.wait(8)
@@ -5159,6 +5244,20 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertEqual(len(requests), 1)
             wait_for(lambda: w.engine.position > 0.1)
             self.assertEqual(len(requests), 2)
+            warning.assert_not_called()
+            w.engine.stop()
+
+    def test_disconnect_before_response_headers_retries_once(self):
+        w = self.w
+        url, requests = self.radio("disconnect", "live")
+        with (
+            patch.object(StreamSession, "delays", (0.08,)),
+            patch.object(w, "error") as warning,
+        ):
+            w.add([url], True)
+            wait_for(lambda: w.engine.position > 0.1)
+            self.assertEqual(len(requests), 2)
+            self.assertEqual(w.s["history"], [url])
             warning.assert_not_called()
             w.engine.stop()
 

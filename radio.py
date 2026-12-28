@@ -37,6 +37,9 @@ class StreamSession:
     def begin(self):
         # A new response may have different track tags even at the same URL.
         self.tags.clear()
+        self.manifest = False
+        self.hls_live = False
+        self.played = 0.0
         self.http_status = 0
         self.server_delay = 0
         self.retry_at = None
@@ -67,7 +70,7 @@ class StreamSession:
         for i in range(response.n_fields()):
             key = response.nth_field_name(i)
             name = key.lower()
-            if name.startswith("icy-") or name in ("content-length", "retry-after"):
+            if name.startswith("icy-") or name in ("content-length", "content-type", "retry-after"):
                 try:
                     fields[name] = clean(response.get_value(key))
                 except TypeError:  # Multiple values may be a GstValueArray.
@@ -75,6 +78,16 @@ class StreamSession:
         self.server_delay = retry_after(fields.get("retry-after"))
         if not 200 <= self.http_status < 300:
             return False
+        # A redirect or a URL without an extension can be handled by the
+        # older HLS plugin in an ordinary playbin. Later headers are segments.
+        content_type = fields.get("content-type", "").partition(";")[0].strip().lower()
+        if content_type in (
+            "application/vnd.apple.mpegurl",
+            "application/x-mpegurl",
+            "audio/mpegurl",
+            "audio/x-mpegurl",
+        ):
+            self.manifest = True
         self.live = "content-length" not in fields and any(k.startswith("icy-") for k in fields)
         update = {}
         for source, field in (("icy-name", "station"), ("icy-genre", "genre")):
@@ -122,9 +135,11 @@ class StreamSession:
     def schedule(self, *, disconnected=False, network_error=False):
         if self.attempts >= len(self.delays) or self.server_delay is None:
             return False
-        if self.started and not self.live:
+        if self.started and not (self.live or self.hls_live):
             return False
         if disconnected:
+            # A live HLS playlist can become finite with EXT-X-ENDLIST.
+            # Only ICY should reconnect on an ordinary end of stream.
             if not self.live:
                 return False
         elif self.http_status not in (408, 500, 502, 503, 504) and (
@@ -142,13 +157,19 @@ class StreamSession:
     def progress(self, position, previous):
         now = time.monotonic()
         if position > previous:
+            # A live HLS clock can start far inside a sliding window. Count
+            # actual playback between polls, not its absolute timestamp.
+            if self.attempts:
+                self.played += min(position - previous, now - self.last_motion, 1)
+                if self.played >= 30:
+                    self.attempts = 0
             self.last_motion = now
             self.started = self.ever_started = True
-            if position >= 30:
-                self.attempts = 0
         old = self.status
         idle = now - self.last_motion
-        self.timed_out = idle >= self.idle_timeout and (not self.started or self.live)
+        self.timed_out = idle >= self.idle_timeout and (
+            not self.started or self.live or self.hls_live
+        )
         if idle > 1:
             self.status = ("Buffering", f"{self.percent}%" if 0 < self.percent < 100 else "")
         elif self.started:
@@ -161,3 +182,14 @@ def configure_http(_playbin, source):
     # requests from souphttpsrc on a 503 before the user can press Stop.
     if source.find_property("retries"):
         source.set_property("retries", 0)
+
+
+def configure_hls(_playbin, element, settings):
+    # Playlist and fragment requests use the adaptive demuxer's own client.
+    # GStreamer 1.24 has no backoff properties. Newer releases default to
+    # zero delay and can otherwise hammer a failing station between UI polls.
+    if not element.find_property("retry-backoff-factor"):
+        return
+    element.set_property("retry-backoff-factor", 1.0)
+    if element.find_property("max-retries"):
+        element.set_property("max-retries", 3 if settings["reconnect"] else 0)

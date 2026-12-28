@@ -20,7 +20,7 @@ from PyQt6.QtGui import QImage
 
 from equalizer import PRESETS, frequencies
 from playlists import LISTS, ext, normalize, read_playlist, web
-from radio import StreamSession, configure_http
+from radio import StreamSession, configure_hls, configure_http
 from replaygain import FIELDS as GAIN_FIELDS
 from replaygain import OPTIONS as GAIN_OPTIONS
 from replaygain import choose_adjustment, comment_gains, usable
@@ -424,6 +424,32 @@ def hls_playlist(src):
     return path.lower().endswith((".m3u8", ".m3u"))
 
 
+def has_time_window(pipe):
+    """A finite seek window without a total duration identifies live HLS."""
+    query = Gst.Query.new_seeking(Gst.Format.TIME)
+    if not pipe.query(query):
+        return False
+    _, seekable, start, end = query.parse_seeking()
+    return seekable and 0 <= start < end
+
+
+def transfer_interrupted(network, error, source):
+    if not isinstance(source, Gst.Element):
+        return False
+    factory = source.get_factory()
+    name = factory.get_name() if factory else ""
+    failed = error.matches(Gst.StreamError.quark(), Gst.StreamError.FAILED)
+    if name == "souphttpsrc":
+        # A connection closed before the first byte can surface as a generic
+        # stream failure. Never treat a decoder or output error this way.
+        return failed and not network.http_status and not network.started
+    return (
+        network.hls_live
+        and name in ("hlsdemux", "hlsdemux2")
+        and (failed or error.matches(Gst.ResourceError.quark(), Gst.ResourceError.NOT_FOUND))
+    )
+
+
 VISUAL_MS = 40
 
 
@@ -478,8 +504,11 @@ class Deck:
         self.pending_streams = {}
         if web(src):
             self.pipe.connect("source-setup", configure_http)
+            if adaptive:
+                self.pipe.connect("element-setup", configure_hls, settings)
         self.pipe.props.uri = src if web(src) else Path(src).as_uri()
         self.bus = self.pipe.get_bus()
+        self.error_watch = None
         self.bands = [self.audio.get_by_name("eq").get_child_by_index(i) for i in range(10)]
         # Peaks produce the specified dB change at both ends of the bank.
         for band in self.bands:
@@ -634,7 +663,17 @@ class Deck:
         self.pre.props.amplification = 10 ** (values[0] / 20)
         self.audio.get_by_name("pan").props.panorama = s["balance"] / 100
 
+    def watch_errors(self, signal):
+        # Older HLS demuxers keep making requests until their first error is
+        # handled. Wake the GUI immediately even when the player is hidden.
+        self.bus.enable_sync_message_emission()
+        self.error_watch = self.bus.connect("sync-message::error", lambda bus, _: signal.emit(bus))
+
     def close(self):
+        if self.error_watch is not None:
+            self.bus.disconnect(self.error_watch)
+            self.bus.disable_sync_message_emission()
+            self.error_watch = None
         self.pipe.set_state(Gst.State.NULL)
         self.visuals(None)
         if self.gain_probe:
@@ -681,6 +720,7 @@ class Engine(QObject):
     visual = pyqtSignal(list, object)
     frame = pyqtSignal(QImage)
     stream = pyqtSignal()
+    hls_error = pyqtSignal(object)
 
     def __init__(self, settings):
         super().__init__()
@@ -697,6 +737,11 @@ class Engine(QObject):
         self.state = "Stopped"
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
+        self.hls_error.connect(self.handle_hls_error, Qt.ConnectionType.QueuedConnection)
+
+    def handle_hls_error(self, bus):
+        if self.current and self.current.bus == bus:
+            self.tick()
 
     def set_visual_mode(self, mode):
         if self.visual_mode != mode:
@@ -767,6 +812,8 @@ class Engine(QObject):
 
     def load_deck(self, src, gain_tags):
         self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
+        if self.adaptive and self.network:
+            self.current.watch_errors(self.hls_error)
         self.current.visuals(self.visual_mode)
         self.video_visible = True  # Always discover the first frame of a new source.
         self.has_video = False
@@ -995,12 +1042,14 @@ class Engine(QObject):
         while (msg := d.bus.pop()) is not None:
             if msg.type == Gst.MessageType.ERROR:
                 err, _ = msg.parse_error()
-                source_error = input_error(err, msg.src, d)
+                interrupted = network and transfer_interrupted(network, err, msg.src)
+                source_error = interrupted or input_error(err, msg.src, d)
                 if (
                     network
                     and source_error
                     and self.reconnect(
-                        network_error=any(
+                        network_error=interrupted
+                        or any(
                             err.matches(Gst.ResourceError.quark(), code)
                             for code in (Gst.ResourceError.OPEN_READ, Gst.ResourceError.READ)
                         )
@@ -1070,6 +1119,11 @@ class Engine(QObject):
             ok, dur = d.pipe.query_duration(Gst.Format.TIME)
             if ok and dur > 0:
                 self.duration = dur / Gst.SECOND
+            if network and (self.adaptive or network.manifest):
+                if self.duration:
+                    network.hls_live = False
+                elif not network.hls_live:
+                    network.hls_live = has_time_window(d.pipe)
             # Duration normally changes only on a bus notification. Also
             # retry late headers and refresh live manifests periodically.
             self.next_duration = now + (5 if self.duration and not network else 1)

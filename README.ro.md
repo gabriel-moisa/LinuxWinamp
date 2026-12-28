@@ -104,6 +104,8 @@ Folosește săgețile pentru câte un rând sau **Page Up** și **Page Down** pe
 
 Folosește **Add → Import playlists** pentru a salva o listă fără să întrerupi redarea. Din terminal poți importa un fișier propriu cu `linuxwinamp --import-playlist RADIO.m3u8`. Pachetul nu include liste personale sau un catalog de posturi.
 
+La o întrerupere temporară, playerul poate reîncerca de trei ori, după una, două și patru secunde. Pentru posturi ICY și fluxuri HLS live cu interval de redare mobil, 12 secunde fără progres declanșează reconectarea. Pauza suspendă reconectarea, iar Stop o anulează. Poți dezactiva opțiunea **Reconnect to interrupted streams** din setări. GStreamer poate reîncerca separat descărcarea unor fragmente.
+
 Cu clic dreapta pe antetul listei alegi coloanele vizibile. Implicit, câmpurile fără valori în rezultatele afișate sunt ascunse. Pentru a salva doar posturile filtrate, deschide meniul de lângă căutare și alege **Save results as playlist**. **Ctrl+S** exportă întreaga colecție.
 
 ## Copii de siguranță și diagnostic

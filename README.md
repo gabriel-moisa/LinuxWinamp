@@ -262,7 +262,9 @@ HLS manifests use GStreamer's `playbin3` and `hlsdemux2` when available. URLs wi
 
 Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls.
 
-LinuxWinamp allows 12 seconds without progress while connecting or when a live ICY playback clock stalls. Each new high in startup buffering gives the connection more time. On timeout, a dropped ICY connection or a temporary server error, LinuxWinamp retries up to three times with increasing delays. Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to switch off retries. Ordinary HTTP files finish like local tracks.
+LinuxWinamp allows 12 seconds without progress while connecting or when playback stalls on ICY and live HLS stations with a moving time window. Each new high in startup buffering gives the connection more time. After a temporary failure the player can reconnect up to three times, waiting one, two and four seconds. A longer HTTP retry hint can extend the wait to a minute. Thirty seconds of playback restores the retry allowance.
+
+Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to turn off player retries. GStreamer can also retry individual downloads. LinuxWinamp requests increasing delays where the installed HLS plugin supports them. Ordinary HTTP files and HLS playlists with an end marker finish normally.
 
 When the queue advances automatically to a named station that fails before playback, LinuxWinamp shows the station name and tries the next entry after any retries. At a station failure it stops after three consecutive failed starts or one pass through the queue, whichever comes first. Choosing a station manually, repeating a single track or losing an already playing station keeps the selection on that station if recovery fails. The playlist stays intact.
 
