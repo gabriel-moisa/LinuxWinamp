@@ -109,17 +109,28 @@ def run():
     assert not bus.name_has_owner(MPRIS + ".linuxwinamp")
     assert not bus.name_has_owner(WATCHER)
     watcher = Watcher(bus)
-    bus.request_name(WATCHER)
-    with subprocess.Popen(
-        [sys.executable, str(Path(__file__).with_name("linuxwinamp.py"))]
-    ) as proc:
-        try:
-            check_tray(bus, watcher)
-            assert proc.wait(5) == 0
-        finally:
-            if proc.poll() is None:
-                proc.terminate()
-    print("GNOME tray, playback, startup feedback and watcher restart passed")
+    for late in (False, True):
+        watcher.registrations.clear()
+        if not late:
+            bus.request_name(WATCHER)
+        with subprocess.Popen(
+            [sys.executable, str(Path(__file__).with_name("linuxwinamp.py"))]
+        ) as proc:
+            try:
+                if late:
+                    # The indicator extension can start after the player at login.
+                    wait_until(lambda: bus.name_has_owner(MPRIS + ".linuxwinamp"))
+                    player = bus.get_object(MPRIS + ".linuxwinamp", "/org/mpris/MediaPlayer2")
+                    props = dbus.Interface(player, PROPS)
+                    assert props.Get(MPRIS + ".Player", "PlaybackStatus") == "Stopped"
+                    bus.request_name(WATCHER)
+                check_tray(bus, watcher)
+                assert proc.wait(5) == 0
+            finally:
+                if proc.poll() is None:
+                    proc.terminate()
+                bus.release_name(WATCHER)
+    print("GNOME tray, playback, startup feedback, delayed watcher and restart passed")
 
 
 if __name__ == "__main__":

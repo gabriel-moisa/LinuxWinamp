@@ -1193,24 +1193,31 @@ class Window(Player):
 
     def build_tray(self):
         menu = self.tray_menu
-        menu.clear()
+        # The panel may still have the menu open during a theme or language
+        # change. Keep the exported item IDs and their signal connections.
+        if menu.actions():
+            for key, action in self.tray_commands.items():
+                action.setText(self.t(key))
+            return
         self.tray_show = menu.addAction(self.t("Show player"))
         self.tray_show.triggered.connect(self.toggle_window)
         menu.addSeparator()
         self.tray_play = menu.addAction(self.t("Play"))
         self.tray_play.triggered.connect(self.toggle)
-        self.fill(
-            menu,
-            [
-                ("Previous", lambda: self.step(-1)),
-                ("Next", lambda: self.step(1)),
-                ("Stop", self.engine.stop),
-                None,
-                ("Files", self.files),
-                ("Settings", self.preferences),
-                ("Quit", self.exit_app),
-            ],
-        )
+        self.tray_commands = {}
+        for key, callback in (
+            ("Previous", lambda: self.step(-1)),
+            ("Next", lambda: self.step(1)),
+            ("Stop", self.engine.stop),
+            (None, None),
+            ("Files", self.files),
+            ("Settings", self.preferences),
+            ("Quit", self.exit_app),
+        ):
+            if key:
+                self.tray_commands[key] = menu.addAction(self.t(key), callback)
+            else:
+                menu.addSeparator()
         if isinstance(self.tray, Indicator):
             self.tray.update_menu(menu)
 

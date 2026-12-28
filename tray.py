@@ -1,12 +1,11 @@
 """Use the GNOME indicator menu without starting a new desktop launch per click."""
 
-import os
-
 import gi
 from gi.repository import Gio, GLib
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
+from linux_session import desktop_name
 from media import ROOT
 
 WATCHER = "org.kde.StatusNotifierWatcher"
@@ -42,7 +41,7 @@ class Indicator:
         self.window = window
         self.dbusmenu = dbusmenu
         self.owner = None
-        self.visible = True
+        self.visible = False
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.properties = {
             "Id": GLib.Variant("s", "linuxwinamp"),
@@ -95,13 +94,17 @@ class Indicator:
             self.vanished(bus, WATCHER)
         else:
             self.visible = True
+            self.window.update_caption()
 
     def vanished(self, bus, name):
         self.owner = None
+        if not self.visible:
+            return
         self.visible = False
-        if not self.window.isVisible() and not self.window.shutting_down:
-            self.window.show()
-            self.window.sync()
+        if not self.window.shutting_down:
+            self.window.update_caption()
+            if not self.window.isVisible():
+                self.window.reveal()
 
     def isVisible(self):
         return self.visible
@@ -139,14 +142,14 @@ class Indicator:
 
 
 def create_tray(window):
-    desktops = os.environ.get("XDG_CURRENT_DESKTOP", "").upper().split(":")
-    if "GNOME" in desktops and QApplication.platformName() in ("wayland", "xcb"):
+    if desktop_name() == "gnome" and QApplication.platformName() in ("wayland", "xcb"):
         try:
             gi.require_version("Dbusmenu", "0.4")
             from gi.repository import Dbusmenu
 
-            if QSystemTrayIcon.isSystemTrayAvailable():
-                return Indicator(window, Dbusmenu)
+            # At login the shell extension may register its watcher later.
+            # Keep listening, but do not offer Hide until it accepts the item.
+            return Indicator(window, Dbusmenu)
         except (ImportError, ValueError, GLib.Error):
             pass
     tray = QSystemTrayIcon(window.windowIcon(), window)

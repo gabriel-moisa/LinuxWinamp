@@ -2412,10 +2412,13 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         w.play()
         wait_for(lambda: w.engine.position > 0.1)
+        tray_actions = w.tray_menu.actions()
         QTimer.singleShot(80, apply_settings)
         w.preferences()
         self.assertEqual(w.s["lang"], "ro")
         self.assertEqual(w.s["theme"], "Light")
+        self.assertEqual(w.tray_menu.actions(), tray_actions)
+        self.assertEqual(tray_actions[-1].text(), w.t("Quit"))
         self.assertEqual(w.tray_play.text(), "Pauză")
         self.assertEqual(w.engine.state, "Playing")
         w.shutdown()
