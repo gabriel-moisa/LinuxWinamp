@@ -622,6 +622,37 @@ class TestPlaylistFormats(unittest.TestCase):
                 self.assertEqual(imported, [str(moved / name) for name in names] + tracks[3:])
                 self.assertEqual(titles, {station: "Jazz, știri & cultură"})
 
+    def test_move_with_unusual_linux_names_and_sibling_path_prefix(self):
+        source = self.root / "Audio"
+        sibling = self.root / "Audio-archive"
+        source.mkdir()
+        sibling.mkdir()
+        names = [
+            "a\nb.mp3",
+            "a%0Ab.mp3",
+            "abc\rdef.mp3",
+            "trailing space.flac ",
+            "A\u2028B♫.ogg",
+            "a\\lone?file#.mp3",
+            "é.txt.mp3",
+        ]
+        outside = sibling / "outside.mp3"
+        outside.touch()
+        for name in names:
+            (source / name).touch()
+        kinds = ("m3u8", "m3u", "pls", "xspf")
+        tracks = [str(source / name) for name in names] + [str(outside)]
+        for kind in kinds:
+            export_list(source / f"demo.{kind}", tracks)
+        moved = self.root / "Moved"
+        source.rename(moved)
+        for kind in kinds:
+            with self.subTest(format=kind):
+                self.assertEqual(
+                    list(read_playlist(moved / f"demo.{kind}")),
+                    [str(moved / name) for name in names] + [str(outside)],
+                )
+
     def test_station_titles_follow_entries_and_do_not_leak_between_rows(self):
         first, second = "https://radio.example/one", "https://radio.example/two"
         fixtures = {

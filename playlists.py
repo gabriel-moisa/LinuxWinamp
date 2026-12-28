@@ -63,7 +63,8 @@ class LocalPaths:
     """Resolve Windows paths relative to a copied playlist or its music folder."""
 
     def __init__(self, parent):
-        self.parent = parent
+        self.parent = parent.absolute()
+        self.folder = str(self.parent)
         self.directories = {}
 
     def match(self, parts):
@@ -73,10 +74,10 @@ class LocalPaths:
                 path = path / part
                 continue
             exact = path / part
-            if exact.exists():
-                path = exact
-                continue
             if path not in self.directories:
+                if exact.exists():
+                    path = exact
+                    continue
                 entries = {}
                 try:
                     for child in path.iterdir():
@@ -86,9 +87,13 @@ class LocalPaths:
                 except OSError:
                     return None
                 self.directories[path] = entries
-            path = self.directories[path].get(key(part))
+            entries = self.directories[path]
+            folded = key(part)
+            path = entries.get(folded)
             if path is None:
-                return None
+                if folded not in entries or not exact.exists():
+                    return None
+                path = exact
         return str(path.absolute()) if path.is_file() else None
 
     def resolve(self, entry, uri=False):
@@ -111,9 +116,11 @@ class LocalPaths:
         if not entry or "\x00" in entry:
             return None
         # A backslash can be a literal filename character on Linux.
-        if "\\" in entry and (self.parent / entry).is_file():
-            return normalize(entry, self.parent)
-        entry = entry.replace("\\", "/")
+        if "\\" in entry:
+            literal = os.path.join(self.folder, entry)
+            if os.path.isfile(literal):
+                return os.path.abspath(literal)
+            entry = entry.replace("\\", "/")
         network = entry.startswith("//")
         if DRIVE.match(entry) or network:
             parts = [p for p in entry.split("/") if p and p not in (".", "..")][1:]
@@ -129,10 +136,15 @@ class LocalPaths:
         elif SCHEME.match(entry):
             return None
         elif not entry.startswith("/"):
+            # A portable playlist usually has the exact spelling already.
+            # One file check avoids walking every directory of every row.
+            local = os.path.join(self.folder, entry)
+            if os.path.isfile(local):
+                return os.path.abspath(local)
             found = self.match(Path(entry).parts)
             if found:
                 return os.path.abspath(found)
-        return normalize(entry, self.parent)
+        return os.path.abspath(os.path.join(self.folder, entry))
 
     def alternative(self, entries, *, uri):
         # Alternate locations describe one track. Keep a missing path for
@@ -318,25 +330,29 @@ def read_playlist(path, *, station_names=None):
             yield src
 
 
-def export_location(src, parent, *, uri):
+def export_location(src, prefix, *, uri):
     if web(src):
         if not valid_stream(src):
             raise ValueError("Invalid stream URL")
         return src
-    song = Path(src)
-    if song.is_relative_to(parent):
+    if src.startswith(prefix):
         # A leading ./ keeps filenames like #1.mp3 or a:b.mp3 unambiguous.
-        relative = "./" + song.relative_to(parent).as_posix()
+        relative = "./" + src[len(prefix) :]
         if uri:
             return quote(relative)
         if "\n" not in relative and "\r" not in relative and relative.rstrip() == relative:
             return relative
+        # A plain M3U/PLS line cannot preserve line breaks or trailing spaces.
+        return "file:" + quote(relative)
     if uri or "\n" in src or "\r" in src or src.rstrip() != src:
-        return song.as_uri()
+        return Path(src).as_uri()
     return src
 
 
 def playlist_lines(kind, parent, rows, lookup, station_names=None):
+    # Include the directory separator so /Music-v2 never matches /Music/.
+    prefix = os.path.join(parent, "")
+
     def tags(src):
         if station_names and src in station_names and src not in lookup:
             return {"title": station_names[src]}
@@ -346,7 +362,7 @@ def playlist_lines(kind, parent, rows, lookup, station_names=None):
         yield '<?xml version="1.0" encoding="utf-8"?>'
         yield '<playlist version="1" xmlns="http://xspf.org/ns/0/"><trackList>'
         for src in rows:
-            location = escape(export_location(src, parent, uri=True), quote=False)
+            location = escape(export_location(src, prefix, uri=True), quote=False)
             parts = [f"<track><location>{location}</location>"]
             info = tags(src)
             for key, tag in (("title", "title"), ("artist", "creator"), ("album", "album")):
@@ -362,9 +378,11 @@ def playlist_lines(kind, parent, rows, lookup, station_names=None):
     yield "[playlist]" if kind == "pls" else "#EXTM3U"
     i = 0
     for i, src in enumerate(rows, 1):
-        location = export_location(src, parent, uri=False)
+        location = export_location(src, prefix, uri=False)
         info = tags(src)
-        title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
+        title = ""
+        if info:
+            title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
         length = round(info["length"]) if info.get("length") else -1
         if kind == "pls":
             yield f"File{i}={location}"

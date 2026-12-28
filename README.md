@@ -302,7 +302,11 @@ Keep an exported playlist in the folder above your albums. LinuxWinamp writes re
 
 Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. LinuxWinamp checks for changes to the destination before replacing it and waits for an active export when quitting.
 
-On import, LinuxWinamp remembers station names from M3U or M3U8 `#EXTINF` lines, PLS `TitleN` fields and XSPF track titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
+On import, LinuxWinamp reads station names from M3U and M3U8 `#EXTINF` lines, PLS `TitleN` fields, XSPF and ASX titles, B4S names and WPL media titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
+
+An [XSPF track](https://xspf.org/spec) or [ASX entry](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wmp/ref-element) can list several locations for the same recording. LinuxWinamp keeps one row and selects the first existing file or well-formed HTTP(S) address. It makes no network requests during import. It also resolves inherited XSPF `xml:base` paths. If every local alternative is missing, you can still locate the first one manually.
+
+For filenames with line breaks or trailing spaces, use XSPF to exchange playlists with other players. LinuxWinamp can also move these files with an M3U or PLS playlist by writing an escaped relative `file:./` location. Other players may interpret this differently.
 
 ### Moving music from Windows
 
