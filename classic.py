@@ -19,7 +19,16 @@ from PyQt6.QtWidgets import (
 )
 
 from classic_panels import Editor, Equalizer, Extension, Main, caption
-from panel_layout import alongside, encode, extent, fit, relocate, rescale_layout, tree
+from panel_layout import (
+    alongside,
+    encode,
+    extent,
+    fit,
+    relocate,
+    rescale_layout,
+    tool_position,
+    tree,
+)
 from skin import directory, installed
 from skin_render import BASE, CLASSIFIED, SILVER, STYLES
 from state import valid_layout
@@ -330,39 +339,28 @@ class Classic(QWidget):
         self.place_tool(panel, area)
 
     def place_tool(self, panel, area):
-        host = self.w.frameGeometry()
+        # The host can still be waiting for its first map after applying
+        # a skin. isVisible() is false for *all* its children at that point.
+        shown = set(self.s["skin_panels"]) | {"main"}
         occupied = [
             QRect(p.mapToGlobal(QPoint()), p.size())
-            for p in self.panels.values()
-            if p is not panel and p.isVisible()
+            for key, p in self.panels.items()
+            if key in shown and p is not panel
         ]
-
         occupied.extend(
             d.frameGeometry()
             for d in self.w.findChildren(QDialog)
             if d is not panel and d.isVisible() and d.isWindow()
         )
-
-        def overlap(point):
-            rect = QRect(point, panel.size())
-            intersections = (rect.intersected(other) for other in occupied)
-            return sum(r.width() * r.height() for r in intersections if not r.isEmpty())
-
-        candidates = []
-        below = (host.left(), host.bottom() + 9)
-        right = (host.right() + 9, host.top())
-        for x, y in (
-            *((right, below) if isinstance(panel, QDialog) else (below, right)),
-            (host.left() - panel.width() - 8, host.top()),
-            (host.left(), host.top() - panel.height() - 8),
-        ):
-            candidates.append(
-                QPoint(
-                    max(area.left(), min(x, area.right() + 1 - panel.width())),
-                    max(area.top(), min(y, area.bottom() + 1 - panel.height())),
-                )
+        panel.move(
+            tool_position(
+                self.w.frameGeometry(),
+                panel.frameGeometry().size().expandedTo(panel.size()),
+                area,
+                occupied,
+                side_first=isinstance(panel, QDialog),
             )
-        panel.move(min(candidates, key=overlap))
+        )
 
     def shade(self, key):
         self.flip("skin_shaded", key)

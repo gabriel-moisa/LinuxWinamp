@@ -2,7 +2,7 @@
 
 import re
 
-from PyQt6.QtCore import QRect
+from PyQt6.QtCore import QPoint, QRect
 
 PANELS = ("main", "eq", "thinger", "playlist", "library")
 STACK = "v v v v main eq thinger playlist library"
@@ -114,6 +114,47 @@ def extent(rects):
         max((r.right() + 1 for r in rects.values()), default=0),
         max((r.bottom() + 1 for r in rects.values()), default=0),
     )
+
+
+def tool_position(host, size, area, occupied, *, side_first):
+    """Keep dialogs and floating tools on screen and clear of the active panels."""
+    width, height = size.width(), size.height()
+    right, bottom = area.right() + 1 - width, area.bottom() + 1 - height
+
+    def bounded(x, y):
+        return QPoint(max(area.left(), min(x, right)), max(area.top(), min(y, bottom)))
+
+    def overlap(point):
+        rect = QRect(point, size)
+        parts = (rect.intersected(other) for other in occupied)
+        return sum(r.width() * r.height() for r in parts if not r.isEmpty())
+
+    below = (host.left(), host.bottom() + 9)
+    beside = (host.right() + 9, host.top())
+    for x, y in (
+        *((beside, below) if side_first else (below, beside)),
+        (host.left() - width - 8, host.top()),
+        (host.left(), host.top() - height - 8),
+    ):
+        point = bounded(x, y)
+        if not overlap(point):
+            return point
+
+    # A detached library or an open dialog can block the four usual spots.
+    # Try a smaller gap before covering another panel on a narrow screen.
+    for gap in (8, 0):
+        xs = {host.left(), area.left(), right}
+        ys = {host.top(), area.top(), bottom}
+        for rect in occupied:
+            xs.update((rect.left() - width - gap, rect.right() + 1 + gap))
+            ys.update((rect.top() - height - gap, rect.bottom() + 1 + gap))
+        best = min(
+            (bounded(x, y) for x in sorted(xs) for y in sorted(ys)),
+            key=lambda p: (overlap(p), (p - host.topLeft()).manhattanLength()),
+        )
+        if not overlap(best):
+            return best
+    return best
 
 
 def fit(settings, screen):

@@ -54,7 +54,7 @@ from media import (
     metadata,
     mutagen,
 )
-from panel_layout import seam, snap_target
+from panel_layout import seam, snap_target, tool_position
 from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession, configure_hls
@@ -1355,6 +1355,38 @@ class TestShuffleOrder(unittest.TestCase):
         self.assertEqual(order.previous(4), 5)
         self.assertEqual(order.previous(5), 0)
         self.assertEqual(order.previous(0), 3)
+
+
+class TestPanelLayout(unittest.TestCase):
+    def test_classic_place_tools_next_to_a_detached_library(self):
+        area = QRect(-1400, 31, 1400, 783)
+        host = QRect(-1400, 31, 275, 348)
+        library = QRect(-1400, 387, 680, 290)
+        size = QRect(0, 0, 510, 365).size()
+        self.assertEqual(
+            tool_position(host, size, area, [host], side_first=True), QPoint(-1117, 31)
+        )
+        self.assertEqual(
+            tool_position(host, size, area, [host], side_first=False), QPoint(-1400, 387)
+        )
+        pos = tool_position(host, size, area, [host, library], side_first=True)
+        tool = QRect(pos, size)
+        self.assertTrue(area.contains(tool))
+        self.assertFalse(tool.intersects(host))
+        self.assertFalse(tool.intersects(library))
+
+    def test_classic_place_tools_in_a_tight_gap(self):
+        area = QRect(0, 0, 1024, 400)
+        host = QRect(0, 0, 250, 400)
+        other = QRect(760, 0, 264, 400)
+        for width in (510, 525):
+            size = QRect(0, 0, width, 365).size()
+            pos = tool_position(host, size, area, [host, other], side_first=True)
+            tool = QRect(pos, size)
+            self.assertTrue(area.contains(tool))
+            self.assertEqual(
+                tool.intersected(host).width() + tool.intersected(other).width(), width - 510
+            )
 
 
 class TestLinuxWinamp(unittest.TestCase):
