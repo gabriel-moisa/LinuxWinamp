@@ -960,9 +960,17 @@ class TestSignalPath(unittest.TestCase):
         self.assertEqual(deck.spectrum(True), [-2, -45])
         self.assertEqual(deck.spectrum(False), [-4, -45])
         self.assertFalse(deck.spectra)
-        deck.spectra.append(Gst.Message.new_element(deck.analyzer, st))
-        deck.visuals("waveform")
-        self.assertFalse(deck.spectra)
+        for mode in ("waveform", None):
+            deck.spectra.append(Gst.Message.new_element(deck.analyzer, st))
+            deck.visuals(mode)
+            self.assertFalse(deck.spectra)
+            self.assertFalse(deck.analyzer.props.post_messages)
+            self.assertFalse(deck.analyzer.props.message_magnitude)
+            self.assertEqual(deck.analyzer.props.interval, 20 * Gst.MSECOND)
+            deck.visuals("spectrum")
+            self.assertTrue(deck.analyzer.props.message_magnitude)
+            self.assertTrue(deck.analyzer.props.post_messages)
+            self.assertEqual(deck.analyzer.props.interval, VISUAL_MS * Gst.MSECOND)
 
     def measure(self, path, level=1, **options):
         deck = Deck(str(path), {**defaults(), **options}, metadata(str(path)).get("replaygain"))

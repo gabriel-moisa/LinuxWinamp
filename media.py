@@ -523,7 +523,19 @@ class Deck:
         )
 
     def visuals(self, mode):
-        self.analyzer.props.post_messages = mode == "spectrum"
+        # GStreamer's spectrum still runs FFTs with messages disabled. At
+        # 48 kHz, each 20 ms window fits one 512-sample FFT, versus three
+        # per 40 ms. Reset the window between modes so a partial reading
+        # without magnitudes never reaches the display.
+        analyzer = self.analyzer.props
+        if mode == "spectrum":
+            analyzer.message_magnitude = True
+            analyzer.interval = VISUAL_MS * Gst.MSECOND
+            analyzer.post_messages = True
+        else:
+            analyzer.post_messages = False
+            analyzer.interval = 20 * Gst.MSECOND
+            analyzer.message_magnitude = False
         if mode == "waveform" and not self.wave_probe:
             self.wave_probe = self.wave_pad.add_probe(Gst.PadProbeType.BUFFER, self.capture_wave)
         elif mode != "waveform" and self.wave_probe:
