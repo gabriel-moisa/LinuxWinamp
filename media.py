@@ -394,10 +394,22 @@ class Scanner(QThread):
 PLAY_TEXT = 1 << 2
 
 
+def hls_available():
+    return bool(Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"))
+
+
+def hls_playlist(src):
+    path = src.partition("?")[0].partition("#")[0] if web(src) else src
+    return path.lower().endswith((".m3u8", ".m3u"))
+
+
 class Deck:
-    def __init__(self, src, settings, gain_tags=None):
+    def __init__(self, src, settings, gain_tags=None, *, adaptive=False):
         self.src = src
-        self.pipe = Gst.ElementFactory.make("playbin")
+        # hlsdemux2 requires a streams-aware pipeline. Ordinary files keep
+        # playbin's track selectors and paused subtitle switching.
+        self.adaptive = adaptive
+        self.pipe = Gst.ElementFactory.make("playbin3" if adaptive else "playbin")
         sink = (
             "fakesink name=test-output sync=true"
             if os.getenv("UNDA_TEST_SINK")
@@ -453,10 +465,13 @@ class Deck:
             Gst.PadProbeType.EVENT_DOWNSTREAM, self.gain_event
         )
 
+    def stream_count(self, kind):
+        return 0 if self.adaptive else self.pipe.get_property("n-" + kind)
+
     def stream_names(self, kind):
         names = []
         codec = Gst.TAG_AUDIO_CODEC if kind == "audio" else Gst.TAG_SUBTITLE_CODEC
-        for i in range(self.pipe.get_property("n-" + kind)):
+        for i in range(self.stream_count(kind)):
             tags = self.pipe.emit(f"get-{kind}-tags", i)
             parts = [str(i + 1)]
             if tags:
@@ -470,6 +485,8 @@ class Deck:
         return names
 
     def selected_stream(self, kind):
+        if self.adaptive:
+            return -1
         if kind in self.pending_streams:
             return self.pending_streams[kind]
         if kind == "text" and not self.pipe.props.flags & PLAY_TEXT:
@@ -479,7 +496,7 @@ class Deck:
     def request_stream(self, kind, index):
         if kind not in ("audio", "text"):
             return False
-        count = self.pipe.get_property("n-" + kind)
+        count = self.stream_count(kind)
         first = -1 if kind == "text" else 0
         if not count or not first <= index < count:
             return False
@@ -614,6 +631,7 @@ class Engine(QObject):
             self.network.begin()
         else:
             self.network = StreamSession(src) if web(src) else None
+            self.adaptive = hls_playlist(src) and hls_available()
         self.stop_after = False
         self.fade_out_at = None
         self.drop_old()
@@ -623,17 +641,41 @@ class Engine(QObject):
                 self.outgoing.analyzer.props.post_messages = False
             else:
                 self.current.close()
-        self.current = Deck(src, self.s, gain_tags)
-        self.current.analyzer.props.post_messages = self.visual_mode == "spectrum"
-        self.video_visible = True  # Always discover the first frame of a new source.
-        self.last_adjustment = self.current.adjustment
-        self.position = self.duration = 0
-        self.seek_pending = False
+        self.load_deck(src, gain_tags)
         self.fade = fade
         self.began = time.monotonic()
         self.volume()
         self.set_state("Playing")
         self.timer.start(self.ACTIVE_MS)
+
+    def load_deck(self, src, gain_tags):
+        self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
+        self.current.analyzer.props.post_messages = self.visual_mode == "spectrum"
+        self.video_visible = True  # Always discover the first frame of a new source.
+        self.last_adjustment = self.current.adjustment
+        self.position = self.duration = 0
+        self.seek_pending = False
+
+    def retry_hls(self, deck, structure):
+        # Some station URLs have no extension or redirect to a manifest.
+        # Retry only on an explicit missing HLS decoder, at most once.
+        if self.adaptive or self.fade_out_at is not None or not structure.has_field("detail"):
+            return False
+        detail = structure.get_value("detail")
+        if not isinstance(detail, Gst.Caps) or not detail.get_size():
+            return False
+        if detail.get_structure(0).get_name() != "application/x-hls" or not hls_available():
+            return False
+        self.adaptive = True
+        deck.close()
+        self.current = None
+        try:
+            self.load_deck(deck.src, deck.gain_tags)
+            self.set_state(self.state)
+        except (GLib.Error, ValueError, TypeError, AttributeError, RuntimeError, OSError) as err:
+            self.stop()
+            self.error.emit(str(err))
+        return True
 
     def drop_old(self):
         if self.outgoing:
@@ -828,6 +870,8 @@ class Engine(QObject):
                 network.percent = msg.parse_buffering()
             if msg.type == Gst.MessageType.ELEMENT:
                 st = msg.get_structure()
+                if st and st.get_name() == "missing-plugin" and self.retry_hls(d, st):
+                    return
                 if network and st and st.get_name() == "http-headers":
                     stream_changed |= network.headers(st)
                 if self.visual_mode == "spectrum" and st and st.get_name() == "spectrum":

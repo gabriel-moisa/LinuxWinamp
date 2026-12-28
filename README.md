@@ -74,6 +74,8 @@ If the selected gain is missing, Unda tries the other type unless **Use only the
 
 ### Internet radio
 
+HLS manifests use GStreamer's `playbin3` and `hlsdemux2` when available. URLs without a playlist extension can still use this path when GStreamer identifies HLS. Adaptive streams use the default track selection. Local videos and ordinary HTTP files keep the classic audio and subtitle controls.
+
 Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls. When a live ICY connection drops or setup encounters a temporary server error, Unda retries up to three times with increasing delays. Pause suspends a pending reconnect. Stop or changing tracks cancels it. Disable **Reconnect to interrupted streams** in Settings to switch off automatic retries. Ordinary HTTP files finish like local tracks.
 
 ### File details and cover art

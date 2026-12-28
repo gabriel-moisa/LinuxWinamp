@@ -1618,7 +1618,7 @@ class Window(Player):
         deck = self.engine.current
         if not deck:
             return
-        count = deck.pipe.get_property("n-" + kind)
+        count = deck.stream_count(kind)
         if not count:
             return
         index = deck.selected_stream(kind) + 1

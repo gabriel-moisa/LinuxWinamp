@@ -2739,6 +2739,76 @@ class TestUnda(unittest.TestCase):
             self.assertNotIn(str(target), w.queue)
             self.assertEqual(list(self.root.glob(".unda-*")), [])
 
+    @unittest.skipUnless(
+        Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"),
+        "Adaptive HLS plugin is unavailable",
+    )
+    def test_hls_manifest_with_query_and_extensionless_fallback(self):
+        import threading
+        from functools import partial
+        from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+
+        manifest = self.root / "station.m3u8"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-i",
+                DEMO,
+                "-t",
+                "5",
+                "-c:a",
+                "aac",
+                "-f",
+                "hls",
+                "-hls_time",
+                "1",
+                "-hls_segment_type",
+                "fmp4",
+                str(manifest),
+            ],
+            check=True,
+        )
+        (self.root / "listen").write_bytes(manifest.read_bytes())
+
+        class Station(SimpleHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def guess_type(self, path):
+                if path.endswith(("listen", ".m3u8")):
+                    return "application/vnd.apple.mpegurl"
+                return super().guess_type(path)
+
+        server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Station, directory=self.root))
+        threading.Thread(target=server.serve_forever, args=(0.02,), daemon=True).start()
+        self.addCleanup(server.server_close)
+        self.addCleanup(server.shutdown)
+        base = f"http://127.0.0.1:{server.server_port}/"
+        w = self.w
+        errors = []
+        w.engine.error.connect(errors.append)
+        w.s["reconnect"] = False
+        for src in (str(manifest), base + "station.m3u8?channel=1", base + "listen"):
+            with self.subTest(source=src):
+                w.add([src], True, replace=True)
+                wait_for(lambda: errors or w.engine.position > 0.12)
+                self.assertFalse(errors)
+                self.assertEqual(w.queue, [src])
+                self.assertGreater(w.engine.duration, 4)
+                self.assertEqual(w.s["history"][0], src)
+                w.cycle_stream("text")
+                w.toggle()
+                w.engine.seek(2)
+                w.play()
+                wait_for(lambda: w.engine.position > 2.1)
+                w.engine.stop()
+        w.add([DEMO], True, replace=True)
+        wait_for(lambda: w.engine.position > 0.1)
+        self.assertFalse(w.engine.current.adaptive)
+
     def radio(self, *answers):
         import threading
         from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
