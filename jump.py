@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QLineEdit, QPushButton, QTableView
 
 from dialogs import PlayerDialog
 from player import search_key
-from widgets import box, label
+from widgets import TrackTable, box, label
 
 
 class Matches(QAbstractListModel):
@@ -134,12 +134,9 @@ class JumpDialog(PlayerDialog):
         layout.addWidget(self.query)
         # A single fixed-height column goes straight to the current track.
         # QListView asks Python about every preceding row during layout.
-        self.results = QTableView()
+        self.results = TrackTable()
         self.results.setObjectName("jumpResults")
-        self.results.setShowGrid(False)
-        self.results.setWordWrap(False)
         self.results.setSelectionMode(QTableView.SelectionMode.SingleSelection)
-        self.results.verticalHeader().hide()
         self.results.horizontalHeader().hide()
         self.results.horizontalHeader().setStretchLastSection(True)
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)

@@ -511,7 +511,6 @@ class Window(Player):
         headers = [self.t(key) for key in COLUMNS.values()]
         self.table = Playlist(headers, self.c)
         table = self.table
-        table.setShowGrid(False)
         table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         table.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -519,7 +518,6 @@ class Window(Player):
         table.customContextMenuRequested.connect(self.context_menu)
         table.dropped.connect(self.drop_rows)
         table.doubleClicked.connect(lambda index: self.play_selection(self.visible[index.row()]))
-        table.verticalHeader().hide()
         table.verticalHeader().setDefaultSectionSize(38)
         header = table.horizontalHeader()
         # This header sorts columns, while selection is by row. Sharing the table

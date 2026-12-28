@@ -3078,6 +3078,37 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.queue, [DEMO])
         self.assertEqual(w.s["library"], [DEMO])
 
+    def test_resizing_track_lists_keeps_whole_rows_including_the_last_result(self):
+        w = self.w
+        w.queue[:] = [DEMO] * 800
+        w.refresh()
+        for jump in (False, True):
+            owner, table = w, w.table
+            if jump:
+                w.set_skin(self.classic_skin())
+                w.jump()
+                owner, table = w.jump_dialog, w.jump_dialog.results
+                wait_for(w.jump_dialog.query.hasFocus)
+            for change in (5, 14, 23):
+                owner.resize(owner.width(), owner.height() + change)
+                QTest.qWait(20)
+                last = table.model().rowCount() - 1
+                self.assertEqual(last, 799)
+                for row in (0, last, 414):
+                    table.selectRow(row)
+                    table.scrollTo(table.model().index(row, 0), table.ScrollHint.PositionAtCenter)
+                    self.app.processEvents()
+                    view = table.viewport()
+                    rect = view.mask().boundingRect() if not view.mask().isEmpty() else view.rect()
+                    first, end = table.rowAt(rect.top()), table.rowAt(rect.bottom())
+                    self.assertLessEqual(first, row)
+                    self.assertGreaterEqual(end, row)
+                    self.assertEqual(table.rowViewportPosition(first), rect.top())
+                    self.assertEqual(
+                        table.rowViewportPosition(end) + table.rowHeight(end), rect.bottom() + 1
+                    )
+        w.jump_dialog.reject()
+
     def test_select_all_uses_row_ranges_and_keeps_header_sortable(self):
         w = self.w
         names = [f"/sample/{i}.mp3" for i in range(5000)]

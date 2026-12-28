@@ -34,6 +34,7 @@ from PyQt6.QtGui import (
     QPen,
     QPixmap,
     QRadialGradient,
+    QRegion,
 )
 from PyQt6.QtSvg import QSvgRenderer
 from PyQt6.QtWidgets import (
@@ -897,7 +898,43 @@ class TrackModel(QAbstractTableModel):
         return Qt.DropAction.MoveAction
 
 
-class Playlist(QTableView):
+class TrackTable(QTableView):
+    """Keep the text and hit targets of fixed-height tracks together."""
+
+    def __init__(self):
+        super().__init__()
+        self.setShowGrid(False)
+        self.setWordWrap(False)
+        self.verticalHeader().hide()
+        self.setVerticalScrollMode(self.ScrollMode.ScrollPerItem)
+
+    def updateGeometries(self):
+        super().updateGeometries()
+        self.fit_rows()
+
+    def scrollContentsBy(self, dx, dy):
+        super().scrollContentsBy(dx, dy)
+        if dy:
+            self.fit_rows()
+
+    def fit_rows(self):
+        # Changing the section size while resizing can move a long list by
+        # thousands of tracks. Leave Qt's scroll geometry intact. At the end
+        # of the list Qt aligns the last row and the partial one is on top.
+        view = self.viewport()
+        header = self.verticalHeader()
+        height = header.defaultSectionSize()
+        if height <= 0 or view.height() <= height or view.height() % height == 0:
+            view.clearMask()
+            return
+        top = -header.offset() % height
+        bottom = (view.height() - top) % height
+        mask = QRegion(view.rect().adjusted(0, top, 0, -bottom))
+        if view.mask() != mask:
+            view.setMask(mask)
+
+
+class Playlist(TrackTable):
     dropped = pyqtSignal(int)
 
     def __init__(self, headers, colors):
@@ -905,7 +942,6 @@ class Playlist(QTableView):
         self.setModel(TrackModel(self, headers, colors))
         self.anchor = 1
         self.widths = {}
-        self.setWordWrap(False)
         self.setHorizontalScrollMode(self.ScrollMode.ScrollPerPixel)
         self.setDragDropMode(self.DragDropMode.InternalMove)
         self.setDragDropOverwriteMode(False)
