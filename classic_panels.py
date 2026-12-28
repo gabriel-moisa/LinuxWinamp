@@ -46,7 +46,10 @@ class Panel(QWidget):
         self.setMouseTracking(True)
         self.setAcceptDrops(True)
         self.setFocusPolicy(Qt.FocusPolicy.ClickFocus)
-        self.setWindowTitle("LinuxWinamp · " + self.w.t(desk.names[key]))
+        self.translate_title()
+
+    def translate_title(self):
+        self.setWindowTitle("LinuxWinamp · " + self.w.t(self.desk.names[self.key]))
         self.setAccessibleName(self.windowTitle())
 
     @property

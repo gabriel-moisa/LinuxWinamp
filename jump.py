@@ -117,19 +117,17 @@ class JumpDialog(PlayerDialog):
     def __init__(self, window):
         super().__init__(window)
         self.player = window
-        self.setWindowTitle(window.t("Jump to track"))
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.resize(510, 365)
         layout = box(self, True, 10, 14)
         top = box()
-        top.addWidget(label(self.windowTitle(), "brand"))
+        self.heading = label("", "brand")
+        top.addWidget(self.heading)
         top.addStretch()
         self.count = label()
         top.addWidget(self.count)
         layout.addLayout(top)
         self.query = QLineEdit()
-        self.query.setAccessibleName(window.t("Search"))
-        self.query.setPlaceholderText(f"{window.t('Search')}  ·  #123")
         self.query.setClearButtonEnabled(True)
         self.query.installEventFilter(self)
         layout.addWidget(self.query)
@@ -137,7 +135,6 @@ class JumpDialog(PlayerDialog):
         # QListView asks Python about every preceding row during layout.
         self.results = QTableView()
         self.results.setObjectName("jumpResults")
-        self.results.setAccessibleName(window.t("Queue"))
         self.results.setShowGrid(False)
         self.results.setWordWrap(False)
         self.results.setSelectionMode(QTableView.SelectionMode.SingleSelection)
@@ -150,10 +147,10 @@ class JumpDialog(PlayerDialog):
         layout.addWidget(self.results)
         bottom = box()
         bottom.addStretch()
-        cancel = QPushButton(window.t("Cancel"))
-        cancel.setAutoDefault(False)
-        cancel.clicked.connect(self.reject)
-        self.next_up = QPushButton(window.t("Play next"))
+        self.cancel = QPushButton()
+        self.cancel.setAutoDefault(False)
+        self.cancel.clicked.connect(self.reject)
+        self.next_up = QPushButton()
         self.next_up.setAutoDefault(False)
         self.next_up.setToolTip("Ctrl+Enter")
         self.next_up.clicked.connect(self.enqueue)
@@ -161,11 +158,11 @@ class JumpDialog(PlayerDialog):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.setAutoRepeat(False)
             shortcut.activated.connect(self.enqueue)
-        self.play = QPushButton(window.t("Play"))
+        self.play = QPushButton()
         self.play.setObjectName("primary")
         self.play.setDefault(True)
         self.play.clicked.connect(self.accept)
-        bottom.addWidget(cancel)
+        bottom.addWidget(self.cancel)
         bottom.addWidget(self.next_up)
         bottom.addWidget(self.play)
         layout.addLayout(bottom)
@@ -175,10 +172,24 @@ class JumpDialog(PlayerDialog):
         self.model.modelReset.connect(self.sync)
         self.model.batch_ready.connect(self.sync)
         self.results.selectionModel().currentChanged.connect(self.update_actions)
+        self.translate_controls()
         self.sync()
         if 0 <= window.index < len(self.model.sources):
             self.results.setCurrentIndex(self.model.index(window.index))
         self.query.setFocus()
+
+    def translate_controls(self):
+        t = self.player.t
+        self.setWindowTitle(t("Jump to track"))
+        self.heading.setText(self.windowTitle())
+        self.query.setAccessibleName(t("Search"))
+        self.query.setPlaceholderText(f"{t('Search')}  ·  #123")
+        self.results.setAccessibleName(t("Queue"))
+        self.cancel.setText(t("Cancel"))
+        self.next_up.setText(t("Play next"))
+        self.play.setText(t("Play"))
+        if not self.model.rowCount() and not self.model.timer.isActive():
+            self.count.setText(t("No results"))
 
     def search(self, text):
         self.pending_action = None

@@ -3822,6 +3822,58 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.save()
         self.assertIn('"ro"', w.config.read_text())
 
+    def test_language_change_keeps_panels_queue_and_open_tools_in_place(self):
+        w = self.w
+        w.queue.extend([w.src] * 100)
+        w.refresh()
+        w.play()
+        wait_for(lambda: w.engine.position > 0.1)
+        w.set_skin(self.classic_skin())
+        w.desk.detach("playlist")
+        panel = w.desk.panels["playlist"]
+        # A detached Wayland surface can receive its initial geometry later.
+        wait_for(lambda: panel.windowHandle() and panel.windowHandle().isExposed())
+        handle, geometry = panel.windowHandle(), panel.geometry()
+        w.eq_dialog()
+        eq = w.equalizer
+        w.jump()
+        jump = w.jump_dialog
+        jump.query.setText("#79")
+        wait_for(lambda: jump.model.indices == [78])
+        table, model, deck = w.table, w.table.model(), w.engine.current
+        w.select_rows([2, 6, 8])
+
+        def language(dialog, layout):
+            selector = dialog.findChildren(QComboBox)[0]
+            selector.setCurrentIndex(selector.findData("ro"))
+            return True
+
+        with patch.object(w, "accept_dialog", side_effect=language):
+            w.preferences()
+        QTest.qWait(60)
+        self.assertIs(w.table, table)
+        self.assertIs(w.table.model(), model)
+        self.assertEqual(model.headers[1], w.t("Title"))
+        self.assertEqual(w.selected(), [2, 6, 8])
+        self.assertIs(w.engine.current, deck)
+        self.assertIs(w.desk.panels["playlist"], panel)
+        self.assertIs(panel.windowHandle(), handle)
+        self.assertEqual(panel.geometry(), geometry)
+        self.assertEqual(panel.windowTitle(), "LinuxWinamp · " + w.t("Queue"))
+        self.assertIs(w.equalizer, eq)
+        self.assertEqual(eq.windowTitle(), w.t("Equalizer"))
+        self.assertEqual(eq.balance.accessibleName(), w.t("Balance"))
+        self.assertIs(w.jump_dialog, jump)
+        self.assertEqual(jump.windowTitle(), w.t("Jump to track"))
+        self.assertEqual(jump.query.accessibleName(), w.t("Search"))
+        self.assertEqual(jump.query.text(), "#79")
+        self.assertEqual(jump.model.indices, [78])
+        self.assertEqual(jump.play.text(), w.t("Play"))
+        self.assertEqual(w.tray_commands["Quit"].text(), w.t("Quit"))
+        self.assertEqual(w.eq_btn.toolTip(), w.t("Equalizer"))
+        self.assertEqual(w.play_btn.accessibleName(), w.t("Pause"))
+        jump.reject()
+
     def test_browsing_survives_compact_theme_and_language_changes(self):
         w = self.w
         w.queue.extend([w.src] * 100)

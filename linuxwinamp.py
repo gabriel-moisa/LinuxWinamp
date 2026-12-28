@@ -249,10 +249,10 @@ class Window(Player):
             return
         super().open_items(items)
 
-    def set_skin(self, path, *, startup=False, previous=None):
+    def set_skin(self, path, *, startup=False):
         if path:
             try:
-                skin = previous if previous and previous.path == str(path) else Skin(path)
+                skin = Skin(path)
             except ValueError as error:
                 message = f"{self.t('Invalid skin')} · {Path(path).name} ({error})"
                 if startup:
@@ -285,28 +285,20 @@ class Window(Player):
         self.sync()
 
     def build(self):
-        previous_skin = self.desk.skin if self.desk else None
-        if self.desk:
-            desk, self.desk = self.desk, None
-            self.s["maximized"] = desk.maximized
-            desk.restore()
-        browsing = hasattr(self, "table")
-        if browsing:
-            query = self.search.text()
-            cursor = self.search.cursorPosition()
-            selection = self.selected()
-            current = self.table.currentIndex().row()
-            offset = self.table.verticalScrollBar().value()
-            focus = self.focusWidget()
-            focus_search, focus_table = focus == self.search, focus == self.table
-        dark = self.dark_theme()
-        self.c = (
-            themes.palette(self.colors, DARK, LIGHT) if self.colors else DARK if dark else LIGHT
-        )
         QApplication.instance().setLayoutDirection(
             Qt.LayoutDirection.RightToLeft
             if self.s["lang"] == "ar"
             else Qt.LayoutDirection.LeftToRight
+        )
+        if hasattr(self, "table"):
+            self.apply_theme()
+            self.translate_controls()
+            if self.s["skin"] != (self.desk.skin.path if self.desk else ""):
+                self.set_skin(self.s["skin"], startup=True)
+            return
+        dark = self.dark_theme()
+        self.c = (
+            themes.palette(self.colors, DARK, LIGHT) if self.colors else DARK if dark else LIGHT
         )
         style = stylesheet(self.c)
         if QApplication.instance().styleSheet() != style:
@@ -321,12 +313,11 @@ class Window(Player):
         self.caption.setMouseTracking(True)
         frame.addWidget(self.caption)
         top = box(self.caption, gap=5)
-        logo = QPushButton()
+        logo = self.logo = QPushButton()
         logo.setObjectName("icon")
         logo.setIcon(self.windowIcon())
         logo.setIconSize(QSize(25, 25))
         logo.setFixedSize(30, 34)
-        logo.setAccessibleName(self.t("Menu"))
         logo.clicked.connect(lambda: self.window_menu())
         top.addWidget(logo)
         top.addWidget(label("LinuxWinamp", "brand"))
@@ -347,13 +338,11 @@ class Window(Player):
         top.addSpacing(7)
         commands = box(gap=0)
         self.minimize_btn = CaptionButton("minimize", self.showMinimized)
-        self.minimize_btn.describe(self.t("Minimize"))
         self.zoom_btn = CaptionButton("maximize", self.zoom)
         self.close_btn = CaptionButton("close", self.close)
         for btn in (self.minimize_btn, self.zoom_btn, self.close_btn):
             commands.addWidget(btn)
         top.addLayout(commands)
-        self.update_caption()
         layout = box(vertical=True, gap=13)
         layout.setContentsMargins(16, 0, 16, 16)
         frame.addLayout(layout, 1)
@@ -362,18 +351,12 @@ class Window(Player):
         layout.addWidget(player)
         card = box(player, True, 10, 19)
         head = box(gap=17)
-        # A theme or language change leaves the media itself untouched.
-        # Keep the cover, its MPRIS URL and the existing waveform decoder.
-        if browsing:
-            self.art.setParent(player)
-            self.scope.setParent(player)
-        else:
-            self.art = Art(self.art_pool, share=bool(self.mpris))
-            if self.mpris:
-                self.art.published.connect(self.mpris.sync)
-            self.art.load(self.src)
-            self.scope = Scope()
-            self.scope.clicked.connect(self.toggle_visual)
+        self.art = Art(self.art_pool, share=bool(self.mpris))
+        if self.mpris:
+            self.art.published.connect(self.mpris.sync)
+        self.art.load(self.src)
+        self.scope = Scope()
+        self.scope.clicked.connect(self.toggle_visual)
         head.addWidget(self.art)
         details = box(vertical=True, gap=3)
         self.status = Elided("accent")
@@ -389,7 +372,6 @@ class Window(Player):
         head.addWidget(self.heart)
         self.scope.live = self.engine.state != "Stopped"
         self.scope.waveform = self.s["waveform"]
-        self.scope.setToolTip(self.t("Waveform" if not self.s["waveform"] else "Spectrum"))
         head.addWidget(self.scope, 3)
         card.addLayout(head)
         # A visible unparented scope creates a short-lived Wayland window.
@@ -403,11 +385,9 @@ class Window(Player):
         self.elapsed = ClockLabel("0:00")
         self.elapsed.setObjectName("clock")
         self.elapsed.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.elapsed.setToolTip(self.t("Remaining time") + "  Ctrl+T")
         self.elapsed.clicked.connect(self.toggle_time)
         self.total = label("0:00", "clock")
         self.seek = Slider(0, 10000)
-        self.seek.setAccessibleName(self.t("Jump to time"))
         self.seek.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.seek.setTracking(False)
         self.seek.valueChanged.connect(lambda v: self.engine.seek(v * self.engine.duration / 10000))
@@ -445,7 +425,6 @@ class Window(Player):
         right.addStretch()
         self.mute = self.button("volume-2", "Mute", lambda: self.option("mute", not self.s["mute"]))
         self.volume = Slider(0, 100, self.s["volume"])
-        self.volume.setAccessibleName(self.t("Volume"))
         self.volume.setFixedWidth(96)
         self.volume.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.volume.valueChanged.connect(self.set_volume)
@@ -482,11 +461,6 @@ class Window(Player):
             icon("search", self.c["muted"]), QLineEdit.ActionPosition.LeadingPosition
         )
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText(self.t("Search"))
-        self.search.setAccessibleName(self.t("Search"))
-        if browsing:
-            self.search.setText(query)
-            self.search.setCursorPosition(cursor)
         self.search.textChanged.connect(self.refresh)
         self.search.returnPressed.connect(self.first_result)
         nav.addWidget(self.search, 1)
@@ -498,8 +472,6 @@ class Window(Player):
         self.playlist_bar = QWidget()
         playlist_row = box(self.playlist_bar, gap=5)
         self.playlist_combo = QComboBox()
-        self.playlist_combo.setAccessibleName(self.t("Playlists"))
-        self.playlist_combo.setPlaceholderText(self.t("Playlists"))
         self.playlist_combo.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -509,7 +481,6 @@ class Window(Player):
         self.country_combo = QComboBox()
         # Do not reserve a second combo before the first country index exists.
         self.country_combo.hide()
-        self.country_combo.setAccessibleName(self.t("All countries"))
         self.country_combo.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -517,6 +488,7 @@ class Window(Player):
         self.country_combo.setMaxVisibleItems(12)
         self.country_combo.activated.connect(self.choose_country)
         self.country_options = None
+        self.country_language = None
         playlist_row.addWidget(self.country_combo, 1)
         self.new_list = self.button("plus", "New playlist", self.prompt_playlist, True)
         playlist_row.addWidget(self.new_list)
@@ -571,27 +543,54 @@ class Window(Player):
         foot.addWidget(self.button("trash-2", "Remove", self.remove_selected))
         bottom.addLayout(foot)
         self.bottom.setVisible(not self.compact)
+        self.describe_controls()
         self.build_tray()
         self.show_track()
         self.refresh()
-        if browsing:
-            if 0 <= current < len(self.visible):
-                # Don't queue a scroll to the current row on the first Show.
-                # The user may be browsing well beyond their selection.
-                table.setAutoScroll(False)
-                table.selectionModel().setCurrentIndex(
-                    table.row_index(current), QItemSelectionModel.SelectionFlag.NoUpdate
-                )
-                table.setAutoScroll(True)
-            self.select_rows(selection)
-            if focus_search:
-                self.search.setFocus()
-            elif focus_table:
-                table.setFocus()
-            table.verticalScrollBar().setValue(offset)
-
         if self.s["skin"]:
-            self.set_skin(self.s["skin"], startup=True, previous=previous_skin)
+            self.set_skin(self.s["skin"], startup=True)
+
+    def describe_controls(self):
+        self.logo.setAccessibleName(self.t("Menu"))
+        self.minimize_btn.describe(self.t("Minimize"))
+        self.update_caption()
+        self.scope.setToolTip(self.t("Spectrum" if self.scope.waveform else "Waveform"))
+        self.elapsed.setToolTip(self.t("Remaining time") + "  Ctrl+T")
+        self.seek.setAccessibleName(self.t("Jump to time"))
+        self.volume.setAccessibleName(self.t("Volume"))
+        self.search.setPlaceholderText(self.t("Search"))
+        self.search.setAccessibleName(self.t("Search"))
+        self.playlist_combo.setAccessibleName(self.t("Playlists"))
+        self.playlist_combo.setPlaceholderText(self.t("Playlists"))
+        self.country_combo.setAccessibleName(self.t("All countries"))
+
+    def translate_controls(self):
+        # A language change keeps the live model, search results and native
+        # window handles. In classic mode the modern root has no parent.
+        for owner in (self, self.desk.root) if self.desk else (self,):
+            for button in owner.findChildren(QPushButton):
+                key = button.property("labelKey")
+                if key:
+                    button.setAccessibleName(self.t(key))
+                    button.setToolTip(self.t(key))
+        self.describe_controls()
+        self.new_list.setText("" if self.country_options else "  " + self.t("New playlist"))
+        if self.view == "Playlists":
+            self.update_countries(self.collection(), self.search.text().strip())
+        self.fit_tabs()
+        self.table.setAccessibleName(self.t(self.view))
+        self.table.translate_headers([self.t(key) for key in COLUMNS.values()])
+        self.list_labels()
+        self.build_tray()
+        if self.desk:
+            for panel in self.desk.panels.values():
+                panel.translate_title()
+        if self.jump_dialog:
+            self.jump_dialog.translate_controls()
+        if self.equalizer:
+            self.equalizer.translate_controls()
+        self.show_track()
+        self.sync()
 
     def fit_tabs(self):
         if not hasattr(self, "tabs"):
@@ -636,6 +635,7 @@ class Window(Player):
     def button(self, image, key, fn, caption=False, size=18):
         btn = QPushButton("  " + self.t(key) if caption else "")
         btn.setProperty("iconSource", image)
+        btn.setProperty("labelKey", key)
         btn.setObjectName("chip" if caption else "icon")
         btn.setToolTip(self.t(key))
         btn.setAccessibleName(self.t(key))
@@ -832,7 +832,7 @@ class Window(Player):
         combo = self.country_combo
         countries = self.lookup.country_index(rows) if self.lookup.stations else None
         combo.setVisible(bool(countries))
-        if self.country_options is not countries:
+        if self.country_options is not countries or self.country_language != self.s["lang"]:
             if bool(self.country_options) != bool(countries):
                 button = self.new_list
                 button.setText("" if countries else "  " + self.t("New playlist"))
@@ -840,6 +840,7 @@ class Window(Player):
                 button.style().unpolish(button)
                 button.style().polish(button)
             self.country_options = countries
+            self.country_language = self.s["lang"]
             combo.clear()
             if countries:
                 tr = gettext.translation(
@@ -961,29 +962,34 @@ class Window(Player):
         model.replace(rows, self.visible, self.lookup, active)
         if self.view == "Queue" and active in self.visible:
             self.table.scrollTo(self.table.row_index(self.visible.index(active)))
+        self.visible_radio = radio
+        self.visible_seconds = seconds
+        self.empty.setVisible(not self.visible)
+        self.table.setVisible(bool(self.visible))
+        self.list_labels()
+        self.sync()
+
+    def list_labels(self):
         self.empty.setText(
             self.t("Search") + "…"
             if self.waiting_search
             else self.t(
                 "Create a playlist"
-                if named and not self.s["playlist"]
+                if self.view == "Playlists" and not self.s["playlist"]
                 else "No results"
-                if query or self.view in ["Favorites", "History"]
+                if self.search.text().strip() or self.view in ["Favorites", "History"]
                 else "Drop files here"
             )
         )
-        self.empty.setVisible(not self.visible)
-        self.table.setVisible(bool(self.visible))
         n = len(self.visible)
         self.totals = (
             "…"
             if self.waiting_search
             else f"{n}   ·   {self.t('Radio stations')}"
-            if radio
-            else f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(seconds)}"
+            if self.visible_radio
+            else f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(self.visible_seconds)}"
         )
         self.count.show_text(self.notice_text if self.notice.isActive() else self.totals)
-        self.sync()
 
     def drop_rows(self, row):
         at = self.visible[row] if row < len(self.visible) else len(self.collection())
@@ -1769,9 +1775,6 @@ class Window(Player):
                     self.configure_decks()
                 if "lang" in changed:
                     self.build()
-                    if self.equalizer:
-                        self.equalizer.close()
-                        self.eq_dialog()
                 else:
                     if "theme" in changed:
                         self.apply_theme()

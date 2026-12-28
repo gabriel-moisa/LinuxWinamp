@@ -39,17 +39,17 @@ class EqualizerDialog(PlayerDialog):
         self.player = window
         self.t = window.t
         self.settings = window.s
-        self.setWindowTitle(self.t("Equalizer"))
         self.setMinimumWidth(665)
         body = box(self, True, 16, 20)
         top = box()
-        top.addWidget(label(self.t("Equalizer"), "brand"))
+        self.heading = label("", "brand")
+        top.addWidget(self.heading)
         top.addStretch()
-        self.enabled = QCheckBox(self.t("Enabled"))
+        self.enabled = QCheckBox()
         self.enabled.setChecked(self.settings["enabled"])
         self.enabled.toggled.connect(partial(window.option, "enabled"))
         top.addWidget(self.enabled)
-        self.auto = QCheckBox(self.t("Auto EQ"))
+        self.auto = QCheckBox()
         self.auto.setChecked(self.settings["eq_auto"])
         self.auto.toggled.connect(partial(window.option, "eq_auto"))
         top.addWidget(self.auto)
@@ -57,7 +57,6 @@ class EqualizerDialog(PlayerDialog):
 
         bar = box(gap=6)
         self.preset = QComboBox()
-        self.preset.setAccessibleName(self.t("Preset"))
         self.preset.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
         )
@@ -66,9 +65,8 @@ class EqualizerDialog(PlayerDialog):
         self.preset.activated.connect(self.select_preset)
         bar.addWidget(self.preset, 1)
         self.layout_choice = QComboBox()
-        self.layout_choice.setAccessibleName(self.t("Frequency bands"))
         for key in ("Classic", "ISO"):
-            self.layout_choice.addItem(self.t(key), key)
+            self.layout_choice.addItem(key, key)
         self.layout_choice.setCurrentIndex(self.layout_choice.findData(self.settings["eq_layout"]))
         self.layout_choice.activated.connect(self.choose_layout)
         bar.addWidget(self.layout_choice)
@@ -112,17 +110,16 @@ class EqualizerDialog(PlayerDialog):
             slider.valueChanged.connect(partial(self.gain_changed, i))
             editor.valueChanged.connect(lambda value, s=slider: s.setValue(round(10 * value)))
         body.addWidget(bank_widget)
-        self.update_captions()
         self.refresh_presets()
 
         pan_widget = QWidget()
         pan_widget.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         pan = box(pan_widget)
-        pan.addWidget(label(self.t("Balance")))
+        self.balance_label = label()
+        pan.addWidget(self.balance_label)
         pan.addWidget(label("L"))
         self.balance = Slider(-100, 100, self.settings["balance"])
         self.balance.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
-        self.balance.setAccessibleName(self.t("Balance"))
         self.balance.valueChanged.connect(self.balance_changed)
         pan.addWidget(self.balance, 1)
         pan.addWidget(label("R"))
@@ -134,6 +131,22 @@ class EqualizerDialog(PlayerDialog):
         body.addWidget(pan_widget)
         for button in self.findChildren(QPushButton):
             button.setAutoDefault(False)
+        self.translate_controls()
+
+    def translate_controls(self):
+        self.setWindowTitle(self.t("Equalizer"))
+        self.heading.setText(self.windowTitle())
+        self.enabled.setText(self.t("Enabled"))
+        self.auto.setText(self.t("Auto EQ"))
+        self.preset.setAccessibleName(self.t("Preset"))
+        self.preset.setItemText(self.preset.count() - 1, self.t("Custom"))
+        self.preset.setToolTip(self.preset.currentText())
+        self.layout_choice.setAccessibleName(self.t("Frequency bands"))
+        for i in range(self.layout_choice.count()):
+            self.layout_choice.setItemText(i, self.t(self.layout_choice.itemData(i)))
+        self.balance_label.setText(self.t("Balance"))
+        self.balance.setAccessibleName(self.t("Balance"))
+        self.update_captions()
 
     def sync_controls(self):
         for control, key in (

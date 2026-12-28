@@ -909,6 +909,12 @@ class Playlist(QTableView):
         self.setDragDropOverwriteMode(False)
         self.setDefaultDropAction(Qt.DropAction.MoveAction)
 
+    def translate_headers(self, headers):
+        model = self.model()
+        model.headers = headers
+        model.headerDataChanged.emit(Qt.Orientation.Horizontal, 0, len(headers) - 1)
+        self.show_fields({FIELDS[i] for i in self.widths}, len(model.sources))
+
     def show_fields(self, shown, count):
         self.anchor = next(i for i, key in enumerate(FIELDS) if i and key in shown)
         self.model().marker = 0 if "number" in shown else self.anchor
