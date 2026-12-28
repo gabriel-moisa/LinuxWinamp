@@ -258,11 +258,16 @@ class Player(QMainWindow):
         job.start()
 
     def import_playlists(self, prepared=None):
+        revision = self.lookup.search_revision
         imported = self.state_writer.import_playlists(
             self.s, prepared, title_changed=self.lookup.station_changed
         )
         if not imported:
             return []
+        if revision != self.lookup.search_revision:
+            # A reimport can replace every title without replacing the rows.
+            # Prepare the new search text in the same slices as a cold list.
+            self.prepare_search(None)
         self.dirty()
         if self.restorer:
             self.restorer.finished.connect(self.restore_metadata)

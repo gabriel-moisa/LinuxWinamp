@@ -4433,7 +4433,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.search.setFocus()
         wait_for(w.search.hasFocus)
         with patch.object(w, "play_selection") as play:
-            for action in ("enter", "edit", "escape", "down", "up", "switch"):
+            for action in ("enter", "background", "edit", "escape", "down", "up", "switch"):
                 with self.subTest(action=action):
                     urls = [f"https://radio.example/{action}/{i}" for i in range(5000)]
                     w.lookup.stations.update(
@@ -4455,7 +4455,9 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                     self.assertNotIn(urls[128], w.lookup.search)
                     QTest.keyClick(w.search, Qt.Key.Key_Return)
                     play.assert_not_called()
-                    if action == "edit":
+                    if action == "background":
+                        w.refresh_background()
+                    elif action == "edit":
                         w.search.setText("Stația 0005")
                     elif action == "escape":
                         QTest.keyClick(w.search, Qt.Key.Key_Escape)
@@ -4467,7 +4469,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                         )
                     wait_for(lambda: not w.search_timer.isActive())
                     self.assertFalse(w.waiting_search)
-                    if action == "enter":
+                    if action in ("enter", "background"):
                         play.assert_called_once_with(4990)
                         play.reset_mock()
                     elif action == "edit":
@@ -4592,13 +4594,55 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertEqual(w.view, "Playlists")
             self.assertEqual(w.s["playlists"], {"Posturi": urls})
             self.assertEqual(w.info(urls[0])["title"], title + " A")
-            self.assertEqual(w.table.model().index(1, 1).data(), title + " B")
+            if title == "Știri":
+                self.assertEqual(w.search.text(), "Vechi")
+                self.assertFalse(w.visible)
             w.search.setText(title)
+            self.assertEqual(w.table.model().index(1, 1).data(), title + " B")
             self.assertEqual(w.visible, [0, 1])
         w.search.setText("Vechi")
         self.assertFalse(w.visible)
         w.save()
         self.assertEqual(StateStore(w.config).load()["station_names"][urls[1]], "Știri B")
+
+    def test_bulk_reimport_refreshes_active_filter_without_losing_selection(self):
+        w = self.w
+        path = self.root / "Posturi.m3u8"
+        urls = [f"https://radio.example/{i}" for i in range(5000)]
+        w.lookup.stations.update({url: f"[RO] Radio {i}" for i, url in enumerate(urls)})
+        w.name_playlist("Posturi", urls)
+        wait_for(lambda: not w.search_timer.isActive())
+        w.search.setText("Radio")
+        w.select_rows([23, 55, 1024])
+        scroll = w.table.verticalScrollBar()
+        scroll.setValue(19)
+        old_offset = scroll.value()
+        for country in ("FR", "DE"):
+            path.write_text(
+                "".join(
+                    f"#EXTINF:-1,[{country}] Radio Știri {i}\n{url}\n" for i, url in enumerate(urls)
+                )
+            )
+            w.import_playlists([stage_playlists([path])])
+            self.assertTrue(w.waiting_search)
+            self.assertFalse(w.visible)
+            self.assertNotIn(urls[-1], w.lookup.search)
+            # Another scan may finish before the new titles are indexed.
+            w.refresh_background()
+            if country == "DE":
+                w.search.setText("stiri 4999")
+            wait_for(lambda: not w.search_timer.isActive())
+            self.assertFalse(w.waiting_search)
+            self.assertGreater(w.country_combo.findData(country), 0)
+            if country == "FR":
+                self.assertEqual(w.selected(), [23, 55, 1024])
+                self.assertEqual(scroll.value(), old_offset)
+                self.assertEqual(len(w.visible), len(urls))
+            else:
+                self.assertEqual(w.visible, [4999])
+                self.assertFalse(w.selected())
+                self.assertNotIn("fr", w.lookup.search[urls[-1]])
+        self.assertEqual(w.queue, [DEMO])
 
     def test_gui_import_survives_quit_before_completion_notification(self):
         w = self.w

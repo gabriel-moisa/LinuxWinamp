@@ -142,6 +142,7 @@ class Window(Player):
         self.compact = False
         self.waiting_search = False
         self.pending_search_key = None
+        self.pending_table_position = None
         self.sorted_by = None
         self.large_size = self.size()
         self.convert_job = None
@@ -862,8 +863,7 @@ class Window(Player):
             combo.setCurrentIndex(index)
             combo.setToolTip(combo.currentText() or combo.placeholderText())
 
-    def refresh_background(self):
-        # A scanner or a history update can arrive while a user is selecting tracks.
+    def table_position(self):
         selected = set(self.selected())
         row = self.table.currentIndex().row()
         current = self.visible[row] if row >= 0 else None
@@ -874,9 +874,9 @@ class Window(Player):
             selected = {positions[previous[i]] for i in selected if previous[i] in positions}
             if current is not None:
                 current = positions.get(previous[current])
-        scroll = self.table.verticalScrollBar()
-        offset = scroll.value()
-        self.refresh()
+        return selected, current, self.table.verticalScrollBar().value()
+
+    def restore_table_position(self, selected, current, offset):
         if current is not None and current in self.visible:
             self.table.selectionModel().setCurrentIndex(
                 self.table.row_index(self.visible.index(current)),
@@ -884,7 +884,25 @@ class Window(Player):
             )
         if selected:
             self.select_rows(selected)
-        scroll.setValue(offset)
+        self.table.verticalScrollBar().setValue(offset)
+
+    def refresh_background(self):
+        # A scanner or a history update can arrive while the user is
+        # selecting tracks, even during a refresh of the current filter.
+        position = self.pending_table_position if self.waiting_search else self.table_position()
+        key = self.pending_search_key
+        self.refresh()
+        if self.waiting_search:
+            self.pending_table_position = position
+            self.pending_search_key = key
+            return
+        if position:
+            self.restore_table_position(*position)
+        if key and self.search.hasFocus():
+            if key == Qt.Key.Key_Return:
+                self.first_result()
+            else:
+                self.focus_list(0 if key == Qt.Key.Key_Down else len(self.visible) - 1)
 
     def active_track(self, rows):
         if self.view == "Queue":
@@ -937,6 +955,7 @@ class Window(Player):
         # Typing immediately after opening a catalog must not force synchronous
         # normalization of every remaining title. Hide stale, actionable rows.
         self.pending_search_key = None
+        self.pending_table_position = None
         self.waiting_search = bool(
             query
             and self.search_timer.isActive()
@@ -996,15 +1015,8 @@ class Window(Player):
         self.place(self.selected(), at)
 
     def search_ready(self):
-        if not self.waiting_search:
-            return
-        key = self.pending_search_key
-        self.refresh()
-        if key and self.search.hasFocus():
-            if key == Qt.Key.Key_Return:
-                self.first_result()
-            else:
-                self.focus_list(0 if key == Qt.Key.Key_Down else len(self.visible) - 1)
+        if self.waiting_search:
+            self.refresh_background()
 
     def first_result(self):
         if self.waiting_search:
@@ -1443,7 +1455,7 @@ class Window(Player):
             unchanged = start == (self.view, self.s["playlist"], self.search.text())
             imported = self.import_playlists([job.result])
             if imported:
-                if unchanged:
+                if unchanged and start[:2] != ("Playlists", imported[0]):
                     self.select_playlist(imported[0])
                 self.show_notice(f"✓  {self.t('Playlists')} · {len(imported)}")
 
