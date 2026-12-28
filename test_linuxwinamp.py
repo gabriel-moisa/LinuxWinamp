@@ -4135,6 +4135,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         serial, queue, library = w.serial, w.queue.copy(), w.s["library"].copy()
         path = self.root / "RADIO.m3u8"
         url = "https://example.org/live"
+        self.assertEqual(w.info(url)["title"], "example.org")
         path.write_text(f"#EXTM3U\n#EXTINF:-1,Radio Moldova\n{url}\n{url}\n")
         for _ in range(2):
             stage_playlists([path])
@@ -4142,12 +4143,34 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.s["playlist"], "Radio")
         self.assertEqual(w.s["playlists"], {"Radio": [DEMO, DEMO], "RADIO (2)": [url, url]})
         self.assertEqual(w.s["station_names"], {url: "Radio Moldova"})
+        self.assertEqual(w.info(url)["title"], "Radio Moldova")
         self.assertEqual(w.view, "Queue")
         self.assertEqual((w.serial, w.queue, w.s["library"]), (serial, queue, library))
         self.assertEqual(w.engine.state, "Playing")
         w.save()
         self.assertFalse(list(w.config.parent.glob("import-*.json")))
         self.assertEqual(StateStore(w.config).load()["playlists"], w.s["playlists"])
+
+    def test_reimport_keeps_country_index_only_while_tags_are_unchanged(self):
+        w = self.w
+        path = self.root / "Posturi.m3u8"
+        src = "https://example.org/a"
+
+        def reimport(title):
+            path.write_text(f"#EXTINF:-1,{title}\n{src}\n{src}\n")
+            w.import_playlists([stage_playlists([path])])
+
+        reimport("[RO] Vechi")
+        w.select_playlist("Posturi")
+        ro = w.lookup.countries
+        self.assertEqual(ro, {"RO": [0, 1]})
+        reimport("[RO] Știri")
+        self.assertIs(w.lookup.countries, ro)
+        self.assertEqual(w.table.model().index(1, 1).data(), "[RO] Știri")
+        reimport("[RO]prefix")
+        self.assertFalse(w.lookup.countries)
+        reimport("[US]")
+        self.assertEqual(w.lookup.countries, {"US": [0, 1]})
 
     def test_radio_search_and_playlist_buttons_use_visible_stations(self):
         w = self.w

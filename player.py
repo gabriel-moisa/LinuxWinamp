@@ -109,8 +109,28 @@ class TrackIndex(UserDict):
         del self.search[src]
         del self.durations[src]
 
-    def station_changed(self, src):
-        self.country_rows = None
+    def update_stations(self, names):
+        if not names or names == self.stations:
+            return
+        if not self.stations:
+            for src in self.data.keys() & names.keys():
+                del self[src]
+            self.country_rows = None
+            self.search_revision += 1
+            self.stations.update(names)
+            return
+        for src, title in names.items():
+            previous = self.stations.get(src)
+            if previous != title:
+                self.stations[src] = title
+                self.station_changed(src, previous)
+
+    def station_changed(self, src, previous=None):
+        # A country tag is four characters followed by whitespace or the end.
+        if self.country_rows is not None and (
+            not previous or previous[:5] != self.stations[src][:5]
+        ):
+            self.country_rows = None
         if src in self.data:
             del self[src]
         else:
@@ -260,7 +280,7 @@ class Player(QMainWindow):
     def import_playlists(self, prepared=None):
         revision = self.lookup.search_revision
         imported = self.state_writer.import_playlists(
-            self.s, prepared, title_changed=self.lookup.station_changed
+            self.s, prepared, merge_stations=self.lookup.update_stations
         )
         if not imported:
             return []

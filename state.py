@@ -586,7 +586,7 @@ class StateWriter(QObject):
         self.pool.setMaxThreadCount(1)
         self.pending = set()
 
-    def import_playlists(self, state, prepared=None, *, title_changed=None):
+    def import_playlists(self, state, prepared=None, *, merge_stations=None):
         """Only the owning player merges imports. Uncommitted imports survive a crash."""
         imported = []
         if prepared is None:
@@ -597,11 +597,8 @@ class StateWriter(QObject):
                 continue
             for name, rows in incoming["playlists"].items():
                 imported.append(add_named_list(state["playlists"], name, rows))
-            for src, title in incoming["station_names"].items():
-                if state["station_names"].get(src) != title:
-                    state["station_names"][src] = title
-                    if title_changed:
-                        title_changed(src)
+            update = merge_stations or state["station_names"].update
+            update(incoming["station_names"])
             self.pending.add(path)
         if imported and not state["playlist"]:
             state["playlist"] = imported[0]
