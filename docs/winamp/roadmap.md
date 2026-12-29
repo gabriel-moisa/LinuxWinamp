@@ -2,7 +2,7 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
-**0.3.1 is the published baseline.** The next patch addresses Classic windows. The next feature release covers playlist editing and requests. The version numbers below are proposed targets. A checked box means the change is implemented in the project.
+**0.3.2 covers Classic windows and skin compatibility.** The proposed 0.4.0 release focuses on playlist editing and requests. Later versions are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic window fixes
 

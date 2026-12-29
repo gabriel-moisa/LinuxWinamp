@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.3.2** · [Classic skins](#winamp-classic-skins-and-windows) can appear in your preferred order. The silver title buttons sit inside the rounded corners, and the Dock button leaves room for compact playlist titles. Older skins can use alternate clock digits, shorter sliders and more playlist color formats.
+
 **New in 0.3.1** · Choose from [50 equalizer presets](#equalizer-and-windows-presets) in the regular player or Classic. Classic panels show a small arrow while docking and the EQ returns immediately on XWayland. [Music and playlist files](#music-folder) default to `~/Music`.
 
 **New in 0.3.0** · Rate songs, browse your library by genre, artist and album, and save [Smart Views](#smart-views). [Watched folders](#watched-folders) can scan at startup or on a schedule. Hold **Shift+↑** or **Shift+↓** to select tracks. Each [Classic panel](#winamp-classic-skins-and-windows) can keep its own zoom.
@@ -30,11 +32,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save `linuxwinamp_0.3.1_all.deb` and `linuxwinamp_0.3.1_all.deb.sha256` from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save `linuxwinamp_0.3.2_all.deb` and `linuxwinamp_0.3.2_all.deb.sha256` from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.3.1_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.3.1_all.deb
+sha256sum -c linuxwinamp_0.3.2_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.3.2_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -113,7 +115,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.3.1_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.3.2_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -478,7 +480,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.3.1_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.3.2_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în 0.3.2** · Poți alege ordinea skinurilor Classic în meniu. Pe skinul argintiu, butoanele din bara de titlu au acum spațiu până la colțurile rotunjite. Butonul de alipire lasă titlul vizibil în playlistul compact. Playerul recunoaște mai multe variante de afișaj, glisoare și culori din skinurile vechi.
+
 **Noutăți în 0.3.1** · Poți alege dintre [50 de presetări pentru egalizator](#presetările-egalizatorului) în ambele interfețe. O săgeată discretă marchează locul alipirii, iar egalizatorul reapare imediat în XWayland. Pentru muzică și playlisturi, folderul implicit este `~/Music`.
 
 **Noutăți în 0.3.0** · Poți acorda stele pieselor, poți filtra biblioteca după gen, artist și album și poți salva filtre dinamice. Egalizatorul și celelalte module pot păstra o scară proprie. Cu **Shift+↑** și **Shift+↓** extinzi sau restrângi selecția din playlist.
@@ -14,11 +16,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă `linuxwinamp_0.3.1_all.deb` și `linuxwinamp_0.3.1_all.deb.sha256` din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă `linuxwinamp_0.3.2_all.deb` și `linuxwinamp_0.3.2_all.deb.sha256` din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.3.1_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.3.1_all.deb
+sha256sum -c linuxwinamp_0.3.2_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.3.2_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -75,7 +77,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.3.1_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.3.2_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 

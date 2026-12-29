@@ -4,6 +4,8 @@
 
 **Start with** [the next release checklist](roadmap.md), [the 0.3.0 window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
+**Version 0.3.2** improves silver title controls, selection visibility and compatibility with older Classic skins. The [skin guide](../../README.md#winamp-classic-skins-and-windows) explains how to list favorites first.
+
 **Version 0.3.1** expands [EQ-06](sound.md#graphic-equalizer) to 50 built-in presets. Both player interfaces use the same seven groups and a separate list of saved presets. The [preset guide](../../README.md#equalizer-and-windows-presets) lists every curve.
 
 **Version 0.3.0** includes the 27 first-priority checks below, two additional Smart View features and nine Classic window options. You can [try a separate profile](window-preview.md#try-it-alongside-your-player) without changing the registered launcher. The tables and generated inventory keep the original 0.2.0 baseline.
