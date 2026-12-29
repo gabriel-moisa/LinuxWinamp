@@ -257,7 +257,7 @@ class Panel(QWidget):
         key, edge = snap_target(moving, pointer, targets, margin=distance)
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             key = None
-        match = self.desk.match_edge(self.key) and not (
+        match = self.desk.match_edge(self.key, key) and not (
             event.modifiers() & Qt.KeyboardModifier.ControlModifier
         )
         offset, contacts = None, {}

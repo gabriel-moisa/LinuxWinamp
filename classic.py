@@ -526,7 +526,7 @@ class Classic(QWidget):
             layout = alongside(layout, key, edge, round(offset * factor))
         else:
             layout = relocate(layout, key, target, edge)
-        if match and self.match_edge(key):
+        if match and self.match_edge(key, target, contacts):
             panel = self.panels[key]
             side = edge in ("left", "right")
             targets = [self.panels[k] for k in (contacts or (target,))]
@@ -625,8 +625,18 @@ class Classic(QWidget):
     def requested_percent(self):
         return self.s["skin_scale"] or max(100, round(self.scale * 100))
 
-    def match_edge(self, key):
-        return not self.s["skin_keep_size"] and key not in self.s["skin_module_scales"]
+    def match_edge(self, key, target, contacts=()):
+        if self.s["skin_keep_size"] or key in self.s["skin_module_scales"]:
+            return False
+        # Only the list views can safely stretch to fit an arbitrary
+        # edge. A fixed face would magnify both axes to match a tall
+        # playlist. Link an unmodified EQ to the player alone.
+        return key in ("playlist", "library") or (
+            key == "eq"
+            and target == "main"
+            and len(contacts) <= 1
+            and key not in self.s["skin_sizes"]
+        )
 
     def set_scale(self, key, percent):
         if key == "main":

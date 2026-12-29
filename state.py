@@ -99,6 +99,7 @@ class PlaylistImport(QThread):
 def layout_defaults():
     return {
         "skin_scale": 0,
+        "skin_size_version": 1,
         "skin_module_scales": {},
         "skin_keep_size": False,
         "skin_easy_move": False,
@@ -252,6 +253,27 @@ def valid_layout(raw):
             and (len(size) == 2 or (free and not size))
             and all(type(n) is int and 40 <= n <= 16384 for n in size)
         }
+    if raw.get("skin_size_version") != 1 and state["skin_layout"]:
+        # Old releases stored a tall neighbour's height as the EQ's own
+        # size. Recover only exact edge matches above the 400% zoom limit,
+        # without touching ordinary resizes or a subsequent explicit size.
+        sizes = state["skin_sizes"]
+        for key, base in (("eq", 116), ("thinger", 60)):
+            if key not in sizes or key in state["skin_module_scales"]:
+                continue
+            width, height = sizes[key]
+            if width <= 4 * 275 or height != round(width * base / 275):
+                continue
+            if any(
+                other in sizes and (sizes[other][0] == width or sizes[other][1] == height)
+                for other in ("playlist", "library")
+            ):
+                original = state["skin_free_sizes"].pop(key, None)
+                if original:
+                    sizes[key] = original
+                else:
+                    del sizes[key]
+    state["skin_size_version"] = 1
     state["skin_rows"] = max(0, min(64, state["skin_rows"]))
     for key in ("skin_panels", "skin_floating", "skin_shaded"):
         allowed = ("eq", "playlist", "library", "thinger")
@@ -329,7 +351,7 @@ def validate(raw):
     }
     if state["color_theme"] not in themes.available(state):
         state["color_theme"] = ""
-    state.update(valid_layout(state))
+    state.update(valid_layout(raw))
     state["layouts"] = {
         name: valid_layout(layout)
         for name, layout in state["layouts"].items()
