@@ -559,7 +559,7 @@ class Main(Panel):
                 ("Settings", w.preferences),
                 ("Add", w.add_menu),
                 ("Edit tags", lambda: w.edit_tags(w.src) if w.src else None),
-                ("Skins", self.desk.scale_toggle),
+                ("Scale", self.desk.scale_toggle),
                 ("Spectrum", w.toggle_visual),
             )
         ):

@@ -45,10 +45,10 @@ Core Jump to File and the extended dialog varied by install. Keyboard difference
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |
-| JUMP-01 | Search the active playlist from anywhere | J or F3 opens a dedicated, incremental search. | Available | Keep | Browse another collection and find a queue entry using two words in reverse order. |
-| JUMP-02 | Choose a match without using the mouse | Arrows, page keys, Enter and Escape work in search. | Available | Keep | Page through results, play a duplicate and cancel a second search without changing tracks. |
-| JUMP-03 | Locate a particular playlist position | LinuxWinamp accepts # followed by a row number. | Available | Keep | Use #2, #0 and an out-of-range value. An invalid target must never trigger the first song. |
-| JUMP-04 | Move a search result after the playing item | Ctrl+Enter moves the chosen queue occurrence. | Available | Keep | Choose a later duplicate while paused. Playback remains paused and the selected occurrence is next. |
+| JUMP-01 | Search the active playlist from anywhere | J or F3 focuses the Queue filter in the regular layout and opens a separate search in Classic. | Available | Keep | Browse another collection and find a queue entry using two words in reverse order in both layouts. |
+| JUMP-02 | Choose a match without using the mouse | In Classic, the search accepts arrows, page keys, Enter and Escape. The regular filter uses Down or Up to enter the results table. | Available | Keep | Page through results, play a duplicate and cancel a second search without changing tracks. |
+| JUMP-03 | Locate a particular playlist position | Classic search accepts # followed by a row number. | Available | Keep | Use #2, #0 and an out-of-range value. An invalid target must never trigger the first song. |
+| JUMP-04 | Move a search result after the playing item | Ctrl+Enter in the Classic dialog moves the chosen queue occurrence. | Available | Keep | Choose a later duplicate while paused. Playback remains paused and the selected occurrence is next. |
 | JUMP-05 | Keep the search in the active skin | Classic search follows the chosen colors. | Available | Keep | Change skin, open search and check input focus, text contrast and selection. |
 | JUMP-06 | Reveal a result in the editor without playing | There is no dedicated Show entry action. | Missing | Next | Reveal the exact occurrence from search, highlight it and leave playback alone. |
 | JUMP-07 | Choose the Enter and double-click actions independently | Both default to playing a result. | Missing | Later | Bind Enter to enqueue and double-click to play. Confirm text input still behaves normally. |

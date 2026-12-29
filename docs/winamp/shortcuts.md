@@ -16,7 +16,7 @@ Compare the 0.2.0 handlers in [Window.shortcuts and eventFilter](../../linuxwina
 | Up / Down | Adjust volume | Same outside navigation controls. |
 | R / S | Repeat / shuffle | R cycles Off, Playlist and Track. S toggles shuffle. |
 | Ctrl+T / Ctrl+J | Change the clock display / jump to time | Same. |
-| J or F3 | Find an item | Opens the live queue search. Enter plays, Ctrl+Enter moves the result after the current track. |
+| J or F3 | Find an item | Focuses the Queue filter in the regular layout. Classic opens a search dialog. Enter plays in both. In Classic, Ctrl+Enter moves the result after the current track. |
 | L / Shift+L / Ctrl+L | Play files, directory or location | Files and folder replace the queue. A URL is added and started. |
 | Alt+3 | File information | Current or selected local file depending on focus. |
 | Alt+E / Alt+G / Alt+V / Alt+L | Editor, EQ, video, library | Classic toggles panels. In the regular UI a collection can be a tab and EQ is a tool window. |

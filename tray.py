@@ -14,6 +14,7 @@ WATCHER = "org.kde.StatusNotifierWatcher"
 ITEM = "org.kde.StatusNotifierItem"
 PATH = "/StatusNotifierItem"
 MENU = "/MenuBar"
+TRAY_GRACE_MS = 2000
 
 # Ubuntu AppIndicators offers an activation token before *each* menu action.
 # Qt's tray accepts it even for Play, Stop and Hide. Those don't activate a
@@ -223,13 +224,8 @@ class Indicator:
 
 
 def watch_native_tray(window, tray):
-    """Keep the player reachable if a StatusNotifier panel disappears."""
-    try:
-        from PyQt6.QtDBus import QDBusConnection, QDBusServiceWatcher
-    except ImportError:
-        return
-    watcher = QDBusServiceWatcher(WATCHER, QDBusConnection.sessionBus(), parent=tray)
-    check = QTimer(watcher)
+    """Recheck the actual tray after a panel change, including an XEmbed fallback."""
+    check = QTimer(tray)
     check.setSingleShot(True)
 
     def refresh():
@@ -239,10 +235,17 @@ def watch_native_tray(window, tray):
         if window.in_tray and not window.has_tray():
             window.reveal()
 
-    # Qt re-registers the icon on panel restarts. Allow a brief handover,
-    # then check the actual tray, including a possible XEmbed fallback.
     check.timeout.connect(refresh)
-    watcher.serviceOwnerChanged.connect(lambda _name, _old, new: check.start(250 if new else 2000))
+    try:
+        from PyQt6.QtDBus import QDBusConnection, QDBusServiceWatcher
+    except ImportError:
+        return check
+    watcher = QDBusServiceWatcher(WATCHER, QDBusConnection.sessionBus(), parent=check)
+    # Allow Qt to re-register the icon during a brief panel restart.
+    watcher.serviceOwnerChanged.connect(
+        lambda _name, _old, new: check.start(250 if new else TRAY_GRACE_MS)
+    )
+    return check
 
 
 def create_tray(window):
@@ -257,8 +260,6 @@ def create_tray(window):
         except (ImportError, ValueError, GLib.Error):
             pass
     tray = QSystemTrayIcon(window.windowIcon(), window)
-    if QApplication.platformName() in ("wayland", "xcb"):
-        watch_native_tray(window, tray)
     tray.activated.connect(window.tray_activated)
     tray.setContextMenu(window.tray_menu)
     tray.show()

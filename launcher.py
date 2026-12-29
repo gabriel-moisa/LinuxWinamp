@@ -21,6 +21,8 @@ MIME_TYPES = (
     "audio/x-flac+ogg",
     "audio/x-speex+ogg",
     "audio/x-wav",
+    "audio/x-w64",
+    "audio/x-voc",
     "audio/vnd.wave",
     "audio/x-wavpack",
     "audio/x-ape",
@@ -54,6 +56,8 @@ MIME_TYPES = (
     "video/x-theora+ogg",
     "video/quicktime",
     "video/x-ms-wmv",
+    "application/vnd.ms-asf",
+    "video/x-ms-asf",
     "video/mpeg",
     "video/mp2t",
 )

@@ -2,7 +2,7 @@
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEventLoop, QSize, Qt
-from PyQt6.QtWidgets import QApplication, QDialog, QScrollArea, QWidget
+from PyQt6.QtWidgets import QApplication, QDialog, QLineEdit, QScrollArea, QWidget
 
 
 class FormArea(QScrollArea):
@@ -30,6 +30,24 @@ class FormArea(QScrollArea):
 class PlayerDialog(QDialog):
     in_tray = False
     form = None
+
+    def restore_from_tray(self):
+        self.in_tray = False
+        edit = self.focusWidget()
+        if not isinstance(edit, QLineEdit):
+            self.show()
+            return
+        # QDialog can give the field Tab focus on show, selecting the whole
+        # query. Keep both ends so a backward selection stays backward.
+        cursor = edit.cursorPosition()
+        anchor = edit.selectionStart()
+        if anchor == cursor:
+            anchor = edit.selectionEnd()
+        self.show()
+        if anchor < 0:
+            edit.setCursorPosition(cursor)
+        else:
+            edit.setSelection(anchor, cursor - anchor)
 
     def scrollable_fields(self):
         self.form = FormArea(self)

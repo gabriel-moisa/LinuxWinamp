@@ -761,7 +761,7 @@ class TestCodecs(unittest.TestCase):
         env.start()
         self.addCleanup(env.stop)
 
-    def decode(self, path, *, video=False):
+    def decode(self, path, *, video=False, audio=True):
         deck = Deck(str(path), defaults())
         try:
             sink = deck.audio.get_by_name("test-output")
@@ -777,9 +777,10 @@ class TestCodecs(unittest.TestCase):
             if msg.type == Gst.MessageType.ERROR:
                 self.fail(str(msg.parse_error()))
             sample = sink.props.last_sample
-            self.assertIsNotNone(sample)
-            self.assertGreater(sample.get_buffer().get_size(), 0)
-            self.assertTrue(deck.waveform())
+            self.assertEqual(bool(sample), audio)
+            if audio:
+                self.assertGreater(sample.get_buffer().get_size(), 0)
+                self.assertTrue(deck.waveform())
             frame = deck.video.emit("try-pull-sample", 0)
             self.assertEqual(bool(frame), video)
             if video:
@@ -796,6 +797,11 @@ class TestCodecs(unittest.TestCase):
             "mka": "-c:a flac",
             "aif": "-f aiff",
             "wav": "-c:a pcm_s24le",
+            "w64": "-c:a pcm_s16le -f w64",
+            "snd": "-c:a pcm_s16be -f au",
+            "voc": "-c:a pcm_u8 -ar 22050 -ac 1",
+            "asf": "-c:v wmv2 -c:a wmav2",
+            "m2v": "-an -c:v mpeg2video -f mpeg2video",
             "m4v": "-f mp4 -c:v mpeg4 -c:a aac",
             "mpg": "-c:v mpeg1video -c:a mp2",
             "mpeg": "-c:v mpeg2video -c:a mp2",
@@ -832,7 +838,36 @@ class TestCodecs(unittest.TestCase):
                     timeout=10,
                     check=True,
                 )
-                self.decode(path, video=fmt in VIDEO)
+                self.decode(path, video=fmt in VIDEO, audio=fmt != "m2v")
+
+    def test_winamp_file_discovery_and_audio_only_asf(self):
+        names = ["voice.VOC", "disc.W64", "unix.snd", "video.M2V", "radio.AsF"]
+        for name in [*names, "notes.txt"]:
+            (self.root / name).touch()
+        self.assertCountEqual(list(expand([str(self.root)])), [str(self.root / n) for n in names])
+        self.assertTrue(
+            {"audio/x-voc", "audio/x-w64", "application/vnd.ms-asf"} <= set(launcher.MIME_TYPES)
+        )
+        # ASF can also contain audio without a video stream.
+        path = self.root / "station.asf"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=frequency=850:duration=0.5",
+                "-c:a",
+                "wmav2",
+                str(path),
+            ],
+            timeout=10,
+            check=True,
+        )
+        self.decode(path)
 
     def test_silent_tracker_module(self):
         path = self.root / "silent.mod"
@@ -2456,6 +2491,16 @@ class TestLinuxWinamp(unittest.TestCase):
         self.assertEqual(w.centralWidget().transparency, 25)
         self.assertEqual(validate(w.s)["transparency"], 25)
         self.assertEqual(validate({"transparency": 999})["transparency"], 70)
+
+    def test_classic_scale_button_names_its_action(self):
+        w = self.w
+        w.set_skin(self.classic_skin())
+        w.desk.change("skin_scale", 100)
+        main = w.desk.panels["main"]
+        main.grab()
+        self.assertEqual(main.hit(QPoint(14, 53)), "Scale")
+        QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=QPoint(14, 53))
+        self.assertEqual(w.s["skin_scale"], 200)
 
     def test_classic_skin_playback_and_controls(self):
         w = self.w
@@ -5363,9 +5408,8 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         w = self.w
         icon = QSystemTrayIcon(w)
-        watch_native_tray(w, icon)
+        timer = watch_native_tray(w, icon)
         watcher = icon.findChild(QDBusServiceWatcher)
-        timer = watcher.findChild(QTimer)
         self.assertTrue(timer.isSingleShot())
         w.play()
         wait_for(lambda: w.engine.position > 0)
@@ -5386,6 +5430,35 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertFalse(w.in_tray)
             self.assertIs(w.engine.current, deck)
             self.assertEqual(w.engine.state, "Playing")
+
+    def test_xembed_icon_loss_without_a_dbus_host(self):
+        from tray import watch_native_tray
+
+        w = self.w
+        timer = watch_native_tray(w, QSystemTrayIcon(w))
+        icon_window = QMenu(w)
+        hidden = QEvent(QEvent.Type.Hide)
+        with (
+            patch.object(w, "tray_check", timer),
+            patch.object(w, "wayland", False),
+            patch.object(w, "has_tray", return_value=True) as available,
+        ):
+            w.eventFilter(icon_window, hidden)
+            self.assertFalse(timer.isActive())
+            w.minimize()
+            timer.stop()
+            w.eventFilter(icon_window, hidden)
+            self.assertTrue(timer.isActive())
+            self.assertEqual(timer.interval(), 2000)
+            timer.start(0)
+            wait_for(lambda: not timer.isActive())
+            self.assertTrue(w.in_tray)
+            available.return_value = False
+            w.eventFilter(icon_window, hidden)
+            self.assertTrue(timer.isActive())
+            timer.start(0)
+            wait_for(w.isVisible)
+            self.assertFalse(w.in_tray)
 
     def test_tray_click_hides_and_restores_detached_windows_and_search(self):
         w = self.w
@@ -5417,8 +5490,18 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 self.assertEqual([widget.size() for widget in windows], sizes)
                 self.assertIs(w.jump_dialog, jump)
                 self.assertEqual(jump.query.text(), "mid")
+                self.assertEqual(jump.query.selectedText(), "")
+                self.assertEqual(jump.query.cursorPosition(), 3)
                 self.assertIs(self.app.activeModalWidget(), jump)
                 self.assertIs(w.engine.current, deck)
+            QTest.keyClicks(jump.query, "night")
+            self.assertEqual(jump.query.text(), "midnight")
+            jump.query.setSelection(6, -3)
+            w.toggle_window()
+            w.toggle_window()
+            wait_for(jump.isVisible)
+            self.assertEqual(jump.query.selectedText(), "nig")
+            self.assertEqual(jump.query.cursorPosition(), 3)
         jump.reject()
 
     def test_tray_hides_an_exposed_search_when_wayland_occludes_the_main_panel(self):
@@ -6007,7 +6090,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertNotIn(str(target), w.queue)
             self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
 
-    def hls_server(self, outage=None):
+    def hls_server(self, outage=None, requests=None):
         import threading
         from functools import partial
         from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -6047,6 +6130,8 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
             def do_GET(self):
                 try:
+                    if requests is not None:
+                        requests.append(self.path)
                     if outage and outage.is_set() and self.path.startswith("/station.m3u8"):
                         self.send_error(503)
                         return
@@ -6126,6 +6211,41 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertEqual(w.s["history"], [url])
             warning.assert_not_called()
             w.engine.stop()
+
+    def stop_during_reconnect(self, requests):
+        w = self.w
+        wait_for(lambda: "RECONNECTING" in w.status.full, 10000)
+        self.assertTrue(w.engine.network.ever_started)
+        self.assertIsNone(w.engine.current)
+        self.assertTrue(requests)
+        before = list(requests)
+        w.run_key("V")
+        QTest.qWait(450)  # Past the next connection deadline.
+        self.assertEqual(requests, before)
+        self.assertIsNone(w.engine.network)
+        self.assertIsNone(w.engine.current)
+        self.assertFalse(w.engine.timer.isActive())
+        self.assertEqual(w.engine.state, "Stopped")
+
+    @unittest.skipUnless(
+        Gst.ElementFactory.find("hlsdemux2") and Gst.ElementFactory.find("playbin3"),
+        "Adaptive HLS plugin is unavailable",
+    )
+    def test_stop_cancels_reconnect_after_live_hls_outage(self):
+        import threading
+
+        outage = threading.Event()
+        requests = []
+        _, base = self.hls_server(outage, requests)
+        w = self.w
+        w.s["reconnect"] = False
+        with patch.object(StreamSession, "delays", (0.25,)), patch.object(w, "error") as warning:
+            w.add([base + "station.m3u8"], True, replace=True)
+            wait_for(lambda: w.engine.position > 0.1 and w.engine.network.hls_live)
+            w.option("reconnect", True)
+            outage.set()
+            self.stop_during_reconnect(requests)
+            warning.assert_not_called()
 
     def radio(self, *answers):
         import threading
@@ -6378,6 +6498,15 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(len(requests), 3)
         self.assertEqual(w.engine.state, "Stopped")
         self.assertFalse(w.s["history"])
+
+    def test_stop_cancels_reconnect_after_icy_disconnect(self):
+        w = self.w
+        url, requests = self.radio("drop", "live")
+        with patch.object(StreamSession, "delays", (0.25,)), patch.object(w, "error") as warning:
+            w.add([url], True, replace=True)
+            self.stop_during_reconnect(requests)
+            self.assertEqual(len(requests), 1)
+            warning.assert_not_called()
 
     def test_stop_cancels_pending_or_stalled_stream(self):
         w = self.w

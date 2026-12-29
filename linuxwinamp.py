@@ -102,7 +102,7 @@ from replaygain import OPTIONS as GAIN_OPTIONS
 from skin import Skin
 from state import PlaylistImport, config_path
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
-from tray import Indicator, create_tray
+from tray import TRAY_GRACE_MS, Indicator, create_tray, watch_native_tray
 from widgets import (
     DARK,
     LIGHT,
@@ -174,6 +174,11 @@ class Window(Player):
             hints.colorSchemeChanged.connect(self.system_changed)
         self.tray_menu = QMenu(self)
         self.tray = create_tray(self)
+        self.tray_check = None
+        if isinstance(self.tray, QSystemTrayIcon) and (
+            self.wayland or QApplication.platformName() == "xcb"
+        ):
+            self.tray_check = watch_native_tray(self, self.tray)
         self.info()
         self.restore_metadata()
         if name:
@@ -2092,6 +2097,18 @@ class Window(Player):
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        # A legacy XEmbed host can vanish without a D-Bus owner change. Qt
+        # hides its top-level icon widget on loss. Coalesce hide events and
+        # confirm the tray is still absent after the same restart grace period.
+        if (
+            kind == QEvent.Type.Hide
+            and self.in_tray
+            and self.tray_check is not None
+            and not self.wayland
+            and obj.isWidgetType()
+            and obj.isWindow()
+        ):
+            self.tray_check.start(TRAY_GRACE_MS)
         if self.pending_frames and obj in self.pending_frames:
             if kind == QEvent.Type.Paint and obj.isWidgetType() and (handle := obj.windowHandle()):
                 self.pending_frames.remove(obj)
@@ -2539,8 +2556,7 @@ class Window(Player):
         dialogs = self.findChildren(PlayerDialog)
         for dialog in dialogs:
             if dialog.in_tray and not dialog.isModal():
-                dialog.in_tray = False
-                dialog.show()
+                dialog.restore_from_tray()
         if self.wayland and any(dialog.in_tray for dialog in dialogs):
             self.pending_frames.update(self.visible_tools())
         if self.pending_frames:
@@ -2559,8 +2575,7 @@ class Window(Player):
             return
         for dialog in self.findChildren(PlayerDialog):
             if dialog.in_tray:
-                dialog.in_tray = False
-                dialog.show()
+                dialog.restore_from_tray()
         target = QApplication.activeModalWidget() or self
         target.raise_()
         target.activateWindow()

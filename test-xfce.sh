@@ -46,7 +46,7 @@ python3 - <<'PY'
 import os
 import signal
 import subprocess
-from PyQt6.QtCore import QT_VERSION_STR
+from PyQt6.QtCore import QT_VERSION_STR, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QSystemTrayIcon
 from linuxwinamp import application, Window
@@ -60,6 +60,36 @@ def click_tray(button=1):
     subprocess.run(["xdotool", "mousemove", "24", "15", "click", str(button)], check=True, timeout=3)
 
 
+def keys(*names):
+    subprocess.run(["xdotool", "key", *names], check=True, timeout=3)
+
+
+def click_play_pause():
+    # XEmbed uses a Qt menu. A StatusNotifier panel can render it itself.
+    # Run inside the event loop so a modal menu can also receive the keys.
+    def choose():
+        if w.tray_menu.isVisible():
+            menu = w.tray_menu
+            point = menu.mapToGlobal(menu.actionGeometry(w.tray_play).center())
+            command = ["mousemove", str(point.x()), str(point.y()), "click", "1"]
+        else:
+            command = ["key", "Home", "Down", "Return"]
+        subprocess.run(["xdotool", *command], check=True, timeout=3)
+
+    click_tray(3)
+    QTimer.singleShot(500, choose)
+
+
+def start_panel():
+    return subprocess.Popen(["xfce4-panel", "--disable-wm-check"], start_new_session=True)
+
+
+def stop_panel(panel):
+    # The test panel and its tray plugin have their own process group.
+    os.killpg(panel.pid, signal.SIGKILL)
+    assert panel.wait(timeout=5) == -signal.SIGKILL
+
+
 def wait_for(predicate, message):
     for _ in range(250):
         QTest.qWait(20)
@@ -71,7 +101,7 @@ def wait_for(predicate, message):
 app = application()
 print("Xfce", app.platformName(), "Qt", QT_VERSION_STR, Gst.version_string())
 assert app.platformName() == "xcb"
-panel = subprocess.Popen(["xfce4-panel", "--disable-wm-check"], start_new_session=True)
+panel = start_panel()
 w = None
 try:
     wait_for(QSystemTrayIcon.isSystemTrayAvailable, "Xfce tray did not start")
@@ -105,6 +135,11 @@ try:
     wait_for(lambda: w.engine.state == "Paused", "Middle click did not pause playback")
     click_tray(2)
     wait_for(lambda: w.engine.state == "Playing", "Middle click did not resume playback")
+    click_play_pause()
+    wait_for(lambda: w.engine.state == "Paused", "Right-click menu did not pause playback")
+    click_play_pause()
+    wait_for(lambda: w.engine.state == "Playing", "Right-click menu did not resume playback")
+    assert all(v.isVisible() for v in windows)
     before = w.engine.position
     click_tray()
     wait_for(lambda: w.in_tray and not any(v.isVisible() for v in windows),
@@ -113,11 +148,35 @@ try:
     click_tray()
     wait_for(lambda: w.group_visible() and not w.in_tray and all(v.isVisible() for v in windows),
              "Tray activation did not restore all windows")
+    wait_for(lambda: app.activeWindow() in windows, "Player did not regain keyboard focus")
+    keys("j")
+    if w.desk:
+        wait_for(lambda: w.jump_dialog is not None, "Classic search did not open")
+    query = w.jump_dialog.query if w.desk else w.search
+    wait_for(query.hasFocus, "Search did not gain keyboard focus")
+    keys("m", "i", "d")
+    wait_for(lambda: query.text() == "mid", "Cannot type into search")
+    click_tray()
+    wait_for(lambda: w.in_tray and not query.isVisible(), "Search stayed open")
+    click_tray()
+    wait_for(query.hasFocus, "Search lost keyboard focus on restore")
+    keys("n", "i", "g", "h", "t")
+    wait_for(lambda: query.text() == "midnight", "Restore lost the text or cursor")
+    keys("Escape")
+    wait_for(lambda: w.jump_dialog is None and not w.search.text(), "Search did not close")
     click_tray()
     wait_for(lambda: w.in_tray and not w.isVisible(), "Failed to hide before panel loss")
-    # Simulate loss of the test panel and its tray plugin together.
-    os.killpg(panel.pid, signal.SIGKILL)
-    assert panel.wait(timeout=5) == -signal.SIGKILL
+    stop_panel(panel)
+    wait_for(lambda: not w.has_tray(), "Old panel did not release its tray")
+    panel = start_panel()
+    wait_for(w.has_tray, "Replacement panel did not provide a tray")
+    QTest.qWait(2200)
+    assert w.in_tray and not any(v.isVisible() for v in windows)
+    click_tray()
+    wait_for(lambda: all(v.isVisible() for v in windows), "New panel did not restore windows")
+    click_tray()
+    wait_for(lambda: w.in_tray and not w.isVisible(), "New panel did not hide the player")
+    stop_panel(panel)
     wait_for(lambda: not w.has_tray() and not w.in_tray and w.group_visible(),
              "Player stayed hidden after the panel quit")
     assert all(v.isVisible() for v in windows)
@@ -130,5 +189,5 @@ finally:
         w.shutdown()
 PY
 kill -0 "$wm"
-echo "Xfce theme, compositing, tray clicks, panel loss and playback passed"
+echo "Xfce theme, compositing, tray menu and clicks, search, panel restart, loss and playback passed"
 SESSION

@@ -60,7 +60,23 @@ from mutagen.easymp4 import EasyMP4Tags
 
 Gst.init(None)
 
-VIDEO = {"mp4", "mkv", "m4v", "webm", "mpg", "mpeg", "avi", "mov", "wmv", "ogv", "flv", "ts"}
+# ASF may contain video. Keep it out of automatic audio-only crossfades.
+VIDEO = {
+    "mp4",
+    "mkv",
+    "m4v",
+    "webm",
+    "mpg",
+    "mpeg",
+    "m2v",
+    "avi",
+    "mov",
+    "wmv",
+    "asf",
+    "ogv",
+    "flv",
+    "ts",
+}
 TRACKERS = {"mod", "xm", "it", "s3m", "mtm", "669"}
 AUDIO = {
     *TRACKERS,
@@ -70,6 +86,8 @@ AUDIO = {
     "opus",
     "flac",
     "wav",
+    "w64",
+    "voc",
     "m4a",
     "m4b",
     "aac",
@@ -82,6 +100,7 @@ AUDIO = {
     "mka",
     "wv",
     "au",
+    "snd",
 }
 DEMO = str(ROOT / "demo.mp3")
 
@@ -227,7 +246,7 @@ def metadata(src):
             )
             if data["fmt"] == "WAV":
                 data.update(wave_info(src))
-            elif data["fmt"] in ("WMA", "WMV", "FLAC", "OGG", "OGA", "OPUS"):
+            elif data["fmt"] in ("WMA", "WMV", "ASF", "FLAC", "OGG", "OGA", "OPUS"):
                 data["replaygain"] = comment_gains(tag)
             # Easy tags already map all supported fields. Looking up raw aliases
             # for every absent field triggers an expensive wildcard search.
