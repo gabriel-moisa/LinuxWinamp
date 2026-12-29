@@ -1,6 +1,6 @@
 # LinuxWinamp
 
-**Construit cu OpenAI Codex** · [Manual complet în engleză](README.md)
+**Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Winamp feature inventory and implementation plan (English)](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md)
 
 LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.
 

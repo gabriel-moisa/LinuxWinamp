@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Winamp feature inventory · LinuxWinamp 0.2.0</title>
+<style>
+:root { color-scheme: light; --ink:#192438; --muted:#526079; --paper:#f5f6fa; --panel:#fff;
+  --line:#dce1ea; --accent:#1449aa; --warm:#ffba53; }
+* { box-sizing:border-box }
+body { margin:0; color:var(--ink); background:var(--paper); font:16px/1.5 system-ui,sans-serif }
+main,header>div { max-width:1200px; padding:24px clamp(16px,4vw,48px); margin:auto }
+header { color:white; background:#18263f }
+header>div { padding-block:28px 32px }
+header p { color:#c8d6ed; max-width:75ch; margin:4px 0 0 }
+header a { color:#fff }
+h1 { margin:4px 0; font-size:clamp(26px,4vw,42px); letter-spacing:-.03em; line-height:1.2 }
+strong { font-weight:650 }
+small { color:var(--warm); font-weight:750; letter-spacing:.11em }
+a { color:var(--accent); text-underline-offset:3px }
+nav, .bar { display:flex; flex-wrap:wrap; gap:10px 24px; align-items:center; justify-content:space-between }
+nav { margin-bottom:13px }
+nav a { font-size:14px }
+form { display:grid; grid-template-columns:1.6fr 1.2fr 1fr 1fr; gap:12px }
+label { font-size:14px; font-weight:650; min-width:0 }
+select,input,button { font:inherit; font-weight:500; color:inherit; background:var(--panel);
+  border:1px solid #8794aa; border-radius:7px; padding:10px 12px; min-height:44px }
+input,select { width:100%; margin-top:5px; font-size:16px; font-weight:400 }
+button,select,summary { cursor:pointer }
+button { padding:7px 13px; font-size:14px }
+button:hover { border-color:var(--accent); color:var(--accent) }
+:focus-visible { outline:3px solid #4b91f1; outline-offset:3px }
+.bar { margin:20px 0 14px }
+.bar>div { display:flex; flex-wrap:wrap; gap:8px }
+#results { border:1px solid var(--line); background:var(--panel); border-radius:10px; overflow:clip }
+details+details { border-top:1px solid var(--line) }
+summary { display:grid; align-items:center; grid-template-columns:118px 1fr 104px 78px 14px; gap:12px;
+  padding:15px 20px; list-style:none }
+summary::-webkit-details-marker { display:none }
+summary:hover,details[open] { background:var(--paper) }
+summary:focus-visible { outline-offset:-4px }
+summary::after { content:"+"; color:var(--muted); font-size:20px; text-align:center }
+details[open] summary::after { content:"−" }
+code { color:var(--accent); font:600 13px/1.4 ui-monospace,monospace }
+.section-name { display:block; font-size:14px; color:var(--muted) }
+.status,.plan { font-size:13px; font-weight:650 }
+.status { justify-self:start; background:#eceef4; color:#39455b; padding:3px 9px; border-radius:6px }
+.Available,.Linux { background:#dbf5e9; color:#11583f }
+.Partial { background:#fff0ce; color:#774100 }
+.Missing { background:#ffe9e8; color:#903732 }
+.plan { color:var(--muted) }
+.First { color:var(--accent) }
+section { padding:0 20px 20px 150px; overflow-wrap:anywhere; max-width:970px }
+section p { margin:0 0 12px }
+section b { font-size:14px; display:block; color:var(--muted) }
+footer,#empty { color:var(--muted); font-size:14px; margin:20px 0 }
+#empty { padding:10px 20px; font-size:16px }
+@media(max-width:850px) {
+  form { grid-template-columns:1fr 1fr }
+  summary { grid-template-columns:1fr auto auto 15px; gap:7px 12px; padding:14px 16px }
+  summary .name { grid-column:1/-1; grid-row:2 }
+  section { padding:0 16px 16px }
+}
+@media(max-width:540px) {
+  form label:nth-child(-n+2) { grid-column:1/-1 }
+  summary { gap:8px }
+  code { font-size:12px }
+  .status { padding:2px 6px }
+}
+@media(prefers-color-scheme:dark) {
+  :root { color-scheme:dark; --paper:#151e30; --ink:#eef3ff; --panel:#202c42; --line:#3a465d;
+    --muted:#c0cce2; --accent:#91bcff }
+}
+@media print {
+  form,.bar>div,nav a,summary::after { display:none }
+  main,header>div { padding:0 }
+  details { break-inside:avoid }
+  summary,section { padding:8px 0 }
+}
+</style>
+</head>
+<body>
+<header><div>
+  <nav><small>LINUXWINAMP &nbsp; / &nbsp; 0.2.0</small>
+    <a href="https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md">Implementation plan ↗</a></nav>
+  <h1>Winamp feature inventory</h1>
+  <p>Compare Windows Winamp with LinuxWinamp 0.2.0. Open a row to see the current behavior and how to verify it. Choose <strong>First</strong> in the plan to find the proposed starting points.</p>
+</div></header>
+<main>
+<noscript>Enable JavaScript for the filters or use the implementation plan link to read the tables.</noscript>
+<form id="filters" role="search">
+  <label>Search<input type="search" id="query" placeholder="Try ratings, MilkDrop or EQ-01"></label>
+  <label>Area<select id="area"><option value="">All areas</option></select></label>
+  <label>Status<select id="status"><option value="">All statuses</option></select></label>
+  <label>Plan<select id="plan"><option value="">All priorities</option></select></label>
+</form>
+<div class="bar">
+  <strong id="counter" role="status"></strong>
+  <div><button id="reset">Reset filters</button><button id="expand">Expand results</button></div>
+</div>
+<div id="results"></div>
+<p id="empty" hidden>No matching checks. Try a shorter search or reset the filters.</p>
+<footer>Linux marks a desktop-specific equivalent. Study means feasibility needs checking. Archive covers historical behavior.
+  Test outcomes are tracked separately. Search works offline. Guide links open the documentation on GitHub.</footer>
+</main>
+<script>
+const checks = /*INVENTORY*/[];
+const byId = id => document.getElementById(id);
+const form = byId("filters"), results = byId("results"), expand = byId("expand");
+const area = byId("area"), statusField = byId("status"), plan = byId("plan");
+const clean = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+const indexed = checks.map(row => ({row, text:clean(Object.values(row).slice(0,-1).join(" "))}));
+for (const item of [...new Set(checks.map(row => row.Area))].sort()) area.add(new Option(item,item));
+for (const item of ["Available","Linux","Partial","Missing","Unverified"]) statusField.add(new Option(item,item));
+for (const item of ["First","Next","Later","Study","Keep","Archive"]) plan.add(new Option(item,item));
+function element(tag, value="", cls="") {
+  const node=document.createElement(tag);
+  node.className=cls;
+  node.textContent=value;
+  return node;
+}
+function item(row) {
+  const wrapper=element("details"), title=element("summary"), name=element("div","","name");
+  name.append(element("strong",row["Winamp behavior"]), element("span",row.Section,"section-name"));
+  title.append(element("code",row.ID), name, element("span",row.Status,"status "+row.Status),
+    element("span",row.Plan,"plan "+row.Plan));
+  const body=element("section"), link=element("a","View "+row.Area+" ↗");
+  link.href=row.Guide;
+  body.append(element("b","LinuxWinamp 0.2.0"),element("p",row["LinuxWinamp 0.2.0"]),
+    element("b","Acceptance check"),element("p",row["Acceptance check"]),link);
+  wrapper.append(title,body);
+  return wrapper;
+}
+function update() {
+  const words=clean(byId("query").value.trim()).split(/\s+/);
+  const hits=indexed.filter(({row,text}) => (!area.value || area.value===row.Area)
+    && (!statusField.value || statusField.value===row.Status) && (!plan.value || plan.value===row.Plan)
+    && words.every(word => /^[a-z]+-\d{2,}$/.test(word) ? row.ID.toLowerCase()===word : text.includes(word)));
+  byId("counter").textContent=hits.length+" of "+checks.length+" checks";
+  byId("empty").hidden=hits.length>0;
+  expand.disabled=!hits.length;
+  expand.textContent="Expand results";
+  results.replaceChildren(...hits.map(({row})=> item(row)));
+}
+form.addEventListener("input", update);
+form.addEventListener("submit", event=>event.preventDefault());
+byId("reset").onclick=()=>{ form.reset(); update(); byId("query").focus(); };
+results.addEventListener("toggle", () => {
+  expand.textContent=results.querySelector("details:not([open])")?"Expand results":"Collapse results";
+},true);
+expand.onclick=()=>{
+  const open=!!results.querySelector("details:not([open])");
+  for (const row of results.children) row.open=open;
+  expand.textContent=open?"Collapse results":"Expand results";
+};
+update();
+if (!checks.length) {
+  byId("empty").textContent="Template only. Generate the offline page with python3 docs/winamp/catalog.py --html or open the implementation plan above.";
+}
+</script>
+</body>
+</html>

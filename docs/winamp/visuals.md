@@ -1,0 +1,71 @@
+# Analyzer, oscilloscope, AVS and MilkDrop
+
+[Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
+
+The built-in display and external visualization engines are separate capabilities. A full-screen spectrum is a useful first step before evaluating any preset runtime. LinuxWinamp currently keeps its visualizer inside the player.
+
+Check the Linux side in [`widgets.py`](../../widgets.py), [`classic_panels.py`](../../classic_panels.py), [`media.py`](../../media.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`skin_render.py`](../../skin_render.py).
+
+## Built-in visualization
+
+Use a steady test tone, silence, a level step and a frequency sweep. Verify the input data and visible response independently. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp 5 key reference](https://www.mywinamp.com/winamp-5-shortcuts-hotkeys/).
+
+| ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
+| --- | --- | --- | --- | --- | --- |
+| VIS-01 | Show a spectrum analyzer | The player analyzes post-master signal, with 48 display bins and a compact Classic rendering. | Available | Keep | Check a known dominant frequency and silence after mute. Repeat at a second sample rate. |
+| VIS-02 | Show an oscilloscope | Click toggles between spectrum and a waveform. | Available | Keep | Compare the rendered waveform to a calibration signal. Check that long buffers do not accumulate. |
+| VIS-03 | Turn visualization off | Analysis stops when hidden or shaded. There is no manual Off option while visible. | Partial | Next | Select Off, verify the analysis work stops and restore the old choice after restart. |
+| VIS-04 | Change visualization refresh rate | The processing interval is fixed at 40 ms. | Partial | Later | Change rate without changing pitch or playback position and measure CPU when minimized. |
+| VIS-05 | Choose normal, fire or line colors | The current style depends on the theme or skin palette. | Partial | Later | Preview each mode with an identical input and restore the chosen style. |
+| VIS-06 | Show analyzer peaks | No independent peak markers. | Missing | Later | Apply a sudden drop and check that peaks linger independently of the bars. |
+| VIS-07 | Choose narrow or wide bands | The number of bars depends on the renderer. | Partial | Later | Change width at both 100% and 200% without losing a frequency range. |
+| VIS-08 | Adjust bar descent and peak descent independently | A fixed decay is used for bars. | Partial | Later | Compare the time needed to return to baseline at two frame rates and two decay settings. |
+| VIS-09 | Draw the scope as dots, lines or solid fill | A line display is implemented. | Partial | Later | Switch styles without losing the source or showing an old waveform. |
+
+## Visualization host
+
+Prefer a native renderer for initial full-screen mode. Plugin management is covered under [extensions](extensions.md). See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp 5 key reference](https://www.mywinamp.com/winamp-5-shortcuts-hotkeys/).
+
+| ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
+| --- | --- | --- | --- | --- | --- |
+| VIZ-01 | Start or stop a separate visualization | Only the embedded display exists. | Missing | Next | Open a resizable view, close it while audio plays and verify that no extra decoder starts. |
+| VIZ-02 | Switch a visualization to fullscreen | The current fullscreen action applies to video. | Missing | Next | Enter from the visualization, restore on Escape, and leave the video window state unchanged. |
+| VIZ-03 | Choose and configure a visualization module | There is no module selector. | Missing | Later | Show installed capabilities, select a module and return to the built-in display after a renderer failure. |
+| VIZ-04 | Switch visual presets manually or at random | No external preset browser. | Missing | Later | Load two permitted local examples, step back and forward, randomize and recover from an invalid preset. |
+| VIZ-05 | Start with playback and suppress redundant built-in work | Hidden windows already reduce visualization work. No external host exists. | Missing | Later | Enable automatic start and verify exactly one active analyzer when the replacement is visible. |
+| VIZ-06 | Configure renderer priority and quality | No per-module performance settings. | Missing | Study | Measure frame drops, memory and audio continuity on software and GPU paths before exposing controls. |
+
+## Advanced Visualization Studio
+
+AVS is an effect editor as well as a renderer. Windows-specific add-ons require separate evaluation. See [AVS editor overview](https://acko.net/blog/avs/) and [AVS documentation](https://1014.org/code/nullsoft/avs/).
+
+| ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
+| --- | --- | --- | --- | --- | --- |
+| AVS-01 | Load and render AVS presets | No AVS engine is included. | Missing | Study | Identify supported effects before playback. Report unavailable components without executing external binaries. |
+| AVS-02 | Compose and reorder a chain of effects | No component editor. | Missing | Study | Create a simple original chain, reorder two effects, toggle one and verify the live preview. |
+| AVS-03 | Use scripted and beat-responsive components | Audio samples exist. A preset expression runtime does not. | Missing | Study | Test deterministic responses to signal pulses and bound processing time and memory. |
+| AVS-04 | Edit, save and replay a preset in real time | No AVS authoring interface. | Missing | Study | Round-trip an original sample preset and verify the previous working version survives a failed save. |
+| AVS-05 | Use third-party AVS effect plugins | The player has no Windows plugin loader. | Missing | Archive | Explain missing effects by name and keep the player usable. |
+
+## MilkDrop 2
+
+The original manual describes preset navigation, editing, graphics and live input. Compatibility should specify a preset version and renderer. Distribution of any presets requires separately cleared material. See [MilkDrop 2 manual](https://www.geisswerks.com/hosted/milkdrop2/milkdrop.html) and [MilkDrop preset authoring](https://milkdrop.org/resources/preset-authoring).
+
+| ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
+| --- | --- | --- | --- | --- | --- |
+| MILK-01 | Load local MilkDrop presets | No .milk loader or shader runtime. | Missing | Study | Evaluate an existing Linux renderer against small, permitted test presets. Publish supported and missing constructs. |
+| MILK-02 | Navigate, blend and hard-cut between presets | No transitions between external presets. | Missing | Study | Test previous, next, direct selection, sequential and random modes, with timing independent of song position. |
+| MILK-03 | Rate or lock a preset | No visualization-specific rating state. | Missing | Study | Confirm a locked preset persists across track changes and ratings affect preset choice only. |
+| MILK-04 | Edit per-frame and per-vertex expressions | No preset authoring runtime. | Missing | Study | Use bounded, deterministic expressions and report unsupported variables without freezing audio. |
+| MILK-05 | Edit shapes, waves and pixel shaders | No graphics editor for these elements. | Missing | Study | Preview one original shape and wave. Handle shader compilation failure without closing the player. |
+| MILK-06 | Combine presets and lock individual shaders | No composite preset support. | Missing | Study | Preserve a chosen layer while changing others. Save a distinct local copy. |
+| MILK-07 | Display title, time, playlist, preset details and frame rate | The player supplies some metadata outside the visualizer. | Missing | Study | Toggle each overlay and confirm keyboard commands reach only the focused surface. |
+| MILK-08 | Display custom text or sprites | No visualization overlay resources. | Missing | Study | Render a small local example, bound image sizes and escape text as content. |
+| MILK-09 | Configure window, fullscreen and desktop rendering | No desktop visualization mode. | Missing | Study | Verify monitor selection, resolution changes, pause, power use and safe restoration on exit. |
+| MILK-10 | Drive effects from line input | No capture path is active. | Missing | Study | Only activate on explicit input selection. Verify device release when stopped. |
+
+### Proposed delivery sequence
+
+1. Reuse the current spectrum and waveform data in an explicitly opened second view. Keep the existing guarantee that normal playback never spawns a visualization window by itself.
+2. Add fullscreen, Escape, focus handling and a visible Off option. Test hide, suspend, device change, video playback and a detached Classic EQ.
+3. Evaluate AVS and MilkDrop independently with original fixtures. Record formats, supported effects, GPU requirements, failure containment and licensing before committing to a compatibility label.

@@ -1,0 +1,87 @@
+# Winamp feature inventory and implementation plan
+
+**529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
+
+**Start with** [the implementation sequence](#what-to-build-first), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+
+The most useful first changes are better file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
+
+## Inventory
+
+| Area | Checks | Available | Linux | Partial | Missing | Unverified |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| [Player, transport and play order](transport.md) | 35 | 27 | 0 | 4 | 4 | 0 |
+| [Playlist Editor and Jump to File](queue.md) | 46 | 19 | 0 | 7 | 20 | 0 |
+| [Saved playlists, imports and file exchange](playlists.md) | 29 | 16 | 3 | 6 | 3 | 1 |
+| [Ratings, history and bookmarks](history.md) | 21 | 1 | 2 | 2 | 16 | 0 |
+| [Local Media, Smart Views and watched folders](library.md) | 42 | 5 | 2 | 10 | 25 | 0 |
+| [File information, titles, covers and conversion](tags.md) | 34 | 8 | 1 | 7 | 18 | 0 |
+| [Equalizer, ReplayGain, output and transitions](sound.md) | 35 | 14 | 1 | 5 | 15 | 0 |
+| [Formats, decoders and discovery](formats.md) | 33 | 16 | 0 | 6 | 5 | 6 |
+| [Video window, fullscreen and tracks](video.md) | 22 | 5 | 2 | 6 | 9 | 0 |
+| [Classic windows, skins, Modern and Bento](windows.md) | 46 | 11 | 2 | 18 | 15 | 0 |
+| [Analyzer, oscilloscope, AVS and MilkDrop](visuals.md) | 30 | 2 | 0 | 6 | 22 | 0 |
+| [Internet radio, services, podcasts and downloads](online.md) | 42 | 3 | 3 | 2 | 34 | 0 |
+| [Audio CDs, ripping, burning and portable players](devices.md) | 43 | 0 | 0 | 2 | 41 | 0 |
+| [Desktop integration, hotkeys and preferences](desktop.md) | 37 | 4 | 10 | 8 | 15 | 0 |
+| [Components, plugins, installation and the llama](extensions.md) | 34 | 0 | 10 | 6 | 18 | 0 |
+| **Total** | 529 | 131 | 36 | 95 | 260 | 7 |
+
+**Available** means the core action exists. **Linux** marks an equivalent through a Linux workflow, such as MPRIS. **Partial** means part of the workflow exists. **Missing** means there is no corresponding command or integration in the baseline. **Unverified** marks an open compatibility question, usually a missing test fixture.
+
+These are checks of varying size. A single shortcut and an entire device adapter have different costs. Some rows are alternative workflows, optional plugins, historical services or Linux-specific acceptance checks. The totals cannot be interpreted as a percentage of Winamp reproduced, a count of bugs or a list of tests already passed.
+
+## What to build first
+
+This is a proposed order. No future release number or external service is promised. The **First** group contains 27 checks. Each step should leave a usable player and preserve existing profiles.
+
+| Step | Work and identifiers | Ready when |
+| --- | --- | --- |
+| 1 | [Discover playable files](formats.md) · AUDIO-08, AUDIO-10, CONTAINER-05 | Direct open, file picker and folder scan agree for W64, VOC, SND, ASF and M2V. Verify audio and video independently on both supported Ubuntu versions. |
+| 2 | [Stars](history.md) · RATE-01–03 | One through five stars or unrated persist across views, restart and path repair. Favorites remain separate. No file is retagged without an explicit request. |
+| 3 | [Listening statistics](history.md) · HIST-02–08 | Counts, dates, opt-outs and time thresholds pass tests for seek, pause, failure, replay, crossfade and reconnect. |
+| 4 | [Library browser](library.md) · LIB-02, LIB-07–08 | A library-only import leaves playback alone. Choose Audio or Video and refine by genre, artist and album. |
+| 5 | [Smart Views](library.md#dynamic-views-and-query-editor) · SMART-01–06 | Save and edit rules. Run [Liked but overlooked](library.md#first-end-to-end-example) and compare it with a static playlist. |
+| 6 | [Watched folders](library.md#watch-folders-and-scanner-policy) · WATCH-01–05 | Add, edit, remove and rescan roots manually, on startup or by interval. An inaccessible or unplugged drive cannot erase the library. |
+
+### After that
+
+* **Playlist editing.** Add a preview for missing items and duplicates, path sorting and per-entry overrides. Keep the existing **Play next** action distinct from a [separate request queue](queue.md#proposed-queue-model).
+* **Metadata and audio.** Add [batch tags, artwork and conversion profiles](tags.md), then [loudness analysis and output selection](sound.md). Share the safety and progress UI between long-running jobs.
+* **Controls and presentation.** Address [shortcut conflicts](shortcuts.md), user-configurable media bindings, output diagnostics, fullscreen visualization and the missing video preferences.
+* **Online media.** Start with [manual RSS subscriptions](online.md#podcasts-and-downloads) and an explicit, cancelable download list. Assess external directories separately.
+* **Larger integrations.** Test a non-destructive [USB folder sync](devices.md#safe-first-sync) before model-specific protocols. Evaluate CD extraction, Modern skins, AVS and MilkDrop independently with small fixtures and stated compatibility limits.
+
+| Plan | Checks | Meaning |
+| --- | ---: | --- |
+| Keep | 167 | Protect an existing workflow in regression tests. |
+| First | 27 | Implement in the order above. |
+| Next | 104 | Useful follow-up once its dependencies exist. |
+| Later | 126 | Smaller options, refinements and less common workflows. |
+| Study | 73 | First establish technical feasibility, supported platforms or an authorized provider. |
+| Archive | 32 | Retain historical context. No implementation commitment. |
+
+## Which Winamp
+
+| Reference | What the comparison includes |
+| --- | --- |
+| [Winamp 2 Classic](https://winampskins.neocities.org/) and [Winamp 5 controls](https://www.mywinamp.com/winamp-5-shortcuts-hotkeys/) | Separate player, EQ and editor windows, bitmap skins, Windowshade, compact controls and context-sensitive keyboard behavior. |
+| [Winamp 5.6 family](https://support.winamp.com/winamp-desktop-player-for-windows) | The principal inventory of controls, library, settings, bundled plugin families, file extensions, installer options, devices and services. The same guide mixes eras. Use its version comparison for differences. |
+| [Older Free and Pro editions](https://winampheritage.com/faq) | Historical restrictions included extraction and burning speed, plus MP3 encoding. Older editions could burn audio CDs. Do not infer a general data-disc writer. |
+| [Winamp 5.8 beta](https://www.neowin.net/software/winamp-58-build-3660-beta-official/) | Changed the former Pro model, audio and video components, CD backend and module playback. Its notes list removal of bundled JTFE, the old Now Playing plugin and Windows Media DRM. |
+| [5.9 comparison](https://support.winamp.com/winamp-desktop-player-for-windows) and [5.9.1–5.9.2 notes](https://www.techspot.com/downloads/3-winamp-full.html) | The guide omits CD burning, bulk auto-tagging, dynamic recommendations and the old integrated web search from the 5.9 column. The later notes document optional provider modules, Fanzone and Hotmix. The reference ends at 5.9.2 build 10042. |
+
+The scope is the original **Windows desktop line**, including documented optional components and selected legacy workflows. It excludes the separate web and mobile applications, third-party add-ons beyond the documented interfaces, and unnamed rare file variants. A feature appearing in an old guide does not establish that its server still operates. Sources for each section are linked beside the checks. The acceptance criteria are proposed Linux tests, including edge cases beyond the Windows documentation.
+
+## How to verify and maintain the list
+
+1. Reproduce the baseline behavior with an isolated profile. Compare the linked code with the [tagged source](https://github.com/gabriel-moisa/LinuxWinamp/tree/v0.2.0) if main has changed. Distinguish reading code, testing a fixture and verifying actual hardware.
+2. Reference the ID in the change or test. Keep IDs stable. For follow-up work record the tested commit, platform and result separately so that the 0.2.0 baseline stays meaningful.
+3. Exercise normal and Classic views. Confirm focus, accessibility, persistence, duplicate paths, error recovery and cancellation. Test Xfce and GNOME, and distinguish X11, XWayland and native Wayland. See [desktop acceptance](desktop.md#linux-desktop-acceptance).
+4. Run [the verification suite](../../README.md#verify) and the affected acceptance checks. Use private sinks for signal measurements and loopback stations for failure tests. Record any hardware, codec or provider that remains unverified.
+5. Check the inventory with `python3 docs/winamp/catalog.py`. Add `--csv` to print the checks in spreadsheet format or `--html` for a searchable offline page. For example, from the project root run the following commands.
+
+```sh
+python3 docs/winamp/catalog.py --csv > winamp-inventory.csv
+python3 docs/winamp/catalog.py --html > winamp-inventory.html
+```
