@@ -32,7 +32,7 @@ from panel_layout import (
     tool_position,
     tree,
 )
-from skin import directory, installed
+from skin import directory, installed_groups
 from skin_render import BASE, CLASSIFIED, SILVER, STYLES
 from state import layout_defaults, valid_layout
 from themes import blend, ink, palette
@@ -65,11 +65,15 @@ def playlist_selection(colors):
 def fill_skins(w, menu):
     current = w.s["skin"]
     action(menu, "LinuxWinamp", partial(w.set_skin, ""), not current)
-    paths = installed()
-    if current and Path(current) not in paths:
-        paths.append(Path(current))
-    for path in paths:
-        action(menu, path.stem, partial(w.set_skin, str(path)), str(path) == current)
+    first, other = installed_groups()
+    if current and Path(current) not in first and Path(current) not in other:
+        other.append(Path(current))
+    for path in first + other:
+        if first and other and path == other[0]:
+            menu.addSeparator()
+        action(
+            menu, path.stem.replace("&", "&&"), partial(w.set_skin, str(path)), str(path) == current
+        )
     menu.addSeparator()
 
     def browse():

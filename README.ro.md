@@ -115,6 +115,8 @@ Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încar
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
 
+Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în `~/.local/share/linuxwinamp/skins/`. Scrie pe fiecare rând numele exact al unei arhive, inclusiv extensia `.wsz`. Când redeschizi meniul, celelalte skinuri apar în ordine alfabetică sub linia de separare.
+
 | Acțiune | Comandă |
 | --- | --- |
 | Afișează sau ascunde egalizatorul | **Alt+G** |

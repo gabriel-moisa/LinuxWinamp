@@ -399,10 +399,17 @@ class Panel(QWidget):
     def blit(self, name, x, y, sx, sy, width, height):
         if self.vector:
             return
+        # QPixmap.copy can return the entire sheet for an out-of-bounds
+        # sprite. Older volumes and balances often have no separate handle.
+        sheet = self.skin.sheets[name]
+        width = min(width, sheet.width() - sx)
+        height = min(height, sheet.height() - sy)
+        if width <= 0 or height <= 0 or sheet.width() == sheet.height() == 1:
+            return
         if self.smooth:
             self.p.drawPixmap(x, y, self.skin.part(name, sx, sy, width, height))
         else:
-            self.p.drawPixmap(x, y, self.skin.sheets[name], sx, sy, width, height)
+            self.p.drawPixmap(x, y, sheet, sx, sy, width, height)
 
     def text(self, x, y, value, limit=30):
         if self.vector or self.w.colors:
@@ -799,7 +806,8 @@ class Main(Panel):
         if self.art:
             self.art.display(e.state, info.get("channels", 0), remain, show_bar)
         elif remain:
-            if "nums_ex" in self.skin.sheets:
+            digits = self.skin.sheets.get("nums_ex")
+            if digits is not None and digits.width() >= 108 and digits.height() >= 13:
                 self.blit("nums_ex", 36, 26, 99, 0, 9, 13)
             else:
                 self.text(38, 30, "-")
@@ -923,14 +931,23 @@ class Main(Panel):
 
     def draw_seek(self):
         e = self.w.engine
-        self.blit("posbar", 16, 72, 0, 0, 248, 10)
+        bar = self.skin.sheets["posbar"]
+        y = 72 + max(0, (10 - bar.height()) // 2)
+        self.blit("posbar", 16, y, 0, 0, 248, 10)
         if e.duration:
             pressed = self.down == "Jump to time"
             pos = self.preview if pressed else clamp(e.position / e.duration, 1)
             if self.art:
                 self.art.slider(16, 72, 248, 219 * pos, pressed, True)
+            elif bar.width() >= 277:
+                sx = 278 if pressed and bar.width() >= 307 else 248
+                self.blit("posbar", 16 + round(219 * pos), y, sx, 0, 29, 10)
             else:
-                self.blit("posbar", 16 + round(219 * pos), 72, 278 if pressed else 248, 0, 29, 10)
+                # The track can be painted directly onto MAIN.BMP. Make
+                # elapsed time visible even without a draggable sprite.
+                x = 16 + round(219 * pos)
+                self.p.fillRect(x, 74, 29, 6, QColor(self.desk.ui["border"]))
+                self.p.fillRect(x + 1, 75, 27, 4, QColor(self.desk.ui["accent"]))
         elif self.art:
             self.art.slider(16, 72, 248, None, False, True)
 

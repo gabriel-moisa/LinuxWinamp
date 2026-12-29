@@ -10,6 +10,7 @@
 - [x] Keep hover, press, tint and inactive title effects inside the rounded frame. Preserve the original button positions in bitmap mode.
 - [x] Leave room for the Dock button before the title of a detached, compact playlist.
 - [x] Make selected tracks visible when a Classic skin gives both rows the same background or hides both text colors on the selection. Leave the original archive and custom themes intact.
+- [x] Load Classic skins with alternate clock digits, short sliders and UTF-16 playlist colors. Keep favorite skins first with an optional [menu order file](../../README.md#winamp-classic-skins-and-windows).
 
 To check the patch, try **Ctrl+Alt+W** and switch skins while playing. Detach the EQ, fold it, restore it and dock it beside a tall playlist. Check the right edge of each button at 100%, 125% and 200%. Press a button, move outside it and release. Nothing should activate.
 

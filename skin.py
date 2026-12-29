@@ -16,8 +16,9 @@ SHEETS = {
     "main": (275, 116),
     "titlebar": (302, 56),
     "cbuttons": (136, 36),
-    "posbar": (277, 10),
-    "volume": (68, 418),
+    # Some Classic skins draw the handle into the track, or omit it.
+    "posbar": (248, 5),
+    "volume": (65, 418),
     "shufrep": (46, 85),
     "numbers": (99, 13),
     "text": (150, 12),
@@ -42,6 +43,22 @@ def installed():
         (p for p in directory().glob("*") if p.suffix.lower() == ".wsz" and p.is_file()),
         key=lambda p: p.name.lower(),
     )
+
+
+def installed_groups():
+    """List preferred filenames first, then the remaining installed skins."""
+    paths = installed()
+    order = directory() / "order.txt"
+    try:
+        if not order.is_file():
+            return [], paths
+        names = order.read_text(encoding="utf-8-sig").splitlines()
+    except (OSError, UnicodeError):
+        return [], paths
+    # Match installed names only. A stale preference cannot load an external path.
+    remaining = {path.name: path for path in paths}
+    first = [remaining.pop(name) for name in names if name in remaining]
+    return first, list(remaining.values())
 
 
 def region(text, name):
@@ -107,6 +124,9 @@ class Skin:
                         reader.setAutoDetectImageFormat(False)
                         size = reader.size()
                         width, height = SHEETS.get(key, (1, 1))
+                        # A single blank pixel asks the player to leave MAIN.BMP visible.
+                        if key in ("posbar", "playpaus") and size.width() == size.height() == 1:
+                            width = height = 1
                         if not width <= size.width() <= 1024 or not height <= size.height() <= 1024:
                             raise ValueError(name)
                         image = reader.read()
@@ -116,9 +136,16 @@ class Skin:
                             self.artwork = entry.CRC
                         self.sheets[key] = QPixmap.fromImage(image)
                     else:
-                        texts[name] = data.decode("latin1")
+                        encoding = (
+                            "utf-16" if data.startswith((b"\xff\xfe", b"\xfe\xff")) else "latin1"
+                        )
+                        texts[name] = data.decode(encoding, errors="replace")
         except (OSError, zipfile.BadZipFile, RuntimeError, EOFError, zlib.error) as error:
             raise ValueError(path) from error
+        # NUMS_EX starts with the same ten digits and blank as NUMBERS.
+        digits = self.sheets.get("nums_ex")
+        if digits is not None and digits.width() >= 99 and digits.height() >= 13:
+            self.sheets.setdefault("numbers", digits)
         if not SHEETS.keys() <= self.sheets.keys():
             raise ValueError(sorted(SHEETS.keys() - self.sheets.keys()))
         config = {

@@ -264,6 +264,10 @@ LinuxWinamp remembers the normal window size and maximized state on exit. The eq
 
 Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `linuxwinamp /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/linuxwinamp/skins/` (usually `~/.local/share/linuxwinamp/skins/`). Choose **LinuxWinamp** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, LinuxWinamp opens its regular interface.
 
+To put favorite skins first, create an optional `order.txt` in the same skins folder. List one exact filename per line, including `.wsz`. Reopen the menu to see the change. The remaining skins appear alphabetically below a divider. Remove the list to restore alphabetical order.
+
+Classic skins can supply clock digits in `NUMS_EX.BMP`, short seek bars, or volume and balance controls with the handles already drawn. The player supplies a position marker when a seek handle is missing.
+
 The following skins from the Winamp Skin Museum were tested locally. The artwork remains in the original archives and is distributed separately from this repository.
 
 * [Winamp3 Classified v5.5](https://skins.webamp.org/skin/cd251187a5e6ff54ce938d26f1f2de02/Winamp3_Classified_v5.5.wsz) by Steve Gedikian, John Slegers, PeterPan and Wildrose-Wally
