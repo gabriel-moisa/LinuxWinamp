@@ -545,3 +545,20 @@ extend(
         "hi": "लाइब्रेरी में जोड़ें",
     }
 )
+
+extend(
+    {
+        "en": "All media|Audio|Streams|All genres|All artists|All albums|Unknown|Checking media types",
+        "ro": "Toate tipurile|Audio|Fluxuri|Toate genurile|Toți artiștii|Toate albumele|Necunoscut|Se verifică tipurile media",
+        "de": "Alle Medien|Audio|Streams|Alle Genres|Alle Interpreten|Alle Alben|Unbekannt|Medientypen werden geprüft",
+        "es": "Todo|Audio|Emisiones|Todos los géneros|Todos los artistas|Todos los álbumes|Desconocido|Comprobando tipos de contenido",
+        "fr": "Tous les médias|Audio|Flux|Tous les genres|Tous les artistes|Tous les albums|Inconnu|Analyse des types de médias",
+        "it": "Tutti i media|Audio|Flussi|Tutti i generi|Tutti gli artisti|Tutti gli album|Sconosciuto|Verifica dei tipi di file",
+        "pt": "Todos os tipos|Áudio|Transmissões|Todos os géneros|Todos os artistas|Todos os álbuns|Desconhecido|A verificar os tipos de ficheiro",
+        "ru": "Все типы|Аудио|Потоки|Все жанры|Все исполнители|Все альбомы|Неизвестно|Определение типов файлов",
+        "zh": "所有媒体|音频|网络流|所有流派|所有艺人|所有专辑|未知|正在检查媒体类型",
+        "ja": "すべてのメディア|オーディオ|ストリーム|すべてのジャンル|すべてのアーティスト|すべてのアルバム|不明|メディアの種類を確認中",
+        "ar": "كل الوسائط|صوت|بث|كل الأنواع|كل الفنانين|كل الألبومات|غير معروف|جارٍ فحص أنواع الوسائط",
+        "hi": "सभी मीडिया|ऑडियो|स्ट्रीम|सभी शैलियाँ|सभी कलाकार|सभी एल्बम|अज्ञात|मीडिया प्रकार की जाँच जारी है",
+    }
+)

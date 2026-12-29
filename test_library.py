@@ -1,9 +1,11 @@
 """Profile data and library workflows shared by regular and Classic windows."""
 
 import os
+import subprocess
 import time
 import unittest
 from pathlib import Path
+from threading import Event
 from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
@@ -12,6 +14,7 @@ from PyQt6.QtWidgets import QCheckBox, QDialogButtonBox, QMenu, QMessageBox, QSp
 
 from columns import FIELDS
 from dialogs import PlayerDialog
+from library import inspect_streams
 from listening import Listening
 from media import DEMO
 from state import defaults, snapshot, validate
@@ -108,6 +111,225 @@ class TestLibraryImport(WindowCase):
         self.assertEqual(w.collection(), [DEMO])
         self.assertEqual(w.s["library"], [DEMO, src])
         self.assertEqual(w.engine.state, "Stopped")
+
+
+class TestBrowser(WindowCase):
+    def select(self, field, value):
+        bar = self.w.library_bar
+        bar.combos[field].setCurrentIndex(bar.choices[field].index(value))
+
+    def fixture(self):
+        w = self.w
+        rows = [str(self.root / f"{n}.mp3") for n in range(5)]
+        w.s["library"] = rows
+        w.library_paths = set(rows)
+        for n, (genre, artist, album) in enumerate(
+            [
+                ("Jazz", "B", "Two"),
+                ("Jazz", "Á", "First"),
+                ("Jazz", "Á", "Second"),
+                ("Rock", "A", "First"),
+                ("", "", ""),
+            ]
+        ):
+            w.lookup[rows[n]] = dict(
+                w.info(), title=f"Track {n}", artist=artist, genre=genre, album=album, length=10 + n
+            )
+        w.switch("Library")
+        return rows
+
+    def test_linked_browser_search_reset_and_hidden_rows(self):
+        w = self.w
+        tracks = self.fixture()
+        bar = w.library_bar
+        self.assertTrue(bar.isVisible())
+        self.select("genre", "Jazz")
+        self.assertEqual(list(w.visible), [0, 1, 2])
+        self.assertEqual(bar.choices["artist"], [None, "Á", "B"])
+        self.select("artist", "Á")
+        self.assertEqual(bar.choices["album"], [None, "First", "Second"])
+        self.assertEqual(w.visible_seconds, 23)
+        self.select("album", "Second")
+        self.assertEqual(w.visible, [2])
+        self.assertEqual(w.visible_seconds, 12)
+        w.search.setText("Track 1")
+        self.assertEqual(w.visible, [])
+        self.assertEqual(w.empty.text(), w.t("No results"))
+        w.search.clear()
+        w.s["lang"] = "ro"
+        w.build()
+        self.assertEqual(bar.combos["artist"].currentText(), "Á")
+        self.assertEqual(bar.combos["genre"].itemText(0), w.t("All genres"))
+        with patch.object(w, "confirm_removal") as confirm:
+            w.clear_list()
+            confirm.assert_called_once_with([2], "Remove results")
+        self.select("genre", "Rock")
+        self.assertIsNone(bar.values["artist"])
+        self.assertIsNone(bar.values["album"])
+        self.assertEqual(w.visible, [3])
+        w.switch("Queue")
+        self.assertFalse(bar.isVisible())
+        self.assertEqual(list(w.visible), [0])
+        w.switch("Library")
+        self.assertEqual(w.visible, [3])
+        w.lookup[tracks[3]] = dict(w.info(), genre="Other")
+        w.refresh_background()
+        self.assertEqual(w.visible, [])
+        self.assertEqual(bar.values["genre"], "Rock")
+        bar.reset.click()
+        self.assertEqual(list(w.visible), list(range(5)))
+        self.select("genre", "")
+        self.assertEqual(w.visible, [4])
+
+    def test_browser_reuses_earlier_filters_until_rows_change(self):
+        w = self.w
+        rows = self.fixture()
+        bar = w.library_bar
+        self.select("kind", "audio")
+        with patch.object(bar, "by_kind", wraps=bar.by_kind) as inspect:
+            self.select("genre", "Jazz")
+            self.select("artist", "Á")
+            self.select("album", "Second")
+            w.refresh()
+            inspect.assert_not_called()
+            self.assertEqual(w.visible, [2])
+            rows.insert(0, rows.pop())
+            w.refresh()
+            self.assertEqual(w.visible, [3])
+            inspect.assert_called_once()
+            self.assertEqual(w.visible_seconds, 12)
+            self.select("album", None)
+            self.assertEqual(w.visible, [2, 3])
+            self.select("artist", None)
+            self.assertEqual(w.visible, [1, 2, 3])
+            self.select("genre", None)
+            self.assertEqual(w.visible, list(range(5)))
+        self.select("genre", "Jazz")
+        self.select("artist", "B")
+        bar.clear()
+        self.assertTrue(all(c.currentIndex() == 0 for c in bar.combos.values()))
+        self.assertFalse(w.filtered())
+
+    def test_library_minimum_size_keeps_a_whole_track_visible(self):
+        w = self.w
+        self.fixture()
+        w.s["columns"] = ["title", "artist", "album", "rating", "plays", "last_played"]
+        w.refresh()
+        w.resize(540, 460)
+        QTest.qWait(70)
+        self.assertGreaterEqual(w.table.viewport().height(), w.table.rowHeight(0))
+
+    def make_mp4(self, name, contents):
+        path = self.root / name
+        args = [
+            "ffmpeg",
+            "-v",
+            "error",
+            "-nostdin",
+            "-f",
+            "lavfi",
+            "-i",
+            "sine=frequency=500:duration=0.5",
+        ]
+        if contents != "audio":
+            args += [
+                "-f",
+                "lavfi",
+                "-i",
+                "testsrc2=size=160x96:rate=25:duration=0.5",
+                "-map",
+                "0:a",
+                "-map",
+                "1:v",
+            ]
+            if contents == "cover":
+                args += ["-c:v", "mjpeg", "-frames:v", "1", "-disposition:v", "attached_pic"]
+            else:
+                args += ["-c:v", "mpeg4"]
+        subprocess.run([*args, "-threads", "1", "-c:a", "aac", str(path)], check=True, timeout=10)
+        return str(path)
+
+    def test_stream_types_cover_art_and_cached_detection_after_restart(self):
+        w = self.w
+        audio = self.make_mp4("audio.mp4", "audio")
+        cover = self.make_mp4("cover.mp4", "cover")
+        video = self.make_mp4("video.mp4", "video")
+        url = "https://radio.example/station.mp4"
+        with patch("library.inspect_streams", wraps=inspect_streams) as probe:
+            w.add([audio, cover, video, url], library_only=True)
+            wait_for(lambda: not w.workers)
+            w.switch("Library")
+            probe.assert_not_called()
+            self.select("kind", "audio")
+            wait_for(lambda: w.library_bar.scan is None)
+            self.assertCountEqual([c.args[0] for c in probe.call_args_list], [audio, cover, video])
+            self.assertEqual([w.collection()[i] for i in w.visible], [DEMO, audio, cover])
+            self.select("kind", "video")
+            self.assertEqual([w.collection()[i] for i in w.visible], [video])
+            self.select("kind", "stream")
+            self.assertEqual([w.collection()[i] for i in w.visible], [url])
+        with patch("library.inspect_streams", return_value="") as probe:
+            w = self.reopen()
+            wait_for(lambda: w.restorer is None)
+            w.switch("Library")
+            self.select("kind", "video")
+            wait_for(lambda: w.library_bar.scan is None)
+            self.assertEqual([w.collection()[i] for i in w.visible], [video])
+            probe.assert_not_called()
+        Path(video).write_bytes(Path(audio).read_bytes())
+        w.add([video], library_only=True)
+        wait_for(lambda: not w.workers and w.library_bar.scan is None)
+        self.assertEqual(w.visible, [])
+        self.select("kind", "audio")
+        self.assertIn(video, [w.collection()[i] for i in w.visible])
+
+    def test_type_results_cannot_override_new_tags_or_reset_another_view(self):
+        w = self.w
+        item = self.root / "unknown.mp4"
+        item.touch()
+        src = str(item)
+        w.s["library"].append(src)
+        w.lookup[src] = dict(w.info(), title="Old")
+        w.switch("Library")
+        started = Event()
+        proceed = Event()
+
+        def delayed_probe(path):
+            started.set()
+            proceed.wait(4)
+            return "video"
+
+        with patch("library.inspect_streams", side_effect=delayed_probe):
+            self.select("kind", "video")
+            try:
+                wait_for(started.is_set)
+                w.lookup[src] = dict(w.info(), title="New", media_kind="audio")
+                w.switch("Queue")
+                w.table.selectAll()
+                w.search.setText("midnight")
+            finally:
+                proceed.set()
+            wait_for(lambda: w.library_bar.scan is None)
+        self.assertEqual(w.view, "Queue")
+        self.assertEqual(w.search.text(), "midnight")
+        self.assertEqual(w.lookup[src]["media_kind"], "audio")
+        w.switch("Library")
+        self.assertEqual(w.visible, [])
+        self.select("kind", "audio")
+        self.assertEqual(len(w.visible), 2)
+
+    def test_browser_and_columns_in_a_classic_library(self):
+        w = self.w
+        self.fixture()
+        w.set_skin(self.classic_skin())
+        w.desk.library()
+        wait_for(w.library_bar.isVisible)
+        self.select("genre", "Jazz")
+        self.select("artist", "B")
+        self.assertEqual(w.visible, [0])
+        self.assertEqual(w.queue, [DEMO])
+        w.library_bar.reset.click()
+        self.assertEqual(len(w.visible), 5)
 
 
 class TestListening(unittest.TestCase):

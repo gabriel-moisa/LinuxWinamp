@@ -86,6 +86,7 @@ from dialogs import PlayerDialog
 from eq_dialog import EqualizerDialog
 from jump import JumpDialog
 from languages import LANGS
+from library import LibraryBar
 from linux_session import platforms
 from media import (
     AUDIO,
@@ -479,6 +480,8 @@ class Window(Player):
         nav.addWidget(self.button("ellipsis", "Sort", self.list_menu))
         bottom.addLayout(nav)
         self.fit_tabs()
+        self.library_bar = LibraryBar(self)
+        bottom.addWidget(self.library_bar)
         self.playlist_bar = QWidget()
         playlist_row = box(self.playlist_bar, gap=5)
         self.playlist_combo = QComboBox()
@@ -585,6 +588,8 @@ class Window(Player):
         self.new_list.setText("" if self.country_options else "  " + self.t("New playlist"))
         if self.view == "Playlists":
             self.update_countries(self.collection(), self.search.text().strip())
+        if self.view == "Library":
+            self.library_bar.rebuild(self.collection())
         self.fit_tabs()
         self.table.setAccessibleName(self.t(self.view))
         self.table.model().unrated = self.t("Unrated")
@@ -961,6 +966,7 @@ class Window(Player):
     def refresh(self):
         named = self.view == "Playlists"
         self.table.setAccessibleName(self.t(self.view))
+        self.library_bar.setVisible(self.view == "Library")
         self.playlist_bar.setVisible(named)
         if named:
             combo = self.playlist_combo
@@ -989,6 +995,8 @@ class Window(Player):
         )
         if self.waiting_search:
             self.visible, seconds = [], 0
+        elif self.view == "Library":
+            self.visible, seconds = self.library_bar.apply(rows, query)
         else:
             self.visible, seconds = self.lookup.filter_rows(rows, query)
         if named:
@@ -1013,6 +1021,11 @@ class Window(Player):
         self.list_labels()
         self.sync()
 
+    def filtered(self):
+        return bool(self.search.text().strip()) or (
+            self.view == "Library" and self.library_bar.filtered()
+        )
+
     def list_labels(self):
         self.empty.setText(
             self.t("Search") + "…"
@@ -1021,7 +1034,7 @@ class Window(Player):
                 "Create a playlist"
                 if self.view == "Playlists" and not self.s["playlist"]
                 else "No results"
-                if self.search.text().strip() or self.view in ["Favorites", "History"]
+                if self.filtered() or self.view in ["Favorites", "History"]
                 else "Drop files here"
             )
         )
@@ -1033,6 +1046,8 @@ class Window(Player):
             if self.visible_radio
             else f"{n} {self.t('Track' if n == 1 else 'Tracks')}   ·   {clock(self.visible_seconds)}"
         )
+        if self.view == "Library" and self.library_bar.scan:
+            self.totals += " · " + self.t("Checking media types")
         self.count.show_text(self.notice_text if self.notice.isActive() else self.totals)
 
     def drop_rows(self, row):
@@ -1360,7 +1375,7 @@ class Window(Player):
         )
 
     def list_menu(self):
-        filtered = bool(self.search.text().strip())
+        filtered = self.filtered()
         self.menu(
             [
                 *([self.library_import_menu] if self.view == "Library" else []),
@@ -1447,9 +1462,7 @@ class Window(Player):
             self.prompt_playlist([rows[i] for i in self.visible])
 
     def clear_list(self):
-        self.confirm_removal(
-            self.visible, "Remove results" if self.search.text().strip() else "Clear"
-        )
+        self.confirm_removal(self.visible, "Remove results" if self.filtered() else "Clear")
 
     def confirm_reset_statistics(self):
         if (
@@ -2733,6 +2746,7 @@ class Window(Player):
         self.tray.hide()
         self.engine.stop()
         self.scope.cancel()
+        self.library_bar.shutdown()
         self.import_generation += 1
         self.redraw.stop()
         self.notice.stop()

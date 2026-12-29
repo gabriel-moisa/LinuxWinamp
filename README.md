@@ -8,6 +8,12 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+> **Media Library preview** · This branch targets 0.3.0. The stable download below is 0.2.0. To try the preview after installing the [runtime dependencies](#install-from-a-checkout-on-linux), run the following command from a `winamp-library` checkout. It opens a separate player with its own profile. Older builds can discard new fields if both versions write to the same profile.
+>
+> ```bash
+> dbus-run-session -- env XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/linuxwinamp-preview" ./linuxwinamp.py
+> ```
+
 Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
 On first launch, press **Play** to hear the included 36-second demo. Drag in a music folder or press **Ctrl+L** to open a radio stream. Press **Ctrl+P** to choose one of 12 interface languages. The default is English. The regular interface follows your desktop’s light or dark preference until you choose a theme.
@@ -155,6 +161,8 @@ LinuxWinamp displays saved paths immediately and loads tags for the remaining tr
 
 * Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** accepts M3U, M3U8, PLS, XSPF and common XML-based WPL, ASX and B4S files. Export to M3U, M3U8, PLS or XSPF.
 * On **winamp-library**, choose **Add → Add to library → Files** or **Folder** to index music without changing what is playing. Reimporting a path refreshes its tags and keeps one library entry. The current queue, selection, named playlists and playback position stay in place.
+* In **Library**, narrow the list by **Audio**, **Video** or **Streams**, then genre, artist and album. **Unknown** selects a missing tag. The next choices follow your selection from left to right. Search narrows the results further. **Reset** clears the dropdowns and keeps the search text. The same filters work in a detached Classic library.
+* Selecting **Audio** or **Video** starts a background check of local containers such as MP4. LinuxWinamp uses FFprobe to distinguish a movie from an audio track with cover art, then caches the result by path, size and modification time. Reimport a changed file to refresh it. An unreadable or unidentified container stays in **All media**. **Streams** lists HTTP and HTTPS sources without connecting to them.
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
 * Use **Add → Import playlists** or `linuxwinamp --import-playlist RADIO.m3u8` to save named playlists while keeping your queue, library and playback intact. You can select multiple files. The running player reads imports in the background. Playback controls remain available while the command waits for the player to merge the lists. If the player closes before it saves the import, LinuxWinamp keeps a private copy for the next launch. An identical list with the same name is reused. Different lists with the same name get a numbered suffix.
 * Search ignores case and common accents. Saved playlists with station names starting with country tags show a country selector with station counts. Switching countries or choosing **All countries** keeps your search phrase. You can also type `[RO] bucuresti` or `[US] smooth jazz`. In a filtered named playlist, **Play** and **Add to queue** use the visible results. Clearing the search restores the full list.

@@ -958,6 +958,18 @@ class TrackTable(QTableView):
 class Playlist(TrackTable):
     dropped = pyqtSignal(int)
 
+    def minimumSizeHint(self):
+        size = super().minimumSizeHint()
+        # Leave space for a complete row, even with both scroll bars visible.
+        height = (
+            self.horizontalHeader().sizeHint().height()
+            + self.verticalHeader().defaultSectionSize()
+            + self.horizontalScrollBar().sizeHint().height()
+            + 2 * self.frameWidth()
+        )
+        size.setHeight(max(size.height(), height))
+        return size
+
     def __init__(self, headers, colors):
         super().__init__()
         self.setModel(TrackModel(self, headers, colors))
