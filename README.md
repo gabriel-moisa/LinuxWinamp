@@ -21,7 +21,7 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 | I want to… | Guide |
 | --- | --- |
 | Arrange the player and equalizer | [Classic skins and docking](#winamp-classic-skins-and-windows) · [Colors](#colors) · [Transparency](#transparency) |
-| Organize my music | [Library](#playback-and-library) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
+| Organize my music | [Library](#playback-and-library) · [Smart Views](#smart-views) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
 | Listen to a station or adjust the sound | [Internet radio](#internet-radio) · [Equalizer](#equalizer-and-windows-presets) · [ReplayGain](#replaygain) |
 | Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
 | Keep the player up to date | [Update instructions](#update-linuxwinamp) · [Check the running version](#which-copy-is-running) |
@@ -208,6 +208,19 @@ The development branch also offers **Play count**, **Last played**, **Date added
 The development branch keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
 
 **Remember local plays** and **Remember stream plays** control new history and play counts independently. Both start enabled. Turn both off to stop tracking. These options leave existing records in place. A stream record can contain its full URL. Clear the recent list separately from **History → ⋯ → Reset play statistics**, which clears all counts and last-played times across views, including filtered-out items. Ratings, library dates and Favorites remain. Older backups may contain earlier records.
+
+### Smart Views
+
+Open **Library** and choose a **Smart View** at the bottom of the window. Try **Unrated**, **Most played**, **Recently added**, **Never played**, **Recently played** or **Liked but overlooked**. The first entry in the dropdown returns to the full library. **Reset** clears the Smart View and the media, genre, artist and album filters. Clear the search field separately.
+
+Use the filter button beside the dropdown or **Library → … → Smart Views**. Choose **New Smart View** or **Save a copy** of a preset. Give it a name and a media type. A view scoped to Audio, Video or Streams fixes the type while active. Set the sort order in the editor. Clicking a column heading temporarily overrides it without rearranging the library. You can rename, edit, reorder and delete your own views. The rules and their order survive restarts. Each session starts with the views deselected.
+
+* **Match all** requires every condition. **Match any** requires one or more. Apply either to the rules inside a group and again to the groups themselves. **Not** reverses one rule or a whole group. Each view supports up to 12 groups with 12 rules each.
+* **Text** ignores case and Latin accents. Quotes and punctuation match literally. Choose **Is empty** for missing tags. **Year** reads the year from the Date tag. **Date** itself is searchable as text.
+* **Time** accepts seconds, `4:30` or `1:04:30`, at the whole-second precision of the display. **Rating** uses 0–5, including 0 for unrated. A play count of 0 includes tracks with no listening record. Unknown durations and missing track numbers match **Is empty**.
+* **Last played**, **Date added** and **Last updated** accept local calendar dates such as `2026-03-15` or a number of days. Rolling rules use 24-hour days and refresh about once a minute while the library is open. The exact boundary counts as **In the last**. Use **Is empty** to include tracks with no known date.
+
+**Liked but overlooked** finds local audio with at least four stars and either no plays or a last play more than 30 days ago. Never-played songs come first. Use **Play results** to start a separate queue in that order. Use **… → Save results as playlist** for a named copy. A qualifying play removes a song from the live view. The current queue and the saved copy keep the song.
 
 ### Colors
 

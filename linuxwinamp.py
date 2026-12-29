@@ -549,6 +549,7 @@ class Window(Player):
         foot = box(gap=3)
         self.count = Elided("minor")
         foot.addWidget(self.count, 1)
+        foot.addWidget(self.library_bar.picker, 2)
         foot.addWidget(self.button("folder-plus", "Folder", self.folder))
         foot.addWidget(self.button("save", "Save playlist", self.export))
         foot.addWidget(self.button("trash-2", "Remove", self.remove_selected))
@@ -967,6 +968,7 @@ class Window(Player):
         named = self.view == "Playlists"
         self.table.setAccessibleName(self.t(self.view))
         self.library_bar.setVisible(self.view == "Library")
+        self.library_bar.picker.setVisible(self.view == "Library")
         self.playlist_bar.setVisible(named)
         if named:
             combo = self.playlist_combo
@@ -1003,6 +1005,8 @@ class Window(Player):
             self.update_countries(rows, query)
             for i, button in enumerate(self.list_actions):
                 button.setEnabled(bool(self.visible) if i in (1, 2) else bool(combo.count()))
+        if self.view == "Library":
+            self.library_bar.picker.play.setEnabled(bool(self.visible))
         radio = bool(self.visible) and (
             self.lookup.large_radio_list(rows) or all(rows[i] in stations for i in self.visible)
         )
@@ -1155,7 +1159,10 @@ class Window(Player):
         ):
             # The nested dialog event loop may have reordered history or
             # accepted more scanner results while the question was open.
-            if (queue or rows is self.collection()) and rows == original:
+            results_changed = title == "Remove results" and (
+                not self.filtered() or list(indices) != list(self.visible)
+            )
+            if (queue or rows is self.collection()) and rows == original and not results_changed:
                 self.remove(indices, queue=queue)
             else:
                 self.refresh_background()
@@ -1208,6 +1215,10 @@ class Window(Player):
 
         reverse = self.sorted_by == (col, False)
         self.sorted_by = (col, reverse)
+        if self.view == "Library" and self.library_bar.picker.key:
+            self.library_bar.picker.order = (field, reverse)
+            self.refresh_background()
+            return
         tracks = sorted(self.visible, key=value, reverse=reverse)
         self.reorder_visible(tracks, set(self.selected()))
 
@@ -1378,7 +1389,19 @@ class Window(Player):
         filtered = self.filtered()
         self.menu(
             [
-                *([self.library_import_menu] if self.view == "Library" else []),
+                *(
+                    [self.library_import_menu, self.library_bar.picker.submenu]
+                    if self.view == "Library"
+                    else []
+                ),
+                *(
+                    [
+                        ("Play results", self.play_results),
+                        ("Add to queue", lambda: self.enqueue(self.visible)),
+                    ]
+                    if self.view == "Library" and filtered and self.visible
+                    else []
+                ),
                 ("New playlist", self.prompt_playlist, "Ctrl+N"),
                 ("Save queue as playlist", lambda: self.prompt_playlist(list(self.queue))),
                 *(

@@ -1,6 +1,7 @@
 """Playlist fields and presentation, independent of playback and disk I/O."""
 
 import re
+import unicodedata
 
 COLUMNS = {
     "number": "#",
@@ -28,6 +29,16 @@ FIELDS = tuple(COLUMNS)
 DEFAULT_COLUMNS = FIELDS[:5]
 COUNTRY_TAG = re.compile(r"^\[([a-zA-Z]{2})\](?:\s+|$)")
 RADIO_FORMAT = re.compile(r" · (MP3|AAC\+?|OGG|FLAC|OPUS)(?: (\d{1,5}) kbps)?$", re.IGNORECASE)
+
+
+ACCENTS = re.compile("[\u0300-\u036f]+")
+
+
+def search_key(text):
+    text = text.casefold()
+    if text.isascii():
+        return text
+    return ACCENTS.sub("", unicodedata.normalize("NFD", text))
 
 
 def field_value(info, field):

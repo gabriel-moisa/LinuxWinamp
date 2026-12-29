@@ -7,6 +7,7 @@ import shutil
 import tempfile
 import zlib
 from contextlib import ExitStack, suppress
+from copy import deepcopy
 from functools import partial
 from itertools import islice
 from pathlib import Path
@@ -20,6 +21,7 @@ from equalizer import PRESETS, valid_gains
 from languages import LANGS
 from panel_layout import PANELS, encode, tree
 from playlists import LISTS, ext, read_playlist, web
+from smart import saved_views
 
 CATALOG_MIN = 4096
 
@@ -158,6 +160,7 @@ def defaults():
         "favorites": [],
         "ratings": {},
         "statistics": {},
+        "smart_views": {},
         "remember_files": True,
         "remember_streams": True,
         "count_seconds": 30,
@@ -335,6 +338,7 @@ def validate(raw):
         if values:
             statistics[src] = values
     state["statistics"] = statistics
+    state["smart_views"] = saved_views(state["smart_views"])
     state["playlists"] = {
         name: list(filter(valid_text, rows))
         for name, rows in state["playlists"].items()
@@ -350,7 +354,9 @@ def snapshot(state):
     """Own mutable lists while sharing the immutable paths and numeric values."""
     result = state.copy()
     for key, value in state.items():
-        if isinstance(value, list) or key in ("station_names", "ratings"):
+        if key == "smart_views":
+            result[key] = deepcopy(value)
+        elif isinstance(value, list) or key in ("station_names", "ratings"):
             result[key] = value.copy()
         elif isinstance(value, dict):
             result[key] = {name: rows.copy() for name, rows in value.items()}

@@ -1,7 +1,5 @@
 """Playback, collection and queue state. All changes to the queue run on Qt's GUI thread."""
 
-import re
-import unicodedata
 from collections import UserDict
 from pathlib import Path
 from time import monotonic, time
@@ -10,22 +8,13 @@ from gi.repository import GLib
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMainWindow
 
-from columns import COUNTRY_TAG
+from columns import COUNTRY_TAG, search_key
 from languages import LANGS
 from listening import remembers
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
 from state import StagedImports, StateStore, StateWriter, collections, config_path
-
-ACCENTS = re.compile("[\u0300-\u036f]+")
-
-
-def search_key(text):
-    text = text.casefold()
-    if text.isascii():
-        return text
-    return ACCENTS.sub("", unicodedata.normalize("NFD", text))
 
 
 def clock(value):
@@ -222,6 +211,7 @@ class Player(QMainWindow):
         self.recorded_serial = None
         self.failed_starts = 0
         self.library_paths = set(self.s["library"])
+        self.statistics_revision = 0
         self.cache_path = self.config.with_name("metadata.sqlite3")
         self.restorer = None
         self.pending_tags = set()
@@ -449,6 +439,7 @@ class Player(QMainWindow):
         if added:
             entry.setdefault("added", now)
         entry["updated"] = now
+        self.statistics_revision += 1
 
     def add(self, items, autoplay=False, replace=False, *, playlist=None, library_only=False):
         if not items:
@@ -645,11 +636,13 @@ class Player(QMainWindow):
         entry = self.s["statistics"].setdefault(src, {})
         entry["plays"] = entry.get("plays", 0) + 1
         entry["last_played"] = int(time())
+        self.statistics_revision += 1
         self.dirty()
         if not self.redraw.isActive():
             self.redraw.start(0)
 
     def reset_statistics(self):
+        self.statistics_revision += 1
         records = self.s["statistics"]
         for src in list(records):
             record = records[src]
@@ -742,6 +735,7 @@ class Player(QMainWindow):
                     combined[key] = max(old.get(key, 0), new.get(key, 0))
             stats[replacement] = combined
             del stats[src]
+        self.statistics_revision += 1
         current = src == self.src
         if current and self.engine.current:
             self.engine.stop()
@@ -775,6 +769,7 @@ class Player(QMainWindow):
                 del ratings[src]
             changed = True
         if changed:
+            self.statistics_revision += 1
             self.dirty()
             self.refresh_background()
 
@@ -844,6 +839,16 @@ class Player(QMainWindow):
             rows = [rows[j] for j in self.visible]
         elif i is None:
             i = 0
+        self.play_rows(rows, i)
+
+    def play_results(self, i=None):
+        if self.view != "Library" or not self.visible or (i is not None and i not in self.visible):
+            return
+        rows = self.collection()
+        offset = 0 if i is None else self.visible.index(i)
+        self.play_rows([rows[j] for j in self.visible], offset)
+
+    def play_rows(self, rows, i):
         if 0 <= i < len(rows):
             self.cancel_queue_imports()
             # Replacing in place keeps the list identity but invalidates the
@@ -869,6 +874,9 @@ class Player(QMainWindow):
         self.reorder_visible(rest[:dest] + sorted(picked) + rest[dest:], picked)
 
     def activate(self, i):
+        if self.view == "Library" and self.library_bar.picker.key:
+            self.play_results(i)
+            return
         if self.view == "Playlists":
             self.play_playlist(i)
             return
@@ -904,6 +912,7 @@ class Player(QMainWindow):
         rows[:] = [rows[i] for i in survivors]
         if view == "Library":
             self.library_paths = set(rows)
+            self.statistics_revision += 1
         if view == "Queue":
             self.index = max(
                 0, min(len(rows) - 1, self.index - sum(i < self.index for i in removed))

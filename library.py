@@ -6,13 +6,15 @@ import sqlite3
 import stat
 import subprocess
 from contextlib import suppress
-from time import monotonic
+from time import monotonic, time
 
 from PyQt6.QtCore import QSignalBlocker, QStringListModel, QThread, pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QWidget
 
+from columns import search_key
 from media import AUDIO, VIDEO, web
-from player import search_key
+from smart import evaluate
+from smart_dialog import SmartPicker
 
 CONTAINERS = VIDEO | {"m4a", "m4b", "mka"}
 FILTERS = {
@@ -126,6 +128,7 @@ class LibraryBar(QWidget):
         self.revision = None
         self.levels = {}
         self.scan = None
+        self.picker = SmartPicker(self)
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(5)
@@ -145,11 +148,10 @@ class LibraryBar(QWidget):
         layout.addWidget(self.reset)
 
     def filtered(self):
-        return any(value is not None for value in self.values.values())
+        return bool(self.picker.key) or any(value is not None for value in self.values.values())
 
     def clear(self):
-        self.values = dict.fromkeys(FILTERS)
-        self.player.refresh()
+        self.picker.use(None)
 
     def select(self, field, index):
         if index < 0:
@@ -203,6 +205,7 @@ class LibraryBar(QWidget):
             self.player.refresh_background()
 
     def shutdown(self):
+        self.picker.timer.stop()
         if self.scan:
             self.scan.requestInterruption()
             self.scan.wait()
@@ -243,7 +246,16 @@ class LibraryBar(QWidget):
 
     def rebuild(self, rows):
         w = self.player
-        revision = (w.lookup.search_revision, w.s["lang"])
+        self.picker.update_choices()
+        spec = self.picker.definition()
+        now = int(time())
+        revision = (
+            w.lookup.search_revision,
+            w.s["lang"],
+            w.statistics_revision if spec else None,
+            now // 60 if self.picker.timer.isActive() else None,
+            self.picker.order,
+        )
         if self.revision != revision or self.rows != rows:
             self.rows = rows.copy()
             self.revision = revision
@@ -256,7 +268,11 @@ class LibraryBar(QWidget):
         changed = not self.levels or self.levels["kind"][0] != self.values["kind"]
         if changed:
             self.populate("kind")
-            self.levels["kind"] = (self.values["kind"], self.by_kind(rows))
+            self.combos["kind"].setEnabled(not (spec and spec["media"]))
+            indices = self.by_kind(rows)
+            if spec:
+                indices = evaluate(spec, rows, indices, w.lookup, w.s, now, self.picker.order)
+            self.levels["kind"] = (self.values["kind"], indices)
         indices = self.levels["kind"][1]
         data = w.lookup.data
         for field in ("genre", "artist", "album"):

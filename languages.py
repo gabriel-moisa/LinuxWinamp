@@ -562,3 +562,54 @@ extend(
         "hi": "सभी मीडिया|ऑडियो|स्ट्रीम|सभी शैलियाँ|सभी कलाकार|सभी एल्बम|अज्ञात|मीडिया प्रकार की जाँच जारी है",
     }
 )
+
+extend(
+    {
+        "en": "Smart Views|New Smart View|Edit Smart View|Delete Smart View|Save a copy|Play results|Most played|Recently added|Never played|Recently played|Liked but overlooked|Library order|Descending",
+        "ro": "Vizualizări inteligente|Vizualizare inteligentă nouă|Editează vizualizarea inteligentă|Șterge vizualizarea inteligentă|Salvează o copie|Redă rezultatele|Cele mai ascultate|Adăugate recent|Niciodată redate|Redate recent|Apreciate, dar uitate|Ordinea din bibliotecă|Descrescător",
+        "de": "Intelligente Ansichten|Neue intelligente Ansicht|Intelligente Ansicht bearbeiten|Intelligente Ansicht löschen|Kopie speichern|Ergebnisse abspielen|Meistgespielt|Zuletzt hinzugefügt|Nie gespielt|Zuletzt gespielt|Beliebt, aber vergessen|Bibliotheksreihenfolge|Absteigend",
+        "es": "Vistas inteligentes|Nueva vista inteligente|Editar vista inteligente|Eliminar vista inteligente|Guardar una copia|Reproducir resultados|Más reproducidos|Añadidos recientemente|Nunca reproducidos|Reproducidos recientemente|Favoritos olvidados|Orden de la biblioteca|Descendente",
+        "fr": "Vues intelligentes|Nouvelle vue intelligente|Modifier la vue intelligente|Supprimer la vue intelligente|Enregistrer une copie|Lire les résultats|Les plus écoutés|Ajouts récents|Jamais lus|Lus récemment|Appréciés mais oubliés|Ordre de la bibliothèque|Décroissant",
+        "it": "Viste intelligenti|Nuova vista intelligente|Modifica vista intelligente|Elimina vista intelligente|Salva una copia|Riproduci risultati|Più ascoltati|Aggiunti di recente|Mai riprodotti|Ascoltati di recente|Apprezzati ma dimenticati|Ordine della raccolta|Decrescente",
+        "pt": "Vistas inteligentes|Nova vista inteligente|Editar vista inteligente|Eliminar vista inteligente|Guardar uma cópia|Reproduzir resultados|Mais ouvidos|Adicionados recentemente|Nunca reproduzidos|Ouvidos recentemente|Apreciados mas esquecidos|Ordem da biblioteca|Decrescente",
+        "ru": "Умные подборки|Новая умная подборка|Изменить умную подборку|Удалить умную подборку|Сохранить копию|Воспроизвести результаты|Самые популярные|Недавно добавленные|Ещё не звучали|Недавно звучали|Любимые, но забытые|Порядок медиатеки|По убыванию",
+        "zh": "智能视图|新建智能视图|编辑智能视图|删除智能视图|保存副本|播放结果|播放最多|最近添加|从未播放|最近播放|喜爱但被遗忘|媒体库顺序|降序",
+        "ja": "スマートビュー|スマートビューの作成|スマートビューの編集|スマートビューの削除|コピーを保存|結果を再生|再生回数の多い曲|最近追加した曲|未再生の曲|最近再生した曲|高評価でしばらく聴いていない曲|ライブラリの順番|降順",
+        "ar": "عروض ذكية|عرض ذكي جديد|تعديل العرض الذكي|حذف العرض الذكي|حفظ نسخة|تشغيل النتائج|الأكثر تشغيلًا|المضافة مؤخرًا|لم تُشغّل من قبل|المشغلة مؤخرًا|محبوبة ومنسيّة|ترتيب المكتبة|تنازلي",
+        "hi": "स्मार्ट व्यू|नया स्मार्ट व्यू|स्मार्ट व्यू बदलें|स्मार्ट व्यू हटाएँ|एक प्रति सहेजें|नतीजे चलाएँ|सबसे ज़्यादा सुने गए|हाल ही में जोड़े गए|कभी नहीं चलाए गए|हाल ही में सुने गए|पसंदीदा पर भूले हुए|लाइब्रेरी का क्रम|घटता क्रम",
+    }
+)
+
+extend(
+    {
+        "en": "Path|Year|Field|Condition|Value|Invalid value|Groups|Rules|Match all|Match any|Not|Exclude group|Add group|Remove group|Add rule|Remove rule",
+        "ro": "Cale|An|Câmp|Condiție|Valoare|Valoare nevalidă|Grupuri|Reguli|Toate|Oricare|Nu|Exclude grupul|Adaugă grup|Elimină grupul|Adaugă regulă|Elimină regula",
+        "de": "Pfad|Jahr|Feld|Bedingung|Wert|Ungültiger Wert|Gruppen|Regeln|Alle erfüllen|Eine erfüllen|Nicht|Gruppe ausschließen|Gruppe hinzufügen|Gruppe entfernen|Regel hinzufügen|Regel entfernen",
+        "es": "Ruta|Año|Campo|Condición|Valor|Valor no válido|Grupos|Reglas|Cumplir todas|Cumplir alguna|No|Excluir grupo|Añadir grupo|Quitar grupo|Añadir regla|Quitar regla",
+        "fr": "Chemin|Année|Champ|Condition|Valeur|Valeur incorrecte|Groupes|Règles|Tout vérifier|Au moins un|Non|Exclure le groupe|Ajouter un groupe|Retirer le groupe|Ajouter une règle|Retirer la règle",
+        "it": "Percorso|Anno|Campo|Condizione|Valore|Valore non valido|Gruppi|Regole|Tutti|Almeno uno|Non|Escludi gruppo|Aggiungi gruppo|Rimuovi gruppo|Aggiungi regola|Rimuovi regola",
+        "pt": "Caminho|Ano|Campo|Condição|Valor|Valor inválido|Grupos|Regras|Todas|Qualquer uma|Não|Excluir grupo|Adicionar grupo|Remover grupo|Adicionar regra|Remover regra",
+        "ru": "Путь|Год|Поле|Условие|Значение|Недопустимое значение|Группы|Правила|Все условия|Любое условие|Не|Исключить группу|Добавить группу|Удалить группу|Добавить правило|Удалить правило",
+        "zh": "路径|年份|字段|条件|值|无效值|分组|规则|全部匹配|任意匹配|非|排除分组|添加分组|移除分组|添加规则|移除规则",
+        "ja": "パス|年|項目|条件|値|無効な値|グループ|ルール|すべてに一致|いずれかに一致|否定|グループを除外|グループを追加|グループを削除|ルールを追加|ルールを削除",
+        "ar": "المسار|السنة|الحقل|الشرط|القيمة|قيمة غير صالحة|المجموعات|القواعد|مطابقة الكل|مطابقة أيّ منها|ليس|استبعاد المجموعة|إضافة مجموعة|إزالة المجموعة|إضافة قاعدة|إزالة القاعدة",
+        "hi": "पथ|वर्ष|फ़ील्ड|शर्त|मान|अमान्य मान|समूह|नियम|सभी मिलें|कोई भी मिले|नहीं|समूह हटाकर देखें|समूह जोड़ें|समूह हटाएँ|नियम जोड़ें|नियम हटाएँ",
+    }
+)
+
+extend(
+    {
+        "en": "Contains|Equals|Starts with|Ends with|Is empty|In the last (days)|Older than (days)|On date|Before date|After date",
+        "ro": "Conține|Este egal cu|Începe cu|Se termină cu|Este gol|În ultimele (zile)|Mai vechi de (zile)|La data|Înainte de data|După data",
+        "de": "Enthält|Ist gleich|Beginnt mit|Endet mit|Ist leer|In den letzten Tagen|Älter als (Tage)|Am Datum|Vor dem Datum|Nach dem Datum",
+        "es": "Contiene|Es igual a|Empieza por|Termina en|Está vacío|En los últimos (días)|Hace más de (días)|En la fecha|Antes de la fecha|Después de la fecha",
+        "fr": "Contient|Est égal à|Commence par|Se termine par|Est vide|Depuis (jours)|Plus ancien que (jours)|À la date|Avant la date|Après la date",
+        "it": "Contiene|È uguale a|Inizia con|Finisce con|È vuoto|Ultimi (giorni)|Più vecchio di (giorni)|In data|Prima del|Dopo il",
+        "pt": "Contém|Igual a|Começa com|Termina com|Está vazio|Nos últimos (dias)|Há mais de (dias)|Na data|Antes da data|Depois da data",
+        "ru": "Содержит|Равно|Начинается с|Заканчивается на|Пусто|За последние (дней)|Старше (дней)|В день|До даты|После даты",
+        "zh": "包含|等于|开头为|结尾为|为空|最近几天|早于几天前|日期为|早于日期|晚于日期",
+        "ja": "含む|等しい|で始まる|で終わる|空白|過去（日数）|指定日数より前|指定日|指定日より前|指定日より後",
+        "ar": "يحتوي على|يساوي|يبدأ بـ|ينتهي بـ|فارغ|خلال آخر (أيام)|أقدم من (أيام)|في تاريخ|قبل تاريخ|بعد تاريخ",
+        "hi": "शामिल है|बराबर है|से शुरू होता है|से खत्म होता है|खाली है|पिछले (दिनों) में|से पुराना (दिन)|इस तारीख को|तारीख से पहले|तारीख के बाद",
+    }
+)
