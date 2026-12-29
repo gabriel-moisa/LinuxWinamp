@@ -1,0 +1,69 @@
+# LinuxWinamp release checklist
+
+[Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
+
+**0.3.1 is the published baseline.** The next patch addresses Classic windows. The next feature release covers playlist editing and requests. The version numbers below are proposed targets. A checked box means the change is implemented in the project.
+
+## 0.3.2 · Classic window fixes
+
+- [x] Inset the silver title buttons on the player, EQ, playlist, Library and Thinger. At 125% zoom the close target leaves six pixels of space at the right edge.
+- [x] Keep hover, press, tint and inactive title effects inside the rounded frame. Preserve the original button positions in bitmap mode.
+- [x] Leave room for the Dock button before the title of a detached, compact playlist.
+- [x] Make selected tracks visible when a Classic skin gives both rows the same background or hides both text colors on the selection. Leave the original archive and custom themes intact.
+
+To check the patch, try **Ctrl+Alt+W** and switch skins while playing. Detach the EQ, fold it, restore it and dock it beside a tall playlist. Check the right edge of each button at 100%, 125% and 200%. Press a button, move outside it and release. Nothing should activate.
+
+## 0.4.0 · Playlist editing and requests
+
+These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.md). Implement the first eight in both the regular and Classic interfaces. Give each occurrence its own identity so that two copies of one file can be selected, edited and requested independently.
+
+### 1. Review and edit entries
+
+- [ ] **EDIT-10** Preview missing local files before removing entries. Skip streams and unavailable drives.
+- [ ] **EDIT-11** Preview duplicates, keep the first by default and identify the playing copy. Removing rows must leave the files on disk.
+- [ ] **EDIT-14** Edit one entry’s display title or path without changing file tags or other playlists.
+- [ ] **EDIT-15** Reread tags and duration for selected tracks without interrupting playback.
+
+### 2. Sort and find tracks
+
+- [ ] **EDIT-19** Sort by displayed title. Keep equal titles in their original order.
+- [ ] **EDIT-20** Sort by filename, even if the embedded title differs.
+- [ ] **EDIT-21** Sort by folder and filename. Keep the playing occurrence and selection through every sort.
+- [ ] **JUMP-06** Add **Show in playlist** to Jump to File. Reveal and select the exact result without starting playback.
+
+### 3. Play requests without rearranging the list
+
+- [ ] **REQ-01** Maintain a separate list of one-off requests.
+- [ ] **REQ-02** Toggle a request by Alt-click or an optional Q binding. Keep **Q → Play next** as the default.
+- [ ] **REQ-03** Show request numbers in the playlist and search results.
+- [ ] **REQ-04** Reorder, remove and clear pending requests while the current track keeps playing.
+- [ ] **REQ-05** Return to the expected next track, including in shuffle mode or if that track was removed.
+- [ ] **REQ-06** Clear requests when replacing a playlist by default. Allow an explicit option to retain matches that can be identified safely.
+
+**Playback example** · With A, B and C in the playlist, request C while A plays. The listener hears A, C, B. The editor still shows A, B, C. Repeat with a duplicate C, Stop after current, a manual skip and an unavailable file. See the [request model](queue.md#proposed-queue-model).
+
+## 0.4.x · Windows, menus and skins
+
+- [ ] **SKIN-03, SKIN-05, SKIN-06** Choose a skin folder, preview a Classic skin and show its author when available. Support renaming and removing managed copies. Switch away from an active skin before removal and preserve the source archive.
+- [ ] **CLASSIC-03, CLASSIC-04** Improve the Library and Thinger frames. Match mouse targets to visible edges on shaped skins, including compact and detached panels.
+- [ ] **CLASSIC-07** Keep long titles and Unicode text legible. Test Romanian diacritics, missing glyphs and narrow panels.
+- [ ] **WIN-10** Allow the player to hide independently of its tools. Provide a way back from the tray, keyboard and a visible module.
+- [ ] Check menu labels, shortcut hints, selected states and button feedback across docked and detached panels at fractional scale.
+
+**Keep working** · The [existing window options](window-preview.md#menus-and-gestures) already include separate module scales and adjustable snapping. Retest a 125% player with a 167% EQ, docking from each edge, saving and reloading the layout, changing monitors and restoring all five windows from the Xfce tray after a panel restart. Check that the EQ stays visible and the docking marker disappears on release or cancellation.
+
+## 0.5.0 · Metadata and audio tools
+
+- [ ] **TAG-07–08, ART-03** Preview batch tag edits and cover changes before writing. Report individual failures and preserve originals on error.
+- [ ] **CONV-05–08** Convert a selection with saved encoder settings, filename rules and metadata retention. Default to `~/Music` and avoid overwriting existing files.
+- [ ] **GAIN-07–09** Analyze ReplayGain by track or album and review the results before writing.
+- [ ] **OUT-02** Choose an audio output and recover when a device disconnects.
+
+See the [tag and conversion checks](tags.md) and [audio checks](sound.md). Later candidates include saved requests and Library integration (REQ-07–10), podcasts and video controls. [Modern and Bento skins](windows.md) still need a feasibility study. Classic `.wsz` support does not imply `.wal` support.
+
+## Before each release
+
+- [ ] Exercise the changed actions with the keyboard and mouse in both interfaces. Use duplicate entries and a large playlist. Verify Shift+↑/↓ extends and contracts the selection without moving playback.
+- [ ] Run the [short verification suite](../../README.md#verify), including local seeking, live streams and PipeWire. Check Xfce tray behavior and GNOME window restoration separately.
+- [ ] Test upgrade and restart with a disposable copy of a profile. Compare playlists, ratings, EQ curves, layout and scale.
+- [ ] Publish the tagged build and checksum. Verify the download before upgrading the local installation.

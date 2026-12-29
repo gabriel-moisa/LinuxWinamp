@@ -26,7 +26,7 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 | Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
 | Keep the player up to date | [Update instructions](#update-linuxwinamp) · [Check the running version](#which-copy-is-running) |
 | Find a command or test the player | [Keyboard shortcuts](#familiar-controls) · [Verification](#verify) · [Scope and credits](#scope-and-credits) |
-| Compare features with Windows Winamp | [Feature inventory and implementation plan](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md) · [Shortcut comparison](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/shortcuts.md) |
+| Compare features with Windows Winamp | [Next releases](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/roadmap.md) · [Feature inventory and implementation plan](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md) · [Shortcut comparison](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/shortcuts.md) |
 
 ## Install the Debian package
 
