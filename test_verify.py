@@ -10,10 +10,36 @@ from contextlib import redirect_stdout
 from pathlib import Path
 from unittest.mock import patch
 
-from verify import MIXED_FORMATS, check_package, check_playback, check_suite, desktop_checks, run
+from verify import (
+    MIXED_FORMATS,
+    check_package,
+    check_playback,
+    check_suite,
+    desktop_checks,
+    playback_checks,
+    run,
+)
 
 
 class TestVerification(unittest.TestCase):
+    def test_quick_keeps_the_same_scenarios_and_view_changes(self):
+        for skin in (None, Path("sample.wsz")):
+            full = list(playback_checks(skin))
+            quick = list(playback_checks(skin, quick=True))
+            self.assertEqual(len(full), 7 if skin else 6)
+            for original, reduced in zip(full, quick, strict=True):
+                name, seconds, options = original
+                short_name, duration, short_options = reduced
+                self.assertEqual(name, short_name)
+                self.assertEqual(seconds, 600 if "--mixed" in options else 120)
+                self.assertEqual(duration, 120)
+                if "--cycle-ui" in options:
+                    index = options.index("--cycle-ui") + 1
+                    self.assertEqual(seconds // int(options[index]), 30)
+                    self.assertEqual(duration // int(short_options[index]), 30)
+                    options = [*options[:index], "4", *options[index + 1 :]]
+                self.assertEqual(short_options, options)
+
     def test_incomplete_or_failed_playback(self):
         record = {
             "done": True,

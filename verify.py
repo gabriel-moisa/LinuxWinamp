@@ -20,16 +20,18 @@ from soak import MIXED_FORMATS
 ROOT = Path(__file__).resolve().parent
 
 
-def playback_checks(skin):
+def playback_checks(skin, *, quick=False):
+    # Keep all 30 view changes while shortening the mixed playback runs.
+    duration, period = (120, 4) if quick else (600, 20)
     yield "normal", 120, []
     yield "icy", 120, ["--icy"]
     yield "hls", 120, ["--hls"]
-    yield "mixed", 600, ["--mixed"]
-    yield "background", 600, ["--mixed", "--background"]
-    cycle = ["--mixed", "--cycle-ui", "20"]
-    yield "cycle", 600, cycle
+    yield "mixed", duration, ["--mixed"]
+    yield "background", duration, ["--mixed", "--background"]
+    cycle = ["--mixed", "--cycle-ui", str(period)]
+    yield "cycle", duration, cycle
     if skin:
-        yield "classic", 600, [*cycle, "--skin", str(skin)]
+        yield "classic", duration, [*cycle, "--skin", str(skin)]
 
 
 def check_playback(log, seconds, options):
@@ -194,6 +196,9 @@ async def playback(folder, name, seconds, options):
 
 async def main():
     parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument(
+        "--quick", action="store_true", help="Run each playback scenario for two minutes"
+    )
     parser.add_argument("--skin", type=Path, help="Also test classic windows with a local .wsz")
     parser.add_argument(
         "--xfce", action="store_true", help="Also test Xfwm and the Xfce panel on Xvfb"
@@ -211,7 +216,7 @@ async def main():
     print(f"LinuxWinamp {VERSION} · Logs in {folder}", flush=True)
     results = await asyncio.gather(
         desktop_checks(folder, args.xfce, skin, pipewire=args.pipewire),
-        *(playback(folder, *check) for check in playback_checks(skin)),
+        *(playback(folder, *check) for check in playback_checks(skin, quick=args.quick)),
     )
     print("All checks passed." if all(results) else f"Verification failed. See {folder}")
     return 0 if all(results) else 1
