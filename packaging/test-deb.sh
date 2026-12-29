@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 version=$(awk '/^Version:/{print $2}' packaging/control)
-deb="$PWD/.build/release/linuxwinamp_${version}_all.deb"
+deb="${1:-$PWD/.build/release/linuxwinamp_${version}_all.deb}"
 test -f "$deb" || { echo "Run ./packaging/build-deb.sh first." >&2; exit 1; }
 scratch=$(mktemp -d)
 trap 'rm -rf -- "$scratch"' EXIT

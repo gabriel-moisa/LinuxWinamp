@@ -10,11 +10,13 @@ import time
 from contextlib import ExitStack
 from pathlib import Path
 
+MIXED_FORMATS = ("mp3", "flac", "ogg", "m4a", "opus", "wma", "wv", "wav", "mp4")
+
 
 def mixed_queue(root, demo):
     """Keep the original demo intact and exercise fresh decoders at every transition."""
     paths = []
-    for i, fmt in enumerate(("mp3", "flac", "ogg", "m4a", "opus", "wma", "wv", "wav", "mp4")):
+    for i, fmt in enumerate(MIXED_FORMATS):
         path = root / ("sample." + fmt)
         args = ["ffmpeg", "-nostdin", "-v", "error", "-i", demo]
         if fmt == "mp4":
@@ -199,7 +201,7 @@ def main():
             w.engine.stream.connect(title_changed)
         recovering = False
         paused = sought = 0
-        stats = {"pauses": 0, "seeks": 0}
+        stats = {"pauses": 0, "seeks": 0, "formats": []}
 
         def seeked(_position):
             stats["seeks"] += 1
@@ -210,6 +212,10 @@ def main():
         def exercise():
             nonlocal paused, sought
             engine = w.engine
+            if engine.current and engine.state == "Playing" and engine.position > 0:
+                fmt = Path(engine.current.src).suffix[1:].lower()
+                if fmt not in stats["formats"]:
+                    stats["formats"].append(fmt)
             if engine.state == "Paused":
                 w.play()
             elif engine.outgoing and paused != w.serial and engine.position > 0.1:

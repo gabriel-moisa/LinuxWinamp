@@ -344,13 +344,22 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 
 ## Verify
 
+On a Debian or Ubuntu test machine with the dependencies listed below, run `./verify.py` from the checkout. Use `./verify.py --skin /path/to/skin.wsz` to include a separate run with classic windows. Run as a regular user. Allow about ten minutes for the parallel playback tests.
+
+For Xfce, add `--xfce` or run `./test-xfce.sh` separately. This needs `xfwm4`, `xfconf`, `xfce4-panel`, `xdotool`, `xvfb` and `xauth`. The test opens a private X11 display, session bus and profile. It launches the desktop entry, checks theme and transparency changes, clicks the tray icon and stops the temporary panel to verify that the hidden player reappears. Use `./verify.py --xfce --skin /path/to/skin.wsz` to test detached windows too.
+
+Each run of `./verify.py` saves logs and a fresh Debian package under `.build/verify-*/`. The command checks the package checksum and tests installation in temporary mounts. It returns a nonzero exit code for failed commands, skipped unit tests, timeouts or incomplete playback reports. Mixed runs must play all nine formats, pause and seek. Each radio run must encounter a simulated HTTP outage and continue playing. For performance measurements, run one scenario at a time.
+
+To run individual checks, choose from the following commands.
+
 ```sh
-python3 -m unittest -v test_linuxwinamp test_update
+python3 -m unittest discover -v
 ./test-install.sh
 ./test-mpris.sh
 ./test-tray.py
 dbus-run-session -- ./soak.py --seconds 120
 dbus-run-session -- ./soak.py --mixed --seconds 600
+dbus-run-session -- ./soak.py --mixed --background --seconds 600
 dbus-run-session -- ./soak.py --mixed --cycle-ui 20 --seconds 600
 dbus-run-session -- ./soak.py --icy --seconds 120
 dbus-run-session -- ./soak.py --hls --seconds 120
@@ -366,7 +375,7 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The optional tray test requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
+The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
 
 ## Scope and credits
 

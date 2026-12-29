@@ -137,6 +137,12 @@ Cu clic dreapta pe antetul listei alegi coloanele vizibile. Implicit, câmpurile
 
 Închide aplicația și copiază tot folderul `~/.config/linuxwinamp/` sau `$XDG_CONFIG_HOME/linuxwinamp/` dacă ai configurat această variabilă. Pentru colecții mari, fișierele `catalog-*.json` conțin o parte din date. Păstrează separat fișierele audio. Profilul poate conține căi locale și adrese radio private.
 
+Pe Debian sau Ubuntu, rulează `./verify.py` din folderul proiectului, fără `sudo`, pentru toate [verificările standard](README.md#verify). Ai nevoie și de dependențele pentru testarea pictogramei din bară și a pachetului Debian, descrise în ghid. Cu `./verify.py --skin /cale/skin.wsz` incluzi și o probă separată cu ferestre clasice. Probele de redare rulează în paralel și durează aproximativ zece minute.
+
+Pentru Xfce, rulează `./verify.py --xfce` sau separat `./test-xfce.sh`. Ai nevoie de `xfwm4`, `xfconf`, `xfce4-panel`, `xdotool`, `xvfb` și `xauth`. Testul folosește un ecran X11 virtual și un profil temporar. Verifică lansarea, tema, transparența, clicurile pe pictogramă și revenirea playerului după dispariția panoului de test. Cu `./verify.py --xfce --skin /cale/skin.wsz` verifici și ferestrele desprinse.
+
+În `.build/verify-*/` găsești câte un jurnal pentru fiecare probă și pachetul verificat într-un mediu izolat. Comanda semnalează și testele unitare omise, depășirea timpului alocat și rapoartele incomplete. Verifică dacă playerul a redat toate cele nouă formate și dacă redarea radio a continuat după întreruperile simulate.
+
 Poți verifica redarea cu un profil temporar și sunetul oprit. Din folderul proiectului, rulează `dbus-run-session -- ./soak.py --mixed --cycle-ui 20 --seconds 600`. Testul folosește FFmpeg și piesa demonstrativă. Timp de zece minute schimbă formatul, mută poziția și comută între modurile de afișare. Adaugă `--skin /cale/skin.wsz` pentru ferestrele clasice. Pentru măsurători cu playerul ascuns, înlocuiește `--cycle-ui 20` cu `--background`. Raportul include consumul CPU ca procent dintr-un nucleu, memoria și cea mai mare întârziere a temporizatorului din fiecare interval.
 
 Dacă întâmpini probleme, verifică [instrucțiunile de testare](README.md#verify). Într-o [sesizare pe GitHub](https://github.com/gabriel-moisa/LinuxWinamp/issues), include distribuția, versiunea, mediul desktop, tipul sesiunii X11 sau Wayland și pașii de reproducere. Elimină adresele private din exemple și capturi.

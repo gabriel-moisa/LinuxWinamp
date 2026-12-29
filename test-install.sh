@@ -7,7 +7,7 @@ trap 'rm -rf -- "$root"' EXIT
 export HOME="$root/Acasă LinuxWinamp" XDG_RUNTIME_DIR="$root/run"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
-export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
+export QT_QPA_PLATFORM="${LINUXWINAMP_TEST_PLATFORM:-offscreen}" LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR"
 if [ "${1:-}" = --system ]; then
     cd /usr/share/linuxwinamp
