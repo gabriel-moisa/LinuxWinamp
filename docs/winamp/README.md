@@ -4,7 +4,7 @@
 
 **Start with** [the 0.3.0~dev2 window preview](window-preview.md), [the 0.3.0 Media Library preview](#030-media-library-preview), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
-The first changes cover file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
+**Next version** · The [0.3.0~dev2 preview](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-windows/docs/winamp/window-preview.md) includes all 27 first-priority checks, two additional Smart View features and nine Classic window options. Its guide explains how to run it alongside the regular player with a separate profile and tray icon. The [library checklist](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-windows/docs/winamp/README.md#030-media-library-preview) covers ratings, play counts, filters, Smart Views and watched folders. The tables and offline exports here keep the 0.2.0 baseline.
 
 ## Inventory
 
@@ -69,7 +69,9 @@ The counts above describe the released package. The checkout includes [the first
 | --- | --- |
 | [AUDIO-04](formats.md) and [Left / Right](shortcuts.md) | Local FLAC playback now supplies the first audio frame as the seek point for time zero. A Classic keyboard test uses a generated file with a seek table and binary metadata. Seek forward and back near the start, repeat while paused and resume on the same queue item. |
 | [AUDIO-08, AUDIO-10 and CONTAINER-05](formats.md) | The file picker and folder import recognize SND, VOC, W64, ASF and M2V. Generated files played on Ubuntu 24.04 and 26.04, including audio-only ASF, ASF with video and silent M2V. A raw M2V stream may lack duration and seeking. |
-| [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. The [window preview](window-preview.md) also offers a visibility preference. |
+| [EDIT-03](queue.md) | [Shift+↑ and Shift+↓](https://github.com/gabriel-moisa/LinuxWinamp/commit/e2e728e77a1369ca52c56fca7ab8b36ab258247e) extend a Classic playlist selection and shrink it when the direction reverses. The [range tests](../../test_selection.py) cover scrolling, duplicate entries, filtering and the playing row. |
+| [WIN-02 and WIN-11](windows.md) | [EQ and Thinger sizing](https://github.com/gabriel-moisa/LinuxWinamp/commit/b0328e77eb16809f4f50f427e6dd9e27df4cd735) keeps a fixed panel from inheriting a tall list’s height. The [docking tests](../../test_docking.py) check all four edges, manual sizes and recovery of older layouts. A default EQ at 125% stays 344 × 145 logical pixels beside a 455 × 550 playlist when the screen allows. |
+| [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. The [window guide](window-preview.md) explains how to set its visibility. |
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
 | [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
 | [RADIO-11 and RADIO-12](online.md) | Loopback tests now press Stop while a dropped ICY connection or live HLS outage is waiting to retry. The server sees no further request. Buffer preferences remain open. |
