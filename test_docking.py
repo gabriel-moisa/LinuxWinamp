@@ -1,8 +1,10 @@
-"""A tall playlist must never become the scale of a fixed Classic panel."""
+"""Classic docking geometry, visibility and visual feedback."""
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QRect
+from PyQt6.QtCore import QPoint, QRect
+from PyQt6.QtGui import QRegion
+from PyQt6.QtWidgets import QApplication
 
 from state import valid_layout, validate
 from test_linuxwinamp import WindowCase
@@ -23,7 +25,79 @@ class TestFixedPanels(WindowCase):
         self.addCleanup(screen.stop)
         screen.start().return_value.availableGeometry.return_value = QRect(0, 0, 1920, 1040)
         w.set_skin(self.classic_skin())
+        self.app.processEvents()
         return w.desk
+
+    def test_returning_eq_fills_the_cutout_without_a_resize_on_xwayland(self):
+        desk = self.open(skin_sizes={"playlist": [455, 290]})
+        w = self.w
+        eq = desk.panels["eq"]
+        outer, slot = w.rect(), eq.geometry()
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            for action in ("toggle", "drag", "cancel", "dock"):
+                with self.subTest(action=action):
+                    if action == "toggle":
+                        desk.toggle("eq")
+                    elif action == "cancel":
+                        desk.begin_move(eq)
+                    else:
+                        desk.detach("eq")
+                    self.assertEqual(w.rect(), outer)
+                    self.assertFalse(w.mask().intersects(slot))
+                    self.assertTrue(w.mask().contains(desk.panels["main"].geometry().center()))
+                    if action == "toggle":
+                        desk.toggle("eq")
+                    elif action == "cancel":
+                        desk.finish_move(cancel=True)
+                    elif action == "drag":
+                        desk.attach_at("eq", "main", "bottom", 0)
+                    else:
+                        desk.dock("eq")
+                    self.assertTrue(eq.isVisible())
+                    self.assertFalse(eq.isWindow())
+                    self.assertEqual(eq.geometry(), slot)
+                    self.assertEqual(w.rect(), outer)
+                    self.assertEqual(w.mask(), QRegion(outer))
+
+    def test_reopening_a_covered_floating_eq_places_it_in_free_space(self):
+        desk = self.open(skin_sizes={"playlist": [455, 290]})
+        eq, pl = desk.panels["eq"], desk.panels["playlist"]
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            self.w.move(0, 0)
+            desk.detach("eq")
+            eq.move(pl.mapToGlobal(QPoint()))
+            desk.toggle("eq")
+            self.assertFalse(eq.isVisible())
+            with patch.object(eq, "raise_", wraps=eq.raise_) as raised:
+                desk.toggle("eq")
+                raised.assert_called()
+            self.assertTrue(eq.isWindow() and eq.isVisible())
+            self.assertFalse(any(eq.geometry().intersects(rect) for rect in desk.occupied(eq)))
+            self.assertEqual(eq.size(), desk.panels["main"].size())
+
+    def test_docking_hint_is_local_colored_and_clears_on_every_edge(self):
+        desk = self.open()
+        panel = desk.panels["eq"]
+        desk.ui["accent"] = "#ffffff"
+        plain = panel.grab().toImage()
+        for edge in ("top", "bottom", "left", "right"):
+            vertical = edge in ("left", "right")
+            with self.subTest(edge=edge):
+                panel.contact = (13, 133)
+                panel.drop_target = edge
+                hint = panel.grab().toImage()
+                changed = []
+                for y in range(hint.height()):
+                    for x in range(hint.width()):
+                        if plain.pixel(x, y) != hint.pixel(x, y):
+                            changed.append((x, y))
+                            self.assertLessEqual(abs((y if vertical else x) - 73), 46)
+                            self.assertNotEqual(hint.pixelColor(x, y).name(), "#ffffff")
+                self.assertGreater(len(changed), 50)
+                self.assertLess(len(changed), 950)
+                panel.dragLeaveEvent(None)
+                self.assertIsNone(panel.contact)
+                self.assertEqual(panel.grab().toImage(), plain)
 
     def test_equalizer_does_not_inherit_playlist_height(self):
         desk = self.open()

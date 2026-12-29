@@ -442,16 +442,24 @@ class Classic(QWidget):
     def place_floating(self, panel):
         if QApplication.platformName() != "xcb":
             return
+        # A saved slot can be covered after another panel moves. Preserve
+        # deliberate partial overlaps and bring the reopened tool to the front.
         saved = self.s["skin_positions"].get(panel.key)
-        if saved:
-            point = QPoint(*saved)
-            screen = QApplication.screenAt(point)
-            if screen and screen.availableGeometry().contains(QRect(point, panel.size())):
-                panel.move(point)
-                return
-        self.place_tool(panel, self.w.screen().availableGeometry())
+        screen = QApplication.screenAt(QPoint(*saved)) if saved else None
+        if screen:
+            rect = QRect(QPoint(*saved), panel.size())
+            exposed = QRegion(rect)
+            for other in self.occupied(panel):
+                exposed -= QRegion(other)
+            if screen.availableGeometry().contains(rect) and not exposed.isEmpty():
+                panel.move(rect.topLeft())
+            else:
+                self.place_tool(panel, screen.availableGeometry())
+        else:
+            self.place_tool(panel, self.w.screen().availableGeometry())
+        panel.raise_()
 
-    def place_tool(self, panel, area):
+    def occupied(self, panel):
         # The host can still be waiting for its first map after applying
         # a skin. isVisible() is false for *all* its children at that point.
         shown = set(self.s["skin_panels"]) | {"main"}
@@ -465,12 +473,15 @@ class Classic(QWidget):
             for d in self.w.findChildren(QDialog)
             if d is not panel and d.isVisible() and d.isWindow()
         )
+        return occupied
+
+    def place_tool(self, panel, area):
         panel.move(
             tool_position(
                 self.w.frameGeometry(),
                 panel.frameGeometry().size().expandedTo(panel.size()),
                 area,
-                occupied,
+                self.occupied(panel),
                 side_first=isinstance(panel, QDialog),
             )
         )
@@ -841,13 +852,28 @@ class Classic(QWidget):
             panel.setVisible(not detached or self.visible())
             panel.update()
         self.fixed_size(self.w, *extent(group))
-        if mask.rectCount() > 1:
-            self.w.setMask(mask)
-        else:
-            self.w.clearMask()
+        self.group_mask(mask)
         self.watch_windows()
         self.w.fit_tabs()
         self.w.update_visuals()
+
+    def group_mask(self, mask):
+        shaped = mask.rectCount() > 1
+        if QApplication.platformName() == "xcb":
+            previous = self.w.mask()
+            if shaped and self.w.isVisible():
+                # Clear vacated pixels before the new mask clips repaints.
+                # Some XWayland compositors still display the old surface.
+                removed = (QRegion(self.w.rect()) if previous.isEmpty() else previous) - mask
+                if not removed.isEmpty():
+                    self.w.repaint(removed)
+            # Clearing the mask can leave Mutter clipping a rejoined panel
+            # until a resize. Send the full rectangle explicitly instead.
+            shaped = shaped or not previous.isEmpty()
+        if shaped:
+            self.w.setMask(mask)
+        else:
+            self.w.clearMask()
 
     def visible(self):
         return self.w.isVisible() and not self.w.isMinimized() and not self.w.shutting_down

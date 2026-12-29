@@ -120,7 +120,7 @@ Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți 
 | Extinde sau restrânge selecția de piese | Ține apăsat **Shift** și folosește **↑** sau **↓**. Lista derulează automat la margine. |
 | Afișează sau ascunde biblioteca | **Alt+L** |
 | Desprinde un panou | Trage de o zonă liberă din bara lui de titlu. |
-| Lipește panoul la loc | Trage-l spre marginea altui panou și eliberează când marginea se evidențiază. |
+| Lipește panoul la loc | Trage-l spre alt panou și eliberează când săgeata colorată indică marginea dorită. |
 | Mută tot grupul | Trage de bara de titlu a playerului principal. |
 | Revino la dimensiunea implicită a unui panou | Dublu clic pe colțul de redimensionare din dreapta jos. |
 
@@ -129,6 +129,8 @@ La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își pă
 Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.
 
 În modul Classic, **Scale → Module scale** permite o scară separată pentru egalizator, playlist, bibliotecă și Thinger. **Layouts → Keep size when docking** păstrează dimensiunile listelor la alipire. Pe X11 și XWayland poți alege distanța de alipire, poți anula tragerea cu **Esc** și poți ține ferestrele deasupra celorlalte. În **Classic controls** găsești opțiuni pentru indicii, bara de comenzi, numărul piesei și meniurile playlistului.
+
+În X11 și XWayland, când redeschizi egalizatorul desprins, acesta revine în față. Dacă alte panouri îi acoperă complet poziția salvată, playerul caută un loc liber pe același ecran.
 
 Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru alipire, modul clasic preferă XWayland când este disponibil. În Xfce pe X11, dacă ai dezactivat compoziția în Xfwm, panourile rămân opace până o reactivezi. [Detalii despre compatibilitate](README.md#xubuntu-and-other-desktops).
 

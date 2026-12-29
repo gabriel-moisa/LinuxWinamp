@@ -5,7 +5,17 @@ from functools import partial
 from pathlib import Path
 
 from PyQt6.QtCore import QMimeData, QPoint, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QDrag, QFont, QPainter, QPen, QPixmap, QPolygon, QRegion
+from PyQt6.QtGui import (
+    QColor,
+    QDrag,
+    QFont,
+    QPainter,
+    QPen,
+    QPixmap,
+    QPolygon,
+    QRadialGradient,
+    QRegion,
+)
 from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
 import skin_render as render
@@ -130,15 +140,53 @@ class Panel(QWidget):
                         )
             self.apply_transparency(p)
             if self.drop_target:
-                edge = self.drop_target
-                vertical = edge in ("left", "right")
-                lo, hi = self.contact or (0, self.height() if vertical else self.width())
-                if vertical:
-                    rect = QRect(0 if edge == "left" else self.width() - 5, lo, 5, hi - lo)
-                else:
-                    rect = QRect(lo, 0 if edge == "top" else self.height() - 5, hi - lo, 5)
-                p.fillRect(rect, QColor(self.desk.ui["accent"]))
+                self.docking_hint(p)
             self.p = self.art = None
+
+    def docking_hint(self, p):
+        # Point at the centre of each actual contact. Rotate a single motif
+        # so a shared edge reads the same in either direction and at any zoom.
+        edge = self.drop_target
+        vertical = edge in ("left", "right")
+        lo, hi = self.contact or (0, self.height() if vertical else self.width())
+        mid = (lo + hi) / 2
+        x, y, angle = {
+            "top": (mid, 0, 0),
+            "bottom": (mid, self.height(), 180),
+            "left": (0, mid, -90),
+            "right": (self.width(), mid, 90),
+        }[edge]
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        p.translate(x, y)
+        p.rotate(angle)
+        p.setClipRect(QRectF(lo - mid, 0, hi - lo, 14), Qt.ClipOperation.IntersectClip)
+        zoom = min(1.5, max(1.0, self.scale))
+        p.scale(zoom, zoom)
+
+        # The playlist's current-track colour is often pure white. Use the
+        # skin's gold or blue trim when there is no distinct accent hue.
+        color = QColor(self.desk.ui["accent"])
+        if color.saturation() < 80:
+            color = QColor(render.GOLD if self.skin.artwork == render.BASE else "#63d9ff")
+        else:
+            color.setHsv(color.hue(), min(195, color.saturation()), 255)
+        glow = QRadialGradient(0, 0, 9)
+        for radius, alpha in ((0, 205), (0.45, 98), (1, 0)):
+            color.setAlpha(alpha)
+            glow.setColorAt(radius, color)
+        p.scale(4, 1)
+        p.fillRect(QRectF(-9, 0, 18, 9), glow)
+        p.scale(0.25, 1)
+        color.setAlpha(255)
+        mark = QPolygon([QPoint(-6, 6), QPoint(0, 2), QPoint(6, 6)])
+        for ink, width in ((QColor(12, 14, 22, 210), 4), (color, 2)):
+            pen = QPen(ink, width)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            p.drawPolyline(mark)
+        p.restore()
 
     def dim_title(self, p):
         # Keep controls legible on a shaded player and across light and
@@ -561,11 +609,11 @@ class Panel(QWidget):
             super().dragMoveEvent(event)
 
     def dragLeaveEvent(self, event):
-        self.drop_target = False
+        self.drop_target = self.contact = None
         self.update()
 
     def dropEvent(self, event):
-        self.drop_target = False
+        self.drop_target = self.contact = None
         self.update()
         if event.mimeData().hasFormat(PANEL_TYPE):
             source = self.panel_source(event)

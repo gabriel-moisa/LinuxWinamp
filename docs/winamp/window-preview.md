@@ -32,9 +32,15 @@ Open your own `.wsz` from **Skins**, or pass its path after **--preview**. Previ
 | **Layouts → Dim inactive titles** | Dims just the inactive title area. Buttons remain legible. Off by default. |
 | **Classic controls** | Keep the small shortcut bar visible or show it on hover. Turn hints and track numbers on or off. Open playlist menus on press or on release. The default is release. |
 | **Always on top** | Requests a window-manager hint for the player and detached tools on X11 and XWayland. Native Wayland leaves this choice to the compositor. |
-| **Dock / Dock all** | Double-click a detached title to dock it. **Ctrl+Shift+D** rejoins the group. On X11, detaching again restores the last floating position when the monitor permits. |
+| **Dock / Dock all** | Double-click a detached title to dock it. **Ctrl+Shift+D** rejoins the group. On X11 and XWayland a reopened tool comes forward. It keeps its previous position unless the screen is too small or the other panels completely cover it. |
 
 On native Wayland, drag the panel onto a target or use **Dock**. The compositor chooses top-level positions and can consume Escape during a drag. Releasing outside a target can still detach the panel. A saved scale is independent of the monitor’s own display scaling. The [desktop guide](../../README.md#winamp-classic-skins-and-windows) explains when the player starts on XWayland.
+
+### Docking feedback and EQ visibility in 0.3.1
+
+Each joining edge gets a short arrow centered on the part that will touch. The marker follows the skin or custom accent. Releasing the mouse or cancelling the drag clears it.
+
+To check the EQ on XWayland, set the scale to **125%** and put a **455 × 290** playlist on the right of a player and EQ stack. Detach the EQ, close it, reopen it, then drop it under the player. Close and reopen it again. The empty slot should show the desktop when closed and the EQ should return immediately, with the playlist stationary. Check the actual desktop as well as clicks. A stale window shape can hide a panel that still responds to input.
 
 ### Recovering an older oversized EQ
 

@@ -275,7 +275,7 @@ Right-click a title bar and choose **Layouts → Save layout** to name a window 
 | Lightning bolt or Alt+L | Show or hide the media library |
 | Thinger in the panel menu | Show the module shortcuts |
 | Drag the main title | Move the attached panels together |
-| Drag any free part of a secondary title bar | Move the panel away to detach it. Release over the highlighted edge of another panel to dock |
+| Drag any free part of a secondary title bar | Move the panel away to detach it. Release when the small arrow points to the edge you want to join |
 | Ctrl + drag a secondary title bar | Dock while keeping the dragged panel’s size and the chosen offset on X11 and XWayland |
 | Shift + drag a secondary title bar | Move freely without snapping |
 | Up arrow at the left of a floating title | Return that panel to the group |
@@ -295,6 +295,8 @@ Right-click a title bar and choose **Layouts → Save layout** to name a window 
 In the classic queue search, **Enter** and **Ctrl+Enter** also work while the player is still looking for the first match. Editing the query or closing the dialog cancels the pending action. If there are no matches, playback continues unchanged.
 
 Search results update as tracks arrive and titles load. Appending tracks keeps the selected queue entry, including its exact occurrence among duplicates. A queue change while waiting for the first result cancels the pending command.
+
+During a drag, a small arrow in the skin’s colors marks each edge that will join. The arrows disappear on release or cancellation. On X11 and XWayland, reopening a detached panel brings it forward. If other panels completely cover its saved position, LinuxWinamp looks for free space on the same display.
 
 **Scale → Module scale** lets you choose a separate percentage for the EQ, Queue, Library or Thinger. **Follow player scale** restores linked zoom. **On screen** shows the rendered percentage while the check mark preserves your choice, even when a small display temporarily limits the group. Turn on **Layouts → Keep size when docking** to keep list views from stretching along an edge. On X11 and XWayland press **Esc** during a title drag to cancel.
 
