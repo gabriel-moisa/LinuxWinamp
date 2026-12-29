@@ -290,6 +290,26 @@ class TestDesktop(unittest.TestCase):
         self.assertFalse(install_deps.command(install_deps.manager({"ID": "unknown"}), {"qt"}))
         self.assertIn("gstreamer1.0-x", install_deps.command("apt-get", {"subtitles"}))
 
+    def test_svg_icon_plugins_handle_the_debian_package_split(self):
+        for separate, expected, other in (
+            (False, "libqt6svg6", "qt6-svg-plugins"),
+            (True, "qt6-svg-plugins", "libqt6svg6"),
+        ):
+            with patch.object(install_deps, "apt_svg_plugins", return_value=separate):
+                plan = install_deps.command("apt-get", {"svg", "svg-icons"})
+            self.assertIn("python3-pyqt6.qtsvg", plan)
+            self.assertIn(expected, plan)
+            self.assertNotIn(other, plan)
+        self.assertIn("qt6-qtsvg", install_deps.command("dnf", {"svg-icons"}))
+        self.assertIn("qt6-svg", install_deps.command("pacman", {"svg-icons"}))
+        with (
+            patch("install_deps.has_module", return_value=True),
+            patch.object(Path, "is_file", return_value=False),
+        ):
+            missing = set()
+            install_deps.qt_probe(missing, [])
+        self.assertEqual(missing, {"svg-icons"})
+
     def test_foreign_binary_bundle_is_skipped(self):
         from media import compatible_bundle
 

@@ -122,6 +122,7 @@ from widgets import (
     box,
     icon,
     label,
+    rendered_icon,
     stylesheet,
 )
 
@@ -2845,7 +2846,12 @@ def application():
     app.setApplicationDisplayName("LinuxWinamp")
     app.setDesktopFileName("linuxwinamp")
     app.setStyle("Fusion")
-    app.setWindowIcon(QIcon(str(ROOT / "linuxwinamp.svg")))
+    logo = ROOT / "linuxwinamp.svg"
+    window_icon = QIcon(str(logo))
+    # Direct source launches can precede installation of Qt's SVG icon plugin.
+    if window_icon.pixmap(32).isNull():
+        window_icon = rendered_icon(logo.read_bytes(), 128)
+    app.setWindowIcon(window_icon)
     app.setQuitOnLastWindowClosed(False)
     return app
 

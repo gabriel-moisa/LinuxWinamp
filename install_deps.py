@@ -20,6 +20,7 @@ PACKAGES = {
     #                              APT                         DNF                         Pacman
     "qt": ("python3-pyqt6", "python3-pyqt6", "python-pyqt6"),
     "svg": ("python3-pyqt6.qtsvg", "python3-pyqt6 qt6-qtsvg", "python-pyqt6 qt6-svg"),
+    "svg-icons": ("qt6-svg-plugins", "qt6-qtsvg", "qt6-svg"),
     "xcb": ("qt6-qpa-plugins", "qt6-qtbase-gui", "qt6-base"),
     "cursor": ("libxcb-cursor0", "xcb-util-cursor", "xcb-util-cursor"),
     "wayland": ("qt6-wayland", "qt6-qtwayland", "qt6-wayland"),
@@ -65,16 +66,34 @@ def manager(release):
     return None
 
 
+def apt_svg_plugins():
+    # Older Debian and Ubuntu releases ship the plugins in libqt6svg6.
+    try:
+        info = subprocess.run(
+            ["apt-cache", "show", "--no-all-versions", "qt6-svg-plugins"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.DEVNULL,
+            timeout=8,
+            check=False,
+        )
+        return b"Package: qt6-svg-plugins\n" in info.stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return False
+
+
 def command(tool, missing):
     if not tool or not missing:
         return []
-    packages = sorted({pkg for key in missing for pkg in PACKAGES[key][TOOLS.index(tool)].split()})
+    packages = {pkg for key in missing for pkg in PACKAGES[key][TOOLS.index(tool)].split()}
+    if tool == "apt-get" and "svg-icons" in missing and not apt_svg_plugins():
+        packages.discard("qt6-svg-plugins")
+        packages.add("libqt6svg6")
     options = {
         "apt-get": ["install", "--no-remove", "--no-install-recommends"],
         "dnf": ["install"],
         "pacman": ["-S", "--needed"],
     }
-    return [tool, *options[tool], *packages]
+    return [tool, *options[tool], *sorted(packages)]
 
 
 def has_module(name):
@@ -105,6 +124,11 @@ def qt_probe(missing, requested):
         missing.add("cursor")
     if not has_module("PyQt6.QtSvg"):
         missing.add("svg")
+    if not directory or not all(
+        (directory.parent / plugin).is_file()
+        for plugin in ("imageformats/libqsvg.so", "iconengines/libqsvgicon.so")
+    ):
+        missing.add("svg-icons")
     for backend in requested:
         if backend not in ("wayland", "xcb"):
             continue

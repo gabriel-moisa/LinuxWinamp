@@ -228,7 +228,11 @@ def icon(name, color):
     svg = (ROOT / "icons" / (name + ".svg")).read_bytes().replace(b"currentColor", color.encode())
     if name in ["play", "pause", "square", "skip-forward", "skip-back"]:
         svg = svg.replace(b'fill="none"', f'fill="{color}"'.encode())
-    pix = QPixmap(64, 64)
+    return rendered_icon(svg)
+
+
+def rendered_icon(svg, size=64):
+    pix = QPixmap(size, size)
     pix.fill(Qt.GlobalColor.transparent)
     p = QPainter(pix)
     QSvgRenderer(svg).render(p)

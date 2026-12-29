@@ -91,6 +91,8 @@ The preparation script checks for Mutagen and the required codecs. Missing depen
 
 For a distribution-managed installation, the corresponding Ubuntu package names are below. The private build is optional if all the plugins are already available.
 
+On Ubuntu 26.04, include `qt6-svg-plugins` for the application icon, tray icon and controls. Ubuntu 24.04 includes those plugins in `libqt6svg6`. The preview package and checkout installer select the appropriate dependency.
+
 ```text
 python3-pyqt6 python3-pyqt6.qtsvg qt6-wayland python3-gi python3-dbus
 python3-mutagen gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base
@@ -429,6 +431,12 @@ Use `--background` to measure a hidden player or `--cycle-ui 20` to switch views
 The two radio tests serve the bundled demo on a temporary loopback port. `--icy` changes the track title and disconnects every 45 seconds. The next request receives an HTTP 503 with a retry delay. `--hls` runs a live FFmpeg playlist and makes the manifest unavailable for four seconds each minute. Both report HTTP responses and player recoveries. A plugin can recover a download internally without restarting the player. Check the process exit code as well as the final JSON record.
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
+
+To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
+
+```sh
+./packaging/test-deb.sh .build/release/linuxwinamp_0.3.0~dev1_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
 

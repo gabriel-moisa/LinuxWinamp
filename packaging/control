@@ -6,6 +6,7 @@ Priority: optional
 Maintainer: LinuxWinamp project <gabriel-moisa@users.noreply.github.com>
 Homepage: https://github.com/gabriel-moisa/LinuxWinamp
 Depends: python3 (>= 3.11), python3-pyqt6 (>= 6.4), python3-pyqt6.qtsvg,
+ qt6-svg-plugins | libqt6svg6 (<< 6.7.2-5~),
  python3-gi, python3-dbus, python3-mutagen, gir1.2-gstreamer-1.0,
  qt6-qpa-plugins, qt6-wayland, libxcb-cursor0,
  gstreamer1.0-plugins-base, gstreamer1.0-plugins-good,
