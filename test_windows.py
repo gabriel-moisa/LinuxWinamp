@@ -554,3 +554,72 @@ class TestWindowPlacement(WindowCase):
             eq.move(50, 85)
             desk.refit()
             self.assertEqual(eq.pos(), QPoint(50, 85))
+
+
+class TestPanelAppearance(WindowCase):
+    def open(self):
+        self.w.s.update(skin_scale=125)
+        self.w.set_skin(self.classic_skin())
+        QTest.qWait(45)
+        return self.w.desk
+
+    def test_dim_titles_preserves_controls_and_content(self):
+        d = self.open()
+        eq = d.panels["eq"]
+        left = QRect(50, 3, 200, 11)
+        controls = QRect(eq.width() - 24, 4, 18, 8)
+        body = QRect(8, 28, 270, 90)
+        normal = eq.grab().toImage()
+        d.change("skin_dim_titles", True)
+        with patch.object(eq, "isActiveWindow", return_value=True):
+            with patch.object(d, "focus_key", return_value="main"):
+                inactive = eq.grab().toImage()
+            with patch.object(d, "focus_key", return_value="eq"):
+                active = eq.grab().toImage()
+        self.assertNotEqual(normal.copy(left), inactive.copy(left))
+        self.assertEqual(normal.copy(controls), inactive.copy(controls))
+        self.assertEqual(normal.copy(body), inactive.copy(body))
+        self.assertEqual(active, normal)
+        d.change("skin_dim_titles", False)
+        self.assertEqual(eq.grab().toImage(), normal)
+
+    def test_drag_from_unused_areas_excludes_controls_and_rows(self):
+        d = self.open()
+        eq = d.panels["eq"]
+        playlist = d.panels["playlist"]
+        blank = QPoint(77, 25) * eq.scale
+        button = Qt.MouseButton.LeftButton
+        QTest.mousePress(eq, button, pos=blank)
+        self.assertIsNone(eq.down)
+        QTest.mouseRelease(eq, button, pos=blank)
+        d.change("skin_easy_move", True)
+        QTest.mousePress(eq, button, pos=blank)
+        self.assertEqual(eq.down, "surface")
+        QTest.mouseRelease(eq, button, pos=blank)
+        self.assertFalse(playlist.blank_area(QPoint(50, 26)))
+        QTest.mouseClick(playlist, button, pos=QPoint(50, 26) * playlist.scale)
+        self.assertEqual(list(playlist.selection), [0])
+        QTest.mousePress(eq, button, pos=QPoint(24, 62) * eq.scale)
+        self.assertEqual(eq.down, "Preamp")
+        QTest.mouseRelease(eq, button, pos=QPoint(24, 62) * eq.scale)
+        d.library()
+        QTest.qWait(35)
+        self.assertFalse(d.panels["library"].blank_area(QPoint(100, 50)))
+        self.assertFalse(eq.isWindow())
+        self.assertFalse(playlist.isWindow())
+
+    def test_new_layout_preferences_are_optional_and_saved(self):
+        d = self.open()
+        menu = QMenu(self.w)
+        d.layout_menu(menu)
+        actions = {a.text(): a for a in menu.actions()}
+        for name in ("Drag from blank areas", "Dim inactive titles"):
+            self.assertFalse(actions[name].isChecked())
+            actions[name].trigger()
+        self.w.save()
+        w = self.reopen()
+        for key in ("skin_easy_move", "skin_dim_titles"):
+            self.assertTrue(w.s[key])
+        w.desk.reset()
+        for key in ("skin_easy_move", "skin_dim_titles"):
+            self.assertFalse(w.s[key])

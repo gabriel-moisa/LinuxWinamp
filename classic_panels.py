@@ -106,6 +106,10 @@ class Panel(QWidget):
                     self.shaded,
                     self.w.colors[0],
                 )
+            if self.s["skin_dim_titles"] and (
+                not self.isActiveWindow() or self.desk.focus_key() != self.key
+            ):
+                self.dim_title(p)
             if self.isWindow():
                 self.dock_button()
             p.resetTransform()
@@ -134,6 +138,19 @@ class Panel(QWidget):
                     rect = QRect(lo, 0 if edge == "top" else self.height() - 5, hi - lo, 5)
                 p.fillRect(rect, QColor(self.desk.ui["accent"]))
             self.p = self.art = None
+
+    def dim_title(self, p):
+        # Keep controls legible on a shaded player and across light and
+        # dark skins. SourceAtop leaves transparent parts of the skin clear.
+        band = QRegion(0, 0, self.logical_width, 14)
+        for rect, *_ in self.controls.values():
+            if rect.top() < 14:
+                band -= QRegion(rect)
+        p.save()
+        p.setClipRegion(band, Qt.ClipOperation.IntersectClip)
+        p.setCompositionMode(QPainter.CompositionMode.CompositionMode_SourceAtop)
+        p.fillRect(0, 0, self.logical_width, 14, QColor(0, 0, 0, 72))
+        p.restore()
 
     def button_feedback(self, p):
         # Draw on top of the cached surface so hover and press feedback also
@@ -355,6 +372,14 @@ class Panel(QWidget):
             return False, False
         return dx <= 6 and pos.y() > 15, dy <= 6
 
+    def blank_area(self, pos):
+        return (
+            self.s["skin_easy_move"]
+            and pos.y() >= 15
+            and self.childAt(pos * self.scale) is None
+            and (self.key != "playlist" or self.row(pos) is None)
+        )
+
     def mousePressEvent(self, event):
         pos = self.local(event)
         if event.button() == Qt.MouseButton.RightButton:
@@ -380,6 +405,8 @@ class Panel(QWidget):
                 self.armed = self.down
         elif pos.y() < 15:
             self.down = "title"
+        elif self.blank_area(pos):
+            self.down = "surface"
         self.update()
 
     def mouseMoveEvent(self, event):
@@ -396,12 +423,13 @@ class Panel(QWidget):
                 self.key, self.initial_size.width() + dx, self.initial_size.height() + dy
             )
             return
-        if self.down in ("title", "Dock"):
+        if self.down in ("title", "Dock", "surface"):
             if (
                 event.globalPosition().toPoint() - self.origin
             ).manhattanLength() >= QApplication.startDragDistance():
+                surface = self.down == "surface"
                 self.down = None
-                if self.docking_zone(self.grip / self.scale):
+                if not surface and self.docking_zone(self.grip / self.scale):
                     if QApplication.platformName() == "xcb":
                         self.desk.begin_move(self)
                         self.grip.setX(min(self.grip.x(), self.width() - 1))
@@ -414,7 +442,7 @@ class Panel(QWidget):
                     if not event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
                         self.drag_panel()
                         return
-                if self.key != "main" and not self.isWindow():
+                if not surface and self.key != "main" and not self.isWindow():
                     self.desk.detach(self.key)
                 handle = self.window().windowHandle()
                 if handle:
@@ -447,6 +475,10 @@ class Panel(QWidget):
         self.hover_control(name)
         if not name and self.docking_zone(pos):
             self.setToolTip(self.w.t("Drag onto player to dock"))
+            self.setCursor(Qt.CursorShape.OpenHandCursor)
+            return
+        if not name and self.blank_area(pos):
+            self.setToolTip(self.w.t("Drag from blank areas"))
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             return
         self.setToolTip(self.describe_control(name))

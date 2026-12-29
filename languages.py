@@ -700,3 +700,21 @@ extend(
         "hi": "ट्रैक का चयन बढ़ाएँ",
     }
 )
+
+
+extend(
+    {
+        "en": "Drag from blank areas|Dim inactive titles",
+        "ro": "Trage din zonele libere|Estompează titlurile inactive",
+        "de": "An freien Flächen ziehen|Inaktive Titel abdunkeln",
+        "es": "Arrastrar desde zonas vacías|Atenuar títulos inactivos",
+        "fr": "Déplacer depuis les zones vides|Atténuer les titres inactifs",
+        "it": "Trascina dalle aree vuote|Attenua i titoli inattivi",
+        "pt": "Arrastar a partir de áreas vazias|Atenuar títulos inativos",
+        "ru": "Перетаскивать за пустые области|Затемнять неактивные заголовки",
+        "zh": "从空白区域拖动|调暗非活动标题",
+        "ja": "空白部分をドラッグして移動|非アクティブなタイトルを暗くする",
+        "ar": "السحب من المساحات الفارغة|تعتيم العناوين غير النشطة",
+        "hi": "खाली जगह से खींचें|निष्क्रिय शीर्षक धुंधले करें",
+    }
+)

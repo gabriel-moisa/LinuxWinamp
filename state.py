@@ -101,6 +101,8 @@ def layout_defaults():
         "skin_scale": 0,
         "skin_module_scales": {},
         "skin_keep_size": False,
+        "skin_easy_move": False,
+        "skin_dim_titles": False,
         "skin_snap_distance": 18,
         "skin_smooth": True,
         "skin_panels": ["eq", "playlist"],

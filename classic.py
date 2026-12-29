@@ -97,6 +97,8 @@ class Classic(QWidget):
         self.refit_timer.setSingleShot(True)
         self.refit_timer.timeout.connect(self.refit)
         app = QApplication.instance()
+        app.focusChanged.connect(self.update_titles)
+        app.focusWindowChanged.connect(self.update_titles)
         app.screenAdded.connect(self.watch_screen)
         app.screenRemoved.connect(self.request_fit)
         for screen in app.screens():
@@ -121,6 +123,12 @@ class Classic(QWidget):
         self.root.hide()
         w.bottom.setParent(self.panels["library"])
         w.setCentralWidget(self)
+
+    def update_titles(self):
+        if self.s["skin_dim_titles"]:
+            for panel in self.panels.values():
+                if panel.isVisible():
+                    panel.update(0, 0, panel.width(), round(14 * panel.scale) + 1)
 
     def watch_screen(self, screen):
         screen.availableGeometryChanged.connect(self.request_fit)
@@ -249,12 +257,12 @@ class Classic(QWidget):
     def layout_menu(self, menu):
         layouts = self.s["layouts"]
         action(menu, self.w.t("Align panels"), self.align_panels, self.s["skin_aligned"])
-        action(
-            menu,
-            self.w.t("Keep size when docking"),
-            partial(self.change, "skin_keep_size", not self.s["skin_keep_size"]),
-            self.s["skin_keep_size"],
-        )
+        for key, label in (
+            ("skin_keep_size", "Keep size when docking"),
+            ("skin_easy_move", "Drag from blank areas"),
+            ("skin_dim_titles", "Dim inactive titles"),
+        ):
+            action(menu, self.w.t(label), partial(self.change, key, not self.s[key]), self.s[key])
         if QApplication.platformName() == "xcb":
             distances = menu.addMenu(self.w.t("Snap distance"))
             distance = self.s["skin_snap_distance"]
@@ -1014,6 +1022,8 @@ class Classic(QWidget):
             skin_scale=0,
             skin_module_scales={},
             skin_keep_size=False,
+            skin_easy_move=False,
+            skin_dim_titles=False,
             skin_snap_distance=18,
             skin_wide=False,
             skin_aligned=False,
