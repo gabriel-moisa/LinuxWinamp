@@ -3714,6 +3714,83 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         QTest.keyClick(w, Qt.Key.Key_V)
         self.assertEqual(w.engine.state, "Stopped")
 
+    def test_arrow_keys_seek_to_first_audio_frame_in_indexed_flac(self):
+        path = self.root / "Indexed.FLAC"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "sine=duration=20",
+                "-ac",
+                "2",
+                str(path),
+            ],
+            check=True,
+        )
+        packets = json.loads(
+            subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v",
+                    "error",
+                    "-show_entries",
+                    "packet=pts,pos,duration",
+                    "-of",
+                    "json",
+                    str(path),
+                ]
+            )
+        )["packets"]
+        # Add a seek point near 10 s and legal binary APPLICATION data with
+        # a false frame sync. Seeking from byte zero fails in flacparse 1.28.
+        # The metadata also spans more than one 64 KiB pull.
+        frame = packets[len(packets) // 2]
+        point = (
+            frame["pts"].to_bytes(8, "big")
+            + (int(frame["pos"]) - int(packets[0]["pos"])).to_bytes(8, "big")
+            + frame["duration"].to_bytes(2, "big")
+        )
+        data = path.read_bytes()
+        self.assertEqual(data[:8], b"fLaC\x00\x00\x00\x22")
+        binary = b"TEST\xff\xf8\xc9\x18\x00\x00" + bytes(65536)
+        table = b"\x03\x00\x00\x12" + point
+        block = b"\x02" + len(binary).to_bytes(3, "big") + binary
+        path.write_bytes(data[:42] + table + block + data[42:])
+        original = path.read_bytes()
+
+        w = self.w
+        w.queue[:] = [str(path), DEMO]
+        w.set_skin(self.classic_skin(), startup=True)
+        w.error = Mock()
+        w.start(0)
+        e = w.engine
+        wait_for(lambda: e.position > 0.05 or w.error.called)
+        w.error.assert_not_called()
+        deck = e.current
+
+        def check_seek(key, target, state):
+            QTest.keyClick(w, key)
+            wait_for(lambda: not e.seek_pending or w.error.called)
+            w.error.assert_not_called()
+            self.assertIs(e.current, deck)
+            self.assertEqual(e.state, state)
+            ok, actual = deck.pipe.query_position(Gst.Format.TIME)
+            self.assertTrue(ok)
+            self.assertAlmostEqual(actual / Gst.SECOND, target, delta=0.5)
+
+        check_seek(Qt.Key.Key_Right, e.position + 5, "Playing")
+        w.toggle()
+        check_seek(Qt.Key.Key_Left, e.position - 5, "Paused")
+        check_seek(Qt.Key.Key_Left, 0, "Paused")
+        check_seek(Qt.Key.Key_Right, 5, "Paused")
+        w.toggle()
+        wait_for(lambda: e.position > 5.2)
+        self.assertEqual(path.read_bytes(), original)
+
     def test_switch_and_stop_discard_pending_seek(self):
         w = self.w
         w.queue.extend([w.src] * 2)

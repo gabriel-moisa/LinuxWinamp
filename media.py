@@ -26,7 +26,8 @@ from replaygain import OPTIONS as GAIN_OPTIONS
 from replaygain import choose_adjustment, comment_gains, usable
 
 gi.require_version("Gst", "1.0")
-from gi.repository import GLib, Gst
+gi.require_version("GstBase", "1.0")
+from gi.repository import GLib, Gst, GstBase
 
 
 def compatible_bundle(plugins):
@@ -472,6 +473,45 @@ def transfer_interrupted(network, error, source):
 VISUAL_MS = 40
 
 
+def index_flac_start(_pipe, element):
+    """Provide the time-zero seek point omitted by flacparse on indexed FLACs."""
+    if (
+        not isinstance(element, GstBase.BaseParse)
+        or element.get_factory().get_name() != "flacparse"
+    ):
+        return
+
+    # Without this point, a seek before the first nonzero SEEKTABLE entry
+    # can land at byte zero. A sync-like pattern in metadata then trips
+    # flacparse (GStreamer 1.28). Inspect only block headers in the buffers
+    # the parser already pulls, even when a cover spans multiple reads.
+    offset = 0
+    last = False
+
+    def first_frame(pad, probe):
+        nonlocal offset, last
+        buf = probe.get_buffer()
+        if buf.offset > offset:
+            return Gst.PadProbeReturn.REMOVE
+        end = buf.offset + buf.get_size()
+        if not offset:
+            if end < 4 or buf.extract_dup(0, 4) != b"fLaC":
+                return Gst.PadProbeReturn.REMOVE
+            offset = 4
+        while offset + 4 <= end:
+            header = buf.extract_dup(offset - buf.offset, 4)
+            if last:
+                if header[0] == 0xFF and header[1] in (0xF8, 0xF9):
+                    pad.get_parent_element().add_index_entry(offset, 0, True, True)
+                return Gst.PadProbeReturn.REMOVE
+            # One last-block bit, seven type bits and a 24-bit payload size.
+            last = bool(header[0] & 0x80)
+            offset += 4 + int.from_bytes(header[1:], "big")
+        return Gst.PadProbeReturn.OK
+
+    element.get_static_pad("sink").add_probe(Gst.PadProbeType.BUFFER, first_frame)
+
+
 class Deck:
     def __init__(self, src, settings, gain_tags=None, *, adaptive=False):
         self.src = src
@@ -525,6 +565,8 @@ class Deck:
             self.pipe.connect("source-setup", configure_http)
             if adaptive:
                 self.pipe.connect("element-setup", configure_hls, settings)
+        elif ext(src) == "flac":
+            self.pipe.connect("element-setup", index_flac_start)
         self.pipe.props.uri = src if web(src) else Path(src).as_uri()
         self.bus = self.pipe.get_bus()
         self.error_watch = None
