@@ -1,8 +1,10 @@
 """Portable playlist formats and path resolution. Imports never rewrite a source list."""
 
 import codecs
+import errno
 import os
 import re
+import tempfile
 import unicodedata
 from html import escape
 from pathlib import Path
@@ -18,6 +20,29 @@ WRITABLE = {"m3u", "m3u8", "pls", "xspf"}
 DRIVE = re.compile(r"^[A-Za-z]:/")
 SCHEME = re.compile(r"^[A-Za-z][A-Za-z0-9+.-]*:")
 CONTROL = re.compile(r"[\x00-\x1f\x7f]")
+
+
+def music_folder():
+    """Create the user's music folder lazily on the first open or save."""
+    folder = Path.home() / "Music"
+    folder.mkdir(mode=0o700, exist_ok=True)
+    return folder
+
+
+def music_location(name=""):
+    """Starting location for file pickers. A blocked Music path must not trap the UI."""
+    try:
+        folder = music_folder()
+    except OSError:
+        folder = Path.home()
+    return str(folder / name) if name and Path(name).name == name and name != ".." else str(folder)
+
+
+def playlist_stem(name):
+    """Make a visible, single filename from an arbitrary saved playlist title."""
+    stem = CONTROL.sub(" ", name).replace("/", "-").replace("\\", "-").strip(" .")
+    # Leave room for a numbered suffix and extension on byte-limited filesystems.
+    return stem.encode("utf-8")[:200].decode("utf-8", "ignore").rstrip(" .") or "LinuxWinamp"
 
 
 def web(src):
@@ -40,6 +65,16 @@ def ext(src):
     return Path(src).suffix.lstrip(".").lower()
 
 
+def music_input(src):
+    """A bare filename may live in Music. Explicit paths always win."""
+    path = Path(src).expanduser()
+    if path.name and str(src) == path.name and not os.path.lexists(path):
+        candidate = Path.home() / "Music" / path
+        if candidate.exists():
+            return candidate
+    return path
+
+
 def normalize(src, base=None):
     if web(src):
         if not valid_stream(src):
@@ -49,9 +84,7 @@ def normalize(src, base=None):
         src = QUrl(src).toLocalFile()
     if not src or "\x00" in src:
         raise ValueError("Invalid media path")
-    path = Path(src)
-    if base is None:
-        path = path.expanduser()
+    path = music_input(src) if base is None else Path(src)
     return os.path.abspath((base or Path.cwd()) / path)
 
 
@@ -405,6 +438,67 @@ def destination_state(path):
     except FileNotFoundError:
         return ()
     return stat.st_dev, stat.st_ino, stat.st_mtime_ns, stat.st_ctime_ns, stat.st_size
+
+
+def publish_copy(staged, path):
+    """Only claim unused names, including on volumes without hard links."""
+    try:
+        os.link(staged, path)
+    except OSError as error:
+        if error.errno not in (errno.EPERM, errno.EOPNOTSUPP, errno.ENOSYS):
+            raise
+        # Reserve the name exclusively before the rename on FAT or a share.
+        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        try:
+            staged.replace(path)
+        except OSError:
+            if os.path.samestat(os.fstat(fd), path.lstat()):
+                path.unlink()
+            raise
+        finally:
+            os.close(fd)
+    else:
+        staged.unlink()
+
+
+def write_playlist_copy(name, rows, station_names, saved):
+    """Update an unmodified player-owned M3U8, or publish a fresh private file."""
+    folder = music_folder()
+    stem = playlist_stem(name)
+
+    def target(number):
+        suffix = f" ({number})" if number > 1 else ""
+        return folder / f"{stem}{suffix}.m3u8"
+
+    # Stage on the destination volume. Radio URLs can contain private tokens.
+    with tempfile.TemporaryDirectory(prefix=".linuxwinamp-", dir=folder) as directory:
+        staged = Path(directory) / "playlist"
+        with staged.open("w", encoding="utf-8") as output:
+            os.fchmod(output.fileno(), 0o600)
+            for line in playlist_lines("m3u8", folder, rows, {}, station_names):
+                output.write(line + "\n")
+            output.flush()
+            os.fsync(output.fileno())
+
+        # Reconstruct the name from a number. Never follow a saved path.
+        if (
+            isinstance(saved, list)
+            and len(saved) == 6
+            and all(type(value) is int for value in saved)
+            and 1 <= saved[0] <= 9999
+        ):
+            path = target(saved[0])
+            if not path.is_symlink() and destination_state(path) == tuple(saved[1:]):
+                staged.replace(path)
+                return [saved[0], *destination_state(path)]
+        for number in range(1, 10000):
+            path = target(number)
+            try:
+                publish_copy(staged, path)
+            except FileExistsError:
+                continue
+            return [number, *destination_state(path)]
+        raise FileExistsError(target(1))
 
 
 def export_list(path, rows, lookup=None, *, original=None, station_names=None):

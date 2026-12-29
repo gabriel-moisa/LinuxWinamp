@@ -103,7 +103,14 @@ from media import (
     web,
 )
 from player import Player, clock, search_key
-from playlists import WRITABLE, PlaylistWriter, valid_stream
+from playlists import (
+    WRITABLE,
+    PlaylistWriter,
+    music_folder,
+    music_location,
+    playlist_stem,
+    valid_stream,
+)
 from replaygain import OPTIONS as GAIN_OPTIONS
 from skin import Skin
 from state import PlaylistImport, config_path
@@ -1376,6 +1383,15 @@ class Window(Player):
         submenu = menu.addMenu(self.t("Add to library"))
         submenu.addAction(self.t("Files"), lambda: self.files(library_only=True))
         submenu.addAction(self.t("Folder"), lambda: self.folder(library_only=True))
+        submenu.addAction("~/Music", self.add_music)
+
+    def add_music(self):
+        try:
+            folder = music_folder()
+        except OSError as error:
+            self.error(str(error))
+            return
+        self.add([str(folder)], library_only=True)
 
     def watch_folders(self):
         dlg = WatchDialog(self)
@@ -1565,12 +1581,12 @@ class Window(Player):
     def files(self, replace=False, *, playlist=None, library_only=False):
         formats = " ".join("*." + x for x in sorted(AUDIO | VIDEO | LISTS))
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.t("Files"), "", f"LinuxWinamp ({formats});;* (*)"
+            self, self.t("Files"), music_location(), f"LinuxWinamp ({formats});;* (*)"
         )
         self.add(paths, replace, replace, playlist=playlist, library_only=library_only)
 
     def folder(self, replace=False, *, library_only=False):
-        path = QFileDialog.getExistingDirectory(self, self.t("Folder"))
+        path = QFileDialog.getExistingDirectory(self, self.t("Folder"), music_location())
         if path:
             self.add([path], replace, replace, library_only=library_only)
 
@@ -1607,7 +1623,10 @@ class Window(Player):
     def locate_file(self, src):
         fmt = " ".join("*." + suffix for suffix in sorted(AUDIO | VIDEO))
         path, _ = QFileDialog.getOpenFileName(
-            self, self.t("Locate file"), Path(src).name, f"LinuxWinamp ({fmt});;* (*)"
+            self,
+            self.t("Locate file"),
+            music_location(Path(src).name),
+            f"LinuxWinamp ({fmt});;* (*)",
         )
         if path:
             self.relocate(src, path)
@@ -1618,7 +1637,10 @@ class Window(Player):
             return
         formats = " ".join("*." + suffix for suffix in sorted(LISTS))
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.t("Import playlists"), "", f"{self.t('Playlists')} ({formats});;* (*)"
+            self,
+            self.t("Import playlists"),
+            music_location(),
+            f"{self.t('Playlists')} ({formats});;* (*)",
         )
         if not paths:
             return
@@ -1649,7 +1671,10 @@ class Window(Player):
     def open_list(self):
         formats = " ".join("*." + suffix for suffix in sorted(LISTS))
         path, _ = QFileDialog.getOpenFileName(
-            self, self.t("Open playlist"), "", f"{self.t('Playlists')} ({formats});;* (*)"
+            self,
+            self.t("Open playlist"),
+            music_location(),
+            f"{self.t('Playlists')} ({formats});;* (*)",
         )
         if path:
             self.add([path], replace=True)
@@ -1658,10 +1683,11 @@ class Window(Player):
         if self.export_job:
             self.show_notice(f"{self.t('Saving')} · {Path(self.export_job.path).name}")
             return
+        title = self.s["playlist"] if self.view == "Playlists" and not queue else ""
         path, fmt = QFileDialog.getSaveFileName(
             self,
             self.t("Save playlist"),
-            "LinuxWinamp",
+            music_location(playlist_stem(title)),
             "M3U8 (*.m3u8);;M3U (*.m3u);;PLS (*.pls);;XSPF (*.xspf)",
         )
         if path:
@@ -2137,7 +2163,7 @@ class Window(Player):
         path, fmt = QFileDialog.getSaveFileName(
             self,
             self.t("Convert"),
-            str(Path(src).with_suffix("")),
+            music_location(Path(src).stem),
             "FLAC (*.flac);;MP3 (*.mp3);;WAV (*.wav);;Opus (*.opus);;AAC (*.m4a)",
         )
         if not path:

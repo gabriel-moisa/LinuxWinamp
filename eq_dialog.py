@@ -27,6 +27,7 @@ from equalizer import (
     import_presets,
     read_presets,
 )
+from playlists import music_location
 from widgets import Slider, box, label
 
 
@@ -323,7 +324,7 @@ class EqualizerDialog(PlayerDialog):
 
     def load_presets(self):
         paths, _ = QFileDialog.getOpenFileNames(
-            self, self.t("Import presets"), "", "Winamp (*.eqf *.EQF *.q1 *.Q1)"
+            self, self.t("Import presets"), music_location(), "Winamp (*.eqf *.EQF *.q1 *.Q1)"
         )
         if not paths:
             return
@@ -343,7 +344,7 @@ class EqualizerDialog(PlayerDialog):
         name = self.preset.currentText()
         filename = name.replace("/", "-").replace("\\", "-") + ".eqf"
         path, _ = QFileDialog.getSaveFileName(
-            self, self.t("Export preset"), filename, "Winamp (*.eqf)"
+            self, self.t("Export preset"), music_location(filename), "Winamp (*.eqf)"
         )
         if not path:
             return

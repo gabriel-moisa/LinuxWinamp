@@ -6,7 +6,7 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
-**Noutăți în 0.3.1** · Poți alege dintre [50 de presetări pentru egalizator](#presetările-egalizatorului) în ambele interfețe. Ai șapte grupe și o listă separată cu presetările tale.
+**Noutăți în 0.3.1** · Poți alege dintre [50 de presetări pentru egalizator](#presetările-egalizatorului) în ambele interfețe. O săgeată discretă marchează locul alipirii, iar egalizatorul reapare imediat în XWayland. Pentru muzică și playlisturi, folderul implicit este `~/Music`.
 
 **Noutăți în 0.3.0** · Poți acorda stele pieselor, poți filtra biblioteca după gen, artist și album și poți salva filtre dinamice. Egalizatorul și celelalte module pot păstra o scară proprie. Cu **Shift+↑** și **Shift+↓** extinzi sau restrângi selecția din playlist.
 
@@ -92,7 +92,9 @@ Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune
 
 ## Biblioteca și evaluările
 
-1. Alege **Add → Add to library → Folder** pentru a adăuga piese în bibliotecă fără să schimbi coada de redare. În **Library**, filtrează după tip, gen, artist și album.
+Pentru fișiere audio, playlisturi, conversii și presetări EQ, ferestrele de deschidere și salvare pornesc în `~/Music`. Poți alege altă destinație. Din terminal, dacă scrii doar numele unui fișier, playerul îl caută întâi în folderul curent și apoi în `~/Music`.
+
+1. Alege **Add → Add to library → ~/Music** pentru a scana o singură dată folderul implicit sau **Folder** pentru a adăuga piese în bibliotecă fără să schimbi coada de redare. În **Library**, filtrează după tip, gen, artist și album.
 2. Selectează una sau mai multe piese și apasă **Shift+F10**. În **Rating**, tastează **1–5** pentru numărul de stele sau **0** pentru a șterge evaluarea. Stelele se păstrează în profil, separat de favorite și de etichetele fișierelor.
 3. Folosește **Smart Views** pentru liste dinamice. După schimbarea unei evaluări, rezultatele se actualizează. Coada aflată deja în redare rămâne neschimbată.
 4. În **Add → Watched folders**, selectează un folder și pornește prima scanare. Verificarea la pornire și scanarea periodică sunt opționale. Pentru eliminarea pieselor lipsă din bibliotecă, verifică lista și confirmă. Playerul mai face o scanare și păstrează fișierele de pe disc.
@@ -151,6 +153,8 @@ Folosește săgețile pentru câte un rând sau **Page Up** și **Page Down** pe
 Rezultatele din **J** se actualizează când apar piese noi sau se încarcă titlurile. La adăugarea pieselor, selecția rămâne pe aceeași poziție din coadă, inclusiv pentru duplicate. Dacă se schimbă coada în timp ce playerul așteaptă primul rezultat, comanda în așteptare se anulează.
 
 ## Playlisturi și radio
+
+Când creezi, imporți sau modifici o listă cu nume, profilul principal scrie o copie M3U8 în `~/Music`. Pentru listele vechi, copia apare la următoarea modificare. Dacă există deja un alt fișier cu acel nume sau ai modificat copia în alt program, playerul alege un nume liber, de exemplu `Seară (2).m3u8`. Redenumirea sau ștergerea listei în player păstrează fișierele anterioare pe disc. Copiile pot conține adrese radio private. Verifică-le înainte de a le distribui.
 
 Folosește **Add → Import playlists** pentru a salva o listă fără să întrerupi redarea. Din terminal poți importa un fișier propriu cu `linuxwinamp --import-playlist RADIO.m3u8`. Pachetul nu include liste personale sau un catalog de posturi.
 

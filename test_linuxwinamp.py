@@ -1860,7 +1860,7 @@ class WindowCase(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        env = patch.dict(os.environ, XDG_CONFIG_HOME=temp.name)
+        env = patch.dict(os.environ, HOME=temp.name, XDG_CONFIG_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
         self.w = Window()

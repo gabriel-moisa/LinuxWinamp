@@ -6,7 +6,7 @@ if [ "${1:-}" != --isolated ]; then
     exec dbus-run-session -- ./test-mpris.sh --isolated
 fi
 export XDG_CONFIG_HOME="$(mktemp -d)"
-export XDG_RUNTIME_DIR="$XDG_CONFIG_HOME"
+export XDG_RUNTIME_DIR="$XDG_CONFIG_HOME" HOME="$XDG_CONFIG_HOME"
 export XDG_DATA_HOME="$XDG_CONFIG_HOME/data" XDG_CACHE_HOME="$XDG_CONFIG_HOME/cache"
 export XDG_STATE_HOME="$XDG_CONFIG_HOME/state"
 export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1
@@ -145,13 +145,19 @@ getprop PlaybackStatus | grep Paused
 call org.mpris.MediaPlayer2.Quit
 wait "$pid"
 python3 - <<'PY'
+from pathlib import Path
+
 import launcher
+from playlists import read_playlist
 from state import StateStore, config_path
 
 state = StateStore(config_path()).load()
 assert state["playlists"]["RADIO"] == ["https://example.org/live"]
 assert state["station_names"] == {"https://example.org/live": "Radio test"}
 assert "Preview only" not in state["playlists"]
+music = Path.home() / "Music"
+assert list(read_playlist(music / "RADIO.m3u8")) == state["playlists"]["RADIO"]
+assert not (music / "Preview only.m3u8").exists()
 original = config_path()
 launcher.use_preview()
 assert config_path() == original.parents[1] / "linuxwinamp-windows-preview/linuxwinamp/state.json"

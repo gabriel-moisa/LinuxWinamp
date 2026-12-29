@@ -214,6 +214,7 @@ class Player(QMainWindow):
         self.staged_job = None
         self.import_replies = []
         self.state_writer.failed.connect(self.error)
+        self.state_writer.copy_failed.connect(self.show_notice)
         self.queue = self.s["queue"]
         self.index = self.s["index"]
         self.view = "Queue"

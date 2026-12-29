@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import (
 )
 
 from dialogs import PlayerDialog
+from playlists import music_location
 
 
 class Paths(QStringListModel):
@@ -154,7 +155,7 @@ class WatchDialog(PlayerDialog):
 
     def pick(self, old=None):
         t = self.player.t
-        result = QFileDialog.getExistingDirectory(self, t("Folder"), old or "")
+        result = QFileDialog.getExistingDirectory(self, t("Folder"), old or music_location())
         if not result:
             return
         try:

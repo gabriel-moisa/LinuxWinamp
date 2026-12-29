@@ -8,7 +8,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-**New in 0.3.1** · Choose from [50 equalizer presets](#equalizer-and-windows-presets) in the regular player or Classic. Browse seven groups and keep your own presets alongside them.
+**New in 0.3.1** · Choose from [50 equalizer presets](#equalizer-and-windows-presets) in the regular player or Classic. Classic panels show a small arrow while docking and the EQ returns immediately on XWayland. [Music and playlist files](#music-folder) default to `~/Music`.
 
 **New in 0.3.0** · Rate songs, browse your library by genre, artist and album, and save [Smart Views](#smart-views). [Watched folders](#watched-folders) can scan at startup or on a schedule. Hold **Shift+↑** or **Shift+↓** to select tracks. Each [Classic panel](#winamp-classic-skins-and-windows) can keep its own zoom.
 
@@ -160,6 +160,12 @@ For collections with 4,096 or more named streams, LinuxWinamp stores station nam
 ### Large libraries
 
 LinuxWinamp displays saved paths immediately and loads tags for the remaining tracks in the background. The scanner stores local file paths, sizes, modification times and tags in `metadata.sqlite3` next to `state.json`. It rechecks files when reopening the player or importing them again. Stream URLs are excluded from this index. Removing entries from the library may leave cached tags. To clear the index, close LinuxWinamp and remove `metadata.sqlite3`. LinuxWinamp rebuilds it from the saved collections.
+
+## Music folder
+
+Open music, add folders, import or save playlists, convert audio and import or export EQ presets starting in `~/Music`. You can still choose another location. Editing a watched folder starts at its current path. A bare filename on the command line is looked up in the current directory first, then in `~/Music`. Explicit paths and paths relative to a playlist keep their usual meaning.
+
+Choose **Add → Add to library → ~/Music** for a one-time scan. This keeps the queue and skips playlist files. Use **Watched folders** if you want automatic scans. LinuxWinamp creates the folder when needed. If the path is blocked, the file pickers open in your home directory and the shortcut reports the problem.
 
 ## Playback and library
 
@@ -379,6 +385,10 @@ Embedded front covers take priority over other embedded pictures. For an externa
 ## Saved playlists
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
+
+The regular profile writes an M3U8 copy to `~/Music` when you create, import or edit a named playlist. For example, **Night** becomes `~/Music/Night.m3u8`. The app updates its own copy in the background. If another file already has that name or you edit the copy elsewhere, the player picks a free name such as `Night (2).m3u8`. Renaming or deleting a list in the player leaves previous files on disk. Existing lists get a copy on their next edit. The preview profile keeps its lists separate.
+
+Copies can contain private station URLs and local paths. Check the contents before sharing or syncing them. The player keeps settings, the current session, metadata and its saved playlist data in the private profile. If the Music folder is unavailable, you can still access the playlist in the player and export it elsewhere.
 
 ### Exporting playlists
 

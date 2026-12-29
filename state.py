@@ -15,12 +15,13 @@ from uuid import uuid4
 
 from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
+import launcher
 import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, import_presets, valid_gains
 from languages import LANGS
 from panel_layout import PANELS, encode, tree
-from playlists import LISTS, ext, read_playlist, web
+from playlists import LISTS, ext, music_input, read_playlist, web, write_playlist_copy
 from smart import saved_views
 
 CATALOG_MIN = 4096
@@ -53,7 +54,7 @@ def stage_playlists(files):
     """Deliver a private copy without opening streams or writing the running player's state."""
     incoming = {"playlists": {}, "station_names": {}}
     for src in files:
-        path = Path(src).absolute()
+        path = music_input(src).absolute()
         name = path.stem.strip()
         if not name or ext(path) not in LISTS:
             raise ValueError(f"Unsupported playlist: {path.name}")
@@ -711,14 +712,57 @@ class StagedImports(QThread):
         self.results = list(staged_files(self.directory, self.pending))
 
 
+class PlaylistCopies:
+    """Track only named playlist changes, separate from private player snapshots."""
+
+    def __init__(self, path, playlists):
+        self.path = path.with_name("playlist-files.json")
+        self.previous = {name: rows.copy() for name, rows in playlists.items()}
+
+    def write(self, playlists, station_names):
+        if playlists == self.previous:
+            return
+        try:
+            saved = json.loads(self.path.read_bytes())
+        except (OSError, ValueError, RecursionError):
+            saved = {}
+        if not isinstance(saved, dict):
+            saved = {}
+        records = {}
+        failure = None
+        for name, rows in playlists.items():
+            record = saved.get(name) if name in self.previous else None
+            if rows != self.previous.get(name):
+                try:
+                    record = write_playlist_copy(name, rows, station_names, record)
+                except (OSError, ValueError, OverflowError) as error:
+                    failure = error
+            if record:
+                records[name] = record
+        # The writer owns this snapshot. Deletion or renaming only drops
+        # the reference. Never remove an exported file from the user's Music.
+        self.previous = playlists
+        if records != saved:
+            with tempfile.TemporaryDirectory(dir=self.path.parent, prefix=".copies-") as directory:
+                temp = Path(directory) / "index"
+                StateStore.write_json(temp, records)
+                temp.replace(self.path)
+        if failure is not None:
+            raise failure
+
+
 class StateWriter(QObject):
     """Serialize writes, discarding only snapshots that have not yet started."""
 
     failed = pyqtSignal(str)
+    copy_failed = pyqtSignal(str)
 
     def __init__(self, store, parent):
         super().__init__(parent)
         self.store = store
+        self.copies = (
+            None if launcher.PREVIEW else PlaylistCopies(store.path, parent.s["playlists"])
+        )
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
         self.pending = set()
@@ -759,3 +803,9 @@ class StateWriter(QObject):
                 path.unlink(missing_ok=True)
         except (OSError, ValueError, TypeError, RecursionError) as err:
             self.failed.emit(str(err))
+            return
+        if self.copies is not None:
+            try:
+                self.copies.write(state["playlists"], state["station_names"])
+            except (OSError, ValueError, TypeError, RecursionError, OverflowError) as err:
+                self.copy_failed.emit(f"~/Music · {err}")
