@@ -19,6 +19,7 @@ from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
 from equalizer import PRESETS, frequencies
+from listening import Listening, remembers
 from playlists import LISTS, ext, normalize, read_playlist, web
 from radio import StreamSession, configure_hls, configure_http
 from replaygain import FIELDS as GAIN_FIELDS
@@ -747,6 +748,7 @@ class Engine(QObject):
     error = pyqtSignal(str)
     changed = pyqtSignal()
     progress = pyqtSignal(float, float)
+    counted = pyqtSignal(str)
     seeked = pyqtSignal(float)
     visual = pyqtSignal(list, object)
     frame = pyqtSignal(QImage)
@@ -757,6 +759,7 @@ class Engine(QObject):
         super().__init__(parent)
         self.s = settings
         self.current = self.outgoing = None
+        self.listening = self.outgoing_listening = None
         self.fade_paused_at = None
         self.visual_mode = None
         self.next_wave = 0
@@ -831,9 +834,12 @@ class Engine(QObject):
         if self.current:
             if fade:
                 self.outgoing = self.current
+                self.outgoing_listening = self.listening
                 self.outgoing.visuals(None)
             else:
                 self.current.close()
+        if not reconnect:
+            self.listening = Listening(src, self.s)
         self.load_deck(src, gain_tags)
         self.fade = fade
         self.began = time.monotonic()
@@ -843,6 +849,8 @@ class Engine(QObject):
 
     def load_deck(self, src, gain_tags):
         self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
+        if self.listening:
+            self.listening.restart(None if self.network else time.monotonic())
         if self.adaptive and self.network:
             self.current.watch_errors(self.hls_error)
         self.current.visuals(self.visual_mode)
@@ -878,7 +886,24 @@ class Engine(QObject):
         if self.outgoing:
             self.outgoing.close()
             self.outgoing = None
+            self.outgoing_listening = None
             self.fade_paused_at = None
+
+    def restrict_history(self):
+        for clock in (self.listening, self.outgoing_listening):
+            if clock and not remembers(self.s, clock.src):
+                clock.finished = True
+
+    def measure_outgoing(self):
+        clock = self.outgoing_listening
+        if self.outgoing and clock and not clock.finished and self.state == "Playing":
+            ok, pos = self.outgoing.pipe.query_position(Gst.Format.TIME)
+            if (
+                ok
+                and pos >= 0
+                and clock.advance(time.monotonic(), pos / Gst.SECOND, clock.duration)
+            ):
+                self.counted.emit(clock.src)
 
     def fade_stop(self, seconds=1.2):
         if (
@@ -910,6 +935,10 @@ class Engine(QObject):
                 self.drop_old()
 
     def set_state(self, state):
+        if state != self.state and state == "Paused":
+            for clock in (self.listening, self.outgoing_listening):
+                if clock:
+                    clock.restart()
         if not self.current:
             if self.network and self.network.retry_at is not None:
                 self.state = state
@@ -943,6 +972,7 @@ class Engine(QObject):
 
     def stop(self):
         self.network = None
+        self.listening = None
         self.stop_after = False
         self.fade_out_at = None
         self.timer.stop()
@@ -964,6 +994,8 @@ class Engine(QObject):
             ):
                 self.position = seconds
                 self.seek_pending = True
+                if self.listening:
+                    self.listening.restart()
                 self.current.clear_visuals()
                 self.poll_every(self.ACTIVE_MS)
                 self.drop_old()
@@ -1062,6 +1094,8 @@ class Engine(QObject):
         ):
             self.stop()
             return
+        if self.outgoing:
+            self.measure_outgoing()
         if self.outgoing and self.outgoing.bus.pop_filtered(
             Gst.MessageType.ERROR | Gst.MessageType.EOS
         ):
@@ -1097,6 +1131,14 @@ class Engine(QObject):
             if msg.type == Gst.MessageType.EOS:
                 if network and self.reconnect(disconnected=True):
                     return
+                if (
+                    not network
+                    and self.state == "Playing"
+                    and not self.seek_pending
+                    and self.listening
+                    and self.listening.advance(time.monotonic(), self.duration, self.duration)
+                ):
+                    self.counted.emit(self.listening.src)
                 advance = self.fade_out_at is None and not self.stop_after
                 interrupted = network and network.live and self.s["reconnect"] and advance
                 self.stop()
@@ -1173,6 +1215,12 @@ class Engine(QObject):
                     return
         if ok and pos >= 0:
             self.position = pos / Gst.SECOND
+            if (
+                self.state == "Playing"
+                and self.listening
+                and self.listening.advance(now, self.position, self.duration)
+            ):
+                self.counted.emit(self.listening.src)
             self.progress.emit(self.position, self.duration)
         # A progress handler can synchronously switch to the next track.
         if self.current is d:

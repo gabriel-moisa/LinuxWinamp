@@ -184,13 +184,21 @@ GNOME loads the extension through a per-user link to the installation's `gnome` 
 
 ### Columns
 
+Click the **Columns** button beside Search or right-click a column heading. Choose the fields to show and click **Save**. The choice applies to the queue, library, playlists, favorites and history. **Reset** restores the five original fields and turns **Hide empty columns** back on.
+
+By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
+
 On the **winamp-library** branch, choose **Rating** in the column selector to show stars in any collection. Select one or more tracks and open **Rating** from the right-click menu or **Shift+F10**. In the submenu, press **1–5** to set a rating, or **0** for **Unrated**. The Classic playlist editor offers the same menu. Click the column heading to sort. With **Hide empty columns** enabled, the column appears once a visible track has a rating.
 
 Ratings are stored by path or station URL in the private player profile. Duplicate entries share a rating across all views. Removing a track from a list keeps its rating. Choose **Unrated** to remove the rating itself. Favorites and file tags are independent. **Locate file** transfers a rating and asks which to keep if two ratings disagree.
 
-Click the **Columns** button beside Search or right-click a column heading. Choose the fields to show and click **Save**. The choice applies to the queue, library, playlists, favorites and history. **Reset** restores the five original fields and turns **Hide empty columns** back on.
+The development branch also offers **Play count**, **Last played**, **Date added** and **Last updated**. Dates display in local time. Reimporting a local file or saving its tags updates the library date without replacing its original addition date. Removing it from the library clears its library dates. An em dash marks missing information. The player leaves dates and counts from older profiles unknown.
 
-By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
+### Listening history
+
+The development branch keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
+
+**Remember local plays** and **Remember stream plays** control new history and play counts independently. Both start enabled. Turn both off to stop tracking. These options leave existing records in place. A stream record can contain its full URL. Clear the recent list separately from **History → ⋯ → Reset play statistics**, which clears all counts and last-played times across views, including filtered-out items. Ratings, library dates and Favorites remain. Older backups may contain earlier records.
 
 ### Colors
 

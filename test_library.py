@@ -1,20 +1,44 @@
 """Profile data and library workflows shared by regular and Classic windows."""
 
+import os
+import time
 import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QMenu, QMessageBox
+from PyQt6.QtWidgets import QCheckBox, QDialogButtonBox, QMenu, QMessageBox, QSpinBox
 
 from columns import FIELDS
+from dialogs import PlayerDialog
+from listening import Listening
 from media import DEMO
-from state import snapshot, validate
+from state import defaults, snapshot, validate
 from test_linuxwinamp import WindowCase, wait_for
 
 
 class TestLibraryState(unittest.TestCase):
+    def test_statistics_validate_and_snapshot_by_value(self):
+        state = validate(
+            {
+                "statistics": {
+                    DEMO: {"plays": 2, "last_played": 1700000000, "added": 0, "updated": True},
+                    "bad": {"last_played": 10**50, "plays": 2.5, "unexpected": 3},
+                    "invalid": [3],
+                    "": {"plays": 2},
+                },
+                "count_seconds": -1,
+                "count_percent": 125,
+            }
+        )
+        self.assertEqual(state["count_seconds"], 1)
+        self.assertEqual(state["count_percent"], 100)
+        saved = snapshot(state)
+        state["statistics"][DEMO]["plays"] += 1
+        self.assertEqual(saved["statistics"], {DEMO: {"plays": 2, "last_played": 1700000000}})
+        self.assertEqual(validate({"history": [DEMO]})["statistics"], {})
+
     def test_ratings_require_a_valid_source_and_whole_stars(self):
         self.assertEqual(validate({"history": [DEMO], "favorites": [DEMO]})["ratings"], {})
         self.assertEqual(validate({"ratings": []})["ratings"], {})
@@ -35,6 +59,242 @@ class TestLibraryState(unittest.TestCase):
         saved = snapshot(state)
         state["ratings"].clear()
         self.assertEqual(saved["ratings"], {DEMO: 1, "second": 5})
+
+
+class TestListening(unittest.TestCase):
+    def test_time_and_percentage_boundaries(self):
+        for duration, seconds, percent, threshold in (
+            (0, 30, 50, 30),
+            (10, 30, 50, 5),
+            (10, 8, 0, 8),
+            (180, 10, 50, 10),
+            (6, 30, 100, 6),
+        ):
+            for delta in (-0.001, 0, 0.001):
+                with self.subTest(duration=duration, delta=delta):
+                    settings = defaults() | {"count_seconds": seconds, "count_percent": percent}
+                    clock = Listening(DEMO, settings)
+                    clock.restart(0)
+                    t = threshold + delta
+                    self.assertEqual(clock.advance(t, t, duration), delta >= 0)
+                    if delta >= 0:
+                        self.assertFalse(clock.advance(t + 1, t + 1, duration))
+
+    def test_only_progress_between_running_clock_samples_counts(self):
+        clock = Listening(DEMO, defaults() | {"count_seconds": 3})
+        clock.restart(0)
+        self.assertFalse(clock.advance(2, 0, 120))  # startup
+        self.assertFalse(clock.advance(3, 1, 120))
+        self.assertFalse(clock.advance(12, 1, 120))  # buffering
+        clock.restart()
+        self.assertFalse(clock.advance(19, 110, 120))  # seek forward
+        self.assertFalse(clock.advance(20, 111, 120))
+        self.assertEqual(clock.elapsed, 2)
+        clock.restart()
+        self.assertFalse(clock.advance(350, 1, 120))  # replay a section
+        self.assertTrue(clock.advance(351, 2, 120))
+
+    def test_stream_discontinuity_and_reconnect_do_not_create_new_plays(self):
+        clock = Listening("https://radio.example/live", defaults() | {"count_seconds": 2})
+        self.assertFalse(clock.advance(10, 500, 0))
+        self.assertFalse(clock.advance(11, 501, 0))
+        self.assertFalse(clock.advance(11.5, 8000, 0))
+        self.assertEqual(clock.elapsed, 1)
+        clock.restart()
+        self.assertFalse(clock.advance(200, 1, 0))
+        self.assertTrue(clock.advance(201, 2, 0))
+        clock.restart()
+        self.assertFalse(clock.advance(250, 1, 0))
+        self.assertFalse(clock.advance(252, 3, 0))
+
+    def test_disabled_tracking_is_not_retroactive(self):
+        settings = defaults() | {"remember_streams": False}
+        clock = Listening("https://radio.example/live", settings)
+        settings["remember_streams"] = True
+        clock.restart(0)
+        self.assertFalse(clock.advance(31, 31, 0))
+        local = Listening(DEMO, settings)
+        local.restart(0)
+        self.assertTrue(local.advance(31, 31, 0))
+
+
+class TestPlayHistory(WindowCase):
+    def test_statistics_columns_on_a_short_screen_keep_the_buttons_visible(self):
+        area = QRect(0, 0, 640, 430)
+        w = self.w
+        measurements = []
+
+        def inspect():
+            dialog = self.app.activeModalWidget()
+            try:
+                fields = dialog.form
+                buttons = dialog.findChild(QDialogButtonBox)
+                last = fields.findChild(QCheckBox, "updated")
+                fields.reveal_field(None, last)
+                pos = last.mapTo(fields.viewport(), QPoint())
+                measurements.extend(
+                    [
+                        dialog.height() < area.height(),
+                        dialog.rect().contains(buttons.geometry()),
+                        not fields.isAncestorOf(buttons),
+                        fields.verticalScrollBar().maximum() > 0,
+                        fields.viewport().rect().contains(QRect(pos, last.size())),
+                    ]
+                )
+            finally:
+                dialog.reject()
+
+        with patch.object(PlayerDialog, "work_area", return_value=area):
+            QTimer.singleShot(100, inspect)
+            w.choose_columns()
+        self.assertEqual(measurements, [True] * 5)
+
+    def test_library_removal_drops_dates_but_keeps_rating_and_play_count(self):
+        w = self.w
+        w.switch("Library")
+        w.update_library_date(DEMO, 20, added=True)
+        w.rate([DEMO], 3)
+        w.count_play(DEMO)
+        w.remove([0])
+        self.assertEqual(w.s["library"], [])
+        self.assertEqual(w.s["ratings"][DEMO], 3)
+        self.assertEqual(set(w.s["statistics"][DEMO]), {"plays", "last_played"})
+
+    def test_local_import_reimport_tag_edits_and_unknown_dates(self):
+        w = self.w
+        path = self.root / "song.mp3"
+        path.write_bytes(Path(DEMO).read_bytes())
+        src = str(path)
+        with patch("player.time", return_value=1750000000):
+            w.add([src, DEMO])
+            wait_for(lambda: not w.workers)
+        records = w.s["statistics"]
+        self.assertEqual(records[src], {"added": 1750000000, "updated": 1750000000})
+        self.assertNotIn("added", records[DEMO])
+        with patch("player.time", return_value=1750000001):
+            w.add([src])
+            wait_for(lambda: not w.workers)
+        self.assertEqual(records[src]["updated"], 1750000001)
+        with patch("linuxwinamp.time", return_value=1750000002):
+            w.tags_saved(src, w.info(src))
+        self.assertEqual(records[src], {"added": 1750000000, "updated": 1750000002})
+        self.assertEqual(self.reopen().s["statistics"], records)
+
+    def test_pause_resume_seek_and_duplicate_starts(self):
+        w = self.w
+        w.s.update(count_seconds=1, count_percent=0)
+        w.queue[:] = [DEMO, DEMO]
+        w.start(0)
+        wait_for(lambda: w.s["history"] == [DEMO])
+        w.engine.seek(12)
+        wait_for(lambda: not w.engine.seek_pending)
+        w.toggle()
+        QTest.qWait(1200)
+        self.assertNotIn(DEMO, w.s["statistics"])
+        w.toggle()
+        wait_for(lambda: w.s["statistics"].get(DEMO, {}).get("plays") == 1)
+        w.engine.seek(1)
+        QTest.qWait(1200)
+        self.assertEqual(w.s["statistics"][DEMO]["plays"], 1)
+        w.start(1)
+        w.hide()
+        wait_for(lambda: w.s["statistics"][DEMO]["plays"] == 2)
+        self.assertEqual(w.s["history"], [DEMO])
+        w.engine.stop()
+        w.engine.progress.emit(600, 600)
+        self.assertEqual(self.reopen().s["statistics"][DEMO]["plays"], 2)
+
+    def test_both_decks_can_qualify_during_a_crossfade(self):
+        path = self.root / "second.mp3"
+        path.write_bytes(Path(DEMO).read_bytes())
+        w = self.w
+        w.s.update(count_seconds=1, count_percent=0)
+        w.queue[:] = [DEMO, str(path)]
+        w.start(0)
+        wait_for(lambda: w.engine.position > 0.25)
+        w.start(1, fade=2)
+        wait_for(lambda: w.engine.position > 0.1)
+        w.toggle()
+        QTest.qWait(1100)
+        self.assertFalse(w.s["statistics"])
+        w.toggle()
+        wait_for(lambda: len(w.s["statistics"]) == 2)
+        self.assertIsNotNone(w.engine.outgoing)
+        self.assertEqual([w.s["statistics"][src]["plays"] for src in w.queue], [1, 1])
+
+    def test_statistics_survive_history_clear_and_date_uses_local_time(self):
+        w = self.w
+        w.rate([DEMO], 5)
+        w.s["history"].append(DEMO)
+        w.s["columns"] = ["title", "plays", "last_played"]
+        with patch("player.time", return_value=1700000000):
+            w.count_play(DEMO)
+        w.switch("History")
+        with patch("linuxwinamp.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            w.clear_list()
+        self.assertEqual(w.s["history"], [])
+        w = self.reopen()
+        w.switch("Library")
+        model = w.table.model()
+        self.assertEqual(model.index(0, FIELDS.index("plays")).data(), "1")
+        index = model.index(0, FIELDS.index("last_played"))
+        try:
+            for zone, expected in (("UTC0", "2023-11-14 22:13"), ("EET-2", "2023-11-15 00:13")):
+                with patch.dict(os.environ, TZ=zone):
+                    time.tzset()
+                    self.assertEqual(index.data(), expected)
+        finally:
+            time.tzset()
+        with patch("linuxwinamp.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+            w.confirm_reset_statistics()
+        self.assertEqual(w.s["statistics"][DEMO]["plays"], 1)
+        with patch("linuxwinamp.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+            w.confirm_reset_statistics()
+        self.assertEqual(w.s["statistics"], {})
+        self.assertEqual(w.s["ratings"], {DEMO: 5})
+
+    def test_privacy_controls_ignore_disabled_playback(self):
+        w = self.w
+
+        def disable(dialog, layout):
+            for name in ("remember_files", "remember_streams"):
+                dialog.findChild(QCheckBox, name).click()
+            seconds = dialog.findChild(QSpinBox, "count_seconds")
+            self.assertFalse(seconds.isEnabled())
+            seconds.setValue(1)
+            dialog.findChild(QSpinBox, "count_percent").setValue(0)
+            return True
+
+        with patch.object(w, "accept_dialog", side_effect=disable):
+            w.preferences()
+        w.play()
+        wait_for(lambda: w.engine.position > 1.1)
+        w = self.reopen()
+        self.assertEqual(w.s["count_seconds"], 1)
+        self.assertFalse(w.s["remember_files"] or w.s["remember_streams"])
+        self.assertFalse(w.s["history"] or w.s["statistics"])
+        w.option("remember_files", True)
+        w.play()
+        wait_for(lambda: w.s["history"] == [DEMO])
+        w.option("remember_files", False)
+        w.option("remember_files", True)
+        wait_for(lambda: w.engine.position > 1.1)
+        self.assertFalse(w.s["statistics"])
+
+    def test_relocation_asks_before_merging_counts(self):
+        w = self.w
+        old = str(self.root / "missing.mp3")
+        w.queue[:] = [old]
+        w.s["statistics"] = {
+            old: {"added": 10, "last_played": 20, "plays": 3},
+            DEMO: {"added": 12, "last_played": 15, "plays": 2},
+        }
+        with patch.object(w, "confirm_merge_plays", return_value=False):
+            w.relocate(old, DEMO)
+        self.assertEqual(w.queue, [old])
+        with patch.object(w, "confirm_merge_plays", return_value=True):
+            w.relocate(old, DEMO)
+        self.assertEqual(w.s["statistics"], {DEMO: {"added": 10, "last_played": 20, "plays": 5}})
 
 
 class TestRatings(WindowCase):

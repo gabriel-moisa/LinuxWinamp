@@ -17,7 +17,13 @@ COLUMNS = {
     "fmt": "Format",
     "bitrate": "Bitrate",
     "rating": "Rating",
+    "plays": "Play count",
+    "last_played": "Last played",
+    "added": "Date added",
+    "updated": "Last updated",
 }
+DATES = {"last_played", "added", "updated"}
+STATISTICS = DATES | {"plays"}
 FIELDS = tuple(COLUMNS)
 DEFAULT_COLUMNS = FIELDS[:5]
 COUNTRY_TAG = re.compile(r"^\[([a-zA-Z]{2})\](?:\s+|$)")
@@ -49,6 +55,17 @@ def visible_fields(settings, lookup, rows, indices, radio):
         ratings = settings["ratings"]
         if ratings and any(rows[i] in ratings for i in indices):
             shown.add("rating")
+    wanted = pending & STATISTICS
+    pending.difference_update(STATISTICS)
+    if wanted and settings["statistics"]:
+        for i in indices:
+            entry = settings["statistics"].get(rows[i])
+            if entry:
+                found = wanted.intersection(entry)
+                shown.update(found)
+                wanted.difference_update(found)
+                if not wanted:
+                    break
     catalog = radio and lookup.large_radio_list(rows)
     if radio:
         # A saved stream has at least its generic RADIO format.

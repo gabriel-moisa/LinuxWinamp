@@ -24,7 +24,7 @@ mkdir -p "$out" "$pkg/DEBIAN" "$pkg/usr/bin" "$doc" "$icons" "$app/icons" "$(dir
 # Never package the checkout, local catalogs, test fixtures or binary plugins.
 install -m 644 classic.py classic_panels.py columns.py conversion.py desktop.py dialogs.py \
     eq_dialog.py equalizer.py gnome_click.py jump.py languages.py launcher.py linux_session.py \
-    linuxwinamp.py media.py panel_layout.py playback_order.py player.py playlists.py \
+    linuxwinamp.py listening.py media.py panel_layout.py playback_order.py player.py playlists.py \
     radio.py replaygain.py skin.py skin_render.py state.py tag_editor.py themes.py \
     tray.py widgets.py linuxwinamp.svg demo.mp3 "$app/"
 install -d "$app/gnome"

@@ -157,6 +157,11 @@ def defaults():
         "station_names": {},
         "favorites": [],
         "ratings": {},
+        "statistics": {},
+        "remember_files": True,
+        "remember_streams": True,
+        "count_seconds": 30,
+        "count_percent": 50,
         "index": 0,
     }
 
@@ -254,6 +259,8 @@ def validate(raw):
         ("volume", 0, 100),
         ("balance", -100, 100),
         ("fade", 0, 12),
+        ("count_seconds", 1, 3600),
+        ("count_percent", 0, 100),
     ):
         state[key] = min(high, max(low, state[key]))
     for key, fallback in (("rg_preamp", 0.0), ("rg_untagged", -6.0)):
@@ -312,6 +319,22 @@ def validate(raw):
         for src, stars in state["ratings"].items()
         if valid_text(src) and type(stars) is int and 1 <= stars <= 5
     }
+    statistics = {}
+    for src, entry in state["statistics"].items():
+        if not valid_text(src) or not isinstance(entry, dict):
+            continue
+        # Zero is reserved for an unknown date. Leave room for local time
+        # zone offsets at both ends of the supported timestamp range.
+        values = {
+            key: value
+            for key, value in entry.items()
+            if key in ("plays", "last_played", "added", "updated")
+            and type(value) is int
+            and 0 < value < 253370764800
+        }
+        if values:
+            statistics[src] = values
+    state["statistics"] = statistics
     state["playlists"] = {
         name: list(filter(valid_text, rows))
         for name, rows in state["playlists"].items()

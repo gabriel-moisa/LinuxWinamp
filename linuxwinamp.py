@@ -8,6 +8,7 @@ import re
 import sys
 from contextlib import contextmanager
 from pathlib import Path
+from time import time
 
 from launcher import VERSION, cli_info
 
@@ -78,7 +79,7 @@ from PyQt6.QtWidgets import (
 
 import themes
 from classic import Classic, fill_skins
-from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, field_value, visible_fields
+from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, STATISTICS, field_value, visible_fields
 from columns import FIELDS as COLUMN_KEYS
 from conversion import Conversion
 from dialogs import PlayerDialog
@@ -1001,7 +1002,7 @@ class Window(Player):
         active = self.active_track(rows)
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
-        model.replace(rows, self.visible, self.lookup, active, self.s["ratings"], self.t("Unrated"))
+        model.replace(rows, self.visible, self.lookup, active, self.s, self.t("Unrated"))
         if self.view == "Queue" and active in self.visible:
             self.table.scrollTo(self.table.row_index(self.visible.index(active)))
         self.visible_radio = radio
@@ -1182,6 +1183,8 @@ class Window(Player):
             src = self.collection()[i]
             if field == "rating":
                 return self.s["ratings"].get(src, 0)
+            if field in STATISTICS:
+                return self.s["statistics"].get(src, {}).get(field, 0)
             if field == "title" and src in self.lookup.stations:
                 return self.lookup.stations[src].casefold()
             v = field_value(self.lookup.get(src) or self.row_info(src), field)
@@ -1377,6 +1380,11 @@ class Window(Player):
                 ),
                 ("Remove", self.remove_selected, "Del"),
                 ("Remove results" if filtered else "Clear", self.clear_list),
+                *(
+                    [("Reset play statistics", self.confirm_reset_statistics)]
+                    if self.view == "History"
+                    else []
+                ),
             ],
             self.sender(),
         )
@@ -1433,6 +1441,32 @@ class Window(Player):
     def clear_list(self):
         self.confirm_removal(
             self.visible, "Remove results" if self.search.text().strip() else "Clear"
+        )
+
+    def confirm_reset_statistics(self):
+        if (
+            QMessageBox.question(
+                self,
+                self.t("Reset play statistics"),
+                self.t("Clear all play counts and last played dates?"),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            == QMessageBox.StandardButton.Yes
+        ):
+            self.reset_statistics()
+
+    def confirm_merge_plays(self, old, new):
+        counts = f"{old['plays']} + {new['plays']}"
+        return (
+            QMessageBox.question(
+                self,
+                self.t("Locate file"),
+                f"{self.t('Combine play counts?')}  {counts}",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.Cancel,
+                QMessageBox.StandardButton.Cancel,
+            )
+            == QMessageBox.StandardButton.Yes
         )
 
     def files(self, replace=False, *, playlist=None):
@@ -1637,7 +1671,7 @@ class Window(Player):
         panel.setObjectName("card")
         grid.setContentsMargins(14, 14, 14, 14)
         panel.setLayout(grid)
-        layout.addWidget(panel)
+        box(dlg.scrollable_fields(), True).addWidget(panel)
         checks = {}
         for i, (key, caption) in enumerate(COLUMNS.items()):
             check = QCheckBox(self.t("Row number" if key == "number" else caption))
@@ -1786,6 +1820,38 @@ class Window(Player):
         reconnect = QCheckBox(self.t("Reconnect to interrupted streams"))
         reconnect.setChecked(self.s["reconnect"])
         form.addRow(reconnect)
+        tracking = {}
+        for key, text in (
+            ("remember_files", "Remember local plays"),
+            ("remember_streams", "Remember stream plays"),
+        ):
+            check = QCheckBox(self.t(text))
+            check.setObjectName(key)
+            check.setChecked(self.s[key])
+            tracking[key] = check
+            form.addRow(check)
+        seconds = QSpinBox()
+        seconds.setObjectName("count_seconds")
+        seconds.setRange(1, 3600)
+        seconds.setSuffix(" s")
+        seconds.setValue(self.s["count_seconds"])
+        form.addRow(self.t("Count a play after"), seconds)
+        portion = QSpinBox()
+        portion.setObjectName("count_percent")
+        portion.setRange(0, 100)
+        portion.setSuffix("%")
+        portion.setSpecialValueText(self.t("Off"))
+        portion.setValue(self.s["count_percent"])
+        form.addRow(self.t("Or after this much"), portion)
+
+        def update_history_controls():
+            enabled = any(check.isChecked() for check in tracking.values())
+            seconds.setEnabled(enabled)
+            portion.setEnabled(enabled)
+
+        for check in tracking.values():
+            check.toggled.connect(update_history_controls)
+        update_history_controls()
         mode = QComboBox()
         for key in ("Off", "Track", "Album"):
             mode.addItem(self.t(key), key)
@@ -1829,6 +1895,9 @@ class Window(Player):
                 "tray": tray.isChecked(),
                 "enqueue": enqueue.isChecked(),
                 "reconnect": reconnect.isChecked(),
+                **{key: check.isChecked() for key, check in tracking.items()},
+                "count_seconds": seconds.value(),
+                "count_percent": portion.value(),
                 "replaygain": mode.currentData(),
                 "rg_preamp": preamp.value(),
                 "rg_untagged": untagged.value(),
@@ -1838,6 +1907,7 @@ class Window(Player):
             changed = {key for key, value in values.items() if self.s[key] != value}
             if changed:
                 self.s.update(values)
+                self.engine.restrict_history()
                 self.dirty()
                 gain_changed = not changed.isdisjoint(GAIN_OPTIONS)
                 if gain_changed:
@@ -1950,6 +2020,9 @@ class Window(Player):
     def tags_saved(self, src, info):
         self.pending_tags.discard(src)
         self.lookup[src] = info
+        if src in self.library_paths:
+            self.update_library_date(src, int(time()))
+            self.dirty()
         if self.src == src:
             self.show_track()
         self.refresh_background()

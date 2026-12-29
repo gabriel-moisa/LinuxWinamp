@@ -1776,7 +1776,9 @@ class WindowCase(unittest.TestCase):
     def setUpClass(cls):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
         os.environ["LINUXWINAMP_TEST_SINK"] = "1"
-        cls.app = application()
+        # All window test classes share Qt's one application for this process.
+        # Creating another can crash during interpreter shutdown.
+        cls.app = QApplication.instance() or application()
 
     def setUp(self):
         # A Python error inside a Qt callback may only reach sys.excepthook
@@ -6369,6 +6371,23 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.now_info()["artist"], "Gazda")
         self.assertEqual(w.info()["title"], "Radio LinuxWinamp")
         self.assertEqual(requests, ["1"])
+
+    def test_radio_reconnects_keep_one_play_count_and_respect_privacy(self):
+        w = self.w
+        w.s.update(count_seconds=1, count_percent=0)
+        url, requests = self.radio("drop", "drop", "drop", "live")
+        with patch.object(StreamSession, "delays", (0.12, 0.12, 0.12)):
+            w.add([url], True, replace=True)
+            wait_for(lambda: len(requests) == 4 and w.engine.position > 1.2, 9000)
+        self.assertEqual(w.s["history"], [url])
+        self.assertEqual(w.s["statistics"][url]["plays"], 1)
+        w.engine.stop()
+        w.option("remember_streams", False)
+        second, _ = self.radio("live")
+        w.add([second], True, replace=True)
+        wait_for(lambda: w.engine.position > 1.2)
+        self.assertEqual(w.s["history"], [url])
+        self.assertNotIn(second, w.s["statistics"])
 
     def test_stream_retry_pause_stop_and_recovery(self):
         w = self.w

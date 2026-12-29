@@ -49,7 +49,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
-from columns import FIELDS, field_value
+from columns import DATES, FIELDS, STATISTICS, field_value
 from media import ROOT, basic_info, cover
 from player import clock
 from themes import blend, ink
@@ -836,7 +836,7 @@ class TrackModel(QAbstractTableModel):
         self.current_icon = icon("audio-lines", colors["accent"])
         self.missing_icon = icon("circle-help", colors["muted"])
 
-    def replace(self, sources, indices, lookup, active, ratings, unrated):
+    def replace(self, sources, indices, lookup, active, settings, unrated):
         self.beginResetModel()
         # A scanner may append rows before the next refresh. Snapshot the
         # ordering, and only look up metadata for cells Qt actually paints.
@@ -844,7 +844,7 @@ class TrackModel(QAbstractTableModel):
         self.indices = indices
         self.lookup = lookup
         self.active = active
-        self.ratings = ratings
+        self.settings = settings
         self.unrated = unrated
         self.endResetModel()
 
@@ -866,11 +866,22 @@ class TrackModel(QAbstractTableModel):
         i = self.indices[index.row()]
         src = self.sources[i]
         if FIELDS[col] == "rating":
-            stars = self.ratings.get(src, 0)
+            stars = self.settings["ratings"].get(src, 0)
             if role == Qt.ItemDataRole.DisplayRole:
                 return "★" * stars if stars else "—"
             if role in (Qt.ItemDataRole.AccessibleTextRole, Qt.ItemDataRole.ToolTipRole):
                 return f"{self.headers[col]} {stars}/5" if stars else self.unrated
+        if FIELDS[col] in STATISTICS and role in (
+            Qt.ItemDataRole.DisplayRole,
+            Qt.ItemDataRole.ToolTipRole,
+            Qt.ItemDataRole.AccessibleTextRole,
+        ):
+            value = self.settings["statistics"].get(src, {}).get(FIELDS[col])
+            if not value:
+                return "—"
+            if FIELDS[col] in DATES:
+                return time.strftime("%Y-%m-%d %H:%M", time.localtime(value))
+            return str(value)
         info = self.lookup.get(src) or basic_info(src)
         active = i == self.active or src == self.active
         if role == Qt.ItemDataRole.DecorationRole and col == self.marker:
@@ -1001,6 +1012,11 @@ class Playlist(TrackTable):
         if "rating" in shown:
             index = FIELDS.index("rating")
             widths[index] = max(widths[index], self.fontMetrics().horizontalAdvance("★★★★★") + 32)
+        for key in DATES & shown:
+            index = FIELDS.index(key)
+            widths[index] = max(
+                widths[index], self.fontMetrics().horizontalAdvance("2000-09-30 20:30") + 30
+            )
         self.widths = widths
         self.fit_fields()
 
@@ -1018,7 +1034,7 @@ class Playlist(TrackTable):
             factor = min(1.0, self.fontMetrics().height() / 18)
             widths = {
                 i: max(
-                    size if FIELDS[i] == "rating" else round(size * factor),
+                    size if FIELDS[i] == "rating" or FIELDS[i] in DATES else round(size * factor),
                     self.horizontalHeader().fontMetrics().horizontalAdvance(self.model().headers[i])
                     + 20,
                 )

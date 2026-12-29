@@ -4,7 +4,7 @@ import re
 import unicodedata
 from collections import UserDict
 from pathlib import Path
-from time import monotonic
+from time import monotonic, time
 
 from gi.repository import GLib
 from PyQt6.QtCore import QTimer
@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import QMainWindow
 
 from columns import COUNTRY_TAG
 from languages import LANGS
+from listening import remembers
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
@@ -238,6 +239,7 @@ class Player(QMainWindow):
         self.engine.error.connect(lambda detail: self.error(self.t(detail)))
         self.engine.changed.connect(self.sync)
         self.engine.progress.connect(self.progress)
+        self.engine.counted.connect(self.count_play)
         self.engine.stream.connect(self.stream)
         self.redraw = QTimer(self)
         self.redraw.setSingleShot(True)
@@ -422,6 +424,8 @@ class Player(QMainWindow):
             self.configure_decks()
         elif key == "shuffle" and changed:
             self.shuffle_order.reset()
+        elif key in ("remember_files", "remember_streams"):
+            self.engine.restrict_history()
         self.dirty()
         self.sync()
 
@@ -437,6 +441,14 @@ class Player(QMainWindow):
         for worker in self.workers:
             if worker.destination is self.queue:
                 worker.requestInterruption()
+
+    def update_library_date(self, src, now, *, added=False):
+        if web(src):
+            return
+        entry = self.s["statistics"].setdefault(src, {})
+        if added:
+            entry.setdefault("added", now)
+        entry["updated"] = now
 
     def add(self, items, autoplay=False, replace=False, *, playlist=None):
         if not items:
@@ -465,10 +477,12 @@ class Player(QMainWindow):
                 self.index = 0
                 self.switch("Queue")
             first = len(destination)
+            now = int(time())
             for src, info in rows:
                 self.index_entry(src, info)
                 self.pending_tags.discard(src)
                 destination.append(src)
+                self.update_library_date(src, now, added=src not in self.library_paths)
                 if src not in self.library_paths:
                     self.library_paths.add(src)
                     self.s["library"].append(src)
@@ -605,6 +619,8 @@ class Player(QMainWindow):
             return
         self.recorded_serial = self.serial
         self.failed_starts = 0
+        if not remembers(self.s, self.src):
+            return
         history = self.s["history"]
         if history and history[0] == self.src:
             return
@@ -615,6 +631,27 @@ class Player(QMainWindow):
         if self.view == "History":
             self.refresh_background()
         self.dirty()
+
+    def count_play(self, src):
+        if not remembers(self.s, src):
+            return
+        entry = self.s["statistics"].setdefault(src, {})
+        entry["plays"] = entry.get("plays", 0) + 1
+        entry["last_played"] = int(time())
+        self.dirty()
+        if not self.redraw.isActive():
+            self.redraw.start(0)
+
+    def reset_statistics(self):
+        records = self.s["statistics"]
+        for src in list(records):
+            record = records[src]
+            record.pop("plays", None)
+            record.pop("last_played", None)
+            if not record:
+                del records[src]
+        self.dirty()
+        self.refresh_background()
 
     def progress(self, pos, duration):
         if pos > 0:
@@ -673,6 +710,11 @@ class Player(QMainWindow):
         """Update saved references while leaving all media and original playlists alone."""
         if web(src) or Path(src).is_file() or not Path(replacement).is_file():
             return
+        stats = self.s["statistics"]
+        old = stats.get(src, {})
+        new = stats.get(replacement, {})
+        if old.get("plays") and new.get("plays") and not self.confirm_merge_plays(old, new):
+            return
         ratings = self.s["ratings"]
         if src in ratings:
             stars = ratings[src]
@@ -682,6 +724,17 @@ class Player(QMainWindow):
                     return
             ratings[replacement] = stars
             del ratings[src]
+        if old:
+            combined = {**old, **new}
+            if "added" in old and "added" in new:
+                combined["added"] = min(old["added"], new["added"])
+            if "plays" in combined:
+                combined["plays"] = old.get("plays", 0) + new.get("plays", 0)
+            for key in ("last_played", "updated"):
+                if key in combined:
+                    combined[key] = max(old.get(key, 0), new.get(key, 0))
+            stats[replacement] = combined
+            del stats[src]
         current = src == self.src
         if current and self.engine.current:
             self.engine.stop()
@@ -830,6 +883,17 @@ class Player(QMainWindow):
         if playing:
             self.engine.stop()
         survivors = [i for i in range(len(rows)) if i not in removed]
+        if view == "Library":
+            # Library dates belong to the membership. Keep any listening
+            # history and ratings until the user clears them separately.
+            records = self.s["statistics"]
+            for i in removed:
+                if 0 <= i < len(rows) and rows[i] in records:
+                    entry = records[rows[i]]
+                    entry.pop("added", None)
+                    entry.pop("updated", None)
+                    if not entry:
+                        del records[rows[i]]
         rows[:] = [rows[i] for i in survivors]
         if view == "Library":
             self.library_paths = set(rows)

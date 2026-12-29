@@ -511,3 +511,20 @@ extend(
         "hi": "रेटिंग|कोई रेटिंग नहीं|कौन सी रेटिंग रखनी है?|गायब ट्रैक|मिली हुई फ़ाइल",
     }
 )
+
+extend(
+    {
+        "en": "Play count|Last played|Date added|Last updated|Remember local plays|Remember stream plays|Count a play after|Or after this much|Reset play statistics|Clear all play counts and last played dates?|Combine play counts?",
+        "ro": "Redări|Ultima redare|Data adăugării|Ultima actualizare|Reține redările locale|Reține redările online|Numără redarea după|Sau după acest procent|Resetează statisticile de redare|Ștergi toate contoarele și datele ultimei redări?|Aduni numărul de redări?",
+        "de": "Wiedergaben|Zuletzt gespielt|Hinzugefügt|Zuletzt aktualisiert|Lokale Wiedergaben merken|Stream-Wiedergaben merken|Wiedergabe zählen nach|Oder ab diesem Anteil|Wiedergabestatistik zurücksetzen|Alle Zähler und letzten Wiedergabezeiten löschen?|Wiedergabezähler addieren?",
+        "es": "Reproducciones|Última reproducción|Fecha de adición|Última actualización|Recordar reproducciones locales|Recordar emisiones en línea|Contar tras|O al alcanzar|Restablecer estadísticas|¿Borrar todos los recuentos y fechas de última reproducción?|¿Sumar los recuentos?",
+        "fr": "Lectures|Dernière lecture|Date d’ajout|Dernière mise à jour|Mémoriser les lectures locales|Mémoriser les flux écoutés|Compter après|Ou à partir de|Réinitialiser les statistiques|Effacer tous les compteurs et dates de dernière lecture ?|Additionner les lectures ?",
+        "it": "Riproduzioni|Ultima riproduzione|Data di aggiunta|Ultimo aggiornamento|Ricorda riproduzioni locali|Ricorda riproduzioni in streaming|Conta dopo|Oppure al raggiungimento di|Azzera statistiche|Cancellare tutti i conteggi e le date di ultima riproduzione?|Sommare le riproduzioni?",
+        "pt": "Reproduções|Última reprodução|Data de adição|Última atualização|Memorizar reproduções locais|Memorizar reproduções em linha|Contar após|Ou ao atingir|Repor estatísticas|Apagar todas as contagens e datas da última reprodução?|Somar as reproduções?",
+        "ru": "Прослушивания|Последнее воспроизведение|Дата добавления|Дата обновления|Запоминать локальные файлы|Запоминать прослушанные потоки|Засчитывать через|Или после|Сбросить статистику|Очистить все счётчики и даты последнего воспроизведения?|Сложить счётчики?",
+        "zh": "播放次数|上次播放|添加日期|上次更新|记录本地播放|记录流媒体播放|计入播放次数的时长|或播放比例|重置播放统计|清除所有播放次数和上次播放日期？|合并播放次数？",
+        "ja": "再生回数|前回の再生|追加日|最終更新|ローカル再生を記録|ストリーム再生を記録|カウントする再生時間|または再生割合|再生統計をリセット|すべての再生回数と最終再生日時を消去しますか？|再生回数を合計しますか？",
+        "ar": "مرات التشغيل|آخر تشغيل|تاريخ الإضافة|آخر تحديث|تذكر التشغيل المحلي|تذكر تشغيل البث|احتساب التشغيل بعد|أو بعد هذه النسبة|إعادة ضبط إحصائيات التشغيل|مسح جميع العدادات وتواريخ آخر تشغيل؟|جمع أعداد مرات التشغيل؟",
+        "hi": "चलाने की गिनती|पिछली बार चला|जोड़ने की तारीख|पिछला अपडेट|स्थानीय प्लेबैक याद रखें|स्ट्रीम प्लेबैक याद रखें|इतने समय के बाद गिनें|या इतना चलने के बाद|प्लेबैक आँकड़े रीसेट करें|सभी गिनतियाँ और पिछली बार चलने की तारीखें मिटाएँ?|गिनतियाँ जोड़ें?",
+    }
+)
