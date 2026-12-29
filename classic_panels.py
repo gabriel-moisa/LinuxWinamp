@@ -1234,7 +1234,7 @@ class Editor(Panel):
             title, duration = self.row_text(i, src, info)
             y = 21 + (i - self.top) * 14
             if self.selection.get(i) == src:
-                self.p.fillRect(12, y, 243 + extra, 14, self.desk.selection_fill)
+                self.p.fillRect(12, y, 243 + extra, 14, self.desk.playlist_colors["selectedbg"])
             current = i == self.w.index
             self.line(15, y, extra + (205 if duration else 237), title, current)
             if duration:
@@ -1274,7 +1274,7 @@ class Editor(Panel):
             font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
-        self.p.setPen(self.desk.colors["current" if current else "normal"])
+        self.p.setPen(self.desk.playlist_colors["current" if current else "normal"])
         flags = Qt.AlignmentFlag.AlignVCenter | (
             Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
         )

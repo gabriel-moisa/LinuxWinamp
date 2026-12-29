@@ -47,19 +47,24 @@ def action(menu, label, callback, checked=None):
     item.triggered.connect(lambda _: callback())
 
 
-def playlist_selection(colors):
-    """Keep row selection visible in skins with conflicting PLEDIT colors."""
+def playlist_colors(colors):
+    """Repair conflicting PLEDIT colors without changing the skin or its menus."""
     background, selected = colors["normalbg"], colors["selectedbg"]
     if selected == background:
-        return QColor(blend(background, colors["normal"], 0.28))
+        normal = colors["normal"]
+        # Spyamp Y2K combines two black backgrounds with dark blue text.
+        # Bring its text closer to the contrasting ink before deriving a fill.
+        if abs(normal.lightness() - background.lightness()) < 64:
+            normal = QColor(blend(normal, ink(background), 0.75))
+        return dict(colors, normal=normal, selectedbg=QColor(blend(background, normal, 0.28)))
     # Classic keeps the same two text colors on highlighted rows. If the
     # highlight reverses light and dark and swallows both, soften the fill.
     foreground = ink(selected)
     if foreground != ink(background) and all(
         ink(colors[key]) == foreground for key in ("normal", "current")
     ):
-        return QColor(blend(background, selected, 0.22))
-    return selected
+        return dict(colors, selectedbg=QColor(blend(background, selected, 0.22)))
+    return colors
 
 
 def fill_skins(w, menu):
@@ -722,9 +727,7 @@ class Classic(QWidget):
             self.spectrum_colors = [
                 QColor(blend(accent, text, max(0, 1 - i / 17))) for i in range(23)
             ]
-        self.selection_fill = (
-            self.colors["selectedbg"] if self.w.colors else playlist_selection(self.colors)
-        )
+        self.playlist_colors = self.colors if self.w.colors else playlist_colors(self.colors)
         # Classic menus and auxiliary windows follow the skin's actual LCD
         # and playlist colors, independently of the desktop light/dark setting.
         frame = {SILVER: "#94b2df", CLASSIFIED: "#9794aa", BASE: "#8281ac"}.get(

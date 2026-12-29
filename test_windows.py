@@ -219,6 +219,26 @@ class TestPanelControls(WindowCase):
                 )
                 self.assertEqual(desk.skin.colors["selectedbg"].name(), selection)
 
+    def test_dark_on_black_playlist_keeps_its_blue_tint_and_readable_selection(self):
+        desk = self.open()
+        desk.skin.colors.update(
+            normalbg=QColor("#000000"),
+            selectedbg=QColor("#000000"),
+            normal=QColor("#003060"),
+            current=QColor("#729df0"),
+        )
+        desk.update_colors()
+        palette = desk.playlist_colors
+        text, fill = palette["normal"], palette["selectedbg"]
+        self.assertGreater(text.blue(), text.red())
+        self.assertGreater(fill.lightness(), 50)
+        for key in ("normal", "current"):
+            self.assertGreater(palette[key].lightness() - fill.lightness(), 95)
+        self.assertEqual(desk.skin.colors["normal"].name(), "#003060")
+        self.assertEqual(desk.colors["selectedbg"].name(), "#000000")
+        self.w.set_colors("Forest")
+        self.assertEqual(desk.playlist_colors, desk.colors)
+
     def test_silver_title_buttons_stay_inside_tinted_round_corners(self):
         desk = self.open(skin_smooth=True, skin_dim_titles=True)
         desk.skin.artwork = SILVER
