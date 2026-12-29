@@ -61,6 +61,7 @@ def inventory():
         check_links(HERE / name, source)
     index = files.pop("README.md")
     files.pop("shortcuts.md")
+    files.pop("window-preview.md")
     topics = re.findall(r"^\| (\[.+?\]\(([\w-]+\.md)\)) \| \d+ \|", index, re.MULTILINE)
     if {name for _, name in topics} != files.keys():
         raise ValueError("The index and feature documents disagree")

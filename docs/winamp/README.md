@@ -2,7 +2,7 @@
 
 **529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
 
-**Start with** [the 0.3.0 Media Library preview](#030-media-library-preview), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+**Start with** [the 0.3.0~dev2 window preview](window-preview.md), [the 0.3.0 Media Library preview](#030-media-library-preview), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
 The first changes cover file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
 
@@ -69,10 +69,14 @@ The counts above describe the released package. The checkout includes [the first
 | --- | --- |
 | [AUDIO-04](formats.md) and [Left / Right](shortcuts.md) | Local FLAC playback now supplies the first audio frame as the seek point for time zero. A Classic keyboard test uses a generated file with a seek table and binary metadata. Seek forward and back near the start, repeat while paused and resume on the same queue item. |
 | [AUDIO-08, AUDIO-10 and CONTAINER-05](formats.md) | The file picker and folder import recognize SND, VOC, W64, ASF and M2V. Generated files played on Ubuntu 24.04 and 26.04, including audio-only ASF, ASF with video and silent M2V. A raw M2V stream may lack duration and seeking. |
-| [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. Visibility preferences are still open. |
+| [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. The [window preview](window-preview.md) also offers a visibility preference. |
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
 | [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
 | [RADIO-11 and RADIO-12](online.md) | Loopback tests now press Stop while a dropped ICY connection or live HLS outage is waiting to retry. The server sees no further request. Buffer preferences remain open. |
+
+## 0.3.0 window preview
+
+The [window guide](window-preview.md) covers the new layout, scale and control preferences on `winamp-windows` (**0.3.0~dev2**). This branch includes the library features listed below. The [EQ sizing fix](https://github.com/gabriel-moisa/LinuxWinamp/commit/b0328e77eb16809f4f50f427e6dd9e27df4cd735) and [Shift selection](https://github.com/gabriel-moisa/LinuxWinamp/commit/e2e728e) are also on `main`.
 
 ## 0.3.0 Media Library preview
 
@@ -89,7 +93,7 @@ This preview implements all 27 checks in the **First** group, plus SMART-08 and 
 | SMART-01–06 and SMART-08–09 | Try [Liked but overlooked](../../README.md#smart-views), save a copy and change a rating. The live results update. A playlist saved earlier keeps its entries. | [Rules, ordering, dates, keyboard editing and snapshots](../../test_smart.py) |
 | WATCH-01–05 | Add a local folder under [Watched folders](../../README.md#watched-folders). Scan once, then optionally enable startup or interval scans. Removal from the library requires a review and a fresh scan. | [Offline drives, nested roots, cancellation, reappearing files and restart](../../test_watched.py) |
 
-### Try the preview with a separate profile
+### Try the earlier library preview with a separate profile
 
 With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run these commands from a directory where you want a separate checkout.
 
@@ -103,7 +107,7 @@ This leaves the desktop launcher and stable profile in place. Keep the two profi
 
 ### Release checks
 
-The [tested player revision](https://github.com/gabriel-moisa/LinuxWinamp/commit/7ee3b08c287cd0f13d4c5331589572a88cb6c73e) passed 322 automated tests on both Ubuntu 24.04 and 26.04. Testing included isolated package upgrades with 5,000 named stations, a duplicate queue item, non-ASCII paths and saved settings. The [Xfce desktop test](../../test-xfce.sh) covers panel restarts, saving a Smart View after hiding it to the tray and reviewing a missing file during playback.
+The [tested dev1 player revision](https://github.com/gabriel-moisa/LinuxWinamp/commit/7ee3b08c287cd0f13d4c5331589572a88cb6c73e) passed 322 automated tests on both Ubuntu 24.04 and 26.04. Testing included isolated package upgrades with 5,000 named stations, a duplicate queue item, non-ASCII paths and saved settings. The [Xfce desktop test](../../test-xfce.sh) covers panel restarts, saving a Smart View after hiding it to the tray and reviewing a missing file during playback.
 
 Before publishing a stable 0.3.0, review the extended playback and folder-scan results. Run the [verification suite](../../README.md#verify) on the final versioned source, verify both fresh installation and upgrade, and check the package checksum. The current preview has no stable tag.
 

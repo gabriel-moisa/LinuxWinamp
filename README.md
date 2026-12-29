@@ -8,11 +8,13 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-> **Media Library preview** · This branch targets 0.3.0. The stable download below is 0.2.0. To try the preview after installing the [runtime dependencies](#install-from-a-checkout-on-linux), run the following command from a `winamp-library` checkout. It opens a separate player with its own profile. Older builds can discard new fields if both versions write to the same profile.
+> **0.3.0~dev2 preview** · This branch includes all 27 planned Media Library and file-discovery checks plus Classic window and selection changes. The stable download below is 0.2.0. With the [runtime dependencies](#install-from-a-checkout-on-linux) available, run this command from the `winamp-windows` checkout to use a separate profile alongside your player.
 >
 > ```bash
-> dbus-run-session -- env XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/linuxwinamp-preview" ./linuxwinamp.py
+> ./linuxwinamp.py --preview
 > ```
+>
+> See the [five-minute window guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-windows/docs/winamp/window-preview.md) for tray behavior, scaling, controls and older layout recovery. Running without **--preview** uses the regular profile. Older builds can discard new fields.
 
 Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
@@ -164,7 +166,7 @@ LinuxWinamp displays saved paths immediately and loads tags for the remaining tr
 ## Playback and library
 
 * Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** accepts M3U, M3U8, PLS, XSPF and common XML-based WPL, ASX and B4S files. Export to M3U, M3U8, PLS or XSPF.
-* On **winamp-library**, choose **Add → Add to library → Files** or **Folder** to index music without changing what is playing. Reimporting a path refreshes its tags and keeps one library entry. The current queue, selection, named playlists and playback position stay in place.
+* In the preview, choose **Add → Add to library → Files** or **Folder** to index music without changing what is playing. Reimporting a path refreshes its tags and keeps one library entry. The current queue, selection, named playlists and playback position stay in place.
 * In **Library**, narrow the list by **Audio**, **Video** or **Streams**, then genre, artist and album. **Unknown** selects a missing tag. The next choices follow your selection from left to right. Search narrows the results further. **Reset** clears the dropdowns and keeps the search text. The same filters work in a detached Classic library.
 * Selecting **Audio** or **Video** starts a background check of local containers such as MP4. LinuxWinamp uses FFprobe to distinguish a movie from an audio track with cover art, then caches the result by path, size and modification time. Reimport a changed file to refresh it. An unreadable or unidentified container stays in **All media**. **Streams** lists HTTP and HTTPS sources without connecting to them.
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
@@ -203,7 +205,7 @@ Click the **Columns** button beside Search or right-click a column heading. Choo
 
 By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
 
-On the **winamp-library** branch, choose **Rating** in the column selector to show stars in any collection. Select one or more tracks and open **Rating** from the right-click menu or **Shift+F10**. In the submenu, press **1–5** to set a rating, or **0** for **Unrated**. The Classic playlist editor offers the same menu. Click the column heading to sort. With **Hide empty columns** enabled, the column appears once a visible track has a rating.
+In the preview, choose **Rating** in the column selector to show stars in any collection. Select one or more tracks and open **Rating** from the right-click menu or **Shift+F10**. In the submenu, press **1–5** to set a rating, or **0** for **Unrated**. The Classic playlist editor offers the same menu. Click the column heading to sort. With **Hide empty columns** enabled, the column appears once a visible track has a rating.
 
 Ratings are stored by path or station URL in the private player profile. Duplicate entries share a rating across all views. Removing a track from a list keeps its rating. Choose **Unrated** to remove the rating itself. Favorites and file tags are independent. **Locate file** transfers a rating and asks which to keep if two ratings disagree.
 
@@ -296,11 +298,15 @@ In the classic queue search, **Enter** and **Ctrl+Enter** also work while the pl
 
 Search results update as tracks arrive and titles load. Appending tracks keeps the selected queue entry, including its exact occurrence among duplicates. A queue change while waiting for the first result cancels the pending command.
 
+**Scale → Module scale** lets you choose a separate percentage for the EQ, Queue, Library or Thinger. **Follow player scale** restores linked zoom. **On screen** shows the rendered percentage while the check mark preserves your choice, even when a small display temporarily limits the group. Turn on **Layouts → Keep size when docking** to keep list views from stretching along an edge. On X11 and XWayland press **Esc** during a title drag to cancel.
+
+Use **Layouts** to enable dragging from unused areas or dim inactive titles. **Classic controls** switches hints, the vertical shortcut bar, title numbering and opening playlist menus on press. **Always on top** applies to the main player and its detached tools on X11 and XWayland.
+
 **Layouts → Align panels** lines up the docked modules. In side-by-side mode the playlist follows the height of the player stack and the library spans both columns. In a vertical stack the panels share a width. Toggle alignment off to return to the previous split and sizes. Manually resizing an attached panel or dropping it on a new edge resumes independent placement from the visible layout. Floating tools retain their own sizes. **Side by side** switches between the aligned arrangements.
 
 The active skin or custom palette also sets the colors of the menus, search, settings, library and docking controls. On X11 and XWayland, new dialogs prefer the free space beside the player and the library prefers the area below. The window manager handles placement on native Wayland.
 
-The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinuxWinamp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within 18 logical pixels of another module. A line in the current accent color marks the destination. The playlist and library can stretch to the height or width of the highlighted edge, including the combined edge of adjacent panels. The EQ and Thinger keep their own scale beside a list. A default EQ can still align with the player alone. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
+The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinuxWinamp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within the distance set by **Layouts → Snap distance**. The default is 18 logical pixels. A line in the current accent color marks the destination. The playlist and library can stretch to the height or width of the highlighted edge, including the combined edge of adjacent panels. The EQ and Thinger keep their own scale beside a list. A default EQ can still align with the player alone. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
 
 The first load of an older custom layout repairs a specific docking error. If a proportional EQ or Thinger above 400% exactly shares a dimension with a saved playlist or library, LinuxWinamp restores the tool to the player scale. A deliberate resize after that first load is retained. Double-click the lower-right grip to reset an individual panel.
 
@@ -442,7 +448,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.3.0~dev1_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.3.0~dev2_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

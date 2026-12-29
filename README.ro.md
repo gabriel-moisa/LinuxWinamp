@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+> **Versiunea de test 0.3.0~dev2** include biblioteca media și noile opțiuni pentru ferestre. Din ramura `winamp-windows`, rulează `./linuxwinamp.py --preview` pentru un profil separat, cu propria pictogramă în panou. Fără opțiunea **--preview** se folosește profilul obișnuit. [Ghidul în engleză](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-windows/docs/winamp/window-preview.md) descrie testele și opțiunile noi.
+
 ## Instalare pe Ubuntu și Xubuntu
 
 Descarcă [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb) și [fișierul SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
@@ -114,6 +116,8 @@ Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți 
 La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își păstrează scara proprie. La prima deschidere a unui aranjament vechi, playerul corectează automat o mărire accidentală de peste 400% când dimensiunea corespunde exact unei laturi a listei.
 
 Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.
+
+În versiunea de test, **Scale → Module scale** permite o scară separată pentru egalizator, playlist, bibliotecă și Thinger. **Layouts → Keep size when docking** păstrează dimensiunile listelor la alipire. Pe X11 și XWayland poți alege distanța de alipire, poți anula tragerea cu **Esc** și poți ține ferestrele deasupra celorlalte. În **Classic controls** găsești opțiuni pentru indicii, bara de comenzi, numărul piesei și meniurile playlistului.
 
 Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru alipire, modul clasic preferă XWayland când este disponibil. În Xfce pe X11, dacă ai dezactivat compoziția în Xfwm, panourile rămân opace până o reactivezi. [Detalii despre compatibilitate](README.md#xubuntu-and-other-desktops).
 
