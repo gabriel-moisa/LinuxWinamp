@@ -457,3 +457,55 @@ class TestWindowMenus(WindowCase):
             self.assertTrue(w.s["always_on_top"])
         self.assertTrue(validate(w.s)["always_on_top"])
         self.assertFalse(validate({"always_on_top": "yes"})["always_on_top"])
+
+
+class TestWindowPlacement(WindowCase):
+    def open(self):
+        self.w.s.update(skin_scale=125, skin_wide=True, skin_sizes={"playlist": [374, 310]})
+        self.w.set_skin(self.classic_skin())
+        return self.w.desk
+
+    def test_drag_preview_never_becomes_a_saved_floating_window(self):
+        d = self.open()
+        editor = d.panels["playlist"]
+        group = {key: p.geometry() for key, p in d.panels.items() if p.isVisible()}
+        d.begin_move(editor)
+        self.assertTrue(editor.isWindow())
+        self.assertNotIn("playlist", d.s["skin_floating"])
+        self.assertEqual(self.w.s["skin_sizes"]["playlist"], [374, 310])
+        d.panels["main"].drop_target = "right"
+        d.panels["main"].contact = (0, 120)
+        self.w.autosave(wait=True)
+        QTest.keyClick(editor, Qt.Key.Key_Escape)
+        self.assertIsNone(d.moving)
+        self.assertIsNone(d.panels["main"].drop_target)
+        self.assertIsNone(d.panels["main"].contact)
+        self.assertFalse(editor.isWindow())
+        self.assertEqual(group, {key: p.geometry() for key, p in d.panels.items() if p.isVisible()})
+        self.assertEqual(self.reopen().s["skin_floating"], [])
+
+    def test_restore_free_position_and_preserve_main_anchor_when_zooming(self):
+        d = self.open()
+        eq = d.panels["eq"]
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            d.detach("eq")
+            eq.move(89, 80)
+            d.dock("eq")
+            self.assertEqual(d.s["skin_positions"]["eq"], [89, 80])
+            d.detach("eq")
+            self.assertEqual(eq.pos(), QPoint(89, 80))
+            d.begin_move(eq)
+            eq.move(50, 65)
+            self.assertEqual(d.positions()["eq"], [89, 80])
+            d.finish_move(cancel=True)
+            self.assertEqual(eq.pos(), QPoint(89, 80))
+            d.toggle("playlist")
+            d.attach_at("eq", "main", "top")
+            self.w.move(60, 40)
+            anchor = d.panels["main"].mapToGlobal(QPoint())
+            d.set_scale("main", 100)
+            self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)
+            d.shade("eq")
+            self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)
+            d.shade("eq")
+            self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)

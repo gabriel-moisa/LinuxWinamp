@@ -2401,6 +2401,9 @@ class Window(Player):
             return False
         if kind != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
+        if self.desk and self.desk.moving and event.key() == Qt.Key.Key_Escape:
+            self.desk.finish_move(cancel=True)
+            return True
         if self.desk and obj.window() in self.desk.panels.values():
             if event.modifiers() != Qt.KeyboardModifier.NoModifier:
                 name = QKeySequence(event.keyCombination()).toString()

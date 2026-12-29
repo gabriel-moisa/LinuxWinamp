@@ -82,6 +82,7 @@ class Classic(QWidget):
         self.skin = skin
         self.styled = None
         self.drag_source = None
+        self.moving = None
         self.row_height = w.table.verticalHeader().defaultSectionSize()
         self.scale = 1
         self.title = ""
@@ -113,6 +114,8 @@ class Classic(QWidget):
 
     def positions(self):
         points = self.s["skin_positions"].copy()
+        if self.moving is not None:
+            return points
         if QApplication.platformName() == "xcb":
             for key, window in self.windows():
                 if not window.isMinimized() and window.isVisible():
@@ -271,7 +274,6 @@ class Classic(QWidget):
     def align_panels(self, wide=None):
         # Reflow only docked modules. Retain the old sizes when alignment is
         # switched off and leave the user's floating windows where they are.
-        anchor = self.panels["main"].mapToGlobal(QPoint())
         if wide is None and self.s["skin_aligned"]:
             self.change("skin_aligned", False)
         else:
@@ -279,7 +281,6 @@ class Classic(QWidget):
                 self.s["skin_layout"] = encode(tree("", self.s["skin_wide"]))
             self.s["skin_wide"] = self.side_by_side() if wide is None else wide
             self.change("skin_aligned", True)
-        self.keep_anchor(anchor)
 
     def rescale_sizes(self, factor, key=None):
         for field in ("skin_sizes", "skin_free_sizes"):
@@ -305,8 +306,13 @@ class Classic(QWidget):
             self.rescale_sizes(factor)
         self.s[key] = value
         self.w.dirty()
-        self.arrange()
+        self.reflow()
         self.sync()
+
+    def reflow(self):
+        anchor = self.panels["main"].mapToGlobal(QPoint())
+        self.arrange()
+        self.keep_anchor(anchor)
 
     def flip(self, setting, key):
         choices = self.s[setting].copy()
@@ -322,11 +328,12 @@ class Classic(QWidget):
             if self.w.view == "Queue":
                 self.w.switch("Library")
             return
-        anchor = self.panels["main"].mapToGlobal(QPoint())
-        if self.panels[key].isWindow():
+        panel = self.panels[key]
+        if panel.isWindow():
             self.s["skin_positions"] = self.positions()
         self.flip("skin_panels", key)
-        self.keep_anchor(anchor)
+        if panel.isWindow() and panel.isVisible():
+            self.place_floating(panel)
 
     def library(self):
         panel = self.panels["library"]
@@ -354,21 +361,23 @@ class Classic(QWidget):
                     self.s["skin_floating"] = [*self.s["skin_floating"], "library"]
             self.s["skin_shaded"] = proposed["skin_shaded"]
             self.change("skin_panels", proposed["skin_panels"])
-            if panel.isWindow() and QApplication.platformName() == "xcb":
-                self.place_library(panel, available)
+            if panel.isWindow() and opening:
+                self.place_floating(panel)
         if panel.isWindow():
             panel.raise_()
             panel.activateWindow()
 
-    def place_library(self, panel, area):
-        saved = self.s["skin_positions"].get("library")
+    def place_floating(self, panel):
+        if QApplication.platformName() != "xcb":
+            return
+        saved = self.s["skin_positions"].get(panel.key)
         if saved:
             point = QPoint(*saved)
             screen = QApplication.screenAt(point)
             if screen and screen.availableGeometry().contains(QRect(point, panel.size())):
                 panel.move(point)
                 return
-        self.place_tool(panel, area)
+        self.place_tool(panel, self.w.screen().availableGeometry())
 
     def place_tool(self, panel, area):
         # The host can still be waiting for its first map after applying
@@ -397,27 +406,44 @@ class Classic(QWidget):
     def shade(self, key):
         self.flip("skin_shaded", key)
 
-    def detach(self, key):
+    def begin_move(self, panel):
+        # A drag is only a preview. Even an autosave before release must
+        # describe the last committed placement, including the player origin.
+        self.s["skin_positions"] = self.positions()
+        self.moving = panel
+        if not panel.isWindow():
+            self.reflow()
+
+    def finish_move(self, *, cancel=False):
+        panel, self.moving = self.moving, None
+        panel.down = None
+        panel.releaseMouse()
+        if cancel:
+            for other in self.panels.values():
+                if other.drop_target:
+                    other.drop_target = other.contact = None
+                    other.update()
+            self.arrange()
+            self.restore_positions()
+
+    def detach(self, key, *, dragging=False):
         if key != "main" and key not in self.s["skin_floating"]:
-            anchor = self.panels["main"].mapToGlobal(QPoint())
             self.flip("skin_floating", key)
-            self.keep_anchor(anchor)
+            if not dragging:
+                self.place_floating(self.panels[key])
 
     def dock(self, *keys):
         floating = self.s["skin_floating"]
         remaining = [key for key in floating if key not in keys] if keys else []
         if remaining != floating:
-            anchor = self.panels["main"].mapToGlobal(QPoint())
+            self.s["skin_positions"] = self.positions()
             self.change("skin_floating", remaining)
-            self.keep_anchor(anchor)
             self.w.raise_()
             self.w.activateWindow()
 
     def attach_at(self, key, target, edge, offset=None, *, match=True, contacts=()):
         if key == target:
             return
-        main = self.panels["main"]
-        anchor = main.mapToGlobal(QPoint())
         self.release_alignment()
         layout = tree(self.s["skin_layout"], self.s["skin_wide"])
         # A previous edge match is a docked size. Start a new drag with the
@@ -467,13 +493,12 @@ class Classic(QWidget):
                 if sizes.get(key, []) != previous:
                     free[key] = previous
         self.change("skin_layout", encode(layout))
-        self.keep_anchor(anchor)
         self.w.raise_()
         self.w.activateWindow()
 
     def keep_anchor(self, anchor):
         main = self.panels["main"]
-        if QApplication.platformName() == "xcb":
+        if QApplication.platformName() == "xcb" and self.w.isVisible():
             # Keep the player stationary when inserting a panel on its left or above.
             pos = anchor - main.pos()
             area = self.w.screen().availableGeometry()
@@ -656,6 +681,8 @@ class Classic(QWidget):
     def arrange(self):
         available = self.w.screen().availableGeometry()
         s = self.s
+        if self.moving and self.moving.key not in s["skin_floating"]:
+            s = {**s, "skin_floating": [*s["skin_floating"], self.moving.key]}
         shown = set(s["skin_panels"]) | {"main"}
         floating = set(s["skin_floating"])
         self.scale, group, dimensions = fit(s, available)

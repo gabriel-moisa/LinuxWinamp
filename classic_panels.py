@@ -259,11 +259,11 @@ class Panel(QWidget):
                 panel.contact = contact
                 panel.update()
         if release:
-            self.down = None
-            self.releaseMouse()
+            self.desk.finish_move()
             if key:
                 self.desk.attach_at(self.key, key, edge, offset, match=match, contacts=contacts)
                 return
+            self.desk.detach(self.key, dragging=True)
         self.move(moving.topLeft())
         if release:
             self.w.dirty()
@@ -402,8 +402,9 @@ class Panel(QWidget):
                 self.down = None
                 if self.docking_zone(self.grip / self.scale):
                     if QApplication.platformName() == "xcb":
-                        if not self.isWindow():
-                            self.desk.detach(self.key)
+                        self.desk.begin_move(self)
+                        self.grip.setX(min(self.grip.x(), self.width() - 1))
+                        self.grip.setY(min(self.grip.y(), self.height() - 1))
                         self.down = "moving"
                         self.raise_()
                         self.grabMouse()

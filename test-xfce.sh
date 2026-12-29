@@ -201,13 +201,17 @@ try:
 
     windows = [w]
     if os.environ["TEST_SKIN"]:
-        w.set_skin(os.environ["TEST_SKIN"], startup=True)
-        assert w.desk
+        from check_x11 import check_classic
+
+        check_classic(w, os.environ["TEST_SKIN"])
         for key in ("eq", "playlist"):
             w.desk.detach(key)
             windows.append(w.desk.panels[key])
         wait_for(lambda: w.group_visible() and all(v.isVisible() for v in windows),
                  "Classic panels did not open")
+    from check_x11 import check_on_top
+
+    check_on_top(w, windows[1:])
     click_tray(2)
     wait_for(lambda: w.engine.state == "Paused", "Middle click did not pause playback")
     click_tray(2)
