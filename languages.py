@@ -494,3 +494,21 @@ extend(
         "hi": "ट्रे आइकन पर एक क्लिक (GNOME एक्सटेंशन)|बदलाव लागू करने के लिए साइन आउट करके फिर से साइन इन करें।",
     }
 )
+
+
+extend(
+    {
+        "en": "Extend track selection",
+        "ro": "Extinde selecția de piese",
+        "de": "Titelauswahl erweitern",
+        "es": "Ampliar la selección de pistas",
+        "fr": "Étendre la sélection de pistes",
+        "it": "Estendi la selezione dei brani",
+        "pt": "Ampliar a seleção de faixas",
+        "ru": "Расширить выделение треков",
+        "zh": "扩展曲目选择",
+        "ja": "曲の選択範囲を広げる",
+        "ar": "توسيع نطاق تحديد المقاطع",
+        "hi": "ट्रैक का चयन बढ़ाएँ",
+    }
+)

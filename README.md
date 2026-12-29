@@ -338,6 +338,7 @@ The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-wi
 | Space, S, R | Play/pause, shuffle, cycle repeat |
 | Left, Right | Seek five seconds |
 | Up, Down | Volume, or row navigation when the table has focus |
+| Shift+↑, Shift+↓ | Extend or shrink a track selection one row at a time. Hold the arrow to scroll. Classic uses the current track when nothing is selected. |
 | J or F3, Ctrl+J, Ctrl+T | Search the queue, jump to a time, show remaining time |
 | L, Shift+L, Ctrl+L | Open files, folder, stream |
 | Alt+E, Alt+L, Alt+P, Ctrl+H | Queue, library, playlists, history |

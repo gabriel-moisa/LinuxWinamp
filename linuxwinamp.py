@@ -2177,6 +2177,22 @@ class Window(Player):
             return False
         if kind != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
+        if (
+            self.desk
+            and event.key() in (Qt.Key.Key_Up, Qt.Key.Key_Down)
+            and event.modifiers() & ~Qt.KeyboardModifier.KeypadModifier
+            == Qt.KeyboardModifier.ShiftModifier
+        ):
+            editor = self.desk.panels["playlist"]
+            targets = (self, self.desk.panels["main"], editor)
+            if (
+                editor.isVisible()
+                and not editor.shaded
+                and obj in targets
+                and (obj is editor or QApplication.focusWidget() in (*targets, None))
+            ):
+                editor.extend_selection(step=1 if event.key() == Qt.Key.Key_Down else -1)
+                return True
         if self.desk and obj.window() in self.desk.panels.values():
             if event.modifiers() != Qt.KeyboardModifier.NoModifier:
                 name = QKeySequence(event.keyCombination()).toString()
@@ -2287,7 +2303,7 @@ class Window(Player):
         build.setToolTip(str(Path(__file__).resolve()))
         build.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         layout.addWidget(build)
-        table = QTableWidget(len(self.keys) + len(self.video_keys), 2)
+        table = QTableWidget(len(self.keys) + len(self.video_keys) + 1, 2)
         table.setMinimumSize(430, 405)
         table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         table.horizontalHeader().hide()
@@ -2297,7 +2313,9 @@ class Window(Player):
             table.setItem(row, 0, QTableWidgetItem(key))
             text = " / ".join(self.t(part) for part in title.split(" / "))
             table.setItem(row, 1, QTableWidgetItem(text))
-        for row, (key, (title, _)) in enumerate(self.video_keys.items(), len(self.keys)):
+        table.setItem(len(self.keys), 0, QTableWidgetItem("Shift+↑ / Shift+↓"))
+        table.setItem(len(self.keys), 1, QTableWidgetItem(self.t("Extend track selection")))
+        for row, (key, (title, _)) in enumerate(self.video_keys.items(), len(self.keys) + 1):
             table.setItem(row, 0, QTableWidgetItem(f"{self.t('Video')} · {key}"))
             table.setItem(row, 1, QTableWidgetItem(self.t(title)))
         layout.addWidget(table)

@@ -870,7 +870,7 @@ class Editor(Panel):
         super().__init__(desk, key)
         self.top = 0
         self.selection = {}
-        self.anchor = 0
+        self.anchor = self.lead = None
         self.active = None
         self.rows = 4
 
@@ -1078,11 +1078,10 @@ class Editor(Panel):
         if event.button() != Qt.MouseButton.LeftButton:
             return
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
-            self.select(range(min(self.anchor, i), max(self.anchor, i) + 1))
+            self.extend_selection(row=i)
         else:
-            self.anchor = i
             if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
-                self.select(set(self.selection) ^ {i})
+                self.select(set(self.selection) ^ {i}, anchor=i, lead=i)
             elif i not in self.selection:
                 self.select([i])
             else:
@@ -1226,9 +1225,27 @@ class Editor(Panel):
         if self.valid():
             self.w.prompt_playlist([self.selection[i] for i in sorted(self.selection)])
 
-    def select(self, indices):
+    def select(self, indices, *, anchor=None, lead=None):
         self.selection = {i: self.w.queue[i] for i in indices if 0 <= i < len(self.w.queue)}
+        self.anchor = anchor if anchor in self.selection else next(iter(self.selection), None)
+        self.lead = lead if lead in self.selection else next(reversed(self.selection), None)
         self.update()
+
+    def extend_selection(self, *, step=0, row=None):
+        # The anchor stays at the first click even after the moving end
+        # crosses it. Duplicate songs have independent queue positions.
+        if not self.w.queue:
+            self.select([])
+            return
+        last = len(self.w.queue) - 1
+        if self.valid():
+            anchor, lead = self.anchor, self.lead
+        else:
+            anchor = lead = clamp(self.w.index, last)
+        lead = clamp(lead + step if row is None else row, last)
+        first, final = sorted((anchor, lead))
+        self.top = clamp(self.top, lead, max(0, lead - self.rows + 1))
+        self.select(range(first, final + 1), anchor=anchor, lead=lead)
 
     def remove(self):
         if self.valid():
