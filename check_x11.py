@@ -151,4 +151,24 @@ def check_classic(w, skin):
     d.set_scale("main", 125)
     d.set_scale("eq", 167)
     d.set_scale("playlist", 125)
+
+    # Hold Shift through the reversal. The moving end of a selection
+    # crosses its anchor while the same queue item keeps playing.
+    queue = w.queue.copy()
+    w.queue.extend([queue[0]] * 48)
+    editor.update()
+    QTest.qWait(120)
+    move(editor.mapToGlobal(QPoint(54, 42) * editor.scale))
+    pointer("click", 1)
+    pointer("keydown", "Shift_L")
+    try:
+        pointer("key", "--repeat", 35, "--delay", 4, "Down")
+        assert list(editor.selection) == list(range(1, 37))
+        assert editor.top > 0
+        pointer("key", "--repeat", 36, "--delay", 4, "Up")
+        assert list(editor.selection) == [0, 1] and editor.top == 0
+    finally:
+        pointer("keyup", "Shift_L")
+        w.queue[:] = queue
+        editor.select([])
     print("Classic mouse docking, Escape, Shift, Ctrl, zoom, position and title controls passed")
