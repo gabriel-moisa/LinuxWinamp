@@ -534,3 +534,23 @@ class TestWindowPlacement(WindowCase):
             self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)
             d.shade("eq")
             self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)
+
+    def test_mode_change_keeps_positions_from_before_compositor_moves(self):
+        desk = self.open()
+        desk.toggle("playlist")
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            desk.detach("eq")
+            eq = desk.panels["eq"]
+            self.w.move(64, 58)
+            eq.move(122, 225)
+            desk.display_changed()
+            self.w.move(10, 11)
+            eq.move(160, 86)
+            desk.display_changed()
+            desk.refit()
+            self.assertEqual(self.w.pos(), QPoint(64, 58))
+            self.assertEqual(eq.pos(), QPoint(122, 225))
+            self.assertFalse(desk.screen_origins)
+            eq.move(50, 85)
+            desk.refit()
+            self.assertEqual(eq.pos(), QPoint(50, 85))

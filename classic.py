@@ -92,6 +92,7 @@ class Classic(QWidget):
         self.timer.setInterval(260)
         self.timer.timeout.connect(self.scroll_title)
         self.handles = {}
+        self.screen_origins = {}
         self.refit_timer = QTimer(self)
         self.refit_timer.setSingleShot(True)
         self.refit_timer.timeout.connect(self.refit)
@@ -123,7 +124,7 @@ class Classic(QWidget):
 
     def watch_screen(self, screen):
         screen.availableGeometryChanged.connect(self.request_fit)
-        screen.geometryChanged.connect(self.request_fit)
+        screen.geometryChanged.connect(self.display_changed)
         self.request_fit()
 
     def watch_windows(self):
@@ -134,13 +135,28 @@ class Classic(QWidget):
                 handle.screenChanged.connect(self.request_fit)
                 self.request_fit()
 
+    def display_changed(self):
+        # XWayland can restore each surface to the monitor where it was
+        # first mapped when an output changes mode. Save the placement
+        # before those configure events arrive, once per sequence.
+        if QApplication.platformName() == "xcb" and self.visible() and not self.moving:
+            for key, window in self.windows():
+                if window.isVisible() and not window.isMinimized():
+                    self.screen_origins.setdefault(key, window.pos())
+        self.request_fit()
+
     def request_fit(self):
         # A monitor or workspace change can emit several signals before
         # the compositor has finished updating all available rectangles.
         self.refit_timer.start(80)
 
     def refit(self):
+        origins, self.screen_origins = self.screen_origins, {}
         if self.panels and self.visible() and not self.moving:
+            for key, window in self.windows():
+                point = origins.get(key)
+                if point is not None and window.pos() != point and QApplication.screenAt(point):
+                    window.move(point)
             self.reflow()
             self.sync()
 
@@ -444,6 +460,7 @@ class Classic(QWidget):
         self.flip("skin_shaded", key)
 
     def begin_move(self, panel):
+        self.screen_origins.clear()
         # A drag is only a preview. Even an autosave before release must
         # describe the last committed placement, including the player origin.
         self.s["skin_positions"] = self.positions()
