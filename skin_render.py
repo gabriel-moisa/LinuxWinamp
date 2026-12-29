@@ -437,7 +437,7 @@ class VectorSkin:
             else QColor(self.screen)
         )
 
-    def display(self, state, channels, remain):
+    def display(self, state, channels, remain, show_bar=True):
         if self.silver:
             self.box(5, 20, 265, 50, self.screen_fill(), PAPER, 8)
             self.box(102, 55, 167, 18, ("#fafafa", "#a4adbf"), r=9)
@@ -458,7 +458,7 @@ class VectorSkin:
                 self.box(15, 86, 117, 21, "#272632", "#a19faa")
         text = self.colors[2] if self.colors else PAPER
         dim = self.colors[0] if self.colors else "#748cb2" if self.silver else "#706f77"
-        for i, c in enumerate("OAIDV"):
+        for i, c in enumerate("OAIDV" if show_bar else ""):
             label(
                 self.p, QRectF(10, 21 + 9 * i, 8, 9), c, 6, "#8e9bb8" if self.silver else "#51505c"
             )

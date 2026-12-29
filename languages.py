@@ -718,3 +718,21 @@ extend(
         "hi": "खाली जगह से खींचें|निष्क्रिय शीर्षक धुंधले करें",
     }
 )
+
+
+extend(
+    {
+        "en": "Classic controls|Always show shortcut bar|Show tooltips|Show track number in title|Open playlist menus on press",
+        "ro": "Comenzi clasice|Afișează mereu bara de scurtături|Afișează indicii|Arată numărul piesei în titlu|Deschide meniurile playlistului la apăsare",
+        "de": "Klassische Bedienelemente|Kurzbefehlsleiste immer anzeigen|Kurzinfos anzeigen|Titelnummer anzeigen|Playlist-Menüs beim Drücken öffnen",
+        "es": "Controles clásicos|Mostrar siempre la barra de accesos directos|Mostrar ayudas|Mostrar el número de pista en el título|Abrir los menús de la lista al pulsar",
+        "fr": "Commandes classiques|Toujours afficher la barre de raccourcis|Afficher les infobulles|Afficher le numéro de piste dans le titre|Ouvrir les menus de la liste dès l’appui",
+        "it": "Controlli classici|Mostra sempre la barra delle scorciatoie|Mostra suggerimenti|Mostra il numero del brano nel titolo|Apri i menu della playlist alla pressione",
+        "pt": "Controlos clássicos|Mostrar sempre a barra de atalhos|Mostrar dicas|Mostrar o número da faixa no título|Abrir os menus da lista ao premir",
+        "ru": "Классические элементы управления|Всегда показывать панель команд|Показывать подсказки|Номер трека в заголовке|Открывать меню плейлиста при нажатии",
+        "zh": "经典控件|始终显示快捷栏|显示工具提示|在标题中显示曲目编号|按下时打开播放列表菜单",
+        "ja": "クラシック操作|ショートカットバーを常に表示|ツールチップを表示|タイトルに曲番号を表示|押したときにプレイリストのメニューを開く",
+        "ar": "عناصر التحكم الكلاسيكية|عرض شريط الاختصارات دائمًا|عرض التلميحات|عرض رقم المقطع في العنوان|فتح قوائم التشغيل عند الضغط",
+        "hi": "क्लासिक नियंत्रण|शॉर्टकट बार हमेशा दिखाएँ|टूलटिप दिखाएँ|शीर्षक में ट्रैक नंबर दिखाएँ|दबाते ही प्लेलिस्ट मेन्यू खोलें",
+    }
+)

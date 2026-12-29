@@ -15,6 +15,7 @@ from PyQt6.QtWidgets import (
     QMenu,
     QMessageBox,
     QPushButton,
+    QToolTip,
     QWidget,
 )
 
@@ -33,7 +34,7 @@ from panel_layout import (
 )
 from skin import directory, installed
 from skin_render import BASE, CLASSIFIED, SILVER, STYLES
-from state import valid_layout
+from state import layout_defaults, valid_layout
 from themes import blend, palette
 from widgets import DARK, LIGHT, icon, stylesheet
 
@@ -355,6 +356,9 @@ class Classic(QWidget):
             self.s[field] = sizes
 
     def change(self, key, value):
+        old_title, old_offset = self.title, self.offset
+        if key == "skin_show_tips" and not value:
+            QToolTip.hideText()
         if key == "skin_wide":
             self.s["skin_layout"] = ""
         if key == "skin_scale":
@@ -365,6 +369,10 @@ class Classic(QWidget):
         self.w.dirty()
         self.reflow()
         self.sync()
+        if key == "skin_track_number" and old_offset and min(len(old_title), len(self.title)) > 30:
+            # Keep the same word in view when changing only the prefix.
+            before = old_offset % (len(old_title) + len(Main.separator))
+            self.offset = max(0, before + len(self.title) - len(old_title))
 
     def reflow(self):
         anchor = self.panels["main"].mapToGlobal(QPoint())
@@ -883,7 +891,7 @@ class Classic(QWidget):
     def sync(self):
         info = self.w.now_info()
         title = caption(info, "LinuxWinamp")
-        if self.w.queue:
+        if self.w.queue and self.s["skin_track_number"]:
             title = f"{self.w.index + 1}. {title}"
         if info.get("length"):
             title += " (" + self.w.total.text() + ")"
@@ -968,6 +976,15 @@ class Classic(QWidget):
         menu.addSeparator()
         self.scale_choices(menu, "main")
 
+    def control_menu(self, menu):
+        for key, label in (
+            ("skin_show_shortcuts", "Always show shortcut bar"),
+            ("skin_show_tips", "Show tooltips"),
+            ("skin_track_number", "Show track number in title"),
+            ("skin_press_menus", "Open playlist menus on press"),
+        ):
+            action(menu, self.w.t(label), partial(self.change, key, not self.s[key]), self.s[key])
+
     def menu_point(self, key="main"):
         panel = self.panels[key]
         if not panel.isVisible():
@@ -989,6 +1006,7 @@ class Classic(QWidget):
             )
         fill_skins(w, menu.addMenu(w.t("Skins")))
         self.layout_menu(menu.addMenu(w.t("Layouts")))
+        self.control_menu(menu.addMenu(w.t("Classic controls")))
         w.add_on_top(menu)
         action(menu, w.t("Compact mode"), partial(self.shade, key), self.panels[key].shaded)
         for k, name in self.names.items():
@@ -1023,21 +1041,11 @@ class Classic(QWidget):
         w.exec_menu(menu, self.menu_point(key) if keyboard else None)
 
     def reset(self):
-        self.s.update(
-            skin_layout="",
-            skin_positions={},
-            skin_sizes={},
-            skin_free_sizes={},
-            skin_rows=0,
-            skin_scale=0,
-            skin_module_scales={},
-            skin_keep_size=False,
-            skin_easy_move=False,
-            skin_dim_titles=False,
-            skin_snap_distance=18,
-            skin_wide=False,
-            skin_aligned=False,
-            skin_shaded=[],
-            skin_floating=[],
-        )
-        self.change("skin_panels", ["eq", "playlist"])
+        layout = layout_defaults()
+        # Reset the geometry and interaction options, preserving the
+        # user's choice between the original pixels and smooth drawing.
+        layout.pop("skin_smooth")
+        self.s.update(layout)
+        self.w.dirty()
+        self.reflow()
+        self.sync()

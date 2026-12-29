@@ -2303,6 +2303,17 @@ class Window(Player):
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        if (
+            kind == QEvent.Type.ToolTip
+            and self.desk
+            and not self.s["skin_show_tips"]
+            and isinstance(obj, QWidget)
+            and (obj.window() is self or obj.window() in self.desk.panels.values())
+        ):
+            # Suppress hover hints only. Explicit EQ gain readouts and
+            # accessible names remain available during adjustments.
+            event.ignore()
+            return True
         if kind == QEvent.Type.Expose and QApplication.platformName() == "xcb" and obj.isExposed():
             # Setting a flag before the native window is mapped can replace
             # its XID before QWidget has finished processing the Show event.

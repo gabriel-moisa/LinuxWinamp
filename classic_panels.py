@@ -615,6 +615,7 @@ class Panel(QWidget):
 
 class Main(Panel):
     backdrop = None
+    separator = "  ***  "
 
     def update_display(self, field):
         if self.shaded:
@@ -696,23 +697,24 @@ class Main(Panel):
         ):
             if self.down == key:
                 self.blit("titlebar", x, 3, 9 if v else u, 18 if v else 9, 9, 9)
-        self.blit("titlebar", 10, 22, 304, 0, 8, 43)
-        for i, (name, fn) in enumerate(
-            (
-                ("Settings", w.preferences),
-                ("Add", w.add_menu),
-                ("Edit tags", lambda: w.edit_tags(w.src) if w.src else None),
-                ("Scale", self.desk.scale_toggle),
-                ("visual-shortcut", w.toggle_visual),
-            )
-        ):
+        shortcuts = {
+            "Settings": w.preferences,
+            "Add": w.add_menu,
+            "Edit tags": lambda: w.edit_tags(w.src) if w.src else None,
+            "Scale": self.desk.scale_toggle,
+            "visual-shortcut": w.toggle_visual,
+        }
+        show_bar = s["skin_show_shortcuts"] or self.hover in shortcuts or self.down in shortcuts
+        if show_bar:
+            self.blit("titlebar", 10, 22, 304, 0, 8, 43)
+        for i, (name, fn) in enumerate(shortcuts.items()):
             self.control(name, 10, 22 + i * 9, 8, 9, fn)
         info = w.now_info()
         self.blit("playpaus", 24, 28, {"Playing": 0, "Paused": 9}.get(e.state, 18), 0, 9, 9)
         self.control("Remaining time", 36, 24, 64, 16, w.toggle_time)
         remain = s["remaining_time"] and e.duration
         if self.art:
-            self.art.display(e.state, info.get("channels", 0), remain)
+            self.art.display(e.state, info.get("channels", 0), remain, show_bar)
         elif remain:
             if "nums_ex" in self.skin.sheets:
                 self.blit("nums_ex", 36, 26, 99, 0, 9, 13)
@@ -831,7 +833,7 @@ class Main(Panel):
     def draw_title(self):
         title = self.desk.title
         if len(title) > 30:
-            title += "  ***  "
+            title += self.separator
             offset = self.desk.offset % len(title)
             title = title[offset:] + title[:offset]
         self.text(111, 27, title)
@@ -1214,6 +1216,16 @@ class Editor(Panel):
         i = self.row(self.local(event))
         if i is None:
             super().mousePressEvent(event)
+            if (
+                event.button() == Qt.MouseButton.LeftButton
+                and self.s["skin_press_menus"]
+                and self.armed in ("Add", "Remove", "Select all", "Menu", "Playlists")
+            ):
+                # A popup takes the grab. Never run this action again
+                # when the button is released or the menu is dismissed.
+                open_menu = self.controls[self.armed][1]
+                self.armed = self.down = None
+                open_menu()
             return
         if event.button() == Qt.MouseButton.RightButton:
             self.row_menu(i)

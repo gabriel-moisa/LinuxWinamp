@@ -623,3 +623,85 @@ class TestPanelAppearance(WindowCase):
         w.desk.reset()
         for key in ("skin_easy_move", "skin_dim_titles"):
             self.assertFalse(w.s[key])
+
+
+class TestClassicOptions(WindowCase):
+    def open(self):
+        self.w.s.update(skin_scale=125, skin_wide=True)
+        self.w.set_skin(self.classic_skin())
+        QTest.qWait(40)
+        return self.w.desk
+
+    def test_title_number_keeps_the_scroll_and_duration(self):
+        d = self.open()
+        self.w.notice.stop()
+        info = {
+            "title": "A long sample title that continues through the whole display",
+            "length": 300,
+        }
+        self.w.total.setText("5:00")
+        with patch.object(self.w, "now_info", return_value=info):
+            d.sync()
+            start = d.title
+            self.assertTrue(start.startswith("1. "))
+            self.assertTrue(start.endswith(" (5:00)"))
+            d.offset = 18
+            d.change("skin_track_number", False)
+            self.assertEqual(d.title, start[3:])
+            self.assertEqual(d.offset, 15)
+            d.change("skin_track_number", True)
+            self.assertEqual(d.title, start)
+            self.assertEqual(d.offset, 18)
+
+    def test_disabled_hints_keep_the_tool_label_and_eq_readout(self):
+        d = self.open()
+        eq = d.panels["eq"]
+        label = eq.accessibleName()
+        d.change("skin_show_tips", False)
+        self.assertTrue(self.w.eventFilter(eq, QEvent(QEvent.Type.ToolTip)))
+        self.assertEqual(eq.accessibleName(), label)
+        with patch("classic_panels.QToolTip.showText") as readout:
+            eq.slide(0, QPoint(26, 42))
+            readout.assert_called_once()
+            self.assertIn("dB", readout.call_args.args[1])
+        d.change("skin_show_tips", True)
+        self.assertFalse(self.w.eventFilter(eq, QEvent(QEvent.Type.ToolTip)))
+
+    def test_playlist_menus_open_once_on_press_or_release(self):
+        d = self.open()
+        panel = d.panels["playlist"]
+        left = Qt.MouseButton.LeftButton
+        for on_press in (False, True):
+            d.change("skin_press_menus", on_press)
+            for name in ("Add", "Remove", "Select all", "Menu", "Playlists"):
+                panel.grab()
+                point = panel.controls[name][0].center() * panel.scale
+                with (
+                    self.subTest(on_press=on_press, name=name),
+                    patch.object(self.w, "menu") as menu,
+                ):
+                    QTest.mousePress(panel, left, pos=point)
+                    self.assertEqual(menu.call_count, int(on_press))
+                    QTest.mouseRelease(panel, left, pos=point)
+                    menu.assert_called_once()
+                    self.assertIsNone(panel.down)
+                    self.assertIsNone(panel.armed)
+        d.change("skin_press_menus", False)
+        with patch.object(self.w, "menu") as menu:
+            QTest.mousePress(panel, left, pos=point)
+            QTest.mouseRelease(panel, left, pos=QPoint(55, 40))
+            menu.assert_not_called()
+
+    def test_shortcut_bar_stays_operable_when_hidden_until_hover(self):
+        d = self.open()
+        main = d.panels["main"]
+        d.change("skin_show_shortcuts", False)
+        main.grab()
+        for name in ("Settings", "Add", "Edit tags", "Scale", "visual-shortcut"):
+            rect = main.controls[name][0]
+            self.assertEqual(main.hit(rect.center()), name)
+        with patch.object(self.w, "preferences") as settings:
+            main.grab()
+            pos = main.controls["Settings"][0].center() * main.scale
+            QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=pos)
+            settings.assert_called_once()
