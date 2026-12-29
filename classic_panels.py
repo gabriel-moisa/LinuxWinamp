@@ -10,6 +10,7 @@ from PyQt6.QtGui import (
     QDrag,
     QFont,
     QPainter,
+    QPainterPath,
     QPen,
     QPixmap,
     QPolygon,
@@ -100,13 +101,27 @@ class Panel(QWidget):
         self.controls.clear()
         self.begin(p)
         if self.art:
-            self.art.frame(self.key, self.logical_width, self.logical_height, self.shaded)
+            self.art.frame(
+                self.key,
+                self.logical_width,
+                self.logical_height,
+                self.shaded,
+                floating=self.isWindow(),
+            )
         self.draw()
         if not self.vector:
             render.bitmap_brand(p, self.skin, self.key, self.logical_width, self.shaded)
 
     def paintEvent(self, event):
         with QPainter(self) as p:
+            if self.s["skin_smooth"] and self.desk.skin.artwork == render.SILVER:
+                # The title strip, custom tint and feedback are separate passes.
+                # Clip the finished panel in widget pixels, including cached art.
+                radius = min(render.SILVER_RADIUS * self.scale, self.height() / 2)
+                outline = QPainterPath()
+                outline.addRoundedRect(QRectF(self.rect()), radius, radius)
+                p.setRenderHint(QPainter.RenderHint.Antialiasing)
+                p.setClipPath(outline)
             self.paint_surface(p, event)
             if self.w.colors:
                 render.frame_tint(
@@ -214,12 +229,20 @@ class Panel(QWidget):
         p.scale(self.scale, self.scale)
         color = QColor(self.desk.ui["accent"])
         color.setAlpha(63 if self.down else 28)
-        p.fillRect(rect, color)
+        rounded = self.silver and rect.top() == render.TITLE_Y
+        if rounded:
+            p.setBrush(color)
+        else:
+            p.fillRect(rect, color)
+            p.setBrush(Qt.BrushStyle.NoBrush)
         color.setAlpha(210 if self.down else 155)
         p.setPen(QPen(color, 1 / self.scale))
-        p.setBrush(Qt.BrushStyle.NoBrush)
         inset = 0.5 / self.scale
-        p.drawRect(QRectF(rect).adjusted(inset, inset, -inset, -inset))
+        border = QRectF(rect).adjusted(inset, inset, -inset, -inset)
+        if rounded:
+            p.drawRoundedRect(border, 2.5, 2.5)
+        else:
+            p.drawRect(border)
         p.restore()
 
     def hover_control(self, name):
@@ -279,17 +302,32 @@ class Panel(QWidget):
     def dock_button(self):
         # A detached title can be dragged onto another window even on Wayland,
         # where native window moves are handled entirely by the compositor.
-        self.control("Dock", 1, 0, 20, 14, partial(self.desk.dock, self.key))
+        if self.silver:
+            self.control(
+                "Dock",
+                render.SILVER_INSET,
+                render.TITLE_Y,
+                15,
+                11,
+                partial(self.desk.dock, self.key),
+            )
+        else:
+            self.control("Dock", 1, 0, 20, 14, partial(self.desk.dock, self.key))
         p = self.p
+        p.save()
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         ui = self.desk.ui
         p.setPen(QPen(QColor(ui["border"]), 0.65))
         p.setBrush(QColor(ui["selected"] if self.down == "Dock" else ui["card"]))
+        if self.silver:
+            p.translate(3.5, 2.25)
+            p.scale(0.8, 0.72)
         p.drawRoundedRect(3, 1, 16, 12, 2, 2)
         p.setPen(QPen(QColor(ui["accent"]), 1.15))
         p.drawLine(6, 4, 16, 4)
         p.drawLine(11, 6, 11, 11)
         p.drawPolyline(QPolygon([QPoint(8, 9), QPoint(11, 6), QPoint(14, 9)]))
+        p.restore()
 
     def docking_zone(self, pos):
         return self.key != "main" and pos.y() < 15
@@ -381,22 +419,18 @@ class Panel(QWidget):
         return name == self.down
 
     def title_buttons(self):
-        self.control(
-            "Hide",
-            self.logical_width - 11,
-            2,
-            10,
-            11,
-            self.w.close if self.key == "main" else partial(self.desk.toggle, self.key),
-        )
-        self.control(
-            "Restore" if self.shaded else "Compact mode",
-            self.logical_width - 22,
-            2,
-            11,
-            11,
-            partial(self.desk.shade, self.key),
-        )
+        main = self.key == "main"
+        buttons = render.title_buttons(self.key, self.logical_width, self.shaded, self.silver)
+        for name, rect in buttons.items():
+            if name == "Hide":
+                click = self.w.close if main else partial(self.desk.toggle, self.key)
+            elif name == "Minimize":
+                click = self.w.showMinimized
+            elif name == "Menu":
+                click = self.desk.menu
+            else:
+                click = partial(self.desk.shade, self.key)
+            self.control(name, *rect.getRect(), click)
 
     def local(self, event):
         return QPoint(
@@ -731,8 +765,6 @@ class Main(Panel):
     def draw(self):
         w, s, e = self.w, self.s, self.w.engine
         self.title_buttons()
-        self.control("Menu", 4, 2, 12, 11, self.desk.menu)
-        self.control("Minimize", 243, 2, 10, 11, w.showMinimized)
         if self.shaded:
             self.blit("titlebar", 0, 0, 27, 29, 275, 14)
             self.text(90, 4, w.elapsed.text(), 11)
@@ -1144,7 +1176,8 @@ class Editor(Panel):
             for x in range(0, 225 + extra, 25):
                 self.blit("pledit", x, 0, 72, 57 if x else 42, 25, 14)
             self.blit("pledit", 225 + extra, 0, 99, 42, 50, 14)
-            self.line(5, 0, 216 + extra, self.desk.title)
+            start = 23 if self.isWindow() else 8 if self.silver else 5
+            self.line(start, 0, 221 + extra - start, self.desk.title)
             return
         if self.art:
             self.art.playlist(self.logical_width, h)
@@ -1184,7 +1217,7 @@ class Editor(Panel):
             title, duration = self.row_text(i, src, info)
             y = 21 + (i - self.top) * 14
             if self.selection.get(i) == src:
-                self.p.fillRect(12, y, 243 + extra, 14, self.desk.colors["selectedbg"])
+                self.p.fillRect(12, y, 243 + extra, 14, self.desk.selection_fill)
             current = i == self.w.index
             self.line(15, y, extra + (205 if duration else 237), title, current)
             if duration:

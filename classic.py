@@ -35,7 +35,7 @@ from panel_layout import (
 from skin import directory, installed
 from skin_render import BASE, CLASSIFIED, SILVER, STYLES
 from state import layout_defaults, valid_layout
-from themes import blend, palette
+from themes import blend, ink, palette
 from widgets import DARK, LIGHT, icon, stylesheet
 
 
@@ -45,6 +45,21 @@ def action(menu, label, callback, checked=None):
         item.setCheckable(True)
         item.setChecked(checked)
     item.triggered.connect(lambda _: callback())
+
+
+def playlist_selection(colors):
+    """Keep row selection visible in skins with conflicting PLEDIT colors."""
+    background, selected = colors["normalbg"], colors["selectedbg"]
+    if selected == background:
+        return QColor(blend(background, colors["normal"], 0.28))
+    # Classic keeps the same two text colors on highlighted rows. If the
+    # highlight reverses light and dark and swallows both, soften the fill.
+    foreground = ink(selected)
+    if foreground != ink(background) and all(
+        ink(colors[key]) == foreground for key in ("normal", "current")
+    ):
+        return QColor(blend(background, selected, 0.22))
+    return selected
 
 
 def fill_skins(w, menu):
@@ -703,6 +718,9 @@ class Classic(QWidget):
             self.spectrum_colors = [
                 QColor(blend(accent, text, max(0, 1 - i / 17))) for i in range(23)
             ]
+        self.selection_fill = (
+            self.colors["selectedbg"] if self.w.colors else playlist_selection(self.colors)
+        )
         # Classic menus and auxiliary windows follow the skin's actual LCD
         # and playlist colors, independently of the desktop light/dark setting.
         frame = {SILVER: "#94b2df", CLASSIFIED: "#9794aa", BASE: "#8281ac"}.get(

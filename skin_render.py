@@ -1,6 +1,6 @@
 """Resolution-independent details for classic panels."""
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtCore import QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF, QRegion
 
 # Match the supplied Main.bmp artwork, not a particular archive filename.
@@ -8,6 +8,34 @@ SILVER = 0xDCCD1C7F
 CLASSIFIED = 0x1E4D4982
 BASE = 0x470AE1C0
 STYLES = (SILVER, CLASSIFIED, BASE)
+
+SILVER_RADIUS = 9
+SILVER_INSET = 5
+TITLE_Y = 2
+
+
+def title_buttons(key, width, shaded, silver):
+    """Logical hit areas used by both the title painter and mouse handlers."""
+    mode = "Restore" if shaded else "Compact mode"
+    if silver:
+        # Keep five pixels free on either side of the rounded frame.
+        right = width - SILVER_INSET
+        buttons = {
+            "Hide": QRect(right - 11, TITLE_Y, 11, 11),
+            mode: QRect(right - 22, TITLE_Y, 11, 11),
+        }
+        if key == "main":
+            buttons["Minimize"] = QRect(right - 33, TITLE_Y, 11, 11)
+            buttons["Menu"] = QRect(SILVER_INSET, TITLE_Y, 11, 11)
+    else:
+        buttons = {
+            "Hide": QRect(width - 11, TITLE_Y, 10, 11),
+            mode: QRect(width - 22, TITLE_Y, 11, 11),
+        }
+        if key == "main":
+            buttons["Minimize"] = QRect(243, TITLE_Y, 10, 11)
+            buttons["Menu"] = QRect(4, TITLE_Y, 12, 11)
+    return buttons
 
 
 def gradient(top, height, *colors):
@@ -245,9 +273,15 @@ class VectorSkin:
                 PAPER if on and self.silver else self.ink,
             )
 
-    def frame(self, key, w, h, shaded):
+    def frame(self, key, w, h, shaded, *, floating=False):
         main = key == "main"
         eq = key == "eq"
+        buttons = title_buttons(key, w, shaded, self.silver)
+        left = 22 if floating and self.silver else 7
+        if self.silver:
+            right = min(rect.left() for name, rect in buttons.items() if name != "Menu") - 3
+        else:
+            right = w - (32 if main else 23)
         title = {
             "main": "LinuxWinamp",
             "eq": "EQUALIZER",
@@ -263,13 +297,13 @@ class VectorSkin:
                 h - 1,
                 ("#bbc2cf", "#fbfcff", "#b4bbc8", "#70798b"),
                 NAVY,
-                min(9, h / 2),
+                min(SILVER_RADIUS, h / 2),
             )
             if eq and not shaded:
                 self.box(8, 16, w - 16, h - 20, ("#fafbfc", "#c2c7d1", "#e4e6ec"), NAVY, 6)
                 self.box(20, 4, 62, 15, ("#c5cad6", "#fafbfd"), r=6)
                 label(self.p, QRectF(21, 5, 60, 11), title, 8, NAVY)
-                self.windows(key, w, shaded)
+                self.windows(buttons)
                 return
             self.box(
                 0.5,
@@ -278,7 +312,6 @@ class VectorSkin:
                 13 if shaded else 16,
                 ("#647799", "#26395e", "#101e3b", "#324970"),
                 NAVY,
-                4 if main else 1,
             )
         else:
             self.box(0.5, 0.5, w - 1, h - 1, ("#646478", "#32313e", DARK), DARK)
@@ -300,11 +333,13 @@ class VectorSkin:
                 2, 2, w - 4, 11, ("#41415b", "#282739") if self.base else ("#454453", "#1a1924")
             )
         if shaded and key in ("main", "eq", "playlist"):
-            self.box(4 if not main else 19, 2, w - 33 if not main else w - 57, 10, self.screen, r=2)
+            start = 19 if main else 21 if floating and self.silver else 4
+            end = right if self.silver else w - (38 if main else 29)
+            self.box(start, 2, end - start, 10, self.screen, r=2)
             if key != "playlist":
                 label(
                     self.p,
-                    QRectF(20 if main else 6, 1, 67 if main else 50, 12),
+                    QRectF(20 if main else start + 2, 1, 67 if main else 54 - start, 12),
                     "LinuxWinamp" if main else "EQ",
                     8,
                     PAPER,
@@ -318,20 +353,18 @@ class VectorSkin:
                 else ("#ffe895", "#88632a", "#fff3b5")
             )
             for a, b in (
-                (20 if main else 7, cx - length / 2),
-                (cx + length / 2, w - (32 if main else 23)),
+                (20 if main else left, cx - length / 2),
+                (cx + length / 2, right),
             ):
                 self.box(a, 5, b - a, 4.6, rail, DARK, 0.9)
             rect = QRectF(cx - length / 2, 1, length, 12)
             label(self.p, rect.translated(0.6, 0.7), title, 9, DARK)
             label(self.p, rect, title, 9, PAPER)
-        self.windows(key, w, shaded)
+        self.windows(buttons)
 
-    def windows(self, key, w, shaded):
-        buttons = [(w - 10, "Hide"), (w - 20, "Restore" if shaded else "Compact mode")]
-        if key == "main":
-            buttons.extend([(w - 31, "Minimize"), (6, "Menu")])
-        for x, name in buttons:
+    def windows(self, buttons):
+        for name, rect in buttons.items():
+            x = rect.x() + (1 if self.silver or name in ("Minimize", "Hide") else 2)
             color = GOLD if self.base else self.ink
             if not self.base:
                 self.box(
@@ -345,7 +378,7 @@ class VectorSkin:
                     if self.silver
                     else ("#e4ddd2", "#968e83"),
                     DARK,
-                    1,
+                    2 if self.silver else 1,
                 )
             if name == "Hide":
                 self.line(x + 2, 5, x + 6.5, 9.5, color, 1.1)
@@ -363,7 +396,7 @@ class VectorSkin:
                     color,
                     1.6,
                 )
-                if shaded and name == "Restore":
+                if name == "Restore":
                     self.line(x + 2, 9, x + 6.5, 9, color)
 
     def mini(self, i, x, y, pressed):
@@ -698,7 +731,7 @@ def frame_tint(p, key, w, h, shaded, color):
             "thinger": ((10, 18, w - 18, h - 29),),
         }.get(key, ()):
             region -= QRegion(x, y, width, height)
-    p.setClipRegion(region)
+    p.setClipRegion(region, Qt.ClipOperation.IntersectClip)
     shade = QColor(color)
     shade.setAlpha(190)
     p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Overlay)

@@ -5,11 +5,12 @@ from copy import deepcopy
 from unittest.mock import patch
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
-from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtGui import QColor, QMouseEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication, QMenu
 
 from panel_layout import extent, fit, seam, snap_target
+from skin_render import SILVER
 from state import StateStore, defaults, validate
 from test_linuxwinamp import WindowCase, wait_for
 
@@ -190,6 +191,76 @@ class TestPanelControls(WindowCase):
         self.w.set_skin(self.classic_skin())
         QTest.qWait(20)
         return self.w.desk
+
+    def test_selected_rows_remain_visible_with_conflicting_skin_colors(self):
+        desk = self.open()
+        editor = desk.panels["playlist"]
+        self.w.set_transparency(0)
+        self.w.queue[:] = ["one", "two", "three"]
+        editor.select([1])
+        for bg, selection, text, current, expected in (
+            ("#081008", "#081008", "#20fff4", "#ffeeff", "#0f534a"),
+            ("#ffffff", "#7f0000", "#7f4f4f", "#000000", "#e3c7c7"),
+            ("#000000", "#0000c6", "#00ff00", "#ffffff", "#0000c6"),
+        ):
+            with self.subTest(selection=selection):
+                desk.skin.colors.update(
+                    normalbg=QColor(bg),
+                    selectedbg=QColor(selection),
+                    normal=QColor(text),
+                    current=QColor(current),
+                )
+                desk.update_colors()
+                image = editor.grab().toImage()
+                scale = editor.scale * image.devicePixelRatio()
+                self.assertEqual(image.pixelColor(round(190 * scale), round(27 * scale)).name(), bg)
+                self.assertEqual(
+                    image.pixelColor(round(190 * scale), round(41 * scale)).name(), expected
+                )
+                self.assertEqual(desk.skin.colors["selectedbg"].name(), selection)
+
+    def test_silver_title_buttons_stay_inside_tinted_round_corners(self):
+        desk = self.open(skin_smooth=True, skin_dim_titles=True)
+        desk.skin.artwork = SILVER
+        self.w.set_colors("Forest")
+        for scale in (75, 100, 125, 200, 250):
+            desk.change("skin_scale", scale)
+            for key, panel in desk.panels.items():
+                with self.subTest(scale=scale, panel=key):
+                    panel.hover = "Hide"
+                    image = panel.grab().toImage()
+                    for x in (0, image.width() - 1):
+                        for y in (0, image.height() - 1):
+                            self.assertEqual(image.pixelColor(x, y).alpha(), 0)
+                    self.assertGreater(image.pixelColor(image.width() // 2, 5).alpha(), 0)
+                    close = panel.controls["Hide"][0]
+                    self.assertEqual(panel.logical_width - close.right() - 1, 5)
+                    self.assertIsNone(panel.hit(QPoint(panel.logical_width - 2, 7)))
+                    left = "Menu" if key == "main" else "Dock"
+                    self.assertEqual(panel.controls[left][0].left(), 5)
+                    names = [left, "Compact mode", "Hide"]
+                    if key == "main":
+                        names.append("Minimize")
+                    for name in names:
+                        self.assertEqual(panel.hit(panel.controls[name][0].center()), name)
+                    panel.hover = None
+
+    def test_silver_eq_title_actions_and_original_bitmap_targets(self):
+        desk = self.open(skin_scale=125, skin_smooth=True)
+        desk.skin.artwork = SILVER
+        eq = desk.panels["eq"]
+        for name in ("Compact mode", "Restore", "Hide"):
+            eq.grab()
+            pos = eq.controls[name][0].center() * eq.scale
+            QTest.mouseClick(eq, Qt.MouseButton.LeftButton, pos=pos)
+            self.assertEqual(eq.shaded, name == "Compact mode")
+        self.assertNotIn("eq", self.w.s["skin_panels"])
+        desk.toggle("eq")
+        desk.change("skin_smooth", False)
+        eq.grab()
+        self.assertTrue(eq.isVisible())
+        self.assertEqual(eq.hit(QPoint(eq.logical_width - 2, 7)), "Hide")
+        self.assertEqual(eq.controls["Dock"][0], QRect(1, 0, 20, 14))
 
     def test_control_centres_are_not_resize_handles(self):
         desk = self.open()
