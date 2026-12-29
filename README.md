@@ -8,7 +8,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-Choose one installation method. For a system-wide Ubuntu installation, [build the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
+Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
 On first launch, press **Play** to hear the included 36-second demo. Drag in a music folder or press **Ctrl+L** to open a radio stream. Press **Ctrl+P** to choose one of 12 interface languages. The default is English. The regular interface follows your desktop’s light or dark preference until you choose a theme.
 
@@ -23,7 +23,14 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-To build the package on Ubuntu or Xubuntu 24.04 or 26.04, run the following in a terminal. If you already have the source, start in the project directory and skip the clone and directory change.
+Download [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb.sha256) to the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+
+```sh
+sha256sum -c linuxwinamp_0.2.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.2.0_all.deb
+```
+
+To build from the latest source, run these commands first, then verify and install the package as above.
 
 ```sh
 sudo apt install git python3 dpkg desktop-file-utils
@@ -31,11 +38,7 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.4_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.4_all.deb
 ```
-
-If you already have the `.deb`, run just the last command in the folder containing it.
 
 Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, media associations and the demo. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linuxwinamp`.
 
@@ -99,7 +102,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.1.4_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.2.0_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 

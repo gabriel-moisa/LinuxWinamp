@@ -8,7 +8,14 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Pe Ubuntu și Xubuntu 24.04 sau 26.04, poți genera pachetul `.deb` direct din codul public. Deschide un terminal și rulează comenzile de mai jos. Dacă ai deja pachetul, deschide terminalul în folderul lui și rulează doar ultima comandă.
+Descarcă [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb) și [fișierul SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+
+```sh
+sha256sum -c linuxwinamp_0.2.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.2.0_all.deb
+```
+
+Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
 
 ```sh
 sudo apt install git python3 dpkg desktop-file-utils
@@ -16,8 +23,6 @@ git clone https://github.com/gabriel-moisa/LinuxWinamp.git
 cd LinuxWinamp
 ./packaging/build-deb.sh
 cd .build/release
-sha256sum -c linuxwinamp_0.1.4_all.deb.sha256
-sudo apt install ./linuxwinamp_0.1.4_all.deb
 ```
 
 Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
@@ -64,7 +69,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.1.4_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.2.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 

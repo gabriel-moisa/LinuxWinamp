@@ -6,6 +6,12 @@ umask 022
 export LC_ALL=C
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(git log -1 --format=%ct 2>/dev/null || stat -c %Y packaging/control)}"
 out="${1:-.build/release}"
+version=$(awk '/^Version:/{print $2}' packaging/control)
+player_version=$(python3 -B -c 'from launcher import VERSION; print(VERSION)')
+if [ "$version" != "$player_version" ]; then
+    echo "Debian version $version differs from LinuxWinamp $player_version." >&2
+    exit 1
+fi
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 pkg="$stage/package"
@@ -46,7 +52,6 @@ find "$app" -name '*.pyc' -delete
     printf 'Installed-Size: %s\n' "$(du -sk "$pkg/usr" | cut -f1)"
 } >"$pkg/DEBIAN/control"
 (cd "$pkg" && find usr -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums)
-version=$(awk '/^Version:/{print $2}' packaging/control)
 file="linuxwinamp_${version}_all.deb"
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/$file"
 (cd "$out" && sha256sum "$file" > "$file.sha256")
