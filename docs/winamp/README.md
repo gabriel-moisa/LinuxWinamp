@@ -2,7 +2,7 @@
 
 **529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
 
-**Start with** [the implementation sequence](#what-to-build-first), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+**Start with** [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
 The most useful first changes are better file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
 
@@ -60,6 +60,18 @@ This is a proposed order. No future release number or external service is promis
 | Later | 126 | Smaller options, refinements and less common workflows. |
 | Study | 73 | First establish technical feasibility, supported platforms or an authorized provider. |
 | Archive | 32 | Retain historical context. No implementation commitment. |
+
+## Progress after 0.2.0
+
+The counts above describe the released package. [Source changes in 1e62bc9](https://github.com/gabriel-moisa/LinuxWinamp/commit/1e62bc958b33b0bab0f469e5f4ff11e5e5c719ba) cover the items below. Use the [test instructions](../../README.md#verify) to reproduce the automated checks.
+
+| Checks | What changed and how it was checked |
+| --- | --- |
+| [AUDIO-08, AUDIO-10 and CONTAINER-05](formats.md) | The file picker and folder import recognize SND, VOC, W64, ASF and M2V. Generated files played on Ubuntu 24.04 and 26.04, including audio-only ASF, ASF with video and silent M2V. A raw M2V stream may lack duration and seeking. |
+| [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. Visibility preferences are still open. |
+| [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
+| [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
+| [RADIO-11 and RADIO-12](online.md) | Loopback tests now press Stop while a dropped ICY connection or live HLS outage is waiting to retry. The server sees no further request. Buffer preferences remain open. |
 
 ## Which Winamp
 

@@ -5,11 +5,13 @@ import argparse
 import asyncio
 import hashlib
 import json
+import math
 import os
 import re
 import signal
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 from launcher import VERSION
@@ -36,36 +38,56 @@ def check_playback(log, seconds, options):
     report = json.loads(line)
     if not isinstance(report, dict) or report.get("done") is not True or report.get("errors") != []:
         raise ValueError("Missing or unsuccessful final playback report")
-    if report["seconds"] < seconds:
+
+    def count(key):
+        value = report.get(key)
+        if type(value) is not int or value < 0:
+            raise ValueError(f"Invalid or missing playback count for {key}")
+        return value
+
+    if count("seconds") < seconds:
         raise ValueError("Playback ended too early")
     if "--mixed" in options:
-        missing = set(MIXED_FORMATS).difference(report["formats"])
+        formats = report.get("formats")
+        if not isinstance(formats, list) or not all(isinstance(fmt, str) for fmt in formats):
+            raise ValueError("Invalid or missing list of played formats")
+        missing = set(MIXED_FORMATS).difference(formats)
         if missing:
             raise ValueError(f"No playback for {sorted(missing)}")
-        if not report["pauses"] or not report["seeks"]:
+        if not count("pauses") or not count("seeks"):
             raise ValueError("Missing pauses or seeks")
-    elif report["state"] != "Playing" or not report["position"]:
-        raise ValueError("Playback did not resume")
-    if "--background" in options and report["view"] != "hidden":
+    else:
+        position = report.get("position")
+        if (
+            report.get("state") != "Playing"
+            or type(position) not in (int, float)
+            or position <= 0
+            or (isinstance(position, float) and not math.isfinite(position))
+        ):
+            raise ValueError("Playback did not resume")
+    if "--background" in options and report.get("view") != "hidden":
         raise ValueError("Player did not stay hidden")
     if "--cycle-ui" in options:
         period = int(options[options.index("--cycle-ui") + 1])
-        if report["view_changes"] < seconds // period:
+        if count("view_changes") < seconds // period:
             raise ValueError("Missing view changes")
     if "--icy" in options or "--hls" in options:
-        if not report["http_503"]:
+        if not count("http_503"):
             raise ValueError("No simulated HTTP outage")
         # HLS may recover internally. ICY must start a new connection.
-        if "--icy" in options and not (
-            report["disconnects"] and report["responses"] > report["disconnects"]
-        ):
-            raise ValueError("Missing ICY reconnection")
-    elif report["tracks"] < 2:
+        if "--icy" in options:
+            if not count("disconnects") or count("responses") <= count("disconnects"):
+                raise ValueError("Missing ICY reconnection")
+            if seconds >= 20 and not (count("titles") and count("title_resets")):
+                raise ValueError("Missing ICY title or station break")
+    elif count("tracks") < 2:
         raise ValueError("No track transition")
 
 
 async def run(folder, name, command, timeout=180, validate=None):
     path = folder / f"{name}.log"
+    started = time.monotonic()
+    reason = ""
     try:
         with path.open("wb") as log:
             process = await asyncio.create_subprocess_exec(
@@ -85,15 +107,39 @@ async def run(folder, name, command, timeout=180, validate=None):
             raise ValueError(f"exit {code}")
         if validate:
             validate(path.read_text(errors="replace"))
-    except (OSError, ValueError, TypeError, KeyError, TimeoutError) as error:
-        print(f"FAIL {name} ({str(error) or type(error).__name__}) — {path}", flush=True)
+    except TimeoutError:
+        reason = f"timeout after {timeout:g}s"
+    except OSError as error:
+        reason = error.strerror or type(error).__name__
+    except (ValueError, TypeError, KeyError) as error:
+        reason = str(error) or type(error).__name__
+    elapsed = round(time.monotonic() - started, 3)
+    status = "FAIL" if reason else "PASS"
+    details = f" — {reason} — {path}" if reason else ""
+    print(f"{status} {name} ({elapsed:g}s){details}", flush=True)
+    # A completed check remains available if a later one is interrupted. All
+    # writes run on the event loop, with no await between open and close.
+    result = {
+        "name": name,
+        "status": status,
+        "seconds": elapsed,
+        "reason": reason,
+        "log": path.name,
+    }
+    try:
+        with (folder / "results.jsonl").open("a", encoding="utf-8") as results:
+            print(json.dumps(result), file=results)
+    except OSError as error:
+        print(f"FAIL saving results for {name} — {error}", flush=True)
         return False
-    print(f"PASS {name}", flush=True)
-    return True
+    return not reason
 
 
 def check_suite(log):
-    if not re.search(r"^Ran [1-9]\d* tests? in .+\n\s*OK$", log, re.MULTILINE):
+    results = re.split(r"^Ran ", log, flags=re.MULTILINE)
+    if len(results) != 2 or not re.match(
+        r"[1-9]\d* tests? in \d+(?:\.\d+)?s\n\s*OK$", results[-1], re.MULTILINE
+    ):
         raise ValueError("Missing unit test results or skipped tests")
 
 
@@ -104,7 +150,7 @@ def check_package(package):
         raise ValueError(f"Incorrect SHA-256 file for {package.name}")
 
 
-async def desktop_checks(folder, xfce, skin):
+async def desktop_checks(folder, xfce, skin, pipewire=False):
     results = [
         await run(
             folder,
@@ -121,6 +167,8 @@ async def desktop_checks(folder, xfce, skin):
         if skin:
             command.append(skin)
         results.append(await run(folder, "xfce", command))
+    if pipewire:
+        results.append(await run(folder, "pipewire", ["./test-pipewire.sh"], timeout=60))
     # Use a fresh destination so an old .deb can never make a failed build pass.
     package = folder / f"linuxwinamp_{VERSION}_all.deb"
     if not await run(
@@ -150,6 +198,9 @@ async def main():
     parser.add_argument(
         "--xfce", action="store_true", help="Also test Xfwm and the Xfce panel on Xvfb"
     )
+    parser.add_argument(
+        "--pipewire", action="store_true", help="Measure the signal in a private PipeWire session"
+    )
     args = parser.parse_args()
     skin = args.skin.resolve() if args.skin else None
     if skin and not skin.is_file():
@@ -159,7 +210,7 @@ async def main():
     folder = Path(tempfile.mkdtemp(prefix="verify-", dir=build))
     print(f"LinuxWinamp {VERSION} · Logs in {folder}", flush=True)
     results = await asyncio.gather(
-        desktop_checks(folder, args.xfce, skin),
+        desktop_checks(folder, args.xfce, skin, pipewire=args.pipewire),
         *(playback(folder, *check) for check in playback_checks(skin)),
     )
     print("All checks passed." if all(results) else f"Verification failed. See {folder}")

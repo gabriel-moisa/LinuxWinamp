@@ -75,6 +75,8 @@ The session is checked at every launch. An explicit `QT_QPA_PLATFORM` takes prec
 
 Verification includes isolated Xfce sessions with Xfwm, Xfconf and the panel using Ubuntu 24.04 and 26.04 packages on x86-64, plus the Ubuntu 26.04 GNOME desktop. These checks do not cover every Xubuntu image, graphics driver, architecture or distribution.
 
+On Ubuntu 24.04, a GLib error when quitting the panel can come from the panel itself. With LinuxWinamp closed, the error appeared in all three trials with `xfce4-panel 4.18.4-1build2` and in none of three with `4.18.4-1ubuntu0.1` on the same system. Check `apt policy xfce4-panel` and apply the [Ubuntu panel update](https://www.ubuntuupdates.org/package/core/noble/universe/updates/xfce4-panel) if needed.
+
 ### Optional private codecs on Ubuntu 26.04
 
 For a checkout with the desktop dependencies and toolchain already present, run `./prepare-local.sh` to prepare local codecs, then run `./linuxwinamp.py`. Skip this step when the distribution provides the plugins. A local binary bundle built for a newer GStreamer minor release is ignored on an older runtime.
@@ -135,6 +137,8 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
+The checkout now also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. These additions came after the 0.2.0 package. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
+
 ## Settings and backups
 
 Settings and collections live in `$XDG_CONFIG_HOME/linuxwinamp/state.json` or `~/.config/linuxwinamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
@@ -167,6 +171,8 @@ LinuxWinamp displays saved paths immediately and loads tags for the remaining tr
 ### Tray clicks
 
 With Xfce Status Tray, left-click the lightning bolt to hide or restore LinuxWinamp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.
+
+The checkout gives a restarting panel about two seconds to recover. If the tray stays unavailable, the hidden player reappears. This also covers legacy XEmbed trays on X11. The Classic search keeps the cursor and any selected text across a tray restore.
 
 On Ubuntu, [GNOME AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) usually handles a single left click as a menu request. The optional **LinuxWinamp Tray Click** extension changes that button only on the LinuxWinamp indicator. It requires the AppIndicator host and `gir1.2-dbusmenu-glib-0.4`. Tested with GNOME Shell 46 and 50.
 
@@ -347,9 +353,13 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 
 On a Debian or Ubuntu test machine with the dependencies listed below, run `./verify.py` from the checkout. Use `./verify.py --skin /path/to/skin.wsz` to include a separate run with classic windows. Run as a regular user. Allow about ten minutes for the parallel playback tests.
 
-For Xfce, add `--xfce` or run `./test-xfce.sh` separately. This needs `xfwm4`, `xfconf`, `xfce4-panel`, `xdotool`, `xvfb` and `xauth`. The test opens a private X11 display, session bus and profile. It launches the desktop entry, checks theme and transparency changes, clicks the tray icon and stops the temporary panel to verify that the hidden player reappears. Use `./verify.py --xfce --skin /path/to/skin.wsz` to test detached windows too.
+For Xfce, add `--xfce` or run `./test-xfce.sh` separately. This needs `xfwm4`, `xfconf`, `xfce4-panel`, `xdotool`, `xvfb` and `xauth`. The test opens a private X11 display, session bus and profile. It launches the desktop entry, checks theme and transparency changes, clicks all three tray buttons and pauses and resumes through the menu. It types into search before and after restoring the player. The hidden player must stay hidden on a brief panel restart and reappear if the panel stays gone. Use `./verify.py --xfce --skin /path/to/skin.wsz` to test detached windows too.
+
+For an end-to-end output check, add `--pipewire` or run `./test-pipewire.sh` separately. On Ubuntu this uses `bubblewrap`, `pipewire`, `pipewire-pulse`, `wireplumber`, `pulseaudio-utils` and `gstreamer1.0-pulseaudio`. Bubblewrap must support unprivileged user namespaces. The test starts its own sound server with no access to the desktop session or physical audio devices. It measures two generated tones on a virtual output, checking volume, mute, stereo balance, pause, hidden playback, both sides of a crossfade and a fade to silence. It cannot verify speakers, Bluetooth behavior or a particular sound card.
 
 Each run of `./verify.py` saves logs and a fresh Debian package under `.build/verify-*/`. The command checks the package checksum and tests installation in temporary mounts. It returns a nonzero exit code for failed commands, skipped unit tests, timeouts or incomplete playback reports. Mixed runs must play all nine formats, pause and seek. Each radio run must encounter a simulated HTTP outage and continue playing. For performance measurements, run one scenario at a time.
+
+The terminal shows each result and its elapsed time. The same directory contains `results.jsonl`, one JSON record per completed check with its name, status, elapsed seconds, log filename and failure reason. Completed records survive an interruption. Check the command's final exit code to confirm the entire run finished.
 
 To run individual checks, choose from the following commands.
 
@@ -366,7 +376,7 @@ dbus-run-session -- ./soak.py --icy --seconds 120
 dbus-run-session -- ./soak.py --hls --seconds 120
 ```
 
-Tests use temporary profiles and silent audio sinks. Container checks generate 29 short audio and video samples with FFmpeg and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. The streaming test serves the included demo on loopback. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding.
+Tests use temporary profiles and silent audio sinks. Container checks generate 34 short audio and video samples with FFmpeg, check a separate audio-only ASF file and decode an empty MOD pattern. No APE encoder is required or tested. Signal checks measure both stereo channels after processing, including ±6 dB at each of the ten marked frequencies, mute, balance, preamp and peak limiting. Loopback radio tests verify recovery and check that Stop cancels a pending ICY or HLS reconnection. The MPRIS script uses a private D-Bus session to test controls and second-instance forwarding.
 
 The duration test reports playback progress, resident memory, open file descriptors, process and GUI thread CPU use as percentages of one core, and the largest timer delay in each reporting interval. Run it with `--seconds 86400` for a full day. Add `--mixed` to cycle through eight audio formats and an MP4 video, seek within each file, pause and resume overlaps and check the combined master gain. The temporary clips use the bundled demo. Headless Qt may report missing desktop capabilities during the tests.
 
