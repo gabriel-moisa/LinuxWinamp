@@ -6,15 +6,17 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
-> **Versiunea de test 0.3.0~dev2** include biblioteca media și noile opțiuni pentru ferestre. Din ramura `winamp-windows`, rulează `./linuxwinamp.py --preview` pentru un profil separat, cu propria pictogramă în panou. Fără opțiunea **--preview** se folosește profilul obișnuit. [Ghidul în engleză](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-windows/docs/winamp/window-preview.md) descrie testele și opțiunile noi.
+**Noutăți în 0.3.0** · Poți acorda stele pieselor, poți filtra biblioteca după gen, artist și album și poți salva filtre dinamice. Egalizatorul și celelalte module pot păstra o scară proprie. Cu **Shift+↑** și **Shift+↓** extinzi sau restrângi selecția din playlist.
+
+Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau `./linuxwinamp.py --preview` din surse. [Ghidul în engleză](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md) descrie comenzile pentru ferestre și pictograma din panou. Înainte de actualizare, închide playerul cu **Ctrl+Q** și păstrează o copie a profilului dacă vrei să revii la o versiune anterioară.
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb) și [fișierul SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă `linuxwinamp_0.3.0_all.deb` și `linuxwinamp_0.3.0_all.deb.sha256` din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.2.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.2.0_all.deb
+sha256sum -c linuxwinamp_0.3.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.3.0_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -71,7 +73,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.2.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.3.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -85,6 +87,13 @@ Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune
 2. Apasă **Ctrl+P** și alege **Română** în setările de limbă. La prima pornire, interfața este în engleză.
 3. Trage fișiere în fereastră sau apasă **Ctrl+L** și introdu adresa HTTP sau HTTPS a unui flux radio.
 4. Apasă **J**, scrie o parte din titlu și alege piesa din coada de redare. Apasă **F1** pentru lista completă de scurtături.
+
+## Biblioteca și evaluările
+
+1. Alege **Add → Add to library → Folder** pentru a adăuga piese în bibliotecă fără să schimbi coada de redare. În **Library**, filtrează după tip, gen, artist și album.
+2. Selectează una sau mai multe piese și apasă **Shift+F10**. În **Rating**, tastează **1–5** pentru numărul de stele sau **0** pentru a șterge evaluarea. Stelele se păstrează în profil, separat de favorite și de etichetele fișierelor.
+3. Folosește **Smart Views** pentru liste dinamice. După schimbarea unei evaluări, rezultatele se actualizează. Coada aflată deja în redare rămâne neschimbată.
+4. În **Add → Watched folders**, selectează un folder și pornește prima scanare. Verificarea la pornire și scanarea periodică sunt opționale. Pentru eliminarea pieselor lipsă din bibliotecă, verifică lista și confirmă. Playerul mai face o scanare și păstrează fișierele de pe disc.
 
 ## Pictograma din panou
 
@@ -117,7 +126,7 @@ La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își pă
 
 Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.
 
-În versiunea de test, **Scale → Module scale** permite o scară separată pentru egalizator, playlist, bibliotecă și Thinger. **Layouts → Keep size when docking** păstrează dimensiunile listelor la alipire. Pe X11 și XWayland poți alege distanța de alipire, poți anula tragerea cu **Esc** și poți ține ferestrele deasupra celorlalte. În **Classic controls** găsești opțiuni pentru indicii, bara de comenzi, numărul piesei și meniurile playlistului.
+În modul Classic, **Scale → Module scale** permite o scară separată pentru egalizator, playlist, bibliotecă și Thinger. **Layouts → Keep size when docking** păstrează dimensiunile listelor la alipire. Pe X11 și XWayland poți alege distanța de alipire, poți anula tragerea cu **Esc** și poți ține ferestrele deasupra celorlalte. În **Classic controls** găsești opțiuni pentru indicii, bara de comenzi, numărul piesei și meniurile playlistului.
 
 Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru alipire, modul clasic preferă XWayland când este disponibil. În Xfce pe X11, dacă ai dezactivat compoziția în Xfwm, panourile rămân opace până o reactivezi. [Detalii despre compatibilitate](README.md#xubuntu-and-other-desktops).
 
@@ -146,6 +155,8 @@ Cu clic dreapta pe antetul listei alegi coloanele vizibile. Implicit, câmpurile
 Închide aplicația și copiază tot folderul `~/.config/linuxwinamp/` sau `$XDG_CONFIG_HOME/linuxwinamp/` dacă ai configurat această variabilă. Pentru colecții mari, fișierele `catalog-*.json` conțin o parte din date. Păstrează separat fișierele audio. Profilul poate conține căi locale și adrese radio private.
 
 Pe Debian sau Ubuntu, rulează `./verify.py` din folderul proiectului, fără `sudo`, pentru toate [verificările standard](README.md#verify). Ai nevoie și de dependențele pentru testarea pictogramei din bară și a pachetului Debian, descrise în ghid. Cu `./verify.py --skin /cale/skin.wsz` incluzi și o probă separată cu ferestre clasice. Probele de redare rulează în paralel și durează aproximativ zece minute.
+
+Cu `./verify.py --quick`, fiecare probă de redare durează două minute. Testele pentru interfață, instalare și actualizare se păstrează.
 
 Pentru Xfce, rulează `./verify.py --xfce` sau separat `./test-xfce.sh`. Ai nevoie de `xfwm4`, `xfconf`, `xfce4-panel`, `xdotool`, `xvfb` și `xauth`. Testul folosește un ecran X11 virtual și un profil temporar. Verifică lansarea, tema, transparența, clicurile pe pictogramă și revenirea playerului după dispariția panoului de test. Cu `./verify.py --xfce --skin /cale/skin.wsz` verifici și ferestrele desprinse.
 

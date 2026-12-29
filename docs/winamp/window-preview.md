@@ -1,18 +1,12 @@
-# LinuxWinamp 0.3.0~dev2 window preview
+# LinuxWinamp 0.3.0 windows and controls
 
-The [windows branch](https://github.com/gabriel-moisa/LinuxWinamp/tree/winamp-windows) includes the [Media Library preview](README.md#030-media-library-preview), the early FLAC seek fix, keyboard range selection and new controls for Classic windows. The published package is still [0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). The [inventory](windows.md) keeps the original 0.2.0 comparison.
+Version 0.3.0 includes the [Media Library](README.md#030-media-library), the early FLAC seek fix, keyboard range selection and new controls for Classic windows. The [inventory](windows.md) keeps the original 0.2.0 comparison.
 
 ## Try it alongside your player
 
-With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run these commands in a directory where you want a separate copy.
+With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linuxwinamp.py --preview` from a 0.3.0 checkout or `linuxwinamp --preview` from an installed 0.3.0 package. Skip **--preview** to use your regular player and library.
 
-```bash
-git clone --branch winamp-windows --single-branch https://github.com/gabriel-moisa/LinuxWinamp.git LinuxWinamp-windows
-cd LinuxWinamp-windows
-./linuxwinamp.py --preview
-```
-
-Open your own `.wsz` from **Skins**, or pass its path after **--preview**. The first launch starts with a fresh profile. **F1** identifies the preview and its display backend. **Ctrl+Q** closes it. A second launch with **--preview** addresses the same preview on a desktop session bus.
+Open your own `.wsz` from **Skins**, or pass its path after **--preview**. Preview mode starts with a fresh profile unless you have already used it, including with 0.3.0~dev2. **F1** identifies the preview and its display backend. **Ctrl+Q** closes it. A second launch with **--preview** addresses the same preview on a desktop session bus.
 
 * Settings, playlists and the library live under `~/.config/linuxwinamp-windows-preview/linuxwinamp/` by default. Local skins use `~/.local/share/linuxwinamp-windows-preview/linuxwinamp/skins/`. Custom XDG roots work too. The preview has its own data, configuration, state and cache directories.
 * The preview shares the desktop bus and has a separate tray icon and MPRIS name. Its media control identity is **LinuxWinamp Preview**. Your desktop chooses which player receives global media keys. Configure the optional GNOME extension from the regular player.
@@ -40,7 +34,7 @@ Open your own `.wsz` from **Skins**, or pass its path after **--preview**. The f
 | **Always on top** | Requests a window-manager hint for the player and detached tools on X11 and XWayland. Native Wayland leaves this choice to the compositor. |
 | **Dock / Dock all** | Double-click a detached title to dock it. **Ctrl+Shift+D** rejoins the group. On X11, detaching again restores the last floating position when the monitor permits. |
 
-On native Wayland, drag the panel onto a target or use **Dock**. The compositor chooses top-level positions. A saved scale is independent of the monitor’s own display scaling. The [desktop guide](../../README.md#winamp-classic-skins-and-windows) explains when the player starts on XWayland.
+On native Wayland, drag the panel onto a target or use **Dock**. The compositor chooses top-level positions and can consume Escape during a drag. Releasing outside a target can still detach the panel. A saved scale is independent of the monitor’s own display scaling. The [desktop guide](../../README.md#winamp-classic-skins-and-windows) explains when the player starts on XWayland.
 
 ### Recovering an older oversized EQ
 

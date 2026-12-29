@@ -1,5 +1,5 @@
 Package: linuxwinamp
-Version: 0.3.0~dev2
+Version: 0.3.0
 Architecture: all
 Section: sound
 Priority: optional
@@ -16,4 +16,5 @@ Recommends: desktop-file-utils, gir1.2-dbusmenu-glib-0.4, gstreamer1.0-alsa
 Suggests: gstreamer1.0-pipewire, xfconf
 Description: Desktop media player with dockable panels and internet radio
  LinuxWinamp plays local audio, video, playlists and internet radio. It
- supports classic skins, an equalizer, custom colors and desktop media keys.
+ supports classic skins, an equalizer, independent panel scales, desktop media
+ keys, ratings, play counts, Smart Views and watched music folders.

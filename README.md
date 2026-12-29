@@ -8,13 +8,9 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-> **0.3.0~dev2 preview** · This branch includes all 27 planned Media Library and file-discovery checks plus Classic window and selection changes. The stable download below is 0.2.0. With the [runtime dependencies](#install-from-a-checkout-on-linux) available, run this command from the `winamp-windows` checkout to use a separate profile alongside your player.
->
-> ```bash
-> ./linuxwinamp.py --preview
-> ```
->
-> See the [five-minute window guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-windows/docs/winamp/window-preview.md) for tray behavior, scaling, controls and older layout recovery. Running without **--preview** uses the regular profile. Older builds can discard new fields.
+**New in 0.3.0** · Rate songs, browse your library by genre, artist and album, and save [Smart Views](#smart-views). [Watched folders](#watched-folders) can scan at startup or on a schedule. Hold **Shift+↑** or **Shift+↓** to select tracks. Each [Classic panel](#winamp-classic-skins-and-windows) can keep its own zoom.
+
+To try a separate profile alongside your regular player, use `linuxwinamp --preview` after installation or `./linuxwinamp.py --preview` from this checkout. See the [window and tray guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md). Use **Ctrl+Q** to close the old player before upgrading. Keep a [profile backup](#settings-and-backups) if you might return to 0.2.0. Older versions can discard new settings.
 
 Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
@@ -32,11 +28,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Download [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.2.0/linuxwinamp_0.2.0_all.deb.sha256) to the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save `linuxwinamp_0.3.0_all.deb` and `linuxwinamp_0.3.0_all.deb.sha256` from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.2.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.2.0_all.deb
+sha256sum -c linuxwinamp_0.3.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.3.0_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -93,7 +89,7 @@ The preparation script checks for Mutagen and the required codecs. Missing depen
 
 For a distribution-managed installation, the corresponding Ubuntu package names are below. The private build is optional if all the plugins are already available.
 
-On Ubuntu 26.04, include `qt6-svg-plugins` for the application icon, tray icon and controls. Ubuntu 24.04 includes those plugins in `libqt6svg6`. The preview package and checkout installer select the appropriate dependency.
+On Ubuntu 26.04, include `qt6-svg-plugins` for the application icon, tray icon and controls. Ubuntu 24.04 includes those plugins in `libqt6svg6`. The Debian package and checkout installer select the appropriate dependency.
 
 ```text
 python3-pyqt6 python3-pyqt6.qtsvg qt6-wayland python3-gi python3-dbus
@@ -115,7 +111,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.2.0_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.3.0_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -147,9 +143,9 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
-The checkout now also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. These additions came after the 0.2.0 package. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
+LinuxWinamp 0.3.0 also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
 
-If Left or Right near the start of a local FLAC gives **Internal data stream error** on GStreamer 1.28, the checkout includes a fix added after 0.2.0. LinuxWinamp now indexes the first audio frame in memory. It leaves the file and its tags untouched. After updating, press **Ctrl+Q** and restart the player to load the fix.
+If Left or Right near the start of a local FLAC gives **Internal data stream error** on GStreamer 1.28, upgrade to 0.3.0. LinuxWinamp now indexes the first audio frame in memory. It leaves the file and its tags untouched. After updating, press **Ctrl+Q** and restart the player to load the fix.
 
 ## Settings and backups
 
@@ -166,7 +162,7 @@ LinuxWinamp displays saved paths immediately and loads tags for the remaining tr
 ## Playback and library
 
 * Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** accepts M3U, M3U8, PLS, XSPF and common XML-based WPL, ASX and B4S files. Export to M3U, M3U8, PLS or XSPF.
-* In the preview, choose **Add → Add to library → Files** or **Folder** to index music without changing what is playing. Reimporting a path refreshes its tags and keeps one library entry. The current queue, selection, named playlists and playback position stay in place.
+* Choose **Add → Add to library → Files** or **Folder** to index music without changing what is playing. Reimporting a path refreshes its tags and keeps one library entry. The current queue, selection, named playlists and playback position stay in place.
 * In **Library**, narrow the list by **Audio**, **Video** or **Streams**, then genre, artist and album. **Unknown** selects a missing tag. The next choices follow your selection from left to right. Search narrows the results further. **Reset** clears the dropdowns and keeps the search text. The same filters work in a detached Classic library.
 * Selecting **Audio** or **Video** starts a background check of local containers such as MP4. LinuxWinamp uses FFprobe to distinguish a movie from an audio track with cover art, then caches the result by path, size and modification time. Reimport a changed file to refresh it. An unreadable or unidentified container stays in **All media**. **Streams** lists HTTP and HTTPS sources without connecting to them.
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
@@ -205,15 +201,15 @@ Click the **Columns** button beside Search or right-click a column heading. Choo
 
 By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
 
-In the preview, choose **Rating** in the column selector to show stars in any collection. Select one or more tracks and open **Rating** from the right-click menu or **Shift+F10**. In the submenu, press **1–5** to set a rating, or **0** for **Unrated**. The Classic playlist editor offers the same menu. Click the column heading to sort. With **Hide empty columns** enabled, the column appears once a visible track has a rating.
+Choose **Rating** in the column selector to show stars in any collection. Select one or more tracks and open **Rating** from the right-click menu or **Shift+F10**. In the submenu, press **1–5** to set a rating, or **0** for **Unrated**. The Classic playlist editor offers the same menu. Click the column heading to sort. With **Hide empty columns** enabled, the column appears once a visible track has a rating.
 
 Ratings are stored by path or station URL in the private player profile. Duplicate entries share a rating across all views. Removing a track from a list keeps its rating. Choose **Unrated** to remove the rating itself. Favorites and file tags are independent. **Locate file** transfers a rating and asks which to keep if two ratings disagree.
 
-The development branch also offers **Play count**, **Last played**, **Date added** and **Last updated**. Dates display in local time. Reimporting a local file or saving its tags updates the library date without replacing its original addition date. Removing it from the library clears its library dates. An em dash marks missing information. The player leaves dates and counts from older profiles unknown.
+The column selector also offers **Play count**, **Last played**, **Date added** and **Last updated**. Dates display in local time. Reimporting a local file or saving its tags updates the library date without replacing its original addition date. Removing it from the library clears its library dates. An em dash marks missing information. The player leaves dates and counts from older profiles unknown.
 
 ### Listening history
 
-The development branch keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
+LinuxWinamp keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
 
 **Remember local plays** and **Remember stream plays** control new history and play counts independently. Both start enabled. Turn both off to stop tracking. These options leave existing records in place. A stream record can contain its full URL. Clear the recent list separately from **History → ⋯ → Reset play statistics**, which clears all counts and last-played times across views, including filtered-out items. Ratings, library dates and Favorites remain. Older backups may contain earlier records.
 
@@ -410,7 +406,7 @@ While playing a seekable track, X restarts it. In Search, use Up or Down to focu
 
 ## Verify
 
-On a Debian or Ubuntu test machine with the dependencies listed below, run `./verify.py` from the checkout. Use `./verify.py --skin /path/to/skin.wsz` to include a separate run with classic windows. Run as a regular user. Allow about ten minutes for the parallel playback tests.
+On a Debian or Ubuntu test machine with the dependencies listed below, run `./verify.py` from the checkout. Use `./verify.py --skin /path/to/skin.wsz` to include a separate run with classic windows. Run as a regular user. Allow about ten minutes for the parallel playback tests. Add `--quick` for two-minute playback scenarios. Quick mode keeps the unit, package and desktop checks and the same 30 view changes. These checks can take longer than the playback scenarios.
 
 For Xfce, add `--xfce` or run `./test-xfce.sh` separately. This needs `xfwm4`, `xfconf`, `xfce4-panel`, `xdotool`, `xvfb` and `xauth`. The test opens a private X11 display, session bus and profile. It launches the desktop entry, checks theme and transparency changes, clicks all three tray buttons and pauses and resumes through the menu. It types into search before and after restoring the player. The hidden player must stay hidden on a brief panel restart and reappear if the panel stays gone. Use `./verify.py --xfce --skin /path/to/skin.wsz` to test detached windows too.
 
@@ -448,7 +444,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.3.0~dev2_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.3.0_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

@@ -1,6 +1,6 @@
 # Classic windows, skins, Modern and Bento
 
-[Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md) · [Window preview and verification steps](window-preview.md)
+[Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md) · [Window guide and verification steps](window-preview.md)
 
 Winamp Classic is a set of fixed bitmap surfaces. Modern and Bento use a separate freeform skin system. LinuxWinamp has a regular Qt interface and a Classic renderer. A similar layout alone says nothing about whether a particular skin package can run.
 
