@@ -8,6 +8,8 @@ Check the Linux side in [`equalizer.py`](../../equalizer.py), [`eq_dialog.py`](.
 
 ## Graphic equalizer
 
+**Update for 0.3.1** · [EQ-06 now includes 50 built-in presets](../../README.md#equalizer-and-windows-presets). The table records the 0.2.0 baseline. Verify that browsing leaves playback unchanged, choosing a preset enables EQ and the same selection reaches the dialog and detached Classic panel. Check a saved curve named Deep House alongside the built-in and an existing Deep House (2). The user curve should reappear as Deep House (3) after upgrading.
+
 **Classic centers in Hz** are 70, 180, 320, 600, 1000, 3000, 6000, 12000, 14000 and 16000. **ISO** uses 31.5, 63, 125, 250, 500, 1000, 2000, 4000, 8000 and 16000. Older artwork can show different rounded labels. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [General Preferences](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |

@@ -19,8 +19,44 @@ from PyQt6.QtWidgets import (
 )
 
 from dialogs import PlayerDialog
-from equalizer import PRESETS, export_preset, frequencies, import_presets, read_presets
+from equalizer import (
+    PRESET_GROUPS,
+    PRESETS,
+    export_preset,
+    frequencies,
+    import_presets,
+    read_presets,
+)
 from widgets import Slider, box, label
+
+
+def preset_menu(parent, player, select, current):
+    """Offer the same short menus in the editor and the Classic EQ panel."""
+    menu = QMenu(parent)
+
+    def add(target, name):
+        action = target.addAction(name.replace("&", "&&"))
+        action.setData(name)
+        action.setCheckable(True)
+        action.setChecked(name == current)
+        action.triggered.connect(lambda checked=False: select(name))
+
+    def group(title, presets):
+        submenu = menu.addMenu(player.t(title))
+        if current in presets:
+            font = submenu.menuAction().font()
+            font.setBold(True)
+            submenu.menuAction().setFont(font)
+        for name in presets:
+            add(submenu, name)
+
+    add(menu, "Flat")
+    if player.s["presets"]:
+        group("My presets", player.s["presets"])
+    menu.addSeparator()
+    for title, presets in PRESET_GROUPS.items():
+        group(title, presets)
+    return menu
 
 
 class GainSlider(Slider):
@@ -63,7 +99,10 @@ class EqualizerDialog(PlayerDialog):
         self.preset.setMinimumContentsLength(12)
         self.preset.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
         self.preset.activated.connect(self.select_preset)
+        self.preset.setMaxVisibleItems(12)
         bar.addWidget(self.preset, 1)
+        self.browse = window.button("list-filter", "Browse presets", self.browse_presets)
+        bar.addWidget(self.browse)
         self.layout_choice = QComboBox()
         for key in ("Classic", "ISO"):
             self.layout_choice.addItem(key, key)
@@ -171,10 +210,6 @@ class EqualizerDialog(PlayerDialog):
         if changed:
             self.identify()
 
-    @property
-    def presets(self):
-        return {**PRESETS, **self.settings["presets"]}
-
     def choose_layout(self, index):
         self.player.option("eq_layout", self.layout_choice.itemData(index))
         self.update_captions()
@@ -208,17 +243,18 @@ class EqualizerDialog(PlayerDialog):
 
     def refresh_presets(self, preferred=None):
         self.preset.clear()
-        for name in self.presets:
+        for name in sorted(PRESETS, key=lambda n: (n != "Flat", n.casefold())):
+            self.preset.addItem(name, name)
+        for name in self.settings["presets"]:
             self.preset.addItem(name, name)
         self.preset.addItem(self.t("Custom"), None)
         self.identify(preferred)
 
     def identify(self, preferred=None):
-        presets = self.presets
-        gains = self.settings["eq"]
-        if presets.get(preferred) != gains:
-            preferred = next((name for name, values in presets.items() if values == gains), None)
-        index = self.preset.findData(preferred) if preferred else self.preset.count() - 1
+        if preferred is not None:
+            self.player.eq_choice = preferred
+        name = self.player.eq_preset_name()
+        index = self.preset.findData(name) if name else self.preset.count() - 1
         self.preset.setCurrentIndex(index)
         self.preset.setToolTip(self.preset.currentText())
 
@@ -230,15 +266,13 @@ class EqualizerDialog(PlayerDialog):
             self.apply(name)
 
     def apply(self, name):
-        gains = list(self.presets[name])
-        for i, gain in enumerate(gains):
-            with QSignalBlocker(self.sliders[i]), QSignalBlocker(self.values[i]):
-                self.sliders[i].setValue(round(10 * gain))
-                self.values[i].setValue(gain)
-            self.update_gain_text(i)
-        self.player.option("eq", gains)
-        self.enabled.setChecked(True)
+        self.player.apply_eq_preset(name)
+        self.sync_controls()
         self.identify(name)
+
+    def browse_presets(self):
+        menu = preset_menu(self, self.player, self.apply, self.preset.currentData())
+        self.player.exec_menu(menu, self.browse)
 
     def menu(self):
         menu = QMenu(self)

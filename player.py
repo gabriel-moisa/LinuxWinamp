@@ -9,6 +9,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMainWindow
 
 from columns import COUNTRY_TAG, search_key
+from equalizer import PRESETS, current_preset
 from languages import LANGS
 from listening import remembers
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
@@ -208,6 +209,7 @@ class Player(QMainWindow):
         self.config = config_path()
         store = StateStore(self.config)
         self.s = store.load()
+        self.eq_choice = None
         self.state_writer = StateWriter(store, self)
         self.staged_job = None
         self.import_replies = []
@@ -410,6 +412,16 @@ class Player(QMainWindow):
         for deck in (self.engine.current, self.engine.outgoing):
             if deck:
                 deck.configure(self.s)
+
+    def eq_preset_name(self):
+        return current_preset(self.s, self.eq_choice)
+
+    def apply_eq_preset(self, name):
+        gains = PRESETS[name] if name in PRESETS else self.s["presets"][name]
+        self.eq_choice = name
+        self.option("eq", gains.copy())
+        if not self.s["enabled"]:
+            self.option("enabled", True)
 
     def option(self, key, value):
         changed = self.s.get(key) != value

@@ -17,7 +17,7 @@ from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
 import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
-from equalizer import PRESETS, valid_gains
+from equalizer import PRESETS, import_presets, valid_gains
 from languages import LANGS
 from panel_layout import PANELS, encode, tree
 from playlists import LISTS, ext, read_playlist, web
@@ -308,6 +308,23 @@ def saved_folders(roots):
     return valid
 
 
+def saved_presets(raw):
+    """Keep user curves even when a new release introduces the same preset name."""
+    reserved = {name.casefold() for name in PRESETS}
+    saved, collisions = {}, []
+    for name, gains in raw.items():
+        if not valid_text(name) or not name.strip() or not valid_gains(gains):
+            continue
+        if name.casefold() in reserved:
+            collisions.append((name, gains))
+        else:
+            saved[name] = gains
+    # Reserve existing suffixes before assigning any new ones, in either file order.
+    if collisions:
+        import_presets(saved, collisions, "Custom")
+    return saved
+
+
 def validate(raw):
     state = defaults()
     if not isinstance(raw, dict) or not raw.keys() & state.keys():
@@ -374,11 +391,7 @@ def validate(raw):
         state["window_size"] = []
     if not valid_gains(state["eq"]):
         state["eq"] = [0] * 11
-    state["presets"] = {
-        name: values
-        for name, values in state["presets"].items()
-        if valid_text(name) and name.strip() and name not in PRESETS and valid_gains(values)
-    }
+    state["presets"] = saved_presets(state["presets"])
     # Keep duplicate queue positions and named playlist entries. The other
     # collections contain each source at most once.
     state["queue"] = list(filter(valid_text, state["queue"]))

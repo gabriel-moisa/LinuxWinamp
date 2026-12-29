@@ -736,3 +736,20 @@ extend(
         "hi": "क्लासिक नियंत्रण|शॉर्टकट बार हमेशा दिखाएँ|टूलटिप दिखाएँ|शीर्षक में ट्रैक नंबर दिखाएँ|दबाते ही प्लेलिस्ट मेन्यू खोलें",
     }
 )
+
+extend(
+    {
+        "en": "Browse presets|My presets|Bass and treble|Rock and blues|Dance and electronic|Pop and rhythm|Jazz and live music|Voice and film|Speakers and headphones",
+        "ro": "Răsfoiește presetările|Presetările mele|Bas și înalte|Rock și blues|Dance și electronică|Pop și ritm|Jazz și muzică live|Voce și film|Boxe și căști",
+        "de": "Presets durchsuchen|Meine Presets|Bässe und Höhen|Rock und Blues|Dance und Elektro|Pop und Rhythmus|Jazz und Livemusik|Stimme und Film|Lautsprecher und Kopfhörer",
+        "es": "Explorar preajustes|Mis preajustes|Graves y agudos|Rock y blues|Dance y electrónica|Pop y ritmo|Jazz y música en directo|Voz y cine|Altavoces y auriculares",
+        "fr": "Parcourir les préréglages|Mes préréglages|Graves et aigus|Rock et blues|Dance et électro|Pop et rythme|Jazz et concerts|Voix et cinéma|Enceintes et casques",
+        "it": "Sfoglia preimpostazioni|Le mie preimpostazioni|Bassi e alti|Rock e blues|Dance ed elettronica|Pop e ritmo|Jazz e musica dal vivo|Voce e cinema|Altoparlanti e cuffie",
+        "pt": "Explorar predefinições|Minhas predefinições|Graves e agudos|Rock e blues|Dance e eletrônica|Pop e ritmo|Jazz e música ao vivo|Voz e cinema|Alto-falantes e fones",
+        "ru": "Обзор настроек эквалайзера|Мои настройки|Низкие и высокие частоты|Рок и блюз|Танцевальная и электронная|Поп и ритм|Джаз и концерты|Голос и кино|Колонки и наушники",
+        "zh": "浏览预设|我的预设|低音和高音|摇滚和蓝调|舞曲和电子乐|流行和节奏|爵士和现场音乐|人声和电影|扬声器和耳机",
+        "ja": "プリセットを探す|マイプリセット|低音と高音|ロックとブルース|ダンスとエレクトロニック|ポップとリズム|ジャズとライブ|音声と映画|スピーカーとヘッドホン",
+        "ar": "استعراض الإعدادات المسبقة|إعداداتي المسبقة|الجهير والحدة|الروك والبلوز|الموسيقى الراقصة والإلكترونية|البوب والإيقاع|الجاز والحفلات|الصوت والأفلام|مكبرات الصوت وسماعات الرأس",
+        "hi": "प्रीसेट देखें|मेरे प्रीसेट|बास और ट्रेबल|रॉक और ब्लूज़|डांस और इलेक्ट्रॉनिक|पॉप और रिदम|जैज़ और लाइव संगीत|आवाज़ और फ़िल्म|स्पीकर और हेडफ़ोन",
+    }
+)

@@ -10,7 +10,8 @@ from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
 import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
-from equalizer import PRESETS, frequencies
+from eq_dialog import preset_menu
+from equalizer import frequencies
 from panel_layout import drop_edge, seam, snap_target
 from player import clock
 from playlists import web
@@ -190,6 +191,8 @@ class Panel(QWidget):
                 return self.w.t("Hide") + " · " + self.w.t(self.desk.names[self.key])
             name = "Hide" if self.s["tray"] and self.w.has_tray() else "Quit"
             return self.w.t(name) + "   Alt+F4"
+        if name == "Presets":
+            return f"{self.w.t('Preset')} · {self.w.eq_preset_name() or self.w.t('Custom')}"
         if name == "Scale":
             return f"{self.w.t(name)} · {self.desk.requested_percent()}%"
         if name == "Volume":
@@ -996,18 +999,13 @@ class Equalizer(Panel):
         if gains != self.s["eq"]:
             self.w.option("eq", gains)
 
-    def preset(self, gains):
-        self.w.option("eq", gains.copy())
-        self.w.option("enabled", True)
-
     def presets(self):
-        self.w.menu(
-            [
-                (name, partial(self.preset, gains))
-                for name, gains in (PRESETS | self.s["presets"]).items()
-            ]
-            + [None, ("Settings", self.w.eq_dialog)]
-        )
+        dialog = self.w.equalizer
+        select = dialog.apply if dialog else self.w.apply_eq_preset
+        menu = preset_menu(self.window(), self.w, select, self.w.eq_preset_name())
+        menu.addSeparator()
+        menu.addAction(self.w.t("Settings"), self.w.eq_dialog)
+        self.w.exec_menu(menu)
 
 
 class Editor(Panel):

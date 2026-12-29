@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.3.1** · Choose from [50 equalizer presets](#equalizer-and-windows-presets) in the regular player or Classic. Browse seven groups and keep your own presets alongside them.
+
 **New in 0.3.0** · Rate songs, browse your library by genre, artist and album, and save [Smart Views](#smart-views). [Watched folders](#watched-folders) can scan at startup or on a schedule. Hold **Shift+↑** or **Shift+↓** to select tracks. Each [Classic panel](#winamp-classic-skins-and-windows) can keep its own zoom.
 
 To try a separate profile alongside your regular player, use `linuxwinamp --preview` after installation or `./linuxwinamp.py --preview` from this checkout. See the [window and tray guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md). Use **Ctrl+Q** to close the old player before upgrading. Keep a [profile backup](#settings-and-backups) if you might return to 0.2.0. Older versions can discard new settings.
@@ -28,11 +30,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save `linuxwinamp_0.3.0_all.deb` and `linuxwinamp_0.3.0_all.deb.sha256` from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save `linuxwinamp_0.3.1_all.deb` and `linuxwinamp_0.3.1_all.deb.sha256` from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.3.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.3.0_all.deb
+sha256sum -c linuxwinamp_0.3.1_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.3.1_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -111,7 +113,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.3.0_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.3.1_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -326,6 +328,22 @@ Double-click the video or press **F** to toggle full screen. **Escape** restores
 
 Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies in each layout follow the [Winamp playback settings](https://support.winamp.com/winamp-desktop-player-for-windows). Adjust sliders with the arrow keys in 0.1 dB steps or enter a value from −12 to +12 in the field above a slider. Double-click a slider to reset that band. The balance control always follows physical left and right.
 
+**50 built-in presets** are available in either frequency layout. Open **EQ → Browse presets** using the filter button next to the preset list. In Classic, click **PRESETS** on the EQ panel. The current preset has a check mark and its group appears in bold. **Flat** resets all eleven controls to 0 dB. **My presets** appears when you save or import a curve. Browsing a group leaves the sound alone until you choose an entry.
+
+| Group | Presets |
+| --- | --- |
+| Bass and treble | Bass +, Full Bass, Full Bass & Treble, Full Treble, Bass Cut, Treble Cut, Warm, Soft |
+| Rock and blues | Rock, Classic Rock, Soft Rock, Alternative, Metal, Acoustic, Blues |
+| Dance and electronic | Electronic, Club, Dance, Deep House, Techno, Trance, Drum & Bass, Dubstep, Synthwave |
+| Pop and rhythm | Pop, R&B, Hip-Hop, Soul, Funk, Reggae, Ska, Latin |
+| Jazz and live music | Jazz, Classical, Piano, Large Hall, Live, Party |
+| Voice and film | Podcast, Clear Vocals, Audiobook, Dialogue, Cinema |
+| Speakers and headphones | Headphones, Laptop Speakers, Small Speakers, Car, Late Night, Low Volume |
+
+Try **Deep House** for stronger bass, **Clear Vocals** for voice or **Late Night** for gentler lows and highs. The names describe tonal choices. **Large Hall** only adjusts EQ. It adds no reverb. The 42 new curves include preamp settings that account for overlap between bands. This can make them quieter at the same volume. Changing Classic to ISO moves the center frequencies while keeping the slider positions. Use **Enabled** to compare with the original sound.
+
+If a new built-in shares a name with one of your saved curves, LinuxWinamp keeps your curve under the next available numbered name, for example **Deep House (2)**. When **Auto EQ** is on, selecting a preset also saves those gains for the current file or station.
+
 Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing adds presets without changing playback and gives repeated names a numbered suffix. Select a preset to hear it. Export writes the current curve to a single EQF. The [EQF format](https://www.npmjs.com/package/winamp-eqf) has 64 positions per control. Export rounds to the nearest supported position and uses UTF-8 for names. Older software may display non-ASCII names differently. The file stores the slider settings, so choose the matching frequency layout in the other player.
 
 ### ReplayGain
@@ -444,7 +462,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.3.0_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.3.1_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

@@ -1150,6 +1150,27 @@ class TestSignalPath(unittest.TestCase):
                                 20 * math.log10(output / initial), gain, delta=0.1
                             )
 
+    def test_preset_tone_balance_in_classic_and_iso(self):
+        # Compare actual post-filter output. Neighboring bands interact differently
+        # on the two grids, so compare levels rather than individual sliders.
+        tones = (63, 1000, 12000)
+        for layout in ("Classic", "ISO"):
+            for name, strongest, weakest in (
+                ("Deep House", 63, 1000),
+                ("Clear Vocals", 1000, 63),
+                ("Full Treble", 12000, 63),
+                ("Treble Cut", 1000, 12000),
+                ("Late Night", 1000, 12000),
+            ):
+                with self.subTest(layout=layout, preset=name):
+                    levels = {}
+                    for hz in tones:
+                        path = self.tone(hz)
+                        rms, _ = self.measure(path, eq=PRESETS[name], eq_layout=layout)
+                        self.assertAlmostEqual(rms[0], rms[1], places=5)
+                        levels[hz] = rms[0]
+                    self.assertGreater(20 * math.log10(levels[strongest] / levels[weakest]), 2.5)
+
     def test_preamp_balance_and_limiter_obey_master_level(self):
         path = self.tone()
         reference, _ = self.measure(path)

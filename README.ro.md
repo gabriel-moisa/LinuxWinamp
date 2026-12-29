@@ -6,17 +6,19 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în 0.3.1** · Poți alege dintre [50 de presetări pentru egalizator](#presetările-egalizatorului) în ambele interfețe. Ai șapte grupe și o listă separată cu presetările tale.
+
 **Noutăți în 0.3.0** · Poți acorda stele pieselor, poți filtra biblioteca după gen, artist și album și poți salva filtre dinamice. Egalizatorul și celelalte module pot păstra o scară proprie. Cu **Shift+↑** și **Shift+↓** extinzi sau restrângi selecția din playlist.
 
 Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau `./linuxwinamp.py --preview` din surse. [Ghidul în engleză](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md) descrie comenzile pentru ferestre și pictograma din panou. Înainte de actualizare, închide playerul cu **Ctrl+Q** și păstrează o copie a profilului dacă vrei să revii la o versiune anterioară.
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă `linuxwinamp_0.3.0_all.deb` și `linuxwinamp_0.3.0_all.deb.sha256` din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă `linuxwinamp_0.3.1_all.deb` și `linuxwinamp_0.3.1_all.deb.sha256` din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.3.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.3.0_all.deb
+sha256sum -c linuxwinamp_0.3.1_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.3.1_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -73,7 +75,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.3.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.3.1_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -129,6 +131,14 @@ Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save
 În modul Classic, **Scale → Module scale** permite o scară separată pentru egalizator, playlist, bibliotecă și Thinger. **Layouts → Keep size when docking** păstrează dimensiunile listelor la alipire. Pe X11 și XWayland poți alege distanța de alipire, poți anula tragerea cu **Esc** și poți ține ferestrele deasupra celorlalte. În **Classic controls** găsești opțiuni pentru indicii, bara de comenzi, numărul piesei și meniurile playlistului.
 
 Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru alipire, modul clasic preferă XWayland când este disponibil. În Xfce pe X11, dacă ai dezactivat compoziția în Xfwm, panourile rămân opace până o reactivezi. [Detalii despre compatibilitate](README.md#xubuntu-and-other-desktops).
+
+### Presetările egalizatorului
+
+Deschide egalizatorul cu **Alt+G**. În fereastra obișnuită, apasă butonul cu filtru de lângă lista de presetări. În modul Classic, apasă **PRESETS** pe egalizator. Cele 50 de presetări includ **Flat** și șapte grupe. Presetarea activă apare bifată. Sunetul se schimbă la alegerea unei presetări.
+
+Încearcă **Deep House** pentru bas, **Clear Vocals** pentru voci sau **Late Night** pentru mai puțin bas și mai puține înalte. **Flat** readuce toate glisoarele la 0 dB. Cele 42 de curbe noi țin cont de suprapunerea benzilor, așa că unele pot suna mai încet. La schimbarea între Classic și ISO, glisoarele își păstrează pozițiile, iar frecvențele se schimbă.
+
+În **Presetările mele** găsești curbele salvate sau importate. Dacă o presetare proprie are același nume ca una nouă, primește primul număr disponibil, de exemplu **Deep House (2)**. Cu **Auto EQ** activ, alegerea se salvează și pentru piesa sau postul curent.
 
 ### Căutare în modul clasic
 
