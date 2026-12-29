@@ -149,4 +149,6 @@ def check_classic(w, skin):
     assert not library.shaded
     d.toggle("library")
     d.set_scale("main", 125)
+    d.set_scale("eq", 167)
+    d.set_scale("playlist", 125)
     print("Classic mouse docking, Escape, Shift, Ctrl, zoom, position and title controls passed")

@@ -266,6 +266,7 @@ class Panel(QWidget):
             self.desk.detach(self.key, dragging=True)
         self.move(moving.topLeft())
         if release:
+            self.desk.request_fit()
             self.w.dirty()
 
     def drag_panel(self):

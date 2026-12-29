@@ -221,6 +221,10 @@ try:
     click_play_pause()
     wait_for(lambda: w.engine.state == "Playing", "Right-click menu did not resume playback")
     assert all(v.isVisible() for v in windows)
+    def placement():
+        return [(win.pos(), win.size(), getattr(win, "scale", None)) for win in windows]
+
+    layout = placement()
     before = w.engine.position
     click_tray()
     wait_for(lambda: w.in_tray and not any(v.isVisible() for v in windows),
@@ -230,6 +234,9 @@ try:
     wait_for(lambda: w.group_visible() and not w.in_tray and all(v.isVisible() for v in windows),
              "Tray activation did not restore all windows")
     wait_for(lambda: app.activeWindow() in windows, "Player did not regain keyboard focus")
+    if w.desk:
+        QTest.qWait(170)
+        assert placement() == layout, (layout, placement())
     keys("j")
     if w.desk:
         wait_for(lambda: w.jump_dialog is not None, "Classic search did not open")

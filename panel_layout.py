@@ -184,7 +184,7 @@ def minimum_viewport(key, z):
     return round(275 * z), round(116 * z)
 
 
-def fit(settings, screen=None):
+def fit(settings, screen=None, *, tool_screens=None):
     """Fit the attached group. Keep preferred sizes independent of the screen.
 
     Without a screen, return the requested geometry for docking and layout edits.
@@ -202,7 +202,16 @@ def fit(settings, screen=None):
     root = tree(layout, wide)
     requested = settings["skin_scale"] or 200
     maximum = requested / 100
-    bounds = (max(1, screen.width()), max(1, screen.height() - 8)) if screen is not None else None
+
+    def limits(area):
+        return max(1, area.width()), max(1, area.height() - 8)
+
+    bounds = limits(screen) if screen is not None else None
+    local = {
+        key: limits(area)
+        for key, area in (tool_screens or {}).items()
+        if bounds and key in floating
+    }
     heights = {"main": 116, "eq": 116, "thinger": 60, "playlist": 116 + 29 * settings["skin_rows"]}
     if not layout and wide and "playlist" in attached and "playlist" not in independent:
         heights["playlist"] = max(
@@ -228,15 +237,20 @@ def fit(settings, screen=None):
                 if key in independent and key in ("playlist", "library"):
                     min_w, min_h = minimum_viewport(key, z)
                     width, height = max(min_w, width), max(min_h, height)
-            if bounds:
-                width, height = min(width, bounds[0]), min(height, bounds[1])
+            # Pre-clipping the player would let an oversized group pass
+            # the fit test with a zoom larger than its actual artwork.
+            limit = local.get(key, bounds)
+            if key in attached and not custom and key not in independent:
+                limit = None
+            if limit:
+                width, height = min(width, limit[0]), min(height, limit[1])
             if key in ("playlist", "library"):
                 if key in shaded:
                     height = round(14 * min(z, width / 275))
             else:
                 h = 14 if key in shaded else heights[key]
-                if bounds:
-                    width = min(width, round(bounds[1] * 275 / h))
+                if limit:
+                    width = min(width, round(limit[1] * 275 / h))
                 height = round(width * h / 275)
             result[key] = (max(1, width), max(1, height))
         return result

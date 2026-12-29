@@ -91,6 +91,15 @@ class Classic(QWidget):
         self.timer = QTimer(self)
         self.timer.setInterval(260)
         self.timer.timeout.connect(self.scroll_title)
+        self.handles = {}
+        self.refit_timer = QTimer(self)
+        self.refit_timer.setSingleShot(True)
+        self.refit_timer.timeout.connect(self.refit)
+        app = QApplication.instance()
+        app.screenAdded.connect(self.watch_screen)
+        app.screenRemoved.connect(self.request_fit)
+        for screen in app.screens():
+            self.watch_screen(screen)
         self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         self.panels = {
             key: cls(self, key)
@@ -111,6 +120,29 @@ class Classic(QWidget):
         self.root.hide()
         w.bottom.setParent(self.panels["library"])
         w.setCentralWidget(self)
+
+    def watch_screen(self, screen):
+        screen.availableGeometryChanged.connect(self.request_fit)
+        screen.geometryChanged.connect(self.request_fit)
+        self.request_fit()
+
+    def watch_windows(self):
+        for key, window in self.windows():
+            handle = window.windowHandle()
+            if handle and self.handles.get(key) is not handle:
+                self.handles[key] = handle
+                handle.screenChanged.connect(self.request_fit)
+                self.request_fit()
+
+    def request_fit(self):
+        # A monitor or workspace change can emit several signals before
+        # the compositor has finished updating all available rectangles.
+        self.refit_timer.start(80)
+
+    def refit(self):
+        if self.panels and self.visible() and not self.moving:
+            self.reflow()
+            self.sync()
 
     def positions(self):
         points = self.s["skin_positions"].copy()
@@ -231,6 +263,7 @@ class Classic(QWidget):
     def restore(self):
         self.s["skin_positions"] = self.positions()
         self.timer.stop()
+        self.refit_timer.stop()
         w = self.w
         for panel in self.panels.values():
             panel.hide()
@@ -313,6 +346,10 @@ class Classic(QWidget):
         anchor = self.panels["main"].mapToGlobal(QPoint())
         self.arrange()
         self.keep_anchor(anchor)
+        if QApplication.platformName() == "xcb":
+            for key, panel in self.windows():
+                if key != "main" and panel is not self.moving and panel.isVisible():
+                    self.constrain(panel, panel.pos())
 
     def flip(self, setting, key):
         choices = self.s[setting].copy()
@@ -501,10 +538,15 @@ class Classic(QWidget):
         if QApplication.platformName() == "xcb" and self.w.isVisible():
             # Keep the player stationary when inserting a panel on its left or above.
             pos = anchor - main.pos()
-            area = self.w.screen().availableGeometry()
-            pos.setX(max(area.left(), min(pos.x(), area.right() + 1 - self.w.width())))
-            pos.setY(max(area.top(), min(pos.y(), area.bottom() + 1 - self.w.height())))
-            self.w.move(pos)
+            self.constrain(self.w, pos)
+
+    @staticmethod
+    def constrain(window, pos):
+        area = window.screen().availableGeometry()
+        pos.setX(max(area.left(), min(pos.x(), area.right() + 1 - window.width())))
+        pos.setY(max(area.top(), min(pos.y(), area.bottom() + 1 - window.height())))
+        if pos != window.pos():
+            window.move(pos)
 
     def release_alignment(self):
         if not self.s["skin_aligned"]:
@@ -544,7 +586,7 @@ class Classic(QWidget):
     def panel_size(self, key, width, height, *, constrain=True):
         max_w, max_h = 16384, 16384
         if constrain:
-            screen = self.w.screen().availableGeometry()
+            screen = self.panels[key].screen().availableGeometry()
             max_w, max_h = screen.width(), screen.height() - 8
         if key in ("playlist", "library"):
             min_w, min_h = minimum_viewport(key, module_scale(self.s, key, 1))
@@ -678,6 +720,15 @@ class Classic(QWidget):
         w.table.model().set_colors(c)
         w.table.viewport().update()
 
+    @staticmethod
+    def fixed_size(widget, width, height):
+        widget.setFixedSize(width, height)
+        # A compositor can send the previous geometry during a mode
+        # change. Qt skips a repeated setFixedSize if the limits still
+        # match, even when the actual surface no longer does.
+        if widget.width() != width or widget.height() != height:
+            widget.resize(width, height)
+
     def arrange(self):
         available = self.w.screen().availableGeometry()
         s = self.s
@@ -685,7 +736,12 @@ class Classic(QWidget):
             s = {**s, "skin_floating": [*s["skin_floating"], self.moving.key]}
         shown = set(s["skin_panels"]) | {"main"}
         floating = set(s["skin_floating"])
-        self.scale, group, dimensions = fit(s, available)
+        tool_screens = {
+            key: self.panels[key].screen().availableGeometry()
+            for key in floating & shown
+            if self.panels[key].isWindow()
+        }
+        self.scale, group, dimensions = fit(s, available, tool_screens=tool_screens)
         mask = QRegion()
         for rect in group.values():
             mask |= QRegion(rect)
@@ -711,7 +767,7 @@ class Classic(QWidget):
                 rect = group[key]
                 width, height = rect.width(), rect.height()
                 panel.move(rect.topLeft())
-            panel.setFixedSize(width, height)
+            self.fixed_size(panel, width, height)
             z = width / 275
             if key in ("playlist", "library"):
                 default = (s["skin_scale"] or 200) / 100 if detached else self.scale
@@ -738,11 +794,12 @@ class Classic(QWidget):
                 self.w.bottom.setVisible(not panel.shaded)
             panel.setVisible(not detached or self.visible())
             panel.update()
-        self.w.setFixedSize(*extent(group))
+        self.fixed_size(self.w, *extent(group))
         if mask.rectCount() > 1:
             self.w.setMask(mask)
         else:
             self.w.clearMask()
+        self.watch_windows()
         self.w.fit_tabs()
         self.w.update_visuals()
 
@@ -753,6 +810,9 @@ class Classic(QWidget):
         for key, panel in self.panels.items():
             if panel.isWindow():
                 panel.setVisible(self.visible() and key in self.s["skin_panels"])
+        if self.visible():
+            self.watch_windows()
+            self.request_fit()
         self.ticker()
 
     def ticker(self):

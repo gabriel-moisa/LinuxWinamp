@@ -62,6 +62,31 @@ class TestScreenFit(unittest.TestCase):
         self.assertEqual(z, 2)
         self.assertEqual(sizes["eq"], (550, 232))
 
+    def test_detached_windows_fit_their_own_screen(self):
+        s = defaults()
+        s.update(
+            skin_scale=200,
+            skin_panels=["eq", "playlist"],
+            skin_floating=["eq", "playlist"],
+            skin_sizes={"playlist": [1130, 850]},
+            skin_module_scales={"eq": 250},
+        )
+        original = deepcopy(s)
+        compact = QRect(0, 0, 500, 402)
+        large = QRect(-1920, 0, 1920, 1050)
+        z, group, sizes = fit(s, compact, tool_screens={"playlist": large, "eq": large})
+        self.assertLess(z, 2)
+        self.assertEqual(sizes["eq"], (688, 290))
+        self.assertEqual(sizes["playlist"], (1130, 850))
+        self.assertLessEqual(group["main"].width(), 500)
+        z, group, sizes = fit(s, large, tool_screens={"playlist": compact, "eq": compact})
+        self.assertEqual(z, 2)
+        self.assertEqual(sizes["eq"], (500, 211))
+        self.assertEqual(sizes["playlist"], (500, 394))
+        self.assertEqual(group["main"].width(), 550)
+        self.assertEqual(fit(s)[2]["playlist"], (1130, 850))
+        self.assertEqual(s, original)
+
     def test_rounding_keeps_a_shared_edge_on_a_small_display(self):
         s = defaults()
         s.update(
