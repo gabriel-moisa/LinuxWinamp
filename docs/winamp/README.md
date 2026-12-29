@@ -4,7 +4,7 @@
 
 **Start with** [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
-The most useful first changes are better file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
+**Next version** · The [0.3.0 Media Library preview](https://github.com/gabriel-moisa/LinuxWinamp/blob/winamp-library/docs/winamp/README.md#030-media-library-preview) implements the 27 first-priority checks below, plus SMART-08 and SMART-09. It adds ratings, play counts, library filters, Smart Views and watched folders on the separate `winamp-library` branch. The preview guide includes instructions for trying it with its own profile. The tables and offline exports keep the 0.2.0 baseline.
 
 ## Inventory
 
@@ -33,7 +33,7 @@ These are checks of varying size. A single shortcut and an entire device adapter
 
 ## What to build first
 
-This is a proposed order. No future release number or external service is promised. The **First** group contains 27 checks. Each step should leave a usable player and preserve existing profiles.
+The **First** group contains 27 checks. The table keeps the original implementation order and acceptance criteria. Each step should leave a usable player and preserve existing profiles.
 
 | Step | Work and identifiers | Ready when |
 | --- | --- | --- |
