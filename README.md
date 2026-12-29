@@ -147,6 +147,8 @@ The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and 
 
 The checkout now also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. These additions came after the 0.2.0 package. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
 
+If Left or Right near the start of a local FLAC gives **Internal data stream error** on GStreamer 1.28, the checkout includes a fix added after 0.2.0. LinuxWinamp now indexes the first audio frame in memory. It leaves the file and its tags untouched. After updating, press **Ctrl+Q** and restart the player to load the fix.
+
 ## Settings and backups
 
 Settings and collections live in `$XDG_CONFIG_HOME/linuxwinamp/state.json` or `~/.config/linuxwinamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.

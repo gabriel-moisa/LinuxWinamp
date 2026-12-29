@@ -63,10 +63,11 @@ This is a proposed order. No future release number or external service is promis
 
 ## Progress after 0.2.0
 
-The counts above describe the released package. [Source changes in 1e62bc9](https://github.com/gabriel-moisa/LinuxWinamp/commit/1e62bc958b33b0bab0f469e5f4ff11e5e5c719ba) cover the items below. Use the [test instructions](../../README.md#verify) to reproduce the automated checks.
+The counts above describe the released package. The checkout includes [the first compatibility fixes](https://github.com/gabriel-moisa/LinuxWinamp/commit/1e62bc958b33b0bab0f469e5f4ff11e5e5c719ba) and later changes listed below. Use the [test instructions](../../README.md#verify) to reproduce the automated checks.
 
 | Checks | What changed and how it was checked |
 | --- | --- |
+| [AUDIO-04](formats.md) and [Left / Right](shortcuts.md) | Local FLAC playback now supplies the first audio frame as the seek point for time zero. A Classic keyboard test uses a generated file with a seek table and binary metadata. Seek forward and back near the start, repeat while paused and resume on the same queue item. |
 | [AUDIO-08, AUDIO-10 and CONTAINER-05](formats.md) | The file picker and folder import recognize SND, VOC, W64, ASF and M2V. Generated files played on Ubuntu 24.04 and 26.04, including audio-only ASF, ASF with video and silent M2V. A raw M2V stream may lack duration and seeking. |
 | [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. Visibility preferences are still open. |
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
