@@ -2,9 +2,9 @@
 
 **529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
 
-**Start with** [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+**Start with** [the 0.3.0 Media Library preview](#030-media-library-preview), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
-The most useful first changes are better file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
+The first changes cover file discovery, ratings, play counts, an artist and album browser, dynamic views and watched folders. The biggest separate projects are freeform skins, visualization engines, device sync and optical media.
 
 ## Inventory
 
@@ -33,7 +33,7 @@ These are checks of varying size. A single shortcut and an entire device adapter
 
 ## What to build first
 
-This is a proposed order. No future release number or external service is promised. The **First** group contains 27 checks. Each step should leave a usable player and preserve existing profiles.
+The **First** group contains 27 checks. The table keeps the original implementation order and acceptance criteria. Each step should leave a usable player and preserve existing profiles.
 
 | Step | Work and identifiers | Ready when |
 | --- | --- | --- |
@@ -73,6 +73,41 @@ The counts above describe the released package. The checkout includes [the first
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
 | [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
 | [RADIO-11 and RADIO-12](online.md) | Loopback tests now press Stop while a dropped ICY connection or live HLS outage is waiting to retry. The server sees no further request. Buffer preferences remain open. |
+
+## 0.3.0 Media Library preview
+
+The [winamp-library branch](https://github.com/gabriel-moisa/LinuxWinamp/tree/winamp-library) identifies itself as **0.3.0~dev1**. The official download is still [0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). The feature tables and offline exports keep the 0.2.0 baseline so comparisons remain reproducible.
+
+This preview implements all 27 checks in the **First** group, plus SMART-08 and SMART-09. It also includes the local FLAC seek fix. The regular and Classic layouts share the same library and playback engine.
+
+| Scope | How to try it | Regression coverage |
+| --- | --- | --- |
+| AUDIO-08, AUDIO-10 and CONTAINER-05 | Add a folder containing SND, VOC, W64, ASF or M2V. An audio-only ASF file should play without opening a video window. | [Discovery, audio, video and arrow-key seeking](../../test_linuxwinamp.py) |
+| RATE-01–03 | Select tracks and use **Shift+F10 → Rating**. Show and sort the [Rating column](../../README.md#columns). Duplicate paths share stars. Favorites and tags stay separate. | [Menus, duplicate rows, sorting, restart and path repair](../../test_library.py) |
+| HIST-02–08 | Show **Play count** and **Last played**. Adjust [history settings](../../README.md#listening-history) for local files and streams. A seek skips audio without adding listening time. | [Clock thresholds, privacy, crossfades, reconnects and dates](../../test_library.py) |
+| LIB-02 and LIB-07–08 | Choose **Add → Add to library**, then filter **Library** by type, genre, artist and album. The queue stays put. | [Paused imports, linked filters, cover art and media detection](../../test_library.py) |
+| SMART-01–06 and SMART-08–09 | Try [Liked but overlooked](../../README.md#smart-views), save a copy and change a rating. The live results update. A playlist saved earlier keeps its entries. | [Rules, ordering, dates, keyboard editing and snapshots](../../test_smart.py) |
+| WATCH-01–05 | Add a local folder under [Watched folders](../../README.md#watched-folders). Scan once, then optionally enable startup or interval scans. Removal from the library requires a review and a fresh scan. | [Offline drives, nested roots, cancellation, reappearing files and restart](../../test_watched.py) |
+
+### Try the preview with a separate profile
+
+With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run these commands from a directory where you want a separate checkout.
+
+```bash
+git clone --branch winamp-library --single-branch https://github.com/gabriel-moisa/LinuxWinamp.git LinuxWinamp-preview
+cd LinuxWinamp-preview
+dbus-run-session -- env XDG_CONFIG_HOME="${XDG_CONFIG_HOME:-$HOME/.config}/linuxwinamp-preview" ./linuxwinamp.py
+```
+
+This leaves the desktop launcher and stable profile in place. Keep the two profiles separate. A 0.2.0 writer can drop fields introduced in the preview. The [upgrade test](../../packaging/check-upgrade.py) creates its own profile, upgrades it from 0.2.0, checks the previous settings and collections, then reopens it with new ratings and a Smart View.
+
+### Release checks
+
+The [tested player revision](https://github.com/gabriel-moisa/LinuxWinamp/commit/7ee3b08c287cd0f13d4c5331589572a88cb6c73e) passed 322 automated tests on both Ubuntu 24.04 and 26.04. Testing included isolated package upgrades with 5,000 named stations, a duplicate queue item, non-ASCII paths and saved settings. The [Xfce desktop test](../../test-xfce.sh) covers panel restarts, saving a Smart View after hiding it to the tray and reviewing a missing file during playback.
+
+Before publishing a stable 0.3.0, review the extended playback and folder-scan results. Run the [verification suite](../../README.md#verify) on the final versioned source, verify both fresh installation and upgrade, and check the package checksum. The current preview has no stable tag.
+
+The next separate work includes a review for duplicate and missing playlist entries, richer metadata for Smart Views (SMART-07), batch tag editing and output selection. The remaining items in the original comparison have their own priorities.
 
 ## Which Winamp
 
