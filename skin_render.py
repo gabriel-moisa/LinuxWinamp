@@ -328,9 +328,7 @@ class VectorSkin:
         self.windows(key, w, shaded)
 
     def windows(self, key, w, shaded):
-        buttons = [(w - 10, "Hide")]
-        if key in ("main", "eq", "playlist"):
-            buttons.append((w - 20, "Restore" if shaded else "Compact mode"))
+        buttons = [(w - 10, "Hide"), (w - 20, "Restore" if shaded else "Compact mode")]
         if key == "main":
             buttons.extend([(w - 31, "Minimize"), (6, "Menu")])
         for x, name in buttons:

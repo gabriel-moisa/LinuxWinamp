@@ -39,6 +39,8 @@ class Panel(QWidget):
         self.s = desk.w.s
         self.controls = {}
         self.down = None
+        self.armed = None
+        self.hover = None
         self.drop_target = None
         self.contact = None
         self.scale = 1
@@ -107,6 +109,7 @@ class Panel(QWidget):
             if self.isWindow():
                 self.dock_button()
             p.resetTransform()
+            self.button_feedback(p)
             if not self.shaded and event.rect().intersects(
                 QRect(self.width() - 21, self.height() - 21, 21, 21)
             ):
@@ -131,6 +134,79 @@ class Panel(QWidget):
                     rect = QRect(lo, 0 if edge == "top" else self.height() - 5, hi - lo, 5)
                 p.fillRect(rect, QColor(self.desk.ui["accent"]))
             self.p = self.art = None
+
+    def button_feedback(self, p):
+        # Draw on top of the cached surface so hover and press feedback also
+        # works with bitmap buttons that have no separate pressed sprite.
+        name = self.down or self.hover
+        if name not in self.controls or (self.armed and self.down != self.armed):
+            return
+        rect, _, drag, _ = self.controls[name]
+        if drag:
+            return
+        p.save()
+        p.scale(self.scale, self.scale)
+        color = QColor(self.desk.ui["accent"])
+        color.setAlpha(63 if self.down else 28)
+        p.fillRect(rect, color)
+        color.setAlpha(210 if self.down else 155)
+        p.setPen(QPen(color, 1 / self.scale))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        inset = 0.5 / self.scale
+        p.drawRect(QRectF(rect).adjusted(inset, inset, -inset, -inset))
+        p.restore()
+
+    def hover_control(self, name):
+        if self.hover != name:
+            self.hover = name
+            self.update()
+
+    def leaveEvent(self, event):
+        self.hover_control(None)
+        super().leaveEvent(event)
+
+    def describe_control(self, name):
+        if name == "visual-shortcut":
+            name = "Spectrum" if self.s["waveform"] else "Waveform"
+        if name == "Hide":
+            if self.key != "main":
+                return self.w.t("Hide") + " · " + self.w.t(self.desk.names[self.key])
+            name = "Hide" if self.s["tray"] and self.w.has_tray() else "Quit"
+            return self.w.t(name) + "   Alt+F4"
+        if name == "Scale":
+            return f"{self.w.t(name)} · {self.desk.requested_percent()}%"
+        if name == "Volume":
+            return f"{self.w.t(name)} · {self.s['volume']}%"
+        if name == "Balance":
+            return f"{self.w.t(name)} · {self.s['balance']:+d}"
+        if name == "Repeat":
+            return self.w.repeat.toolTip()
+        if name == "Search":
+            return self.w.t("Jump to track") + "   J"
+        if name == "Minimize":
+            return self.w.t(name) + "   Alt+M"
+        if name == "Menu" and self.key == "main":
+            return self.w.t(name) + "   Alt+F"
+        if name in ("Compact mode", "Restore") and self.key == "main":
+            return self.w.t(name) + "   Ctrl+W"
+        if name in ("Library", "Queue", "Equalizer") and self.key in ("main", "thinger"):
+            key = {"Library": "Alt+L", "Queue": "Alt+E", "Equalizer": "Alt+G"}[name]
+            return self.w.t(name) + "   " + key
+        if name in (
+            "Previous",
+            "Play",
+            "Pause",
+            "Stop",
+            "Next",
+            "Shuffle",
+            "Open files",
+            "Settings",
+            "Skins",
+        ):
+            shortcut = next((k for k, (label, _) in self.w.keys.items() if label == name), "")
+            if shortcut:
+                return self.w.t(name) + "   " + shortcut
+        return self.w.t(name) if name else ""
 
     def dock_button(self):
         # A detached title can be dragged onto another window even on Wayland,
@@ -266,8 +342,14 @@ class Panel(QWidget):
             return False, False
         dx = self.width() - event.position().x()
         dy = self.height() - event.position().y()
-        corner = dx <= 21 and dy <= 21
-        return corner or (dx <= 6 and self.local(event).y() > 15), corner or dy <= 6
+        # The visible diagonal ends 19 px along one edge and 4 px in from
+        # the other. The full corner square would cover the Library bolt.
+        if dx <= 21 and dy <= 21 and dx + dy <= 23:
+            return True, True
+        pos = self.local(event)
+        if self.hit(pos):
+            return False, False
+        return dx <= 6 and pos.y() > 15, dy <= 6
 
     def mousePressEvent(self, event):
         pos = self.local(event)
@@ -276,6 +358,7 @@ class Panel(QWidget):
             return
         if event.button() != Qt.MouseButton.LeftButton:
             return
+        self.armed = None
         self.origin = event.globalPosition().toPoint()
         self.edges = self.resize_edges(event)
         if any(self.edges):
@@ -284,10 +367,13 @@ class Panel(QWidget):
             return
         self.grip = event.position().toPoint()
         self.down = self.hit(pos)
+        self.hover_control(self.down)
         if self.down:
             drag = self.controls[self.down][2]
             if drag:
                 drag(pos)
+            elif self.down != "Dock":
+                self.armed = self.down
         elif pos.y() < 15:
             self.down = "title"
         self.update()
@@ -329,6 +415,12 @@ class Panel(QWidget):
                 if handle:
                     handle.startSystemMove()
             return
+        if self.armed:
+            down = self.armed if self.hit(pos) == self.armed else None
+            if self.down != down:
+                self.down = down
+                self.update()
+            return
         if self.down in self.controls:
             drag = self.controls[self.down][2]
             if drag:
@@ -336,6 +428,8 @@ class Panel(QWidget):
             return
         right, bottom = self.resize_edges(event)
         if right or bottom:
+            self.hover_control(None)
+            self.setToolTip("")
             self.setCursor(
                 Qt.CursorShape.SizeFDiagCursor
                 if right and bottom
@@ -345,19 +439,24 @@ class Panel(QWidget):
             )
             return
         name = self.hit(pos)
+        self.hover_control(name)
         if not name and self.docking_zone(pos):
             self.setToolTip(self.w.t("Drag onto player to dock"))
             self.setCursor(Qt.CursorShape.OpenHandCursor)
             return
-        self.setToolTip(self.w.t(name) if name else "")
+        self.setToolTip(self.describe_control(name))
         self.setCursor(Qt.CursorShape.PointingHandCursor if name else Qt.CursorShape.ArrowCursor)
 
     def mouseReleaseEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        self.armed = None
         if self.down == "moving":
             self.position_drag(event, release=True)
             return
         name = self.down
         self.down = None
+        self.hover_control(self.hit(self.local(event)))
         self.update()
         if name in self.controls and (
             name == self.hit(self.local(event)) or self.controls[name][2]
@@ -367,6 +466,9 @@ class Panel(QWidget):
                 click()
 
     def mouseDoubleClickEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            return
+        self.armed = None
         if any(self.resize_edges(event)):
             self.down = None
             self.desk.resize_panel(self.key, None, None)
@@ -560,7 +662,7 @@ class Main(Panel):
                 ("Add", w.add_menu),
                 ("Edit tags", lambda: w.edit_tags(w.src) if w.src else None),
                 ("Scale", self.desk.scale_toggle),
-                ("Spectrum", w.toggle_visual),
+                ("visual-shortcut", w.toggle_visual),
             )
         ):
             self.control(name, 10, 22 + i * 9, 8, 9, fn)
@@ -1306,7 +1408,14 @@ class Extension(Panel):
         else:
             self.text(width // 2 - len(title) * 2, 4, title)
             self.text(width - 10, 4, "X")
-        self.control("Hide", width - 14, 0, 14, 14, partial(self.desk.toggle, self.key))
+        self.title_buttons()
+        if not self.art:
+            # Generic skin sheets only supply a close button.
+            self.p.fillRect(width - 20, 3, 9, 9, QColor(self.desk.ui["card"]))
+            self.p.setPen(QPen(QColor(self.desk.ui["text"]), 1.3))
+            self.p.drawLine(width - 18, 6, width - 14, 6)
+            if self.shaded:
+                self.p.drawLine(width - 18, 9, width - 14, 9)
         if self.shaded or self.key == "library":
             return
         for i, (name, image, fn) in enumerate(
@@ -1323,9 +1432,12 @@ class Extension(Panel):
             x = 12 + i * 37
             pressed = self.control(name, x, 20, 31, 27, fn)
             size = round(24 * self.scale * self.devicePixelRatioF())
-            visible = {"Library": "library", "Equalizer": "eq", "Queue": "playlist"}.get(
-                name
-            ) in self.s["skin_panels"]
+            visible = (
+                self.w.video.isVisible()
+                if name == "Video"
+                else {"Library": "library", "Equalizer": "eq", "Queue": "playlist"}.get(name)
+                in self.s["skin_panels"]
+            )
             if pressed or visible:
                 self.p.fillRect(x, 20, 31, 27, QColor(self.desk.ui["selected"]))
             self.p.drawPixmap(

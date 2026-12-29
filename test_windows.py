@@ -4,7 +4,9 @@ import unittest
 from copy import deepcopy
 from unittest.mock import patch
 
-from PyQt6.QtCore import QRect
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PyQt6.QtGui import QMouseEvent
+from PyQt6.QtTest import QTest
 
 from panel_layout import extent, fit
 from state import StateStore, defaults, validate
@@ -149,3 +151,101 @@ class TestWindowScale(WindowCase):
         d.detach("playlist")
         d.attach_at("playlist", "main", "right", 0, match=False)
         self.assertEqual(editor.height(), 454)
+
+
+class TestPanelControls(WindowCase):
+    def open(self, **settings):
+        self.w.s.update(
+            skin_panels=["eq", "playlist", "thinger", "library"],
+            skin_floating=["eq", "playlist", "thinger", "library"],
+            skin_scale=100,
+        )
+        self.w.s.update(settings)
+        self.w.set_skin(self.classic_skin())
+        QTest.qWait(20)
+        return self.w.desk
+
+    def test_control_centres_are_not_resize_handles(self):
+        desk = self.open()
+        for scale in (100, 110, 125, 150, 175, 200):
+            desk.change("skin_scale", scale)
+            for panel in desk.panels.values():
+                panel.grab()
+                for name, (rect, *_) in panel.controls.items():
+                    with self.subTest(scale=scale, panel=panel.key, name=name):
+                        cursor = QPointF(rect.center()) * panel.scale
+                        ev = QMouseEvent(
+                            QEvent.Type.MouseMove,
+                            cursor,
+                            cursor,
+                            Qt.MouseButton.NoButton,
+                            Qt.MouseButton.NoButton,
+                            Qt.KeyboardModifier.NoModifier,
+                        )
+                        self.assertEqual(panel.hit(panel.local(ev)), name)
+                        self.assertEqual(panel.resize_edges(ev), (False, False))
+
+    def test_library_button_at_native_size_and_diagonal_grip(self):
+        desk = self.open(skin_panels=[], skin_floating=[])
+        main = desk.panels["main"]
+        QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=QPoint(257, 98))
+        self.assertIn("library", self.w.s["skin_panels"])
+        corner = main.rect().bottomRight() - QPoint(9, 9)
+        QTest.mousePress(main, Qt.MouseButton.LeftButton, pos=corner)
+        self.assertEqual(main.down, "resize")
+        QTest.mouseRelease(main, Qt.MouseButton.LeftButton, pos=corner)
+
+    def test_visual_shortcut_remains_available_in_both_modes(self):
+        desk = self.open()
+        main = desk.panels["main"]
+        for pos in (QPoint(14, 61), QPoint(14, 61), QPoint(50, 49), QPoint(50, 49)):
+            before = self.w.s["waveform"]
+            main.grab()
+            QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=pos)
+            self.assertEqual(self.w.s["waveform"], not before)
+
+    def test_extension_title_controls_restore_from_windowshade(self):
+        desk = self.open()
+        for key in ("library", "thinger"):
+            panel = desk.panels[key]
+            for shaded in (True, False):
+                panel.grab()
+                pt = QPoint(panel.width() - 16, 6)
+                self.assertEqual(panel.hit(pt), "Compact mode" if shaded else "Restore")
+                QTest.mouseClick(panel, Qt.MouseButton.LeftButton, pos=pt)
+                self.assertEqual(panel.shaded, shaded)
+                self.assertEqual(panel.height() == 14, shaded)
+                self.assertEqual(key in self.w.s["skin_panels"], True)
+
+    def test_press_leave_return_and_shortcut_hints(self):
+        desk = self.open()
+        main = desk.panels["main"]
+        pos = QPoint(187, 96)
+        self.assertIn("Alt+L", main.describe_control("Library"))
+        self.assertIn("100%", main.describe_control("Scale"))
+        self.assertIn("Ctrl+P", main.describe_control("Settings"))
+        self.assertEqual(main.describe_control("Play"), "Play   X")
+        initial = self.w.s["shuffle"]
+
+        def move(point):
+            local = QPointF(point)
+            event = QMouseEvent(
+                QEvent.Type.MouseMove,
+                local,
+                local,
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.LeftButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            self.app.sendEvent(main, event)
+
+        QTest.mousePress(main, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertEqual(main.down, "Shuffle")
+        move(QPoint(2, 70))
+        self.assertIsNone(main.down)
+        move(pos)
+        self.assertEqual(main.down, "Shuffle")
+        QTest.mouseRelease(main, Qt.MouseButton.LeftButton, pos=QPoint(2, 70))
+        self.assertEqual(self.w.s["shuffle"], initial)
+        QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertEqual(self.w.s["shuffle"], not initial)
