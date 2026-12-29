@@ -153,10 +153,11 @@ class Skin:
             for k, v in re.findall(r"(?m)^(\w+)\s*=([^\r\n]+)", texts.get("pledit.txt", ""))
         }
         self.font = config.get("font", "Arial")[:60]
-        self.colors = {
-            k: QColor(config[k] if re.fullmatch("#[0-9a-fA-F]{6}", config.get(k, "")) else default)
-            for k, default in COLORS.items()
-        }
+        self.colors = {}
+        for key, default in COLORS.items():
+            # Some 2.x skins omit the # on individual PLEDIT entries.
+            match = re.fullmatch(r"#?([0-9a-fA-F]{6})", config.get(key, ""))
+            self.colors[key] = QColor("#" + match[1] if match else default)
         self.palette = [
             QColor(*map(int, rgb))
             for rgb in re.findall(

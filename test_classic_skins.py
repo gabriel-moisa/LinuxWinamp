@@ -133,6 +133,13 @@ class TestClassicSkins(WindowCase):
                 with self.assertRaises(ValueError):
                     Skin(path)
 
+    def test_playlist_accepts_six_hex_digits_with_or_without_hash(self):
+        playlist = b"[Text]\r\nNormal=#000000\r\nNormalBG=00C000\r\nCurrent=##ffcc00\r\n"
+        skin = Skin(self.archive(playlist=playlist))
+        self.assertEqual(skin.colors["normal"].name(), "#000000")
+        self.assertEqual(skin.colors["normalbg"].name(), "#00c000")
+        self.assertEqual(skin.colors["current"].name(), "#ffffff")
+
     def test_utf16_playlist_colors_and_font(self):
         playlist = "[Text]\r\nNormal=#abc123\r\nNormalBG=#152638\r\nFont=Șerif\r\n"
         skin = Skin(self.archive(playlist=playlist.encode("utf-16")))
