@@ -753,3 +753,54 @@ extend(
         "hi": "प्रीसेट देखें|मेरे प्रीसेट|बास और ट्रेबल|रॉक और ब्लूज़|डांस और इलेक्ट्रॉनिक|पॉप और रिदम|जैज़ और लाइव संगीत|आवाज़ और फ़िल्म|स्पीकर और हेडफ़ोन",
     }
 )
+
+extend(
+    {
+        "en": "Requests|Request|Remove request|Show in playlist|No requests|Use Q for requests instead of Play next|Middle-click to toggle requests|Keep matching requests when replacing the playlist|Alt+click",
+        "ro": "Cereri|Solicită piesa|Retrage cererea|Arată în lista de redare|Nicio cerere|Folosește Q pentru cereri în loc de „Redă după piesa curentă”|Adaugă sau retrage o cerere cu clic pe butonul din mijloc|La înlocuirea listei, păstrează cererile pentru piesele regăsite|Alt+clic",
+        "de": "Musikwünsche|Titel wünschen|Wunsch entfernen|In Playlist anzeigen|Keine Musikwünsche|Q für Musikwünsche statt für „Als Nächstes spielen“ verwenden|Mit Mittelklick Wünsche hinzufügen oder entfernen|Beim Ersetzen der Playlist passende Musikwünsche behalten|Alt+Klick",
+        "es": "Peticiones|Pedir pista|Retirar petición|Mostrar en la lista|Sin peticiones|Usar Q para peticiones en vez de «Reproducir después»|Añadir o retirar peticiones con el botón central|Conservar las peticiones coincidentes al sustituir la lista|Alt+clic",
+        "fr": "Demandes|Demander|Retirer la demande|Afficher dans la liste|Aucune demande|Utiliser Q pour les demandes au lieu de « Lire ensuite »|Ajouter ou retirer une demande avec le clic du milieu|Conserver les demandes correspondantes au remplacement de la liste|Alt+clic",
+        "it": "Richieste|Richiedi|Ritira richiesta|Mostra nella playlist|Nessuna richiesta|Usa Q per le richieste invece di «Riproduci dopo»|Aggiungi o ritira una richiesta con il clic centrale|Mantieni le richieste corrispondenti quando sostituisci la playlist|Alt+clic",
+        "pt": "Pedidos|Pedir faixa|Retirar pedido|Mostrar na lista|Sem pedidos|Usar Q para pedidos em vez de «Reproduzir a seguir»|Adicionar ou retirar pedidos com o botão central|Manter os pedidos correspondentes ao substituir a lista|Alt+clique",
+        "ru": "Заявки|Заказать трек|Снять заявку|Показать в плейлисте|Заявок нет|Использовать Q для заявок вместо «Играть следующим»|Добавлять и снимать заявки средней кнопкой мыши|При замене плейлиста сохранять заявки на совпавшие треки|Alt+щелчок",
+        "zh": "点播列表|点播|取消点播|在播放列表中显示|暂无点播|将 Q 键用于点播，替代“下一首播放”|单击鼠标中键点播或取消点播|替换播放列表时保留仍能匹配的点播曲目|Alt+单击",
+        "ja": "リクエスト一覧|リクエスト|取り消す|プレイリストで表示|リクエストなし|Q キーを「次に再生」からリクエストに変更|中クリックでリクエストを追加・解除|プレイリストの入れ替え時に一致する曲のリクエストを維持|Alt+クリック",
+        "ar": "الطلبات|اطلب المقطع|إلغاء الطلب|عرض في قائمة التشغيل|لا توجد طلبات|استخدام Q للطلبات بدلًا من «تشغيل تالياً»|إضافة الطلب أو إلغاؤه بزر الفأرة الأوسط|الاحتفاظ بالطلبات المطابقة عند استبدال قائمة التشغيل|Alt+نقرة",
+        "hi": "फ़रमाइशें|फ़रमाइश करें|फ़रमाइश हटाएँ|प्लेलिस्ट में दिखाएँ|कोई फ़रमाइश नहीं|Q को “इसके बाद चलाएँ” की जगह फ़रमाइशों के लिए इस्तेमाल करें|माउस के बीच वाले बटन से फ़रमाइश जोड़ें या हटाएँ|प्लेलिस्ट बदलते समय मेल खाने वाली फ़रमाइशें रखें|Alt+क्लिक",
+    }
+)
+
+extend(
+    {
+        "en": "Review duplicates|Current track|Removing the current track stops playback.|Only checked rows will be removed. Files stay on disk.|First occurrence|Select none|Refresh metadata|Skipped",
+        "ro": "Verifică duplicatele|Piesa curentă|Eliminarea piesei curente oprește redarea.|Se elimină doar rândurile bifate. Fișierele rămân pe disc.|Prima apariție|Deselectează tot|Reîncarcă metadatele|Omise",
+        "de": "Duplikate prüfen|Aktueller Titel|Das Entfernen des aktuellen Titels stoppt die Wiedergabe.|Nur angekreuzte Zeilen werden entfernt. Die Dateien bleiben auf dem Datenträger.|Erster Eintrag|Auswahl aufheben|Metadaten aktualisieren|Übersprungen",
+        "es": "Revisar duplicados|Pista actual|Al quitar la pista actual se detendrá la reproducción.|Solo se quitarán las filas marcadas. Los archivos permanecerán en el disco.|Primera aparición|Deseleccionar todo|Actualizar metadatos|Omitidos",
+        "fr": "Vérifier les doublons|Piste en cours|Retirer la piste en cours arrête la lecture.|Seules les lignes cochées seront retirées. Les fichiers resteront sur le disque.|Première occurrence|Tout désélectionner|Actualiser les métadonnées|Ignorés",
+        "it": "Esamina duplicati|Traccia corrente|Rimuovere la traccia corrente interrompe la riproduzione.|Verranno rimosse solo le righe spuntate. I file resteranno sul disco.|Prima occorrenza|Deseleziona tutto|Aggiorna metadati|Ignorati",
+        "pt": "Rever duplicados|Faixa atual|Remover a faixa atual interrompe a reprodução.|Só serão removidas as linhas marcadas. Os ficheiros permanecem no disco.|Primeira ocorrência|Desmarcar tudo|Atualizar metadados|Ignorados",
+        "ru": "Проверить дубликаты|Текущий трек|При удалении текущего трека воспроизведение остановится.|Будут убраны только отмеченные строки. Файлы останутся на диске.|Первое вхождение|Снять выделение|Обновить метаданные|Пропущено",
+        "zh": "检查重复项|当前曲目|移除当前曲目会停止播放。|只会移除勾选的行。磁盘上的文件将保留。|首次出现|取消全选|刷新元数据|已跳过",
+        "ja": "重複を確認|現在の曲|現在の曲を削除すると再生が停止します。|チェックした行だけを削除します。ディスク上のファイルは残ります。|最初の項目|すべて選択解除|メタデータを更新|スキップ済み",
+        "ar": "مراجعة التكرارات|المقطع الحالي|تؤدي إزالة المقطع الحالي إلى إيقاف التشغيل.|ستُزال الصفوف المحددة فقط. ستبقى الملفات على القرص.|أول ظهور|إلغاء تحديد الكل|تحديث البيانات الوصفية|تم التخطي",
+        "hi": "डुप्लिकेट जाँचें|मौजूदा ट्रैक|मौजूदा ट्रैक हटाने पर प्लेबैक रुक जाएगा।|सिर्फ़ चिह्नित पंक्तियाँ हटेंगी। फ़ाइलें डिस्क पर रहेंगी।|पहली बार|सभी का चयन हटाएँ|मेटाडेटा ताज़ा करें|छोड़े गए",
+    }
+)
+
+extend(
+    {
+        "en": "Edit entry|Display title|Path or URL|Sort by|Filename|Folder and filename|Toggle request|Leave the title blank to use the file tags.|Invalid path or URL|Changing the current path stops playback.",
+        "ro": "Editează intrarea|Titlu afișat|Cale sau URL|Sortează după|Nume fișier|Dosar și nume fișier|Adaugă sau retrage cererea|Lasă titlul necompletat pentru a folosi etichetele fișierului.|Cale sau URL nevalid|Schimbarea căii piesei curente oprește redarea.",
+        "de": "Eintrag bearbeiten|Anzeigetitel|Pfad oder URL|Sortieren nach|Dateiname|Ordner und Dateiname|Wunsch hinzufügen oder entfernen|Titel leer lassen, um die Tags der Datei zu verwenden.|Ungültiger Pfad oder ungültige URL|Wenn Sie den Pfad des aktuellen Titels ändern, wird die Wiedergabe gestoppt.",
+        "es": "Editar entrada|Título mostrado|Ruta o URL|Ordenar por|Nombre de archivo|Carpeta y nombre de archivo|Añadir o retirar petición|Deja el título en blanco para usar las etiquetas del archivo.|Ruta o URL no válida|Cambiar la ruta de la pista actual detendrá la reproducción.",
+        "fr": "Modifier l’entrée|Titre affiché|Chemin ou URL|Trier par|Nom du fichier|Dossier et nom du fichier|Ajouter ou retirer une demande|Laissez le titre vide pour utiliser les balises du fichier.|Chemin ou URL non valide|Modifier le chemin de la piste en cours arrête la lecture.",
+        "it": "Modifica voce|Titolo visualizzato|Percorso o URL|Ordina per|Nome file|Cartella e nome file|Aggiungi o ritira richiesta|Lascia il titolo vuoto per usare i tag del file.|Percorso o URL non valido|Cambiare il percorso della traccia corrente interrompe la riproduzione.",
+        "pt": "Editar entrada|Título apresentado|Caminho ou URL|Ordenar por|Nome do ficheiro|Pasta e nome do ficheiro|Adicionar ou retirar pedido|Deixe o título em branco para usar as etiquetas do ficheiro.|Caminho ou URL inválido|Alterar o caminho da faixa atual interrompe a reprodução.",
+        "ru": "Изменить запись|Отображаемое название|Путь или URL|Сортировать по|Имя файла|Папка и имя файла|Добавить или снять заявку|Оставьте название пустым, чтобы использовать теги файла.|Недопустимый путь или URL|При изменении пути к текущему треку воспроизведение остановится.",
+        "zh": "编辑条目|显示标题|路径或网址|排序方式|文件名|文件夹和文件名|点播或取消点播|将标题留空以使用文件标签。|路径或网址无效|更改当前曲目的路径会停止播放。",
+        "ja": "項目を編集|表示タイトル|パスまたは URL|並べ替え|ファイル名|フォルダーとファイル名|リクエストを追加・解除|ファイルのタグを使用するには、タイトルを空欄にしてください。|パスまたは URL が無効です|現在の曲のパスを変更すると再生が停止します。",
+        "ar": "تعديل الإدخال|العنوان المعروض|المسار أو الرابط|ترتيب حسب|اسم الملف|المجلد واسم الملف|إضافة الطلب أو إلغاؤه|اترك العنوان فارغًا لاستخدام وسوم الملف.|المسار أو الرابط غير صالح|يؤدي تغيير مسار المقطع الحالي إلى إيقاف التشغيل.",
+        "hi": "प्रविष्टि संपादित करें|दिखाया जाने वाला शीर्षक|पथ या URL|इसके अनुसार क्रम लगाएँ|फ़ाइल का नाम|फ़ोल्डर और फ़ाइल का नाम|फ़रमाइश जोड़ें या हटाएँ|फ़ाइल के टैग इस्तेमाल करने के लिए शीर्षक खाली छोड़ें।|पथ या URL अमान्य है|मौजूदा ट्रैक का पथ बदलने पर प्लेबैक रुक जाएगा।",
+    }
+)

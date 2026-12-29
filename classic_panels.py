@@ -1114,8 +1114,10 @@ class Editor(Panel):
         self.active = None
         self.rows = 4
 
-    def row_text(self, i, src, info):
+    def row_title(self, i, src, info):
         fields = self.s["columns"]
+        if title := self.w.entry_override(i, queue=True):
+            info = {**info, "title": title}
         if tuple(fields) == DEFAULT_COLUMNS:
             title = caption(info)
         else:
@@ -1127,9 +1129,15 @@ class Editor(Panel):
                 if value:
                     parts.append(f"{value} kbps" if field == "bitrate" else str(value))
             title = " · ".join(parts)
+        return title or info.get("title") or Path(src).name or src
+
+    def row_text(self, i, src, info):
+        fields = self.s["columns"]
         prefix = f"{i + 1}. " if "number" in fields else ""
+        if number := self.w.requests.number(i):
+            prefix = f"[{number}]  " + prefix
         duration = clock(info["length"]) if "length" in fields and info.get("length") else ""
-        return prefix + (title or info.get("title") or Path(src).name or src), duration
+        return prefix + self.row_title(i, src, info), duration
 
     def sync(self):
         current = (self.w.index, self.w.src)
@@ -1323,6 +1331,9 @@ class Editor(Panel):
                 self.armed = self.down = None
                 open_menu()
             return
+        if self.w.request_click(event):
+            self.w.toggle_requests([i])
+            return
         if event.button() == Qt.MouseButton.RightButton:
             self.row_menu(i)
             return
@@ -1358,10 +1369,17 @@ class Editor(Panel):
         tracks = [self.selection[k] for k in sorted(self.selection)]
         items = [
             ("Play", partial(self.play, i)),
-            ("Play next", partial(self.command, "Q"), "Q"),
+            (
+                "Play next",
+                partial(self.play_next, sorted(self.selection)),
+                "" if self.s["request_q"] else "Q",
+            ),
             ("Favorites", partial(self.w.favorite, src)),
             lambda menu: self.w.add_rating_menu(menu, tracks),
-            lambda menu: self.w.add_to_playlist_menu(menu, tracks),
+            lambda menu: self.w.add_to_playlist_menu(
+                menu, tracks, titles=self.w.copy_titles(sorted(self.selection), queue=True)
+            ),
+            *self.w.playlist_tools(sorted(self.selection), i, queue=True),
             None,
             ("Move up", partial(self.command, "Alt+Up"), "Alt+↑"),
             ("Move down", partial(self.command, "Alt+Down"), "Alt+↓"),
@@ -1411,6 +1429,10 @@ class Editor(Panel):
             i < len(self.w.queue) and self.w.queue[i] == src for i, src in self.selection.items()
         )
 
+    def play_next(self, indices):
+        self.w.enqueue(indices, True, queue=True)
+        self.select([])
+
     def command(self, key):
         # The library can be browsing a completely different list.
         selection = self.selection if self.valid() else {}
@@ -1447,8 +1469,10 @@ class Editor(Panel):
                     }[key]
                 )
         elif key == "Q":
-            self.w.enqueue(selection, True, queue=True)
-            self.select([])
+            if self.s["request_q"]:
+                self.w.toggle_requests(sorted(selection))
+            else:
+                self.play_next(sorted(selection))
         elif key == "Shift+F10":
             if self.w.queue:
                 self.row_menu(min(selection, default=self.w.index), keyboard=True)
@@ -1475,7 +1499,10 @@ class Editor(Panel):
 
     def save_selected(self):
         if self.valid():
-            self.w.prompt_playlist([self.selection[i] for i in sorted(self.selection)])
+            indices = sorted(self.selection)
+            self.w.prompt_playlist(
+                [self.selection[i] for i in indices], titles=self.w.copy_titles(indices, queue=True)
+            )
 
     def select(self, indices, *, anchor=None, lead=None):
         self.selection = {i: self.w.queue[i] for i in indices if 0 <= i < len(self.w.queue)}
@@ -1508,6 +1535,7 @@ class Editor(Panel):
         self.w.menu(
             [
                 ("Remove", self.remove),
+                *self.w.review_actions(queue=True),
                 (
                     "Clear",
                     lambda: self.w.confirm_removal(range(len(self.w.queue)), "Clear", queue=True),
@@ -1531,6 +1559,7 @@ class Editor(Panel):
         self.w.menu(
             [
                 ("Search", self.w.jump),
+                *self.w.playlist_tools(sorted(self.selection) if self.valid() else [], queue=True),
                 ("Columns", self.w.choose_columns),
                 ("Library", partial(self.desk.toggle, "library")),
                 ("Settings", self.w.preferences),

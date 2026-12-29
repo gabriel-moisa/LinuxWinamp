@@ -13,7 +13,7 @@ from equalizer import PRESETS, current_preset
 from languages import LANGS
 from listening import remembers
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
-from playback_order import ShuffleOrder
+from playback_order import PlaybackRequests, ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
 from state import StagedImports, StateStore, StateWriter, collections, config_path
 
@@ -232,9 +232,12 @@ class Player(QMainWindow):
         self.search_timer.timeout.connect(self.prepare_search_batch)
         self.workers = []
         self.import_generation = 0
+        self.import_played = None
         self.shuffle_order = ShuffleOrder()
+        self.requests = PlaybackRequests(self.queue)
         self.mpris = None
         self.engine = Engine(self.s, self)
+        self.engine.stopped.connect(self.requests.reset)
         self.engine.finished.connect(self.finish)
         self.engine.unplayable.connect(self.skip_unplayable)
         self.engine.error.connect(lambda detail: self.error(self.t(detail)))
@@ -435,6 +438,7 @@ class Player(QMainWindow):
             self.configure_decks()
         elif key == "shuffle" and changed:
             self.shuffle_order.reset()
+            self.requests.reset()
         elif key in ("remember_files", "remember_streams"):
             self.engine.restrict_history()
         self.dirty()
@@ -449,6 +453,7 @@ class Player(QMainWindow):
 
     def cancel_queue_imports(self):
         self.import_generation += 1
+        self.import_played = None
         for worker in self.workers:
             if worker.destination is self.queue:
                 worker.requestInterruption()
@@ -475,6 +480,7 @@ class Player(QMainWindow):
         generation = self.import_generation
         scanner = Scanner(items, self.cache_path)
         scanner.destination = destination
+        retained = None
         self.workers.append(scanner)
 
         def valid():
@@ -485,12 +491,20 @@ class Player(QMainWindow):
             return any(value is destination for value in self.s["playlists"].values())
 
         def batch(rows):
-            nonlocal autoplay, replace
+            nonlocal autoplay, replace, retained
             if not valid():
                 return
             if replace:
                 replace = False
                 self.engine.stop()
+                # Match requests only after the last batch. A duplicate may
+                # arrive in a later batch and make an earlier match ambiguous.
+                if self.s["request_keep"] and self.requests.pending:
+                    retained = PlaybackRequests(self.queue.copy())
+                    retained.toggle(self.requests.pending)
+                    self.import_played = set()
+                self.requests.clear()
+                self.set_entry_titles("", {})
                 self.queue.clear()
                 self.index = 0
                 self.switch("Queue")
@@ -531,6 +545,16 @@ class Player(QMainWindow):
 
         def completed():
             self.workers.remove(scanner)
+            if retained and valid():
+                retained.replace(retained.queue, self.queue, True)
+                self.toggle_requests(
+                    [
+                        i
+                        for i in retained.pending
+                        if i not in self.import_played and not self.requests.number(i)
+                    ]
+                )
+                self.import_played = None
             if self.redraw.isActive():
                 self.redraw.stop()
                 self.refresh_background()
@@ -539,10 +563,17 @@ class Player(QMainWindow):
         scanner.finished.connect(scanner.deleteLater)
         scanner.start()
 
-    def start(self, index, fade=0, *, automatic=False):
+    def start(self, index, fade=0, *, automatic=False, navigating=False):
         if not 0 <= index < len(self.queue):
             return
+        if self.import_played is not None:
+            self.import_played.add(index)
+        if not navigating:
+            self.requests.reset()
         if not automatic:
+            if self.requests.number(index):
+                self.requests.remove([index])
+                self.requests_changed()
             self.failed_starts = 0
         self.index = index
         src = self.src
@@ -568,7 +599,8 @@ class Player(QMainWindow):
         elif self.engine.current or self.engine.network:
             self.engine.set_state("Playing")
         else:
-            self.start(self.index)
+            # MPRIS Next can select a request while still stopped.
+            self.start(self.index, navigating=True)
 
     def play_from_key(self):
         if self.engine.state == "Playing" and self.engine.duration:
@@ -588,20 +620,24 @@ class Player(QMainWindow):
             return
         if automatic and self.s["repeat"] == "Track":
             new = self.index
-        elif self.s["shuffle"]:
-            if delta < 0:
-                new = self.shuffle_order.previous(self.index)
-            else:
-                new = self.shuffle_order.next(
-                    self.index, n, wrap=not automatic or self.s["repeat"] == "Playlist"
-                )
-                if new is None:
-                    return
-        else:
-            new = self.index + delta
-            if automatic and new >= n and self.s["repeat"] == "None":
+        elif delta == 1:
+            requested = bool(self.requests.pending)
+            new = self.requests.next(
+                self.index,
+                wrap=not automatic or self.s["repeat"] == "Playlist",
+                shuffle=self.shuffle_order if self.s["shuffle"] else None,
+            )
+            if new is None:
                 return
-            new %= n
+            if requested:
+                self.requests_changed()
+        else:
+            self.requests.reset()
+            new = (
+                self.shuffle_order.previous(self.index)
+                if self.s["shuffle"]
+                else (self.index + delta) % n
+            )
         state = self.engine.state
         if keep and state == "Stopped":
             self.index = new
@@ -609,7 +645,7 @@ class Player(QMainWindow):
             self.refresh()
             self.dirty()
             return
-        self.start(new, fade, automatic=automatic)
+        self.start(new, fade, automatic=automatic, navigating=True)
         if keep and state == "Paused":
             self.engine.set_state("Paused")
 
@@ -626,6 +662,7 @@ class Player(QMainWindow):
             or self.failed_starts >= len(self.queue)
             or (station and self.failed_starts >= 3)
         ):
+            self.requests.reset()
             self.error(message)
             return
         self.show_notice(message)
@@ -693,6 +730,7 @@ class Player(QMainWindow):
             and not web(self.src)
             and self.s["repeat"] != "Track"
             and not self.s["shuffle"]
+            and not self.requests.interrupts(self.index)
         ):
             nxt = self.index + 1
             if nxt == len(self.queue) and self.s["repeat"] == "Playlist":
@@ -712,9 +750,11 @@ class Player(QMainWindow):
 
     def now_info(self):
         session = self.engine.network
+        info = self.info()
         if session and session.src == self.src:
-            return session.display(self.info())
-        return self.info()
+            info = session.display(info)
+        title = self.entry_override(self.index, queue=True)
+        return {**info, "title": title} if title else info
 
     def stream(self):
         session = self.engine.network
@@ -762,6 +802,10 @@ class Player(QMainWindow):
             self.engine.stop()
         for rows in (self.queue, *self.s["playlists"].values()):
             rows[:] = [replacement if item == src else item for item in rows]
+        for entries in self.s["entry_titles"].values():
+            for key, (path, title) in entries.items():
+                if path == src:
+                    entries[key] = [replacement, title]
         for key in ("library", "favorites", "history"):
             self.s[key] = list(
                 dict.fromkeys(replacement if item == src else item for item in self.s[key])
@@ -810,7 +854,61 @@ class Player(QMainWindow):
             return self.s["playlists"].get(self.s["playlist"], [])
         return self.s[self.view.lower()]
 
-    def name_playlist(self, name, tracks=(), rename=False):
+    def entry_key(self, queue=False):
+        if queue or self.view == "Queue":
+            return ""
+        if self.view == "Playlists":
+            return self.s["playlist"] or None
+
+    def entry_titles(self, *, queue=False):
+        return self.s["entry_titles"].get(self.entry_key(queue), {})
+
+    def entry_override(self, index, *, queue=False):
+        entry = self.entry_titles(queue=queue).get(str(index))
+        if entry:
+            rows = self.queue if queue else self.collection()
+            if 0 <= index < len(rows) and rows[index] == entry[0]:
+                return entry[1]
+        return ""
+
+    def entry_title(self, index, *, queue=False):
+        rows = self.queue if queue else self.collection()
+        if not 0 <= index < len(rows):
+            return ""
+        src = rows[index]
+        info = self.lookup.get(src, {})
+        title = self.entry_override(index, queue=queue) or info.get("title")
+        return " — ".join(filter(None, (info.get("artist"), title))) or Path(src).name or src
+
+    def set_entry_titles(self, name, titles):
+        saved = self.s["entry_titles"]
+        if not titles and name not in saved:
+            return
+        if titles:
+            saved[name] = titles
+        else:
+            saved.pop(name, None)
+        if name == "":
+            self.lookup.search_revision += 1
+
+    def copy_titles(self, indices, *, queue=False):
+        titles = self.entry_titles(queue=queue)
+        if not titles:
+            return {}
+        return {str(i): titles[str(old)] for i, old in enumerate(indices) if str(old) in titles}
+
+    def remap_entries(self, mapping, *, queue=False):
+        key = self.entry_key(queue)
+        if key == "":
+            self.requests.remap(mapping)
+            if self.import_played is not None:
+                self.import_played = {mapping[i] for i in self.import_played if i in mapping}
+        if titles := self.entry_titles(queue=queue):
+            self.set_entry_titles(
+                key, {str(mapping[int(i)]): pair for i, pair in titles.items() if int(i) in mapping}
+            )
+
+    def name_playlist(self, name, tracks=(), rename=False, *, titles=None):
         name = name.strip()
         current = self.s["playlist"]
         playlists = self.s["playlists"]
@@ -825,8 +923,12 @@ class Player(QMainWindow):
             self.s["playlists"] = {
                 name if key == current else key: rows for key, rows in playlists.items()
             }
+            titles = self.s["entry_titles"].pop(current, {})
         else:
             playlists[name] = list(tracks)
+            if tracks is self.queue:
+                titles = self.entry_titles(queue=True)
+        self.set_entry_titles(name, dict(titles or {}))
         self.select_playlist(name)
         return True
 
@@ -838,6 +940,7 @@ class Player(QMainWindow):
 
     def delete_playlist(self, name):
         target = self.s["playlists"].pop(name)
+        self.set_entry_titles(name, {})
         for scanner in self.workers:
             if scanner.destination is target:
                 scanner.requestInterruption()
@@ -846,21 +949,29 @@ class Player(QMainWindow):
         self.switch("Playlists")
         self.dirty()
 
-    def append_playlist(self, name, tracks):
-        self.s["playlists"][name].extend(list(tracks))
+    def append_playlist(self, name, tracks, *, titles=None):
+        rows = self.s["playlists"][name]
+        if titles:
+            self.s["entry_titles"].setdefault(name, {}).update(
+                {str(len(rows) + int(i)): value for i, value in titles.items()}
+            )
+        rows.extend(list(tracks))
         self.dirty()
         self.refresh_background()
 
     def play_playlist(self, i=None):
+        name = self.s["playlist"]
+        titles = self.s["entry_titles"].get(name, {}) if name else {}
         rows = self.s["playlists"].get(self.s["playlist"], [])
         if self.view == "Playlists" and self.search.text().strip():
             if i is not None and i not in self.visible:
                 return
             i = self.visible.index(i) if i is not None else 0
+            titles = self.copy_titles(self.visible)
             rows = [rows[j] for j in self.visible]
         elif i is None:
             i = 0
-        self.play_rows(rows, i)
+        self.play_rows(rows, i, titles=titles)
 
     def play_results(self, i=None):
         if self.view != "Library" or not self.visible or (i is not None and i not in self.visible):
@@ -869,13 +980,15 @@ class Player(QMainWindow):
         offset = 0 if i is None else self.visible.index(i)
         self.play_rows([rows[j] for j in self.visible], offset)
 
-    def play_rows(self, rows, i):
+    def play_rows(self, rows, i, *, titles=None):
         if 0 <= i < len(rows):
             self.cancel_queue_imports()
             # Replacing in place keeps the list identity but invalidates the
             # background search cursor even if both playlists have equal sizes.
             if self.search_rows is self.queue:
                 self.prepare_search(None)
+            self.requests.replace(self.queue, rows, self.s["request_keep"])
+            self.set_entry_titles("", dict(titles or {}))
             self.queue[:] = rows
             self.shuffle_order.reset()
             self.start(i)
@@ -934,6 +1047,8 @@ class Player(QMainWindow):
         survivors = [i for i in range(len(rows)) if i not in removed]
         if view == "Library":
             self.forget_library_dates(rows[i] for i in removed if 0 <= i < len(rows))
+        mapping = {old: new for new, old in enumerate(survivors)}
+        self.remap_entries(mapping, queue=queue)
         rows[:] = [rows[i] for i in survivors]
         if view == "Library":
             self.library_paths = set(rows)
@@ -945,7 +1060,7 @@ class Player(QMainWindow):
                 self.shuffle_order.reset()
                 self.track_changed()
             else:
-                self.shuffle_order.remap({old: new for new, old in enumerate(survivors)})
+                self.shuffle_order.remap(mapping)
         self.refresh()
         self.dirty()
 
@@ -954,9 +1069,11 @@ class Player(QMainWindow):
             return
         view = "Queue" if queue else self.view
         rows = self.queue if queue else self.collection()
+        mapping = {old: new for new, old in enumerate(order)}
+        self.remap_entries(mapping, queue=queue)
         if view == "Queue":
-            self.index = order.index(self.index)
-            self.shuffle_order.remap({old: new for new, old in enumerate(order)})
+            self.index = mapping[self.index]
+            self.shuffle_order.remap(mapping)
         rows[:] = [rows[i] for i in order]
         self.refresh()
         self.dirty()
@@ -964,10 +1081,11 @@ class Player(QMainWindow):
     def reorder_visible(self, tracks, selected):
         # Track each occurrence by its original position, including duplicates.
         slots = self.visible
+        cursor = self.table.currentIndex().row()
         if not slots or len(slots) != len(tracks):
             return
         rows = self.collection()
-        if self.view != "Queue" and len(slots) < len(rows):
+        if self.view != "Queue" and len(slots) < len(rows) and not self.entry_titles():
             self.lookup.reorder_subset(rows, slots, tracks)
             self.refresh()
             self.dirty()
@@ -977,9 +1095,15 @@ class Player(QMainWindow):
                 order[dst] = src
             self.reorder(order)
         if selected:
-            self.select_rows(
-                {dst for dst, src in zip(slots, tracks, strict=True) if src in selected}
+            positions = dict(zip(tracks, slots, strict=True))
+            focus = positions.get(slots[cursor]) if 0 <= cursor < len(slots) else None
+            self.restore_table_position(
+                {positions[i] for i in selected if i in positions},
+                focus,
+                self.table.verticalScrollBar().value(),
             )
+            if focus is not None:
+                self.table.scrollTo(self.table.currentIndex())
 
     def move_tracks(self, indices, delta):
         if self.view not in ("Queue", "Playlists") or not indices:
@@ -1006,12 +1130,19 @@ class Player(QMainWindow):
             return
         size = len(self.queue)
         pos = self.index + 1 if next_up and size else size
+        titles = self.copy_titles(indices)
         self.queue[pos:pos] = [self.collection()[i] for i in indices]
         if not size:
             self.shuffle_order.reset()
             self.track_changed()
         elif pos < size:
-            self.shuffle_order.remap({i: i if i < pos else i + len(indices) for i in range(size)})
+            mapping = {i: i if i < pos else i + len(indices) for i in range(size)}
+            self.shuffle_order.remap(mapping)
+            self.remap_entries(mapping, queue=True)
+        if titles:
+            updated = self.entry_titles(queue=True).copy()
+            updated.update({str(pos + int(i)): pair for i, pair in titles.items()})
+            self.set_entry_titles("", updated)
         if next_up and self.s["shuffle"]:
             self.shuffle_order.prioritize(range(pos if size else 1, pos + len(indices)))
         else:

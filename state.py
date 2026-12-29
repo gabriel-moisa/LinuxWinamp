@@ -162,6 +162,10 @@ def defaults():
         "fade": 0,
         "remaining_time": False,
         "enqueue": False,
+        "request_q": False,
+        "request_middle": False,
+        "request_keep": False,
+        "entry_titles": {},
         "reconnect": True,
         "waveform": False,
         "queue": [DEMO],
@@ -430,6 +434,28 @@ def validate(raw):
     }
     if state["playlist"] not in state["playlists"]:
         state["playlist"] = next(iter(state["playlists"]), "")
+    # Sparse overrides belong to occurrences, never to the media metadata.
+    titles = {}
+    for name, entries in state["entry_titles"].items():
+        rows = state["queue"] if name == "" else state["playlists"].get(name)
+        if not rows or not isinstance(entries, dict):
+            continue
+        for key, entry in entries.items():
+            if (
+                isinstance(key, str)
+                and len(key) <= 10
+                and key.isdecimal()
+                and str(int(key)) == key
+                and int(key) < len(rows)
+                and isinstance(entry, list)
+                and len(entry) == 2
+                and entry[0] == rows[int(key)]
+                and valid_text(entry[1])
+                and entry[1].strip()
+                and len(entry[1].splitlines()) == 1
+            ):
+                titles.setdefault(name, {})[key] = [entry[0], entry[1].strip()]
+    state["entry_titles"] = titles
     state["station_names"] = saved_stations(state)
     return state
 
@@ -438,7 +464,7 @@ def snapshot(state):
     """Own mutable lists while sharing the immutable paths and numeric values."""
     result = state.copy()
     for key, value in state.items():
-        if key == "smart_views":
+        if key in ("smart_views", "entry_titles"):
             result[key] = deepcopy(value)
         elif isinstance(value, list) or key in ("station_names", "ratings", "skin_module_scales"):
             result[key] = value.copy()
@@ -715,14 +741,29 @@ class StagedImports(QThread):
 class PlaylistCopies:
     """Track only named playlist changes, separate from private player snapshots."""
 
-    def __init__(self, path, playlists, station_names=None):
+    def __init__(self, path, playlists, station_names=None, entry_titles=None):
         self.path = path.with_name("playlist-files.json")
         self.previous = {name: rows.copy() for name, rows in playlists.items()}
         self.station_names = dict(station_names or {})
+        self.titles = deepcopy(self.named_titles(entry_titles))
 
-    def write(self, playlists, station_names):
-        titles_changed = station_names != self.station_names
-        if not titles_changed and playlists == self.previous:
+    @staticmethod
+    def named_titles(entries):
+        # The empty key belongs to the queue, which has no managed copy.
+        return {name: rows for name, rows in (entries or {}).items() if name and rows}
+
+    def station_update(self, rows, station_names, overrides):
+        for i, src in enumerate(rows):
+            if self.station_names.get(src) != station_names.get(src):
+                entry = overrides.get(str(i))
+                if not entry or entry[0] != src:
+                    return True
+        return False
+
+    def write(self, playlists, station_names, entry_titles=None):
+        stations_changed = station_names != self.station_names
+        titles = self.named_titles(entry_titles)
+        if not stations_changed and playlists == self.previous and titles == self.titles:
             return
         try:
             saved = json.loads(self.path.read_bytes())
@@ -734,15 +775,19 @@ class PlaylistCopies:
         failure = None
         for name, rows in playlists.items():
             record = saved.get(name) if name in self.previous else None
+            overrides = titles.get(name, {})
             # A radio reimport can change EXTINF titles without changing URLs.
             # Only refresh existing copies for title-only updates.
-            if rows != self.previous.get(name) or (
-                record
-                and titles_changed
-                and any(self.station_names.get(src) != station_names.get(src) for src in rows)
-            ):
+            changed = rows != self.previous.get(name)
+            if not changed and record:
+                changed = overrides != self.titles.get(name, {}) or (
+                    stations_changed and self.station_update(rows, station_names, overrides)
+                )
+            if changed:
                 try:
-                    record = write_playlist_copy(name, rows, station_names, record)
+                    record = write_playlist_copy(
+                        name, rows, station_names, record, titles=overrides
+                    )
                 except (OSError, ValueError, OverflowError) as error:
                     failure = error
             if record:
@@ -751,6 +796,7 @@ class PlaylistCopies:
         # the reference. Never remove an exported file from the user's Music.
         self.previous = playlists
         self.station_names = station_names
+        self.titles = titles
         if records != saved:
             with tempfile.TemporaryDirectory(dir=self.path.parent, prefix=".copies-") as directory:
                 temp = Path(directory) / "index"
@@ -772,7 +818,12 @@ class StateWriter(QObject):
         self.copies = (
             None
             if launcher.PREVIEW
-            else PlaylistCopies(store.path, parent.s["playlists"], parent.s["station_names"])
+            else PlaylistCopies(
+                store.path,
+                parent.s["playlists"],
+                parent.s["station_names"],
+                parent.s["entry_titles"],
+            )
         )
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)
@@ -817,6 +868,6 @@ class StateWriter(QObject):
             return
         if self.copies is not None:
             try:
-                self.copies.write(state["playlists"], state["station_names"])
+                self.copies.write(state["playlists"], state["station_names"], state["entry_titles"])
             except (OSError, ValueError, TypeError, RecursionError, OverflowError) as err:
                 self.copy_failed.emit(f"~/Music · {err}")

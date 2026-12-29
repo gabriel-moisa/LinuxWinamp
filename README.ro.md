@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în 0.4.0** · Poți [solicita piese](#cereri-și-editarea-playlistului) fără să schimbi ordinea listei. Poți edita o singură intrare, verifica duplicatele și fișierele lipsă, reîncărca metadatele și sorta după titlu, fișier sau dosar.
+
 **Noutăți în 0.3.2** · Poți alege ordinea skinurilor Classic în meniu. Pe skinul argintiu, butoanele din bara de titlu au acum spațiu până la colțurile rotunjite. Butonul de alipire lasă titlul vizibil în playlistul compact. Playerul recunoaște mai multe variante de afișaj, glisoare și culori din skinurile vechi. Când reimporți un playlist radio, numele noi ale posturilor se actualizează și în copiile gestionate din `~/Music`.
 
 **Noutăți în 0.3.1** · Poți alege dintre [50 de presetări pentru egalizator](#presetările-egalizatorului) în ambele interfețe. O săgeată discretă marchează locul alipirii, iar egalizatorul reapare imediat în XWayland. Pentru muzică și playlisturi, folderul implicit este `~/Music`.
@@ -16,11 +18,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă `linuxwinamp_0.3.2_all.deb` și `linuxwinamp_0.3.2_all.deb.sha256` din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.0. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.3.2_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.3.2_all.deb
+sha256sum -c linuxwinamp_0.4.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.0_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -77,7 +79,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.3.2_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -155,6 +157,21 @@ Apasă **J** sau **F3** pentru a căuta fără să muți panourile. Poți scrie 
 Folosește săgețile pentru câte un rând sau **Page Up** și **Page Down** pentru câte o pagină. **Enter** pornește redarea, iar **Ctrl+Enter** mută selecția imediat după piesa curentă. Dacă apeși combinația înainte să apară primul rezultat, playerul îl așteaptă. Modifică textul sau apasă **Esc** pentru a anula comanda.
 
 Rezultatele din **J** se actualizează când apar piese noi sau se încarcă titlurile. La adăugarea pieselor, selecția rămâne pe aceeași poziție din coadă, inclusiv pentru duplicate. Dacă se schimbă coada în timp ce playerul așteaptă primul rezultat, comanda în așteptare se anulează.
+
+## Cereri și editarea playlistului
+
+În ambele interfețe, apasă **Ctrl+Shift+J**, scrie câteva cuvinte sau o poziție precum `#857` și alege **Arată în lista de redare**. Playerul selectează exact acel rând și continuă să redea piesa curentă.
+
+În coadă sau în rezultatele căutării, alege **Solicită piesa** sau folosește **Alt+clic**. Dacă asculți A din lista A, B, C și soliciți C, vei auzi A, C, B. Lista rămâne în ordinea inițială. Numărul din paranteze drepte arată poziția cererii. În **Cereri** poți schimba ordinea, elimina o cerere sau goli lista de cereri. În modul aleatoriu, după cereri se reia ordinea stabilită anterior.
+
+Pe Xfce, Alt+clic poate muta fereastra. Poți folosi butonul din căutare sau meniul contextual. Din **Cereri** poți activa clicul cu butonul din mijloc sau tasta **Q**. Implicit, **Q** mută selecția după piesa curentă. Cererile se șterg la închidere. Dacă activezi păstrarea lor la înlocuirea listei, o piesă trebuie să apară de același număr de ori în ambele liste pentru ca playerul să regăsească exemplarul cerut.
+
+Deschide meniul unui rând cu clic dreapta sau **Shift+F10**. În modul clasic ai și meniul **Misc**. Editorul clasic lucrează pe coada curentă, inclusiv când biblioteca afișează alt playlist.
+
+* **Editează intrarea** schimbă titlul sau calea unui singur rând. Lasă titlul gol pentru a folosi din nou etichetele. O cale relativă pornește din `~/Music`. Schimbarea căii piesei curente oprește redarea.
+* **Reîncarcă metadatele** recitește etichetele și durata fișierelor selectate în fundal. Titlurile introduse manual se păstrează.
+* **Verifică duplicatele** compară căile și adresele identice din întreaga listă. Prima apariție se păstrează, iar piesa curentă este inițial debifată. **Verifică fișierele lipsă** omite posturile radio și dosarele pe care nu le poate verifica. După confirmare dispar doar rândurile bifate. Fișierele rămân pe disc.
+* **Sortează după** permite sortarea după titlul afișat, numele fișierului sau dosar și nume. Într-un tabel filtrat se reordonează doar pozițiile vizibile.
 
 ## Playlisturi și radio
 

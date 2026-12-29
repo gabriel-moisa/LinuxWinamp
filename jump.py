@@ -2,7 +2,6 @@
 
 import re
 from bisect import bisect_left
-from pathlib import Path
 from time import monotonic
 
 from PyQt6.QtCore import QAbstractListModel, QEvent, QModelIndex, Qt, QTimer, pyqtSignal
@@ -11,6 +10,7 @@ from PyQt6.QtWidgets import QLineEdit, QPushButton, QTableView
 
 from dialogs import PlayerDialog
 from player import search_key
+from request_dialog import show_requests
 from widgets import TrackTable, box, label
 
 
@@ -19,6 +19,7 @@ class Matches(QAbstractListModel):
 
     def __init__(self, window, parent):
         super().__init__(parent)
+        self.player = window
         self.sources = window.queue.copy()
         self.lookup = window.lookup
         self.indices = range(len(self.sources))
@@ -39,10 +40,11 @@ class Matches(QAbstractListModel):
         ):
             return None
         i = self.indices[index.row()]
-        src = self.sources[i]
-        info = self.lookup.get(src, {})
-        title = " — ".join(filter(None, (info.get("artist"), info.get("title"))))
-        return f"{i + 1}.  {title or Path(src).name or src}"
+        if i >= len(self.player.queue) or self.player.queue[i] != self.sources[i]:
+            return None
+        number = self.player.requests.number(i)
+        badge = f"[{number}]  " if number else ""
+        return f"{badge}{i + 1}.  {self.player.entry_title(i, queue=True)}"
 
     def search(self, text):
         query = search_key(text).strip()
@@ -86,6 +88,7 @@ class Matches(QAbstractListModel):
         end = monotonic() + 0.004
         sources, candidates = self.sources, self.candidates
         cached, build = self.lookup.search.get, self.lookup.search_text
+        titles = self.player.entry_titles(queue=True)
         first, rest = self.first, self.rest
         found = []
         while self.cursor < len(candidates):
@@ -93,6 +96,10 @@ class Matches(QAbstractListModel):
             for i in candidates[self.cursor : stop]:
                 src = sources[i]
                 text = cached(src) or build(src)
+                # Overrides belong to one occurrence. Never cache one against
+                # the source shared by every other copy of the same track.
+                if titles and str(i) in titles:
+                    text += " " + search_key(self.player.entry_override(i, queue=True))
                 if first not in text:
                     continue
                 for word in rest:
@@ -119,7 +126,7 @@ class JumpDialog(PlayerDialog):
         super().__init__(window)
         self.player = window
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.resize(510, 365)
+        self.resize(560, 365)
         layout = box(self, True, 10, 14)
         top = box()
         self.heading = label("", "brand")
@@ -127,10 +134,13 @@ class JumpDialog(PlayerDialog):
         top.addStretch()
         self.count = label()
         top.addWidget(self.count)
+        self.manage = QPushButton()
+        self.manage.setAutoDefault(False)
+        self.manage.clicked.connect(lambda: show_requests(self.player))
+        top.addWidget(self.manage)
         layout.addLayout(top)
         self.query = QLineEdit()
         self.query.setClearButtonEnabled(True)
-        self.query.installEventFilter(self)
         layout.addWidget(self.query)
         # A single fixed-height column goes straight to the current track.
         # QListView asks Python about every preceding row during layout.
@@ -142,8 +152,20 @@ class JumpDialog(PlayerDialog):
         self.results.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.model = Matches(window, self)
         self.results.setModel(self.model)
+        self.query.installEventFilter(self)
+        self.results.installEventFilter(self)
+        self.viewport = self.results.viewport()
+        self.viewport.installEventFilter(self)
         layout.addWidget(self.results)
         bottom = box()
+        self.reveal = QPushButton()
+        self.reveal.setAutoDefault(False)
+        self.reveal.clicked.connect(self.show_in_playlist)
+        bottom.addWidget(self.reveal)
+        self.request = QPushButton()
+        self.request.setAutoDefault(False)
+        self.request.clicked.connect(self.toggle_request)
+        bottom.addWidget(self.request)
         bottom.addStretch()
         self.cancel = QPushButton()
         self.cancel.setAutoDefault(False)
@@ -185,8 +207,15 @@ class JumpDialog(PlayerDialog):
         self.query.setPlaceholderText(f"{t('Search')}  ·  #123")
         self.results.setAccessibleName(t("Queue"))
         self.cancel.setText(t("Cancel"))
+        self.reveal.setText(t("Show in playlist"))
+        # Reserve both labels before the window manager positions this dialog.
+        # Growing it on the first request can push Play past the right edge.
+        self.request.setText(t("Remove request"))
+        self.request.setMinimumWidth(self.request.sizeHint().width())
+        self.request.setToolTip(t("Alt+click"))
         self.next_up.setText(t("Play next"))
         self.play.setText(t("Play"))
+        self.refresh_requests()
         if not self.model.rowCount() and not self.model.timer.isActive():
             self.count.setText(t("No results"))
 
@@ -194,6 +223,12 @@ class JumpDialog(PlayerDialog):
         self.pending_action = None
         self.restore_index = None
         self.model.search(text)
+
+    def refresh_requests(self):
+        total = len(self.player.requests.pending)
+        self.manage.setText(self.player.t("Requests") + (f" ({total})" if total else ""))
+        self.results.viewport().update()
+        self.update_actions()
 
     def refresh_queue(self):
         model, queue = self.model, self.player.queue
@@ -248,6 +283,28 @@ class JumpDialog(PlayerDialog):
                 action()
 
     def eventFilter(self, obj, event):
+        if (
+            obj is self.viewport
+            and event.type() in (QEvent.Type.MouseButtonPress, QEvent.Type.MouseButtonDblClick)
+            and self.player.request_click(event)
+        ):
+            index = self.results.indexAt(event.position().toPoint())
+            if index.isValid() and event.type() == QEvent.Type.MouseButtonPress:
+                self.results.setCurrentIndex(index)
+                self.toggle_request()
+            return True
+        if (
+            obj is self.results
+            and event.type() == QEvent.Type.KeyPress
+            and event.key() == Qt.Key.Key_Q
+            and event.modifiers() == Qt.KeyboardModifier.NoModifier
+        ):
+            if not event.isAutoRepeat():
+                if self.player.s["request_q"]:
+                    self.toggle_request()
+                else:
+                    self.enqueue()
+            return True
         if obj is not self.query or event.type() != QEvent.Type.KeyPress:
             return super().eventFilter(obj, event)
         key = event.key()
@@ -277,6 +334,10 @@ class JumpDialog(PlayerDialog):
         if valid:
             self.restore_index = None
         self.play.setEnabled(valid)
+        self.reveal.setEnabled(valid)
+        self.request.setEnabled(valid)
+        requested = valid and self.player.requests.number(self.model.indices[row])
+        self.request.setText(self.player.t("Remove request" if requested else "Request"))
         self.next_up.setEnabled(valid and self.model.indices[row] != self.player.index)
 
     def enqueue(self):
@@ -288,23 +349,38 @@ class JumpDialog(PlayerDialog):
     def accept(self):
         self.choose(False)
 
-    def choose(self, next_up):
+    def selected_index(self):
         row = self.results.currentIndex().row()
         if row < 0 or row >= len(self.model.indices):
-            return
+            return None
         i = self.model.indices[row]
         w = self.player
         if i >= len(w.queue) or w.queue[i] != self.model.sources[i]:
             self.model.reload(w.queue, self.query.text())
             self.count.setText(w.t("List changed. Try again."))
+            return None
+        return i
+
+    def toggle_request(self):
+        i = self.selected_index()
+        if i is not None:
+            self.player.toggle_requests([i])
+
+    def show_in_playlist(self):
+        i = self.selected_index()
+        if i is not None:
+            super().accept()
+            self.player.reveal_queue_row(i)
+
+    def choose(self, next_up):
+        i = self.selected_index()
+        if i is None:
             return
+        w = self.player
         if next_up:
+            title = self.results.currentIndex().data()
             w.enqueue([i], True, queue=True)
-            w.show_notice(
-                w.t("Play next")
-                + " · "
-                + self.model.data(self.model.index(row), Qt.ItemDataRole.DisplayRole)
-            )
+            w.show_notice(w.t("Play next") + " · " + title)
         else:
             w.shuffle_order.reset()
             w.start(i)

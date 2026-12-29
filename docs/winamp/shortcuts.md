@@ -6,6 +6,8 @@ This is a binding comparison for implementation. Read each key in the **focused 
 
 Compare the 0.2.0 handlers in [Window.shortcuts and eventFilter](../../linuxwinamp.py), [the Classic editor](../../classic_panels.py), [JumpDialog](../../jump.py) and [Video](../../widgets.py). “Same” means the main action. Verify the edge cases in the linked topic before claiming an exact match.
 
+In **0.4.0**, press **Ctrl+Shift+J** in either layout to open Jump to track. Use **Alt+click** to toggle a request or enable **Q** or middle-click in **Requests**. **Q** defaults to **Play next**. Xfce may reserve Alt+click for window movement. See the [requests guide](../../README.md#one-off-requests).
+
 ## Main player and windows
 
 | Winamp keys | Action | LinuxWinamp 0.2.0 |

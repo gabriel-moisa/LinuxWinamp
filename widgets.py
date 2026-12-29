@@ -837,6 +837,8 @@ class TrackModel(QAbstractTableModel):
         self.indices = ()
         self.marker = 0
         self.primary = 1
+        self.titles = {}
+        self.requests = None
 
     def set_colors(self, colors):
         self.accent = QColor(colors["accent"])
@@ -873,10 +875,18 @@ class TrackModel(QAbstractTableModel):
         col = index.column()
         i = self.indices[index.row()]
         src = self.sources[i]
+        badge = ""
+        if (
+            role == Qt.ItemDataRole.DisplayRole
+            and col == self.primary
+            and self.requests
+            and (number := self.requests.number(i))
+        ):
+            badge = f"[{number}]  "
         if FIELDS[col] == "rating":
             stars = self.settings["ratings"].get(src, 0)
             if role == Qt.ItemDataRole.DisplayRole:
-                return "★" * stars if stars else "—"
+                return badge + ("★" * stars if stars else "—")
             if role in (Qt.ItemDataRole.AccessibleTextRole, Qt.ItemDataRole.ToolTipRole):
                 return f"{self.headers[col]} {stars}/5" if stars else self.unrated
         if FIELDS[col] in STATISTICS and role in (
@@ -886,11 +896,15 @@ class TrackModel(QAbstractTableModel):
         ):
             value = self.settings["statistics"].get(src, {}).get(FIELDS[col])
             if not value:
-                return "—"
+                return badge + "—"
             if FIELDS[col] in DATES:
-                return time.strftime("%Y-%m-%d %H:%M", time.localtime(value))
-            return str(value)
+                return badge + time.strftime("%Y-%m-%d %H:%M", time.localtime(value))
+            return badge + str(value)
         info = self.lookup.get(src) or basic_info(src)
+        if col == 1 and self.titles:
+            entry = self.titles.get(str(i))
+            if entry and entry[0] == src:
+                info = {**info, "title": entry[1]}
         active = i == self.active or src == self.active
         if role == Qt.ItemDataRole.DecorationRole and col == self.marker:
             if info.get("missing"):
@@ -910,11 +924,11 @@ class TrackModel(QAbstractTableModel):
             if col == 0:
                 return "" if active or info.get("missing") else str(i + 1)
             if col == 4:
-                return clock(info["length"]) if info["length"] else "–:––"
+                return badge + (clock(info["length"]) if info["length"] else "–:––")
             value = field_value(info, FIELDS[col])
             if FIELDS[col] == "bitrate":
-                return f"{value} kbps" if value else ""
-            return value
+                value = f"{value} kbps" if value else ""
+            return f"{badge}{value}" if badge else value
         return None
 
     def flags(self, index):

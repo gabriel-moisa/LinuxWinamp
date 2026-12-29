@@ -6,6 +6,7 @@ import os
 import re
 import tempfile
 import unicodedata
+from copy import deepcopy
 from html import escape
 from pathlib import Path
 from urllib.parse import quote, unquote, urljoin
@@ -383,11 +384,14 @@ def export_location(src, prefix, *, uri):
     return src
 
 
-def playlist_lines(kind, parent, rows, lookup, station_names=None):
+def playlist_lines(kind, parent, rows, lookup, station_names=None, *, titles=None):
     # Include the directory separator so /Music-v2 never matches /Music/.
     prefix = os.path.join(parent, "")
 
-    def tags(src):
+    def tags(index, src):
+        entry = titles.get(str(index)) if titles else None
+        if entry and entry[0] == src:
+            return {**lookup.get(src, {}), "title": entry[1]}
         if station_names and src in station_names and src not in lookup:
             return {"title": station_names[src]}
         return lookup.get(src, {})
@@ -395,10 +399,10 @@ def playlist_lines(kind, parent, rows, lookup, station_names=None):
     if kind == "xspf":
         yield '<?xml version="1.0" encoding="utf-8"?>'
         yield '<playlist version="1" xmlns="http://xspf.org/ns/0/"><trackList>'
-        for src in rows:
+        for index, src in enumerate(rows):
             location = escape(export_location(src, prefix, uri=True), quote=False)
             parts = [f"<track><location>{location}</location>"]
-            info = tags(src)
+            info = tags(index, src)
             for key, tag in (("title", "title"), ("artist", "creator"), ("album", "album")):
                 if info.get(key):
                     value = escape(clean_title(info[key]), quote=False)
@@ -413,7 +417,7 @@ def playlist_lines(kind, parent, rows, lookup, station_names=None):
     i = 0
     for i, src in enumerate(rows, 1):
         location = export_location(src, prefix, uri=False)
-        info = tags(src)
+        info = tags(i - 1, src)
         title = ""
         if info:
             title = clean_title(" - ".join(filter(None, (info.get("artist"), info.get("title")))))
@@ -461,7 +465,7 @@ def publish_copy(staged, path):
         staged.unlink()
 
 
-def write_playlist_copy(name, rows, station_names, saved):
+def write_playlist_copy(name, rows, station_names, saved, *, titles=None):
     """Update an unmodified player-owned M3U8, or publish a fresh private file."""
     folder = music_folder()
     stem = playlist_stem(name)
@@ -475,7 +479,7 @@ def write_playlist_copy(name, rows, station_names, saved):
         staged = Path(directory) / "playlist"
         with staged.open("w", encoding="utf-8") as output:
             os.fchmod(output.fileno(), 0o600)
-            for line in playlist_lines("m3u8", folder, rows, {}, station_names):
+            for line in playlist_lines("m3u8", folder, rows, {}, station_names, titles=titles):
                 output.write(line + "\n")
             output.flush()
             os.fsync(output.fileno())
@@ -501,7 +505,7 @@ def write_playlist_copy(name, rows, station_names, saved):
         raise FileExistsError(target(1))
 
 
-def export_list(path, rows, lookup=None, *, original=None, station_names=None):
+def export_list(path, rows, lookup=None, *, original=None, station_names=None, titles=None):
     kind = ext(path)
     if kind not in WRITABLE:
         raise ValueError("Unsupported playlist format")
@@ -513,7 +517,7 @@ def export_list(path, rows, lookup=None, *, original=None, station_names=None):
         raise OSError(output.errorString())
     try:
         block = bytearray()
-        for line in playlist_lines(kind, parent, rows, lookup or {}, station_names):
+        for line in playlist_lines(kind, parent, rows, lookup or {}, station_names, titles=titles):
             block.extend(line.encode("utf-8"))
             block.append(10)
             if len(block) >= 32768:
@@ -537,13 +541,14 @@ def export_list(path, rows, lookup=None, *, original=None, station_names=None):
 class PlaylistWriter(QThread):
     """The queue and index may change during export. Tag records are replaced as a unit."""
 
-    def __init__(self, path, rows, lookup, station_names=None):
+    def __init__(self, path, rows, lookup, station_names=None, *, titles=None):
         super().__init__()
         self.path = path
         self.original = destination_state(path)
         self.rows = rows.copy()
         self.lookup = lookup.copy()
         self.station_names = station_names.copy() if station_names else None
+        self.titles = deepcopy(titles)
         self.error = ""
 
     def run(self):
@@ -554,6 +559,7 @@ class PlaylistWriter(QThread):
                 self.lookup,
                 original=self.original,
                 station_names=self.station_names,
+                titles=self.titles,
             )
         except FileExistsError:
             self.error = "File changed"

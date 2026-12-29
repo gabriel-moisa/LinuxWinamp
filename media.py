@@ -789,6 +789,7 @@ class Engine(QObject):
     BACKGROUND_MS = 125
     PAUSED_MS = 200
 
+    stopped = pyqtSignal()
     finished = pyqtSignal()
     unplayable = pyqtSignal(str)
     error = pyqtSignal(str)
@@ -1016,7 +1017,7 @@ class Engine(QObject):
             self.current.clear_visuals()
         self.changed.emit()
 
-    def stop(self):
+    def stop(self, *, advancing=False):
         self.network = None
         self.listening = None
         self.stop_after = False
@@ -1028,6 +1029,8 @@ class Engine(QObject):
         self.current = None
         self.position = self.duration = 0
         self.state = "Stopped"
+        if not advancing:
+            self.stopped.emit()
         self.changed.emit()
 
     def seek(self, seconds):
@@ -1087,7 +1090,7 @@ class Engine(QObject):
                 not network or (not network.ever_started and network.src in self.s["station_names"])
             )
         )
-        self.stop()
+        self.stop(advancing=skip)
         if skip:
             self.unplayable.emit(detail)
         else:
@@ -1187,7 +1190,7 @@ class Engine(QObject):
                     self.counted.emit(self.listening.src)
                 advance = self.fade_out_at is None and not self.stop_after
                 interrupted = network and network.live and self.s["reconnect"] and advance
-                self.stop()
+                self.stop(advancing=advance and not interrupted)
                 if interrupted:
                     self.error.emit("Stream disconnected")
                 elif advance:

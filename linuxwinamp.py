@@ -103,6 +103,7 @@ from media import (
     web,
 )
 from player import Player, clock, search_key
+from playlist_editor import PlaylistEditor
 from playlists import (
     WRITABLE,
     PlaylistWriter,
@@ -138,7 +139,7 @@ from widgets import (
 )
 
 
-class Window(Player):
+class Window(PlaylistEditor, Player):
     def __init__(self, name=None):
         super().__init__()
         self.setWindowTitle(launcher.APP_TITLE)
@@ -163,6 +164,7 @@ class Window(Player):
         self.large_size = self.size()
         self.convert_job = None
         self.jump_dialog = None
+        self.request_dialog = None
         self.equalizer = None
         self.in_tray = False
         self.restore_video = False
@@ -958,8 +960,6 @@ class Window(Player):
         position = self.pending_table_position if self.waiting_search else self.table_position()
         key = self.pending_search_key
         self.refresh()
-        if self.jump_dialog:
-            self.jump_dialog.refresh_queue()
         if self.waiting_search:
             self.pending_table_position = position
             self.pending_search_key = key
@@ -1037,7 +1037,7 @@ class Window(Player):
         elif self.view == "Library":
             self.visible, seconds = self.library_bar.apply(rows, query)
         else:
-            self.visible, seconds = self.lookup.filter_rows(rows, query)
+            self.visible, seconds = self.filter_entries(rows, query)
         if named:
             self.update_countries(rows, query)
             for i, button in enumerate(self.list_actions):
@@ -1052,7 +1052,13 @@ class Window(Player):
         active = self.active_track(rows)
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
+        model.titles = self.entry_titles()
+        model.requests = self.requests if self.view == "Queue" else None
         model.replace(rows, self.visible, self.lookup, active, self.s, self.t("Unrated"))
+        if self.jump_dialog:
+            self.jump_dialog.refresh_queue()
+        if self.request_dialog:
+            self.request_dialog.refresh()
         if self.view == "Queue" and active in self.visible:
             self.table.scrollTo(self.table.row_index(self.visible.index(active)))
         self.visible_radio = radio
@@ -1245,6 +1251,8 @@ class Window(Player):
                 return self.s["ratings"].get(src, 0)
             if field in STATISTICS:
                 return self.s["statistics"].get(src, {}).get(field, 0)
+            if field == "title" and (title := self.entry_override(i)):
+                return title.casefold()
             if field == "title" and src in self.lookup.stations:
                 return self.lookup.stations[src].casefold()
             v = field_value(self.lookup.get(src) or self.row_info(src), field)
@@ -1259,13 +1267,13 @@ class Window(Player):
         tracks = sorted(self.visible, key=value, reverse=reverse)
         self.reorder_visible(tracks, set(self.selected()))
 
-    def prompt_playlist(self, tracks=(), rename=False):
+    def prompt_playlist(self, tracks=(), rename=False, *, titles=None):
         initial = self.s["playlist"] if rename else ""
         name, ok = QInputDialog.getText(
             self, self.t("Rename" if rename else "New playlist"), self.t("Name"), text=initial
         )
         if ok and name.strip():
-            if self.name_playlist(name, tracks, rename):
+            if self.name_playlist(name, tracks, rename, titles=titles):
                 if self.compact:
                     self.toggle_compact()
                 return True
@@ -1306,14 +1314,18 @@ class Window(Player):
             action.setChecked(selected == {stars})
             action.triggered.connect(lambda checked=False, n=stars: self.rate(tracks, n))
 
-    def add_to_playlist_menu(self, menu, tracks):
+    def add_to_playlist_menu(self, menu, tracks, *, titles=None):
         submenu = menu.addMenu(self.t("Add to playlist"))
-        submenu.addAction(self.t("New playlist"), lambda: self.prompt_playlist(tracks))
+        submenu.addAction(
+            self.t("New playlist"), lambda: self.prompt_playlist(tracks, titles=titles)
+        )
         if self.s["playlists"]:
             submenu.addSeparator()
         for name in self.s["playlists"]:
             action = submenu.addAction(name.replace("&", "&&"))
-            action.triggered.connect(lambda checked=False, n=name: self.append_playlist(n, tracks))
+            action.triggered.connect(
+                lambda checked=False, n=name: self.append_playlist(n, tracks, titles=titles)
+            )
 
     def menu(self, entries, anchor=None, *, panel=None):
         # Wayland positions a popup relative to its parent surface. A detached
@@ -1468,7 +1480,7 @@ class Window(Player):
                     else []
                 ),
                 ("New playlist", self.prompt_playlist, "Ctrl+N"),
-                ("Save queue as playlist", lambda: self.prompt_playlist(list(self.queue))),
+                ("Save queue as playlist", lambda: self.prompt_playlist(self.queue)),
                 *(
                     [("Save results as playlist", self.save_results)]
                     if filtered and self.visible
@@ -1478,6 +1490,8 @@ class Window(Player):
                 ("Import playlists", self.choose_playlists),
                 ("Save playlist", self.export, "Ctrl+S"),
                 ("Columns", self.choose_columns),
+                ("Jump to track", self.jump_dialog_open, "Ctrl+Shift+J"),
+                *self.playlist_tools(self.selected()),
                 ("Select all", self.table.selectAll, "Ctrl+A"),
                 ("Invert selection", self.invert_selection, "Ctrl+I"),
                 *(
@@ -1512,10 +1526,15 @@ class Window(Player):
         tracks = [self.collection()[index] for index in indices]
         items = [
             ("Play", lambda: self.activate(i)),
-            ("Play next", lambda: self.enqueue(indices, True), "Q"),
+            (
+                "Play next",
+                lambda: self.enqueue(indices, True),
+                "" if self.view == "Queue" and self.s["request_q"] else "Q",
+            ),
             ("Favorites", lambda: self.favorite(src)),
             lambda menu: self.add_rating_menu(menu, tracks),
-            lambda menu: self.add_to_playlist_menu(menu, tracks),
+            lambda menu: self.add_to_playlist_menu(menu, tracks, titles=self.copy_titles(indices)),
+            *self.playlist_tools(indices, i),
         ]
         if self.view in ("Queue", "Playlists"):
             items.extend(
@@ -1547,7 +1566,11 @@ class Window(Player):
     def save_results(self):
         if self.visible:
             rows = self.collection()
-            self.prompt_playlist([rows[i] for i in self.visible])
+            tracks = [rows[i] for i in self.visible]
+            if self.entry_titles():
+                self.prompt_playlist(tracks, titles=self.copy_titles(self.visible))
+            else:
+                self.prompt_playlist(tracks)
 
     def clear_list(self):
         self.confirm_removal(self.visible, "Remove results" if self.filtered() else "Clear")
@@ -1711,6 +1734,7 @@ class Window(Player):
                     self.queue if queue else self.collection(),
                     self.lookup.data,
                     self.lookup.stations,
+                    titles=self.entry_titles(queue=queue),
                 )
             except OSError as err:
                 return self.error(str(err))
@@ -2226,6 +2250,7 @@ class Window(Player):
             "S": ("Shuffle", self.shuffle_click),
             "R": ("Repeat", self.cycle),
             "J": ("Search", self.jump),
+            "Ctrl+Shift+J": ("Jump to track", self.jump_dialog_open),
             "F3": ("Search", self.jump),
             "Ctrl+J": ("Jump to time", self.jump_time),
             "Ctrl+T": ("Remaining time", self.toggle_time),
@@ -2236,7 +2261,14 @@ class Window(Player):
             "Alt+M": ("Hide", self.showMinimized),
             "Ctrl+V": ("Stop after current", self.stop_later),
             "Shift+V": ("Fade out and stop", self.engine.fade_stop),
-            "Q": ("Play next", lambda: self.enqueue(self.edit_selection(), True)),
+            "Q": (
+                "Play next",
+                lambda: (
+                    self.toggle_requests(self.edit_selection())
+                    if self.view == "Queue" and self.s["request_q"]
+                    else self.enqueue(self.edit_selection(), True)
+                ),
+            ),
             "Ctrl+I": ("Invert selection", self.invert_selection),
             "Ctrl+R": ("Reverse order", self.arrange),
             "Ctrl+Shift+R": ("Randomize order", lambda: self.arrange(True)),
@@ -2333,6 +2365,16 @@ class Window(Player):
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        if (
+            kind == QEvent.Type.MouseButtonPress
+            and self.view == "Queue"
+            and obj is self.table.viewport()
+            and self.request_click(event)
+        ):
+            row = self.table.rowAt(event.position().toPoint().y())
+            if 0 <= row < len(self.visible):
+                self.toggle_requests([self.visible[row]])
+                return True
         if (
             kind == QEvent.Type.ToolTip
             and self.desk
@@ -2578,6 +2620,8 @@ class Window(Player):
         table.verticalHeader().hide()
         table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for row, (key, (title, _)) in enumerate(self.keys.items()):
+            if key == "Q" and self.s["request_q"]:
+                title = "Toggle request"
             table.setItem(row, 0, QTableWidgetItem(key))
             text = " / ".join(self.t(part) for part in title.split(" / "))
             table.setItem(row, 1, QTableWidgetItem(text))
@@ -2592,16 +2636,19 @@ class Window(Player):
 
     def jump(self):
         if self.desk:
-            if self.jump_dialog is None:
-                self.jump_dialog = JumpDialog(self)
-                self.jump_dialog.finished.connect(lambda: setattr(self, "jump_dialog", None))
-                self.jump_dialog.open()
-            else:
-                self.jump_dialog.raise_()
-                self.jump_dialog.query.setFocus()
-            return
-        self.switch("Queue")
-        self.focus_search()
+            self.jump_dialog_open()
+        else:
+            self.switch("Queue")
+            self.focus_search()
+
+    def jump_dialog_open(self):
+        if self.jump_dialog is None:
+            self.jump_dialog = JumpDialog(self)
+            self.jump_dialog.finished.connect(lambda: setattr(self, "jump_dialog", None))
+            self.jump_dialog.open()
+        else:
+            self.jump_dialog.raise_()
+            self.jump_dialog.query.setFocus()
 
     def toggle_time(self):
         self.option("remaining_time", not self.s["remaining_time"])

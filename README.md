@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.4.0** · [Request tracks](#playlist-editing-and-requests) without rearranging the list. Edit the title or path of one copy, review duplicates and missing files, reread tags, and sort by title, filename or folder in either layout.
+
 **New in 0.3.2** · [Classic skins](#winamp-classic-skins-and-windows) can appear in your preferred order. The silver title buttons sit inside the rounded corners, and the Dock button leaves room for compact playlist titles. Older skins can use alternate clock digits, shorter sliders and more playlist color formats. If a radio station changes its name, reimporting its playlist updates the title in managed copies under `~/Music`.
 
 **New in 0.3.1** · Choose from [50 equalizer presets](#equalizer-and-windows-presets) in the regular player or Classic. Classic panels show a small arrow while docking and the EQ returns immediately on XWayland. [Music and playlist files](#music-folder) default to `~/Music`.
@@ -32,11 +34,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save `linuxwinamp_0.3.2_all.deb` and `linuxwinamp_0.3.2_all.deb.sha256` from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.0 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.3.2_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.3.2_all.deb
+sha256sum -c linuxwinamp_0.4.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.0_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -115,7 +117,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.3.2_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.0_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -388,6 +390,24 @@ LinuxWinamp writes edits to a temporary copy beside the original, reads back the
 
 Embedded front covers take priority over other embedded pictures. For an external picture, use the same base name as the song or name it cover, folder or front with a JPEG or PNG extension. Previews decode in the background. LinuxWinamp limits cover data to 16 MiB and previews to 48 megapixels of source image data.
 
+## Playlist editing and requests
+
+Right-click a queue row or press **Shift+F10**. In Classic you can also use **Misc** at the bottom of the playlist. The Classic editor always acts on the live queue, even when the Library shows another list.
+
+* **Edit entry** changes the display title or path for one occurrence. Clear the title to follow the source again. A relative path starts in `~/Music`. Changing the path of the playing row stops it. Title edits leave playback, file tags and other playlists alone.
+* **Refresh metadata** rereads the selected local files in the background. All copies of each file share the refreshed tags and duration. Their own display titles take precedence.
+* **Review duplicates** compares exact paths and URLs across the entire list. It keeps the first copy and initially leaves the current row unchecked. **Review missing files** skips streams and folders it cannot verify. Check the preview and choose **Remove** to remove only checked rows. Both commands leave media files on disk.
+* **Sort by** offers display title, filename, or folder and filename. Equal keys keep their order. A filtered table rearranges only visible positions.
+* **Ctrl+Shift+J** opens Jump to track in both layouts. Type `#857` or search by words. Choose **Show in playlist** to reveal that exact row without playing it. In Classic, **J** and **F3** also open the dialog.
+
+### One-off requests
+
+Choose **Request** in the queue or Jump to track. You can also use **Alt+click**. A number such as **[2]** means the second pending request. If A is playing in a list of A, B and C, requesting C plays A, C, B. The playlist stays in its original order. Shuffle resumes its previous order too. **Repeat track** holds requests until you press Next or change repeat mode.
+
+Open **Requests** to move a choice up or down, remove it, or clear all pending choices. The dialog also lets you enable middle-click and assign **Q** to requests in the queue and search results. By default **Q** runs **Play next**, which moves the selection after the current track. On Xfce the window manager may use Alt+click to move windows. Use the menu, the Request button or either optional binding.
+
+Requests last for the current session. Replacing the list clears them unless you enable **Keep matching requests when replacing the playlist**. A row is retained only when its path or URL occurs the same number of times in both lists. The second copy maps to the second copy.
+
 ## Saved playlists
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
@@ -432,7 +452,8 @@ The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-wi
 | Alt+E, Alt+L, Alt+P, Ctrl+H | Queue, library, playlists, history |
 | Alt+G, Alt+3, Alt+V | Equalizer, file tags, video window |
 | Ctrl+V, Shift+V | Stop after the current track, fade out and stop |
-| Q, Del, Shift+F10 | Play selection next, remove from list, open the row menu |
+| Ctrl+Shift+J, Alt+click | Open Jump to track, toggle a request in the queue or results |
+| Q, Del, Shift+F10 | Play selection next (or toggle requests when enabled), remove from list, open the row menu |
 | Ctrl+I, Ctrl+Del | Invert visible selection, keep selected visible tracks after confirmation |
 | Ctrl+R, Ctrl+Shift+R | Reverse or randomize visible tracks in the queue or named playlist |
 | Keypad 1 and 3 | Jump ten queue positions backward or forward |
@@ -480,7 +501,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.3.2_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.4.0_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

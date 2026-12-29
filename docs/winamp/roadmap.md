@@ -2,7 +2,7 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
-**0.3.2 covers Classic windows and skin compatibility.** The proposed 0.4.0 release focuses on playlist editing and requests. Later versions are tentative. A checked box means the change is implemented in the project.
+**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Later versions are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 
@@ -17,30 +17,30 @@ To check the patch, try **Ctrl+Alt+W** and switch skins while playing. Detach th
 
 ## 0.4.0 · Playlist editing and requests
 
-These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.md). Implement the first eight in both the regular and Classic interfaces. Give each occurrence its own identity so that two copies of one file can be selected, edited and requested independently.
+These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.md). Both interfaces keep repeated occurrences independent through selection, editing, sorting and requests.
 
 ### 1. Review and edit entries
 
-- [ ] **EDIT-10** Preview missing local files before removing entries. Skip streams and unavailable drives.
-- [ ] **EDIT-11** Preview duplicates, keep the first by default and identify the playing copy. Removing rows must leave the files on disk.
-- [ ] **EDIT-14** Edit one entry’s display title or path without changing file tags or other playlists.
-- [ ] **EDIT-15** Reread tags and duration for selected tracks without interrupting playback.
+- [x] **EDIT-10** Preview missing local files before removing entries. Skip streams and unavailable drives.
+- [x] **EDIT-11** Preview duplicates, keep the first by default and identify the playing copy. Removing rows must leave the files on disk.
+- [x] **EDIT-14** Edit one entry’s display title or path without changing file tags or other playlists.
+- [x] **EDIT-15** Reread tags and duration for selected tracks without interrupting playback.
 
 ### 2. Sort and find tracks
 
-- [ ] **EDIT-19** Sort by displayed title. Keep equal titles in their original order.
-- [ ] **EDIT-20** Sort by filename, even if the embedded title differs.
-- [ ] **EDIT-21** Sort by folder and filename. Keep the playing occurrence and selection through every sort.
-- [ ] **JUMP-06** Add **Show in playlist** to Jump to File. Reveal and select the exact result without starting playback.
+- [x] **EDIT-19** Sort by displayed title. Keep equal titles in their original order.
+- [x] **EDIT-20** Sort by filename, even if the embedded title differs.
+- [x] **EDIT-21** Sort by folder and filename. Keep the playing occurrence and selection through every sort.
+- [x] **JUMP-06** Add **Show in playlist** to Jump to File. Reveal and select the exact result without starting playback.
 
 ### 3. Play requests without rearranging the list
 
-- [ ] **REQ-01** Maintain a separate list of one-off requests.
-- [ ] **REQ-02** Toggle a request by Alt-click or an optional Q binding. Keep **Q → Play next** as the default.
-- [ ] **REQ-03** Show request numbers in the playlist and search results.
-- [ ] **REQ-04** Reorder, remove and clear pending requests while the current track keeps playing.
-- [ ] **REQ-05** Return to the expected next track, including in shuffle mode or if that track was removed.
-- [ ] **REQ-06** Clear requests when replacing a playlist by default. Allow an explicit option to retain matches that can be identified safely.
+- [x] **REQ-01** Maintain a separate list of one-off requests.
+- [x] **REQ-02** Toggle a request by Alt-click or an optional Q binding. Keep **Q → Play next** as the default.
+- [x] **REQ-03** Show request numbers in the playlist and search results.
+- [x] **REQ-04** Reorder, remove and clear pending requests while the current track keeps playing.
+- [x] **REQ-05** Return to the expected next track, including in shuffle mode or if that track was removed.
+- [x] **REQ-06** Clear requests when replacing a playlist by default. Allow an explicit option to retain matches that can be identified safely.
 
 **Playback example** · With A, B and C in the playlist, request C while A plays. The listener hears A, C, B. The editor still shows A, B, C. Repeat with a duplicate C, Stop after current, a manual skip and an unavailable file. See the [request model](queue.md#proposed-queue-model).
 

@@ -82,6 +82,8 @@ def main():
     for key in ("ratings", "statistics", "smart_views", "watched_folders"):
         assert loaded[key] == {}, key
     assert not loaded["watch_startup"] and loaded["watch_minutes"] == 0
+    assert loaded["entry_titles"] == {}
+    assert not any(loaded[k] for k in ("request_q", "request_keep", "request_middle"))
     assert store.catalog_path.is_file()
     app = application()
     assert b"svg" in [bytes(name) for name in QImageReader.supportedImageFormats()]
@@ -102,6 +104,12 @@ def main():
         assert window.queue == expected["queue"] and window.index == 1
         assert window.engine.current is None
         assert not window.watcher.busy
+        window.set_entry_titles("", {"2": [source, "Reprise"]})
+        window.toggle_requests([2])
+        window.s["request_q"] = True
+        assert window.requests.pending == [2]
+        assert window.entry_override(0, queue=True) == ""
+        assert window.entry_override(2, queue=True) == "Reprise"
     finally:
         window.shutdown()
         window.hide()
@@ -113,6 +121,8 @@ def main():
     for key, value in expected.items():
         assert saved[key] == value, key
     assert saved["ratings"] == {source: 4}
+    assert saved["entry_titles"] == {"": {"2": [source, "Reprise"]}}
+    assert saved["request_q"] and "requests" not in saved
     assert saved["smart_views"] == {"Stars": PRESETS["Liked but overlooked"]}
     assert song.read_bytes() == Path(DEMO).read_bytes()
     print(f"Installed upgrade 0.2.0 to {VERSION} preserved all previous settings and collections.")

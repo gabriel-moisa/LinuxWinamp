@@ -4,6 +4,8 @@
 
 **Start with** [the next release checklist](roadmap.md), [the 0.3.0 window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
+**Version 0.4.0** adds [playlist editing and one-off requests](#040-playlist-editing-and-requests) in the regular and Classic layouts. The comparison tables retain the 0.2.0 baseline.
+
 **Version 0.3.2** improves silver title controls, selection visibility and compatibility with older Classic skins. The [skin guide](../../README.md#winamp-classic-skins-and-windows) explains how to list favorites first.
 
 **Version 0.3.1** expands [EQ-06](sound.md#graphic-equalizer) to 50 built-in presets. Both player interfaces use the same seven groups and a separate list of saved presets. The [preset guide](../../README.md#equalizer-and-windows-presets) lists every curve.
@@ -79,6 +81,17 @@ The counts above describe the released package. The checkout includes [the first
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
 | [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
 | [RADIO-11 and RADIO-12](online.md) | Loopback tests now press Stop while a dropped ICY connection or live HLS outage is waiting to retry. The server sees no further request. Buffer preferences remain open. |
+
+## 0.4.0 Playlist editing and requests
+
+All 14 **Next** items in the [playlist inventory](queue.md) have implementations. Try the [playlist controls](../../README.md#playlist-editing-and-requests) and check the [release checklist](roadmap.md).
+
+| Checks | Coverage |
+| --- | --- |
+| EDIT-10, EDIT-11, EDIT-15 | [Cleanup and metadata](../../test_playlist_review.py) checks offline folders, duplicate streams, changes during review and rereading local tags during playback. |
+| EDIT-14, EDIT-19–21 | [Editing and sorting](../../test_playlist_editor.py) keeps repeated paths distinct, preserves selected and playing rows and covers Classic with another playlist open. [Export tests](../../test_playlist_exports.py) check overrides and user-edited copies. |
+| JUMP-06, REQ-02–04 | [Jump and Requests](../../test_request_ui.py) checks search, keyboard and mouse controls, changing badges and revealing the exact result. |
+| REQ-01, REQ-04–06 | [Playback order](../../test_requests.py) covers sequential and shuffled playback, unavailable media, stopping, manual skips, deletion and replacement across scanner batches. |
 
 ## 0.3.0 Classic windows
 
