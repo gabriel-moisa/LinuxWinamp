@@ -129,6 +129,32 @@ class TestMusicFolder(WindowCase):
         self.assertEqual(list(self.music.glob("*.m3u8")), [path])
         self.assertEqual(w.queue, [DEMO])
 
+    def test_reimported_station_titles_refresh_only_affected_managed_copies(self):
+        source = self.root / "Radio.m3u8"
+        url = "https://example.org/live"
+
+        def reimport(title):
+            source.write_text(f"#EXTM3U\n#EXTINF:-1,{title}\n{url}\n")
+            stage_playlists([source])
+            self.assertEqual(self.w.import_playlists(), ["Radio"])
+            self.w.save()
+
+        reimport("First title")
+        self.w.name_playlist("Favorites", [url, url])
+        self.w.name_playlist("Other", ["https://example.org/other"])
+        self.w.save()
+        self.reopen()
+        other = self.music / "Other.m3u8"
+        original = other.stat()
+        favorites = self.music / "Favorites.m3u8"
+        favorites.write_text("Personal edit")
+        reimport("New title")
+        self.assertIn("#EXTINF:-1,New title", (self.music / "Radio.m3u8").read_text())
+        self.assertEqual(favorites.read_text(), "Personal edit")
+        updated = self.music / "Favorites (2).m3u8"
+        self.assertEqual(updated.read_text().count("#EXTINF:-1,New title"), 2)
+        self.assertTrue(os.path.samestat(original, other.stat()))
+
     def test_collision_symlink_manual_edit_rename_and_delete_leave_files_intact(self):
         w = self.w
         self.music.mkdir()
@@ -199,6 +225,10 @@ class TestMusicFolder(WindowCase):
         current = {"Old": [DEMO]}
         copies = PlaylistCopies(self.root / "state.json", current)
         copies.write(current, {})
+        self.assertFalse(self.music.exists())
+        url = "https://example.org/live"
+        legacy = {"Radio": [url]}
+        PlaylistCopies(self.root / "state.json", legacy).write(legacy, {url: "New title"})
         self.assertFalse(self.music.exists())
         index.write_text(json.dumps({"Old": ["../../outside", 1, 2, 3, 4, 5]}))
         copies.write({"Old": [DEMO, DEMO]}, {})

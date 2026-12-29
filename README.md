@@ -8,7 +8,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-**New in 0.3.2** · [Classic skins](#winamp-classic-skins-and-windows) can appear in your preferred order. The silver title buttons sit inside the rounded corners, and the Dock button leaves room for compact playlist titles. Older skins can use alternate clock digits, shorter sliders and more playlist color formats.
+**New in 0.3.2** · [Classic skins](#winamp-classic-skins-and-windows) can appear in your preferred order. The silver title buttons sit inside the rounded corners, and the Dock button leaves room for compact playlist titles. Older skins can use alternate clock digits, shorter sliders and more playlist color formats. If a radio station changes its name, reimporting its playlist updates the title in managed copies under `~/Music`.
 
 **New in 0.3.1** · Choose from [50 equalizer presets](#equalizer-and-windows-presets) in the regular player or Classic. Classic panels show a small arrow while docking and the EQ returns immediately on XWayland. [Music and playlist files](#music-folder) default to `~/Music`.
 

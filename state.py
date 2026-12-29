@@ -715,12 +715,14 @@ class StagedImports(QThread):
 class PlaylistCopies:
     """Track only named playlist changes, separate from private player snapshots."""
 
-    def __init__(self, path, playlists):
+    def __init__(self, path, playlists, station_names=None):
         self.path = path.with_name("playlist-files.json")
         self.previous = {name: rows.copy() for name, rows in playlists.items()}
+        self.station_names = dict(station_names or {})
 
     def write(self, playlists, station_names):
-        if playlists == self.previous:
+        titles_changed = station_names != self.station_names
+        if not titles_changed and playlists == self.previous:
             return
         try:
             saved = json.loads(self.path.read_bytes())
@@ -732,7 +734,13 @@ class PlaylistCopies:
         failure = None
         for name, rows in playlists.items():
             record = saved.get(name) if name in self.previous else None
-            if rows != self.previous.get(name):
+            # A radio reimport can change EXTINF titles without changing URLs.
+            # Only refresh existing copies for title-only updates.
+            if rows != self.previous.get(name) or (
+                record
+                and titles_changed
+                and any(self.station_names.get(src) != station_names.get(src) for src in rows)
+            ):
                 try:
                     record = write_playlist_copy(name, rows, station_names, record)
                 except (OSError, ValueError, OverflowError) as error:
@@ -742,6 +750,7 @@ class PlaylistCopies:
         # The writer owns this snapshot. Deletion or renaming only drops
         # the reference. Never remove an exported file from the user's Music.
         self.previous = playlists
+        self.station_names = station_names
         if records != saved:
             with tempfile.TemporaryDirectory(dir=self.path.parent, prefix=".copies-") as directory:
                 temp = Path(directory) / "index"
@@ -761,7 +770,9 @@ class StateWriter(QObject):
         super().__init__(parent)
         self.store = store
         self.copies = (
-            None if launcher.PREVIEW else PlaylistCopies(store.path, parent.s["playlists"])
+            None
+            if launcher.PREVIEW
+            else PlaylistCopies(store.path, parent.s["playlists"], parent.s["station_names"])
         )
         self.pool = QThreadPool(self)
         self.pool.setMaxThreadCount(1)

@@ -6,7 +6,7 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
-**Noutăți în 0.3.2** · Poți alege ordinea skinurilor Classic în meniu. Pe skinul argintiu, butoanele din bara de titlu au acum spațiu până la colțurile rotunjite. Butonul de alipire lasă titlul vizibil în playlistul compact. Playerul recunoaște mai multe variante de afișaj, glisoare și culori din skinurile vechi.
+**Noutăți în 0.3.2** · Poți alege ordinea skinurilor Classic în meniu. Pe skinul argintiu, butoanele din bara de titlu au acum spațiu până la colțurile rotunjite. Butonul de alipire lasă titlul vizibil în playlistul compact. Playerul recunoaște mai multe variante de afișaj, glisoare și culori din skinurile vechi. Când reimporți un playlist radio, numele noi ale posturilor se actualizează și în copiile gestionate din `~/Music`.
 
 **Noutăți în 0.3.1** · Poți alege dintre [50 de presetări pentru egalizator](#presetările-egalizatorului) în ambele interfețe. O săgeată discretă marchează locul alipirii, iar egalizatorul reapare imediat în XWayland. Pentru muzică și playlisturi, folderul implicit este `~/Music`.
 
