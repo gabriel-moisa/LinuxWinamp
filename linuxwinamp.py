@@ -587,6 +587,7 @@ class Window(Player):
             self.update_countries(self.collection(), self.search.text().strip())
         self.fit_tabs()
         self.table.setAccessibleName(self.t(self.view))
+        self.table.model().unrated = self.t("Unrated")
         self.table.translate_headers([self.t(key) for key in COLUMNS.values()])
         self.list_labels()
         self.build_tray()
@@ -1312,11 +1313,17 @@ class Window(Player):
         if isinstance(self.tray, Indicator):
             self.tray.update_menu(menu)
 
+    def library_import_menu(self, menu):
+        submenu = menu.addMenu(self.t("Add to library"))
+        submenu.addAction(self.t("Files"), lambda: self.files(library_only=True))
+        submenu.addAction(self.t("Folder"), lambda: self.folder(library_only=True))
+
     def add_menu(self):
         self.menu(
             [
                 ("Files", self.files),
                 ("Folder", self.folder),
+                self.library_import_menu,
                 None,
                 ("Open files", lambda: self.files(True), "Ctrl+O"),
                 ("Open folder", lambda: self.folder(True), "Shift+L"),
@@ -1356,6 +1363,7 @@ class Window(Player):
         filtered = bool(self.search.text().strip())
         self.menu(
             [
+                *([self.library_import_menu] if self.view == "Library" else []),
                 ("New playlist", self.prompt_playlist, "Ctrl+N"),
                 ("Save queue as playlist", lambda: self.prompt_playlist(list(self.queue))),
                 *(
@@ -1469,17 +1477,17 @@ class Window(Player):
             == QMessageBox.StandardButton.Yes
         )
 
-    def files(self, replace=False, *, playlist=None):
+    def files(self, replace=False, *, playlist=None, library_only=False):
         formats = " ".join("*." + x for x in sorted(AUDIO | VIDEO | LISTS))
         paths, _ = QFileDialog.getOpenFileNames(
             self, self.t("Files"), "", f"LinuxWinamp ({formats});;* (*)"
         )
-        self.add(paths, replace, replace, playlist=playlist)
+        self.add(paths, replace, replace, playlist=playlist, library_only=library_only)
 
-    def folder(self, replace=False):
+    def folder(self, replace=False, *, library_only=False):
         path = QFileDialog.getExistingDirectory(self, self.t("Folder"))
         if path:
-            self.add([path], replace, replace)
+            self.add([path], replace, replace, library_only=library_only)
 
     def url(self):
         url, ok = QInputDialog.getText(self, self.t("Open URL"), "HTTP / HTTPS")

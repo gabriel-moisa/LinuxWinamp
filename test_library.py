@@ -61,6 +61,55 @@ class TestLibraryState(unittest.TestCase):
         self.assertEqual(saved["ratings"], {DEMO: 1, "second": 5})
 
 
+class TestLibraryImport(WindowCase):
+    def test_import_only_keeps_queue_selection_position_and_pause(self):
+        w = self.w
+        w.queue[:] = [DEMO, DEMO]
+        w.start(1)
+        wait_for(lambda: w.engine.position > 0.1)
+        w.toggle()
+        QTest.qWait(250)
+        w.select_rows([0])
+        before = (w.index, w.engine.current, w.engine.position, w.serial)
+        folder = self.root / "music"
+        folder.mkdir()
+        song = folder / "test.mp3"
+        song.write_bytes(Path(DEMO).read_bytes())
+        (folder / "other.txt").write_text("skip")
+        with patch.object(w, "exec_menu") as show:
+            w.add_menu()
+        menu = show.call_args.args[0]
+        submenu = next(a.menu() for a in menu.actions() if a.text() == "Add to library")
+        with patch("linuxwinamp.QFileDialog.getExistingDirectory", return_value=str(folder)):
+            submenu.actions()[1].trigger()
+            wait_for(lambda: not w.workers)
+        with patch(
+            "linuxwinamp.QFileDialog.getOpenFileNames", return_value=([str(song), DEMO], "")
+        ):
+            submenu.actions()[0].trigger()
+            wait_for(lambda: not w.workers)
+        self.assertEqual(w.view, "Queue")
+        self.assertEqual(w.queue, [DEMO, DEMO])
+        self.assertEqual(w.selected(), [0])
+        self.assertEqual((w.index, w.engine.current, w.engine.position, w.serial), before)
+        self.assertEqual(w.engine.state, "Paused")
+        self.assertEqual(w.s["library"], [DEMO, str(song)])
+        self.assertIn("added", w.s["statistics"][str(song)])
+        self.assertEqual(self.reopen().s["library"], [DEMO, str(song)])
+
+    def test_import_only_cannot_start_playback_or_replace_a_named_list(self):
+        w = self.w
+        w.name_playlist("Other", [DEMO])
+        src = str(self.root / "unit.flac")
+        Path(src).write_bytes(Path(DEMO).read_bytes())
+        w.add([src, src], True, replace=True, playlist="Other", library_only=True)
+        wait_for(lambda: not w.workers)
+        self.assertEqual(w.queue, [DEMO])
+        self.assertEqual(w.collection(), [DEMO])
+        self.assertEqual(w.s["library"], [DEMO, src])
+        self.assertEqual(w.engine.state, "Stopped")
+
+
 class TestListening(unittest.TestCase):
     def test_time_and_percentage_boundaries(self):
         for duration, seconds, percent, threshold in (

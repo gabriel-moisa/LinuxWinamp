@@ -450,10 +450,14 @@ class Player(QMainWindow):
             entry.setdefault("added", now)
         entry["updated"] = now
 
-    def add(self, items, autoplay=False, replace=False, *, playlist=None):
+    def add(self, items, autoplay=False, replace=False, *, playlist=None, library_only=False):
         if not items:
             return
-        destination = self.queue if playlist is None else self.s["playlists"][playlist]
+        if library_only:
+            destination = self.s["library"]
+            replace = autoplay = False
+        else:
+            destination = self.queue if playlist is None else self.s["playlists"][playlist]
         if replace:
             self.cancel_queue_imports()
         generation = self.import_generation
@@ -462,6 +466,8 @@ class Player(QMainWindow):
         self.workers.append(scanner)
 
         def valid():
+            if library_only:
+                return destination is self.s["library"]
             if destination is self.queue:
                 return generation == self.import_generation
             return any(value is destination for value in self.s["playlists"].values())
@@ -481,7 +487,8 @@ class Player(QMainWindow):
             for src, info in rows:
                 self.index_entry(src, info)
                 self.pending_tags.discard(src)
-                destination.append(src)
+                if not library_only:
+                    destination.append(src)
                 self.update_library_date(src, now, added=src not in self.library_paths)
                 if src not in self.library_paths:
                     self.library_paths.add(src)
