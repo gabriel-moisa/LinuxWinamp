@@ -569,6 +569,52 @@ class TestPlayHistory(WindowCase):
 
 
 class TestRatings(WindowCase):
+    def test_enter_on_a_column_checkbox_commits_instead_of_resetting_the_form(self):
+        w = self.w
+        defaults = []
+
+        def select_stars():
+            dialog = self.app.activeModalWidget()
+            try:
+                box = dialog.findChild(QDialogButtonBox)
+                defaults.extend(btn.text() for btn in box.buttons() if btn.isDefault())
+                checkbox = dialog.findChild(QCheckBox, "rating")
+                checkbox.setFocus()
+                QTest.keyClick(checkbox, Qt.Key.Key_Space)
+                QTest.keyClick(checkbox, Qt.Key.Key_Return)
+            finally:
+                if dialog.isVisible():
+                    dialog.reject()
+
+        QTimer.singleShot(60, select_stars)
+        w.choose_columns()
+        self.assertEqual(defaults, [w.t("Save")])
+        self.assertIn("rating", w.s["columns"])
+
+    def test_enter_cannot_save_an_empty_column_set_and_escape_keeps_the_old_list(self):
+        w = self.w
+        previous = w.s["columns"].copy()
+        observed = []
+
+        def clear():
+            dialog = self.app.activeModalWidget()
+            try:
+                for field in FIELDS:
+                    dialog.findChild(QCheckBox, field).setChecked(False)
+                checkbox = dialog.findChild(QCheckBox, "hide_empty_columns")
+                checkbox.setFocus()
+                QTest.keyClick(checkbox, Qt.Key.Key_Enter)
+                observed.append(dialog.isVisible())
+                QTest.keyClick(checkbox, Qt.Key.Key_Escape)
+            finally:
+                if dialog.isVisible():
+                    dialog.reject()
+
+        QTimer.singleShot(60, clear)
+        w.choose_columns()
+        self.assertEqual(observed, [True])
+        self.assertEqual(w.s["columns"], previous)
+
     def test_ratings_persist_separately_from_tags_and_favorites(self):
         track = self.root / "my own copy.mp3"
         original = Path(DEMO).read_bytes()

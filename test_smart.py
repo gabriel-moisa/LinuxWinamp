@@ -320,6 +320,26 @@ class SmartWindows(WindowCase):
         self.assertEqual(w.collection(), rows)
         self.assertEqual(list(w.visible), [0, 1])
 
+    def test_enter_in_the_name_field_saves_after_restoring_a_draft(self):
+        w = self.w
+        w.switch("Library")
+        dialog = SmartEditor(w, "", view(group(rule())))
+        dialog.show()
+        dialog.fit_fields()
+        QTest.qWait(30)
+        dialog.name.setText("Night")
+        dialog.name.setCursorPosition(5)
+        dialog.hide()
+        dialog.restore_from_tray()
+        QTest.qWait(30)
+        self.assertTrue(dialog.save.isDefault())
+        self.assertFalse(dialog.cancel.isDefault())
+        QTest.keyClicks(dialog.name, " watch")
+        QTest.keyClick(dialog.name, Qt.Key.Key_Return)
+        self.assertEqual(dialog.result(), dialog.DialogCode.Accepted)
+        self.assertEqual(dialog.result_view, ("Night watch", view(group(rule()))))
+        dialog.deleteLater()
+
     def test_editor_group_changes_validation_cancel_and_keyboard(self):
         w = self.w
         w.switch("Library")

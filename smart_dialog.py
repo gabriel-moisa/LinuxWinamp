@@ -207,14 +207,16 @@ class SmartEditor(PlayerDialog):
         self.error.setWordWrap(True)
         self.error.hide()
         layout.addWidget(self.error)
-        buttons = QDialogButtonBox()
+        buttons = QDialogButtonBox(self)
         self.save = buttons.addButton(t("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
         self.save.setObjectName("primary")
-        self.save.setDefault(True)
         self.cancel = buttons.addButton(t("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
         buttons.accepted.connect(self.accept)
         buttons.rejected.connect(self.reject)
         layout.addWidget(buttons)
+        # Set the default after both buttons belong to the dialog. Reparenting
+        # the box can otherwise leave Enter bound to Cancel.
+        self.save.setDefault(True)
         self.name.setFocus()
         self.name.selectAll()
 

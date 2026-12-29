@@ -86,7 +86,14 @@ class PlayerDialog(QDialog):
         loop = QEventLoop()
         self.finished.connect(loop.quit)
         self.destroyed.connect(loop.quit)
-        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        # XEmbed tray icons are separate Qt windows. Application modality
+        # blocks their clicks even though the panel owns the surrounding UI.
+        modality = Qt.WindowModality
+        self.setWindowModality(
+            modality.WindowModal
+            if QApplication.platformName() == "xcb"
+            else modality.ApplicationModal
+        )
         if self.form is not None:
             self.fit_fields()
         self.show()

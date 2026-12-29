@@ -44,13 +44,15 @@ LINUXWINAMP_TEST_PLATFORM=xcb ./test-install.sh
 kill -0 "$wm"
 python3 - <<'PY'
 import os
+import shutil
 import signal
 import subprocess
+from pathlib import Path
 from PyQt6.QtCore import QT_VERSION_STR, QTimer
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QSystemTrayIcon
+from PyQt6.QtWidgets import QCheckBox, QSystemTrayIcon
 from linuxwinamp import application, Window
-from media import Gst
+from media import DEMO, Gst
 
 
 def click_tray(button=1):
@@ -96,6 +98,81 @@ def wait_for(predicate, message):
         if predicate():
             return
     raise AssertionError(message)
+
+
+def modal(open_dialog, exercise):
+    results = []
+
+    def run():
+        dialog = app.activeModalWidget()
+        try:
+            assert dialog is not None
+            wait_for(dialog.isActiveWindow, "Modal dialog did not activate")
+            exercise(dialog)
+            wait_for(lambda: not dialog.isVisible(), "Modal dialog did not close")
+            results.append(None)
+        except Exception as error:
+            results.append(error)
+            if dialog is not None:
+                dialog.reject()
+
+    QTimer.singleShot(200, run)
+    open_dialog()
+    if results != [None]:
+        raise AssertionError(f"Dialog check failed: {results!r}")
+
+
+def check_library():
+    if w.desk:
+        w.desk.library()
+        w.desk.detach("library")
+    w.switch("Library")
+    picker = w.library_bar.picker
+    wait_for(picker.isVisible, "Library did not open")
+
+    def columns(dialog):
+        field = dialog.findChild(QCheckBox, "rating")
+        field.setFocus()
+        keys("space")
+        wait_for(field.isChecked, "Space did not select Rating")
+        keys("Return")
+
+    modal(w.choose_columns, columns)
+    assert "rating" in w.s["columns"]
+
+    def create(dialog):
+        wait_for(dialog.name.hasFocus, "No focus in Smart View name")
+        keys("s", "t", "a")
+        wait_for(lambda: dialog.name.text() == "sta", "Could not type view name")
+        click_tray()
+        wait_for(lambda: w.in_tray and not dialog.isVisible(), "Draft stayed visible")
+        click_tray()
+        wait_for(dialog.name.hasFocus, "Draft lost focus after tray restore")
+        keys("r", "s", "Return")
+
+    modal(picker.edit, create)
+    assert picker.key == ("saved", "stars") and not w.visible
+    w.rate([DEMO], 4)
+    assert w.visible == [0]
+    root = Path.home() / "Watched music"
+    root.mkdir()
+    track = root / "new.mp3"
+    shutil.copyfile(DEMO, track)
+    assert w.watcher.configure(None, str(root))
+
+    def folders(dialog):
+        dialog.scan.setFocus()
+        keys("space")
+        wait_for(lambda: str(track) in w.library_paths, "Scan missed a new track")
+        track.unlink()
+        dialog.scan.setFocus()
+        keys("space")
+        wait_for(dialog.review.isVisible, "Missing file did not appear in review")
+        assert dialog.paths.model().stringList() == [str(track)]
+        keys("Escape")
+
+    modal(w.watch_folders, folders)
+    assert str(track) in w.library_paths and w.queue == [DEMO]
 
 
 app = application()
@@ -164,6 +241,7 @@ try:
     wait_for(lambda: query.text() == "midnight", "Restore lost the text or cursor")
     keys("Escape")
     wait_for(lambda: w.jump_dialog is None and not w.search.text(), "Search did not close")
+    check_library()
     click_tray()
     wait_for(lambda: w.in_tray and not w.isVisible(), "Failed to hide before panel loss")
     stop_panel(panel)
@@ -189,5 +267,5 @@ finally:
         w.shutdown()
 PY
 kill -0 "$wm"
-echo "Xfce theme, compositing, tray menu and clicks, search, panel restart, loss and playback passed"
+echo "Xfce theme, compositing, tray, search, columns, Smart Views, watched folders, panel recovery and playback passed"
 SESSION

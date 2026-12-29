@@ -1709,13 +1709,14 @@ class Window(Player):
         return dlg, layout
 
     def accept_dialog(self, dlg, layout):
-        buttons = QDialogButtonBox()
+        buttons = QDialogButtonBox(dlg)
         buttons.addButton(self.t("Cancel"), QDialogButtonBox.ButtonRole.RejectRole)
         save = buttons.addButton(self.t("Save"), QDialogButtonBox.ButtonRole.AcceptRole)
         save.setObjectName("primary")
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
         layout.addWidget(buttons)
+        save.setDefault(True)
         return dlg.exec()
 
     def choose_columns(self):
@@ -1741,14 +1742,14 @@ class Window(Player):
         auto.setObjectName("hide_empty_columns")
         auto.setChecked(self.s["hide_empty_columns"])
         layout.addWidget(auto)
-        buttons = QDialogButtonBox()
+        buttons = QDialogButtonBox(dlg)
         role = QDialogButtonBox.ButtonRole
         reset = buttons.addButton(self.t("Reset"), role.ResetRole)
         buttons.addButton(self.t("Cancel"), role.RejectRole)
         save = buttons.addButton(self.t("Save"), role.AcceptRole)
         save.setObjectName("saveColumns")
-        save.setDefault(True)
         layout.addWidget(buttons)
+        save.setDefault(True)
 
         def reset_fields():
             for key, check in checks.items():
@@ -1762,6 +1763,14 @@ class Window(Player):
 
         for check in checks.values():
             check.toggled.connect(validate)
+        # Some Qt platforms also toggle checkboxes on Return. In this list
+        # Space toggles a field and Enter accepts the whole selection.
+        for check in (*checks.values(), auto):
+            submit = QShortcut(check)
+            submit.setContext(Qt.ShortcutContext.WidgetShortcut)
+            submit.setKeys([QKeySequence(Qt.Key.Key_Return), QKeySequence(Qt.Key.Key_Enter)])
+            submit.setAutoRepeat(False)
+            submit.activated.connect(save.click)
         reset.clicked.connect(reset_fields)
         buttons.accepted.connect(dlg.accept)
         buttons.rejected.connect(dlg.reject)
@@ -2263,6 +2272,17 @@ class Window(Player):
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        if (
+            kind == QEvent.Type.WindowActivate
+            and obj is self
+            and QApplication.platformName() == "xcb"
+        ):
+            # Xfwm may activate the parent last when mapping a detached
+            # panel. Forward focus to the dialog still blocking the player.
+            modal = QApplication.activeModalWidget()
+            if isinstance(modal, PlayerDialog) and modal.parentWidget() is self:
+                modal.raise_()
+                modal.activateWindow()
         # A legacy XEmbed host can vanish without a D-Bus owner change. Qt
         # hides its top-level icon widget on loss. Coalesce hide events and
         # confirm the tray is still absent after the same restart grace period.
