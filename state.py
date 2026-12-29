@@ -99,6 +99,9 @@ class PlaylistImport(QThread):
 def layout_defaults():
     return {
         "skin_scale": 0,
+        "skin_module_scales": {},
+        "skin_keep_size": False,
+        "skin_snap_distance": 18,
         "skin_smooth": True,
         "skin_panels": ["eq", "playlist"],
         "skin_floating": [],
@@ -225,6 +228,13 @@ def valid_layout(raw):
     }
     if not 100 <= state["skin_scale"] <= 400:
         state["skin_scale"] = 0
+    state["skin_module_scales"] = {
+        key: percent
+        for key, percent in state["skin_module_scales"].items()
+        if key in PANELS and key != "main" and type(percent) is int and 100 <= percent <= 400
+    }
+    if not 0 <= state["skin_snap_distance"] <= 64:
+        state["skin_snap_distance"] = 18
     if state["skin_layout"]:
         state["skin_layout"] = encode(tree(state["skin_layout"], state["skin_wide"]))
     for field in ("skin_sizes", "skin_free_sizes"):
@@ -387,7 +397,7 @@ def snapshot(state):
     for key, value in state.items():
         if key == "smart_views":
             result[key] = deepcopy(value)
-        elif isinstance(value, list) or key in ("station_names", "ratings"):
+        elif isinstance(value, list) or key in ("station_names", "ratings", "skin_module_scales"):
             result[key] = value.copy()
         elif isinstance(value, dict):
             result[key] = {name: rows.copy() for name, rows in value.items()}

@@ -647,3 +647,20 @@ extend(
         "hi": "फ़ोल्डर पहले से निगरानी में है|फ़ोल्डर उपलब्ध नहीं है|लाइब्रेरी की प्रतीक्षा है|स्कैन जारी है|स्कैन पूरा हुआ|स्कैन अधूरा है|स्कैन रद्द हुआ|जोड़े गए|बदले गए|गायब|हटाए गए",
     }
 )
+
+extend(
+    {
+        "en": "Module scale|Follow player scale|Automatic|On screen|Keep size when docking|Snap distance",
+        "ro": "Scara modulelor|Urmează scara playerului|Automat|Pe ecran|Păstrează dimensiunea la alipire|Distanță de alipire",
+        "de": "Modulgröße|Skalierung des Players übernehmen|Automatisch|Auf dem Bildschirm|Größe beim Andocken beibehalten|Einrastabstand",
+        "es": "Escala de los módulos|Usar la escala del reproductor|Automática|En pantalla|Conservar el tamaño al acoplar|Distancia de ajuste",
+        "fr": "Échelle des modules|Suivre l’échelle du lecteur|Automatique|À l’écran|Conserver la taille à l’ancrage|Distance d’accrochage",
+        "it": "Scala dei moduli|Usa la scala del lettore|Automatica|Sullo schermo|Mantieni le dimensioni all’aggancio|Distanza di aggancio",
+        "pt": "Escala dos módulos|Usar a escala do leitor|Automática|No ecrã|Manter o tamanho ao acoplar|Distância de encaixe",
+        "ru": "Масштаб модулей|Как у проигрывателя|Автоматически|На экране|Сохранять размер при стыковке|Расстояние привязки",
+        "zh": "模块缩放|跟随播放器缩放|自动|屏幕显示|停靠时保持大小|吸附距离",
+        "ja": "モジュールの倍率|プレーヤーの倍率に合わせる|自動|画面上の倍率|ドッキング時にサイズを維持|スナップ距離",
+        "ar": "حجم الوحدات|اتّباع مقياس المشغّل|تلقائي|على الشاشة|الاحتفاظ بالحجم عند الإرساء|مسافة الالتصاق",
+        "hi": "मॉड्यूल का स्केल|प्लेयर का स्केल अपनाएँ|स्वचालित|स्क्रीन पर|डॉक करते समय आकार बनाए रखें|स्नैप की दूरी",
+    }
+)

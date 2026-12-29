@@ -7,8 +7,9 @@ from unittest.mock import patch
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PyQt6.QtGui import QMouseEvent
 from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication, QMenu
 
-from panel_layout import extent, fit
+from panel_layout import extent, fit, seam, snap_target
 from state import StateStore, defaults, validate
 from test_linuxwinamp import WindowCase
 
@@ -249,3 +250,154 @@ class TestPanelControls(WindowCase):
         self.assertEqual(self.w.s["shuffle"], initial)
         QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=pos)
         self.assertEqual(self.w.s["shuffle"], not initial)
+
+
+class TestModulePreferences(WindowCase):
+    def open(self):
+        self.w.s.update(skin_scale=125)
+        self.w.set_skin(self.classic_skin())
+        return self.w.desk
+
+    def test_independent_eq_survives_align_dock_zoom_and_reopen(self):
+        d = self.open()
+        d.set_scale("eq", 167)
+        main, eq = d.panels["main"], d.panels["eq"]
+        width = round(275 * 1.67)
+        for enabled in (False, True):
+            d.change("skin_aligned", enabled)
+            self.assertEqual(eq.width(), width)
+            d.detach("eq")
+            self.assertEqual(eq.width(), width)
+            d.dock("eq")
+            self.assertEqual(eq.width(), width)
+            d.attach_at("eq", "main", "bottom")
+            self.assertEqual(eq.width(), width)
+        d.set_scale("main", 175)
+        self.assertEqual(eq.width(), width)
+        self.assertEqual(main.width(), round(275 * 1.75))
+        d.zoom(1, "eq")
+        self.assertEqual(self.w.s["skin_module_scales"], {"eq": 177})
+        self.assertEqual(self.w.s["skin_scale"], 175)
+        d.zoom(-1, "eq")
+        d.detach("eq")
+        self.w.save()
+        w = self.reopen()
+        d = w.desk
+        self.assertEqual(w.s["skin_module_scales"], {"eq": 167})
+        self.assertTrue(d.panels["eq"].isWindow())
+        self.assertEqual(d.panels["eq"].width(), width)
+        d.dock()
+        d.set_scale("eq", 0)
+        self.assertEqual(d.panels["eq"].width(), d.panels["main"].width())
+        self.assertEqual(w.s["skin_module_scales"], {})
+
+    def test_panel_scale_menu_and_custom_percent(self):
+        d = self.open()
+
+        def find(menu, title):
+            self.assertIn(title, [a.text() for a in menu.actions()])
+            return next(a for a in menu.actions() if a.text() == title)
+
+        menu = QMenu(self.w)
+        d.scale_menu(menu)
+        self.assertTrue(find(menu, "125%").isChecked())
+        eq = find(find(menu, "Module scale").menu(), "Equalizer").menu()
+        self.assertTrue(find(eq, "Follow player scale").isChecked())
+        with patch("classic.QInputDialog.getInt", return_value=(167, True)):
+            find(eq, "Custom…").trigger()
+        self.assertEqual(self.w.s["skin_module_scales"], {"eq": 167})
+        menu2 = QMenu(self.w)
+        d.scale_menu(menu2)
+        eq = find(find(menu2, "Module scale").menu(), "Equalizer · 167%").menu()
+        self.assertTrue(find(eq, "167%").isChecked())
+        self.assertFalse(find(eq, "On screen · 167%").isEnabled())
+        with patch("classic.QInputDialog.getInt", return_value=(200, False)):
+            find(eq, "Custom…").trigger()
+        self.assertEqual(self.w.s["skin_module_scales"]["eq"], 167)
+        find(eq, "Follow player scale").trigger()
+        self.assertEqual(self.w.s["skin_module_scales"], {})
+
+    def test_custom_values_restore_with_a_named_layout(self):
+        d = self.open()
+        d.change("skin_panels", ["eq", "playlist", "thinger", "library"])
+        d.change("skin_floating", ["eq", "playlist", "thinger", "library"])
+        sizes = {"eq": 115, "playlist": 167, "thinger": 143, "library": 131}
+        for key, value in sizes.items():
+            d.set_scale(key, value)
+        d.change("skin_snap_distance", 32)
+        d.change("skin_keep_size", True)
+        d.resize_panel("playlist", 535, 392)
+        d.set_scale("main", 200)
+        for key, value in sizes.items():
+            self.assertEqual(round(d.panels[key].scale * 100), value)
+        d.attach_at("playlist", "main", "bottom")
+        self.assertEqual(d.panels["playlist"].width(), 535)
+        self.assertEqual(d.panels["playlist"].height(), 392)
+        with patch("classic.QInputDialog.getText", return_value=("Studio", True)):
+            d.save_layout()
+        d.reset()
+        self.assertEqual(self.w.s["skin_module_scales"], {})
+        d.load_layout("Studio")
+        self.assertEqual(self.w.s["skin_module_scales"], sizes)
+        self.assertEqual(self.w.s["skin_snap_distance"], 32)
+        self.assertTrue(self.w.s["skin_keep_size"])
+        self.assertEqual(self.w.s["skin_sizes"]["playlist"], [535, 392])
+        d.set_scale("playlist", 133)
+        self.assertEqual(self.w.s["layouts"]["Studio"]["skin_module_scales"], sizes)
+        self.w.save()
+        self.assertEqual(
+            StateStore(self.w.config).load()["layouts"]["Studio"]["skin_module_scales"], sizes
+        )
+
+    def test_distance_menu_direct_drop_and_keep_size(self):
+        d = self.open()
+        menu = QMenu(self.w)
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            d.layout_menu(menu)
+        distances = next(a.menu() for a in menu.actions() if a.text() == "Snap distance")
+        self.assertEqual([a.text() for a in distances.actions() if a.isChecked()], ["18 px"])
+        next(a for a in distances.actions() if a.text() == "32 px").trigger()
+        self.assertEqual(self.w.s["skin_snap_distance"], 32)
+        next(a for a in menu.actions() if a.text() == "Keep size when docking").trigger()
+        d.detach("playlist")
+        d.resize_panel("playlist", 380, 356)
+        d.attach_at("playlist", "main", "bottom")
+        self.assertEqual(d.panels["playlist"].width(), 380)
+        stack = {"main": QRect(0, 0, 320, 150)}
+        moving = QRect(344, 4, 320, 300)
+        self.assertEqual(snap_target(moving, moving.center(), stack), (None, None))
+        self.assertEqual(snap_target(moving, moving.center(), stack, 32), ("main", "right"))
+        self.assertEqual(seam(moving, "right", "main", stack, margin=32)[0], 0)
+        self.assertEqual(seam(moving, "right", "main", stack, margin=18), (None, {}))
+        moving.moveLeft(320)
+        self.assertEqual(snap_target(moving, moving.center(), stack, 0), (None, None))
+        self.assertEqual(snap_target(moving, QPoint(35, 65), stack, 0), ("main", "left"))
+
+    def test_bad_scale_or_distance_does_not_enter_settings(self):
+        got = validate(
+            {
+                "skin_keep_size": 1,
+                "skin_snap_distance": -4,
+                "skin_module_scales": {
+                    "main": 125,
+                    "eq": True,
+                    "test": 150,
+                    "playlist": 401,
+                    "thinger": 99,
+                    "library": 175,
+                },
+            }
+        )
+        self.assertFalse(got["skin_keep_size"])
+        self.assertEqual(got["skin_module_scales"], {"library": 175})
+        self.assertEqual(got["skin_snap_distance"], 18)
+
+    def test_alt_space_targets_the_active_floating_tool(self):
+        d = self.open()
+        d.detach("eq")
+        with (
+            patch.object(QApplication, "activeWindow", return_value=d.panels["eq"]),
+            patch.object(d, "menu") as show,
+        ):
+            self.w.run_key("Alt+Space")
+        show.assert_called_once_with("eq", keyboard=True)

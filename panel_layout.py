@@ -174,6 +174,16 @@ def scaled_edges(points, factor):
     return result
 
 
+def module_scale(settings, key, group):
+    return settings.get("skin_module_scales", {}).get(key, 0) / 100 or group
+
+
+def minimum_viewport(key, z):
+    if key == "library":
+        return max(480, round(275 * z)), max(260, round(100 * z))
+    return round(275 * z), round(116 * z)
+
+
 def fit(settings, screen=None):
     """Fit the attached group. Keep preferred sizes independent of the screen.
 
@@ -185,6 +195,7 @@ def fit(settings, screen=None):
     shaded = settings["skin_shaded"]
     sizes = settings["skin_sizes"]
     free = settings.get("skin_free_sizes", {})
+    independent = settings.get("skin_module_scales", {})
     wide = settings["skin_wide"]
     aligned = settings.get("skin_aligned")
     layout = "" if aligned else settings["skin_layout"]
@@ -193,7 +204,7 @@ def fit(settings, screen=None):
     maximum = requested / 100
     bounds = (max(1, screen.width()), max(1, screen.height() - 8)) if screen is not None else None
     heights = {"main": 116, "eq": 116, "thinger": 60, "playlist": 116 + 29 * settings["skin_rows"]}
-    if not layout and wide and "playlist" in attached:
+    if not layout and wide and "playlist" in attached and "playlist" not in independent:
         heights["playlist"] = max(
             heights["playlist"],
             sum(
@@ -203,9 +214,10 @@ def fit(settings, screen=None):
             ),
         )
 
-    def dimensions(z):
+    def dimensions(group_scale):
         result = {}
         for key in PANELS:
+            z = module_scale(settings, key, group_scale)
             if key == "library":
                 width, height = max(680, round(z * 550)), max(290, round(z * 238))
             else:
@@ -213,6 +225,9 @@ def fit(settings, screen=None):
             custom = free[key] if key in floating and key in free else sizes.get(key)
             if custom:
                 width, height = custom
+                if key in independent and key in ("playlist", "library"):
+                    min_w, min_h = minimum_viewport(key, z)
+                    width, height = max(min_w, width), max(min_h, height)
             if bounds:
                 width, height = min(width, bounds[0]), min(height, bounds[1])
             if key in ("playlist", "library"):
@@ -231,38 +246,37 @@ def fit(settings, screen=None):
         if extra is not None:
             # Give up excess rows and columns before shrinking the artwork.
             # Only the temporary viewport changes. Stored dimensions stay intact.
-            for key, base in (
-                ("playlist", (round(275 * z), round(116 * z))),
-                ("library", (480, 260)),
-            ):
+            for key in ("playlist", "library"):
                 if key in shown:
+                    base = minimum_viewport(key, module_scale(settings, key, z))
                     w, h = shown[key]
                     shown[key] = (min(w, base[0] + extra[0]), min(h, base[1] + extra[1]))
         if aligned:
             # Share the rounded edges, including at fractional scales.
             side = wide and "playlist" in attached
-            span = shown["main"][0]
-            if "library" in attached and not side:
-                span = max(span, 480)
-                if bounds:
-                    span = min(bounds[0], span)
+            width = shown["main"][0]
+            span = width
             stack = 0
             for key in ("main", "eq", "thinger"):
                 if key in attached:
-                    h = max(1, round(span * (14 if key in shaded else heights[key]) / 275))
-                    shown[key] = (span, h)
-                    stack += h
+                    if key not in independent:
+                        h = max(1, round(width * (14 if key in shaded else heights[key]) / 275))
+                        shown[key] = (width, h)
+                    span = max(span, shown[key][0])
+                    stack += shown[key][1]
             if "playlist" in attached:
                 w, h = shown["playlist"]
-                if side:
-                    span += w
-                    if "playlist" not in shaded:
+                if "playlist" not in independent:
+                    if not side:
+                        w = span
+                    elif "playlist" not in shaded:
                         h = max(116, stack)
-                else:
-                    w = span
                 shown["playlist"] = (w, h)
-            if "library" in attached:
-                shown["library"] = (span, shown["library"][1])
+                span = span + w if side else max(span, w)
+            if "library" in attached and "library" not in independent:
+                # A usable library can be wider than a 100% stack. Opening
+                # it must not enlarge the player or the EQ.
+                shown["library"] = (max(span, 480), shown["library"][1])
         return place(root, shown, z / maximum)
 
     def fits(rects):
@@ -333,6 +347,8 @@ def snap_target(moving, pointer, panels, margin=18):
     for key, rect in panels.items():
         if rect.contains(pointer):
             fallback = key, drop_edge(pointer - rect.topLeft(), rect.size())
+        if margin <= 0:
+            continue
         overlap_x = min(moving.right(), rect.right()) - max(moving.left(), rect.left()) + 1
         overlap_y = min(moving.bottom(), rect.bottom()) - max(moving.top(), rect.top()) + 1
         if overlap_x >= min(28, rect.width(), moving.width()):
@@ -358,7 +374,7 @@ def snap_target(moving, pointer, panels, margin=18):
     return fallback
 
 
-def seam(moving, edge, target, group, *, match=True):
+def seam(moving, edge, target, group, *, match=True, margin=18):
     """Return displacement and the shared edge segments for a physical snap."""
     horizontal = edge in ("left", "right")
     opposite = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}[edge]
@@ -367,7 +383,7 @@ def seam(moving, edge, target, group, *, match=True):
         return getattr(rect, side)() + int(side in ("right", "bottom"))
 
     line = border(group[target], edge)
-    if abs(line - border(moving, opposite)) > 18:
+    if abs(line - border(moving, opposite)) > margin:
         return None, {}
 
     def span(rect):

@@ -236,14 +236,17 @@ class Panel(QWidget):
             for key, panel in self.desk.panels.items()
             if panel is not self and panel.isVisible()
         }
-        key, edge = snap_target(moving, pointer, targets)
+        distance = self.s["skin_snap_distance"]
+        key, edge = snap_target(moving, pointer, targets, margin=distance)
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             key = None
-        match = not (event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        match = self.desk.match_edge(self.key) and not (
+            event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        )
         offset, contacts = None, {}
-        if key and not self.desk.panels[key].isWindow():
+        if key and distance and not self.desk.panels[key].isWindow():
             group = {k: r for k, r in targets.items() if not self.desk.panels[k].isWindow()}
-            offset, contacts = seam(moving, edge, key, group, match=match)
+            offset, contacts = seam(moving, edge, key, group, match=match, margin=distance)
         for other, panel in self.desk.panels.items():
             highlight = (
                 edge
@@ -545,7 +548,7 @@ class Panel(QWidget):
     def wheelEvent(self, event):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if event.angleDelta().y():
-                self.desk.zoom(1 if event.angleDelta().y() > 0 else -1)
+                self.desk.zoom(1 if event.angleDelta().y() > 0 else -1, self.key)
         else:
             self.w.set_volume(self.s["volume"] + round(event.angleDelta().y() / 24))
 

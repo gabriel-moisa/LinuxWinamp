@@ -24,6 +24,8 @@ from panel_layout import (
     encode,
     extent,
     fit,
+    minimum_viewport,
+    module_scale,
     relocate,
     rescale_layout,
     tool_position,
@@ -196,6 +198,24 @@ class Classic(QWidget):
     def layout_menu(self, menu):
         layouts = self.s["layouts"]
         action(menu, self.w.t("Align panels"), self.align_panels, self.s["skin_aligned"])
+        action(
+            menu,
+            self.w.t("Keep size when docking"),
+            partial(self.change, "skin_keep_size", not self.s["skin_keep_size"]),
+            self.s["skin_keep_size"],
+        )
+        if QApplication.platformName() == "xcb":
+            distances = menu.addMenu(self.w.t("Snap distance"))
+            distance = self.s["skin_snap_distance"]
+            for size in sorted({0, 6, 12, 18, 24, 32, 48, 64, distance}):
+                label = f"{size} px" if size else self.w.t("Off")
+                action(
+                    distances,
+                    label,
+                    partial(self.change, "skin_snap_distance", size),
+                    size == distance,
+                )
+        menu.addSeparator()
         action(menu, self.w.t("Save layout") + "…", self.save_layout)
         if layouts:
             delete = menu.addMenu(self.w.t("Delete layout"))
@@ -261,17 +281,28 @@ class Classic(QWidget):
             self.change("skin_aligned", True)
         self.keep_anchor(anchor)
 
+    def rescale_sizes(self, factor, key=None):
+        for field in ("skin_sizes", "skin_free_sizes"):
+            sizes = self.s[field].copy()
+            if key in ("eq", "thinger"):
+                # The percentage determines both dimensions for a fixed face.
+                sizes.pop(key, None)
+            else:
+                for name, size in sizes.items():
+                    if key is not None and name != key:
+                        continue
+                    if key is None and name in self.s["skin_module_scales"]:
+                        continue
+                    sizes[name] = [max(40, min(16384, round(n * factor))) for n in size]
+            self.s[field] = sizes
+
     def change(self, key, value):
         if key == "skin_wide":
             self.s["skin_layout"] = ""
         if key == "skin_scale":
             factor = (value or 200) / (self.s["skin_scale"] or 200)
             self.s["skin_layout"] = rescale_layout(self.s["skin_layout"], factor)
-            for field in ("skin_sizes", "skin_free_sizes"):
-                self.s[field] = {
-                    k: [max(40, min(16384, round(n * factor))) for n in size]
-                    for k, size in self.s[field].items()
-                }
+            self.rescale_sizes(factor)
         self.s[key] = value
         self.w.dirty()
         self.arrange()
@@ -407,7 +438,7 @@ class Classic(QWidget):
             layout = alongside(layout, key, edge, round(offset * factor))
         else:
             layout = relocate(layout, key, target, edge)
-        if match:
+        if match and self.match_edge(key):
             panel = self.panels[key]
             side = edge in ("left", "right")
             targets = [self.panels[k] for k in (contacts or (target,))]
@@ -456,8 +487,9 @@ class Classic(QWidget):
         # Freeze the aligned geometry, excluding temporary screen constraints.
         dims = self.s["skin_sizes"].copy()
         _, group, _ = fit(self.s)
+        _, plain, _ = fit({**self.s, "skin_aligned": False, "skin_layout": ""})
         for key, rect in group.items():
-            if not self.panels[key].shaded:
+            if not self.panels[key].shaded and rect.size() != plain[key].size():
                 dims[key] = [rect.width(), rect.height()]
         self.s.update(skin_layout="", skin_aligned=False, skin_sizes=dims)
 
@@ -478,6 +510,9 @@ class Classic(QWidget):
                 return
         else:
             dims[key] = self.panel_size(key, width, height)
+            if key in ("eq", "thinger") and key in self.s["skin_module_scales"]:
+                percent = max(100, min(400, round(dims[key][0] * 100 / 275)))
+                self.s["skin_module_scales"] = {**self.s["skin_module_scales"], key: percent}
         if restore or dims != self.s["skin_sizes"]:
             self.change("skin_sizes", dims)
 
@@ -487,17 +522,38 @@ class Classic(QWidget):
             screen = self.w.screen().availableGeometry()
             max_w, max_h = screen.width(), screen.height() - 8
         if key in ("playlist", "library"):
-            min_w, min_h = (480, 260) if key == "library" else (275, 116)
+            min_w, min_h = minimum_viewport(key, module_scale(self.s, key, 1))
             return [min(max_w, max(min_w, width)), min(max_h, max(min_h, height))]
         h = 60 if key == "thinger" else 116
+        if key in self.s["skin_module_scales"]:
+            max_w = min(max_w, 1100)
         z = min(max_w / 275, max_h / h, max(1, width / 275))
         return [round(275 * z), round(h * z)]
 
     def requested_percent(self):
         return self.s["skin_scale"] or max(100, round(self.scale * 100))
 
-    def zoom(self, steps):
-        self.change("skin_scale", max(100, min(400, self.requested_percent() + steps * 10)))
+    def match_edge(self, key):
+        return not self.s["skin_keep_size"] and key not in self.s["skin_module_scales"]
+
+    def set_scale(self, key, percent):
+        if key == "main":
+            self.change("skin_scale", percent)
+            return
+        scales = self.s["skin_module_scales"].copy()
+        default = self.s["skin_scale"] or 200
+        previous = scales.pop(key, default)
+        if percent:
+            scales[key] = percent
+        self.rescale_sizes((percent or default) / previous, key)
+        self.change("skin_module_scales", scales)
+
+    def zoom(self, steps, key="main"):
+        scales = self.s["skin_module_scales"]
+        if key not in scales:
+            key = "main"
+        current = scales.get(key, self.requested_percent())
+        self.set_scale(key, max(100, min(400, current + steps * 10)))
 
     def scale_toggle(self):
         self.change("skin_scale", 100 if self.requested_percent() > 100 else 200)
@@ -631,7 +687,8 @@ class Classic(QWidget):
             panel.setFixedSize(width, height)
             z = width / 275
             if key in ("playlist", "library"):
-                z = min(z, (s["skin_scale"] or 200) / 100 if detached else self.scale)
+                default = (s["skin_scale"] or 200) / 100 if detached else self.scale
+                z = min(z, module_scale(s, key, default))
                 if key == "playlist" and not panel.shaded:
                     z = min(z, height / 116)
             panel.scale = z
@@ -733,6 +790,62 @@ class Classic(QWidget):
         elif before[1] != now[1]:
             panel.update_display("seek")
 
+    def focus_key(self):
+        active = QApplication.activeWindow()
+        focus = QApplication.focusWidget()
+        for key, panel in self.panels.items():
+            if panel.isVisible() and (
+                panel is active or panel is focus or (focus and panel.isAncestorOf(focus))
+            ):
+                return key
+        return "main"
+
+    def custom_scale(self, key):
+        current = self.s["skin_module_scales"].get(key, self.requested_percent())
+        parent = self.panels[key]
+        owner = parent.window() if parent.isVisible() else self.w
+        value, ok = QInputDialog.getInt(
+            owner, self.w.t("Scale"), self.w.t("Scale") + " (%)", current, 100, 400, 1
+        )
+        if ok:
+            self.set_scale(key, value)
+
+    def scale_choices(self, menu, key):
+        w = self.w
+        current = (
+            self.s["skin_scale"] if key == "main" else self.s["skin_module_scales"].get(key, 0)
+        )
+        panel = self.panels[key]
+        if key == "main" or key in self.s["skin_panels"]:
+            actual = round(panel.scale * 100)
+            line = menu.addAction(w.t("On screen") + f" · {actual}%")
+            line.setEnabled(False)
+        auto = w.t("Automatic") if key == "main" else w.t("Follow player scale")
+        action(menu, auto, partial(self.set_scale, key, 0), current == 0)
+        choices = {100, 125, 150, 175, 200, 225, 250, 300, 350, 400}
+        if current:
+            choices.add(current)
+        for size in sorted(choices):
+            action(menu, f"{size}%", partial(self.set_scale, key, size), current == size)
+        action(menu, w.t("Custom") + "…", partial(self.custom_scale, key))
+
+    def scale_menu(self, menu):
+        w = self.w
+        action(
+            menu,
+            w.t("Smooth graphics"),
+            partial(self.change, "skin_smooth", not self.s["skin_smooth"]),
+            self.s["skin_smooth"],
+        )
+        modules = menu.addMenu(w.t("Module scale"))
+        for key, name in self.names.items():
+            if key != "main":
+                value = self.s["skin_module_scales"].get(key, 0)
+                label = w.t(name) + (f" · {value}%" if value else "")
+                self.scale_choices(modules.addMenu(label), key)
+        menu.addSeparator()
+        self.scale_choices(menu, "main")
+
     def menu_point(self, key="main"):
         panel = self.panels[key]
         if not panel.isVisible():
@@ -767,21 +880,7 @@ class Classic(QWidget):
         )
         w.colors_menu(menu)
         w.transparency_menu(menu)
-        zoom = menu.addMenu(w.t("Scale"))
-        action(
-            zoom,
-            w.t("Smooth graphics"),
-            partial(self.change, "skin_smooth", not self.s["skin_smooth"]),
-            self.s["skin_smooth"],
-        )
-        zoom.addSeparator()
-        for size in (0, 100, 125, 150, 175, 200, 225, 250, 300, 350, 400):
-            action(
-                zoom,
-                f"{size}%" if size else "Auto",
-                partial(self.change, "skin_scale", size),
-                self.s["skin_scale"] == size,
-            )
+        self.scale_menu(menu.addMenu(w.t("Scale")))
         action(menu, w.t("Reset"), self.reset)
         menu.addSeparator()
         w.fill(
@@ -807,6 +906,9 @@ class Classic(QWidget):
             skin_free_sizes={},
             skin_rows=0,
             skin_scale=0,
+            skin_module_scales={},
+            skin_keep_size=False,
+            skin_snap_distance=18,
             skin_wide=False,
             skin_aligned=False,
             skin_shaded=[],

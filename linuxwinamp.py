@@ -2631,7 +2631,7 @@ class Window(Player):
 
     def window_menu(self, point=None):
         if self.desk:
-            self.desk.menu(keyboard=point is None)
+            self.desk.menu(self.desk.focus_key(), keyboard=point is None)
             return
         self.menu(
             [
