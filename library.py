@@ -70,18 +70,18 @@ def local_kind(src, db):
             return ""
     except OSError:
         return ""
-    key = (src, item.st_mtime_ns, item.st_size)
+    key = (src, item.st_mtime_ns, item.st_ctime_ns, item.st_size)
     if db is not None:
         with suppress(sqlite3.Error, OverflowError, UnicodeError):
             row = db.execute(
-                "SELECT kind FROM streams WHERE path=? AND mtime=? AND size=?", key
+                "SELECT kind FROM media_types WHERE path=? AND mtime=? AND ctime=? AND size=?", key
             ).fetchone()
             if row and row[0] in ("audio", "video"):
                 return row[0]
     kind = inspect_streams(src)
     if db is not None and kind:
         with suppress(sqlite3.Error, OverflowError, UnicodeError):
-            db.execute("INSERT OR REPLACE INTO streams VALUES(?,?,?,?)", (*key, kind))
+            db.execute("INSERT OR REPLACE INTO media_types VALUES(?,?,?,?,?)", (*key, kind))
     return kind
 
 
@@ -98,8 +98,8 @@ class TypeScan(QThread):
         db = None
         with suppress(sqlite3.Error):
             db = sqlite3.connect(self.path, timeout=0.1, isolation_level=None)
-            db.execute("""CREATE TABLE IF NOT EXISTS streams (
-                path TEXT PRIMARY KEY, mtime INTEGER, size INTEGER, kind TEXT)""")
+            db.execute("""CREATE TABLE IF NOT EXISTS media_types (
+                path TEXT PRIMARY KEY, mtime INTEGER, ctime INTEGER, size INTEGER, kind TEXT)""")
         try:
             batch = []
             deadline = monotonic() + 0.2

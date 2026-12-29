@@ -161,6 +161,9 @@ def defaults():
         "ratings": {},
         "statistics": {},
         "smart_views": {},
+        "watched_folders": {},
+        "watch_startup": False,
+        "watch_minutes": 0,
         "remember_files": True,
         "remember_streams": True,
         "count_seconds": 30,
@@ -240,6 +243,27 @@ def valid_layout(raw):
     return state
 
 
+def saved_folders(roots):
+    """Validate identities without touching disks that may be disconnected."""
+    valid, tokens = {}, set()
+    for path, identity in roots.items():
+        if (
+            valid_text(path)
+            and path.startswith("/")
+            and not path.startswith("//")
+            and os.path.normpath(path) == path
+            and isinstance(identity, dict)
+            and identity.keys() == {"dev", "ino", "token"}
+            and all(type(identity[k]) is int and identity[k] >= 0 for k in ("dev", "ino"))
+            and valid_text(identity["token"])
+            and re.fullmatch("[0-9a-f]{32}", identity["token"])
+            and identity["token"] not in tokens
+        ):
+            valid[path] = identity
+            tokens.add(identity["token"])
+    return valid
+
+
 def validate(raw):
     state = defaults()
     if not isinstance(raw, dict) or not raw.keys() & state.keys():
@@ -264,6 +288,7 @@ def validate(raw):
         ("fade", 0, 12),
         ("count_seconds", 1, 3600),
         ("count_percent", 0, 100),
+        ("watch_minutes", 0, 1440),
     ):
         state[key] = min(high, max(low, state[key]))
     for key, fallback in (("rg_preamp", 0.0), ("rg_untagged", -6.0)):
@@ -339,6 +364,7 @@ def validate(raw):
             statistics[src] = values
     state["statistics"] = statistics
     state["smart_views"] = saved_views(state["smart_views"])
+    state["watched_folders"] = saved_folders(state["watched_folders"])
     state["playlists"] = {
         name: list(filter(valid_text, rows))
         for name, rows in state["playlists"].items()

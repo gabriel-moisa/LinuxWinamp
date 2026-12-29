@@ -613,3 +613,37 @@ extend(
         "hi": "शामिल है|बराबर है|से शुरू होता है|से खत्म होता है|खाली है|पिछले (दिनों) में|से पुराना (दिन)|इस तारीख को|तारीख से पहले|तारीख के बाद",
     }
 )
+
+extend(
+    {
+        "en": "Watched folders|Change folder|Stop watching|Rescan on startup|Rescan interval (minutes)|Rescan now|Cancel scan|Close|Review missing files|Remove from library|Files and playlists stay intact.",
+        "ro": "Foldere monitorizate|Schimbă folderul|Oprește monitorizarea|Rescanează la pornire|Interval de rescanare (minute)|Rescanează acum|Anulează scanarea|Închide|Verifică fișierele lipsă|Elimină din bibliotecă|Fișierele și listele de redare rămân intacte.",
+        "de": "Überwachte Ordner|Ordner ändern|Überwachung beenden|Beim Start neu einlesen|Intervall (Minuten)|Jetzt neu einlesen|Scan abbrechen|Schließen|Fehlende Dateien prüfen|Aus Bibliothek entfernen|Dateien und Wiedergabelisten bleiben erhalten.",
+        "es": "Carpetas supervisadas|Cambiar carpeta|Dejar de supervisar|Volver a explorar al iniciar|Intervalo de exploración (minutos)|Explorar ahora|Cancelar exploración|Cerrar|Revisar archivos ausentes|Quitar de la biblioteca|Los archivos y las listas se conservan.",
+        "fr": "Dossiers surveillés|Changer de dossier|Arrêter la surveillance|Analyser au démarrage|Intervalle d’analyse (minutes)|Analyser maintenant|Annuler l’analyse|Fermer|Vérifier les fichiers absents|Retirer de la bibliothèque|Les fichiers et les listes de lecture sont conservés.",
+        "it": "Cartelle monitorate|Cambia cartella|Interrompi monitoraggio|Analizza all’avvio|Intervallo di scansione (minuti)|Analizza ora|Annulla scansione|Chiudi|Controlla i file mancanti|Rimuovi dalla raccolta|I file e le playlist restano invariati.",
+        "pt": "Pastas monitorizadas|Alterar pasta|Parar monitorização|Analisar ao iniciar|Intervalo de análise (minutos)|Analisar agora|Cancelar análise|Fechar|Rever ficheiros em falta|Remover da biblioteca|Os ficheiros e as listas são preservados.",
+        "ru": "Отслеживаемые папки|Сменить папку|Не отслеживать|Сканировать при запуске|Интервал сканирования (минуты)|Сканировать сейчас|Отменить сканирование|Закрыть|Проверить отсутствующие файлы|Убрать из медиатеки|Файлы и плейлисты сохранятся.",
+        "zh": "监视文件夹|更改文件夹|停止监视|启动时重新扫描|重新扫描间隔（分钟）|立即扫描|取消扫描|关闭|检查缺失文件|从媒体库移除|文件和播放列表保持不变。",
+        "ja": "監視フォルダー|フォルダーを変更|監視を停止|起動時に再スキャン|再スキャンの間隔（分）|今すぐ再スキャン|スキャンを中止|閉じる|見つからないファイルの確認|ライブラリから削除|ファイルとプレイリストは変更されません。",
+        "ar": "المجلدات المراقبة|تغيير المجلد|إيقاف المراقبة|إعادة الفحص عند بدء التشغيل|فترة إعادة الفحص (بالدقائق)|إعادة الفحص الآن|إلغاء الفحص|إغلاق|مراجعة الملفات المفقودة|إزالة من المكتبة|تبقى الملفات وقوائم التشغيل سليمة.",
+        "hi": "निगरानी वाले फ़ोल्डर|फ़ोल्डर बदलें|निगरानी रोकें|शुरू होने पर फिर स्कैन करें|स्कैन का अंतराल (मिनट)|अभी स्कैन करें|स्कैन रद्द करें|बंद करें|गायब फ़ाइलें जाँचें|लाइब्रेरी से हटाएँ|फ़ाइलें और प्लेलिस्ट जस की तस रहेंगी।",
+    }
+)
+
+extend(
+    {
+        "en": "Folder already watched|Folder unavailable|Waiting for library|Scanning|Scan complete|Scan incomplete|Scan cancelled|Added|Updated|Missing|Removed",
+        "ro": "Folder deja monitorizat|Folder indisponibil|Se așteaptă biblioteca|Se scanează|Scanare terminată|Scanare incompletă|Scanare anulată|Adăugate|Actualizate|Lipsă|Eliminate",
+        "de": "Ordner wird bereits überwacht|Ordner nicht verfügbar|Warte auf Bibliothek|Einlesen|Scan abgeschlossen|Scan unvollständig|Scan abgebrochen|Hinzugefügt|Aktualisiert|Fehlend|Entfernt",
+        "es": "Carpeta ya supervisada|Carpeta no disponible|Esperando a la biblioteca|Explorando|Exploración finalizada|Exploración incompleta|Exploración cancelada|Añadidos|Actualizados|Ausentes|Quitados",
+        "fr": "Dossier déjà surveillé|Dossier indisponible|En attente de la bibliothèque|Analyse en cours|Analyse terminée|Analyse incomplète|Analyse annulée|Ajoutés|Mis à jour|Absents|Retirés",
+        "it": "Cartella già monitorata|Cartella non disponibile|In attesa della raccolta|Scansione in corso|Scansione completata|Scansione incompleta|Scansione annullata|Aggiunti|Aggiornati|Mancanti|Rimossi",
+        "pt": "Pasta já monitorizada|Pasta indisponível|A aguardar a biblioteca|A analisar|Análise concluída|Análise incompleta|Análise cancelada|Adicionados|Atualizados|Em falta|Removidos",
+        "ru": "Папка уже отслеживается|Папка недоступна|Ожидание медиатеки|Сканирование|Сканирование завершено|Неполное сканирование|Сканирование отменено|Добавлено|Обновлено|Отсутствует|Убрано",
+        "zh": "文件夹已在监视中|文件夹不可用|正在等待媒体库|正在扫描|扫描完成|扫描未完成|扫描已取消|已添加|已更新|缺失|已移除",
+        "ja": "監視中のフォルダーです|フォルダーが利用できません|ライブラリを待機中|スキャン中|スキャン完了|スキャン未完了|スキャンを中止しました|追加|更新|不明|削除",
+        "ar": "المجلد قيد المراقبة بالفعل|المجلد غير متاح|في انتظار المكتبة|جارٍ الفحص|اكتمل الفحص|الفحص غير مكتمل|أُلغي الفحص|تمت الإضافة|تم التحديث|مفقود|تمت الإزالة",
+        "hi": "फ़ोल्डर पहले से निगरानी में है|फ़ोल्डर उपलब्ध नहीं है|लाइब्रेरी की प्रतीक्षा है|स्कैन जारी है|स्कैन पूरा हुआ|स्कैन अधूरा है|स्कैन रद्द हुआ|जोड़े गए|बदले गए|गायब|हटाए गए",
+    }
+)

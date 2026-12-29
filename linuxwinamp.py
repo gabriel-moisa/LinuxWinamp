@@ -105,6 +105,8 @@ from skin import Skin
 from state import PlaylistImport, config_path
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import TRAY_GRACE_MS, Indicator, create_tray, watch_native_tray
+from watch_dialog import WatchDialog
+from watched import WatchController
 from widgets import (
     DARK,
     LIGHT,
@@ -191,6 +193,7 @@ class Window(Player):
         self.shortcuts()
         self.engine.visual.connect(self.visual)
         self.engine.frame.connect(self.show_frame)
+        self.watcher = WatchController(self)
         self.sync()
         if self.state_writer.store.recovered:
             self.show_notice(self.t("Restored the backup session"))
@@ -1344,12 +1347,18 @@ class Window(Player):
         submenu.addAction(self.t("Files"), lambda: self.files(library_only=True))
         submenu.addAction(self.t("Folder"), lambda: self.folder(library_only=True))
 
+    def watch_folders(self):
+        dlg = WatchDialog(self)
+        dlg.exec()
+        dlg.deleteLater()
+
     def add_menu(self):
         self.menu(
             [
                 ("Files", self.files),
                 ("Folder", self.folder),
                 self.library_import_menu,
+                ("Watched folders", self.watch_folders),
                 None,
                 ("Open files", lambda: self.files(True), "Ctrl+O"),
                 ("Open folder", lambda: self.folder(True), "Shift+L"),
@@ -1390,7 +1399,11 @@ class Window(Player):
         self.menu(
             [
                 *(
-                    [self.library_import_menu, self.library_bar.picker.submenu]
+                    [
+                        self.library_import_menu,
+                        self.library_bar.picker.submenu,
+                        ("Watched folders", self.watch_folders),
+                    ]
                     if self.view == "Library"
                     else []
                 ),
@@ -1815,6 +1828,7 @@ class Window(Player):
     def preferences(self):
         dlg, frame = self.dialog("Settings")
         dlg.setObjectName("preferences")
+        dlg.setProperty("settingsFields", True)
         frame.setSpacing(10)
         form = QFormLayout(dlg.scrollable_fields())
         form.setContentsMargins(0, 0, 0, 0)
@@ -2769,6 +2783,7 @@ class Window(Player):
         self.tray.hide()
         self.engine.stop()
         self.scope.cancel()
+        self.watcher.shutdown()
         self.library_bar.shutdown()
         self.import_generation += 1
         self.redraw.stop()

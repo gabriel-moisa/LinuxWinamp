@@ -33,6 +33,7 @@ def selector(t, label, options, value):
 
 def action(title, callback, *, remove=False):
     button = QPushButton("×" if remove else title)
+    button.setObjectName("formAction")
     button.setAutoDefault(False)
     button.setAccessibleName(title)
     button.setToolTip(title)
@@ -163,6 +164,7 @@ class SmartEditor(PlayerDialog):
         t = player.t
         self.setWindowTitle(t("Edit Smart View" if name else "New Smart View"))
         self.setObjectName("smartEditor")
+        self.setProperty("settingsFields", True)
         layout = QVBoxLayout(self)
         layout.setContentsMargins(16, 16, 16, 16)
         body = QVBoxLayout(self.scrollable_fields())

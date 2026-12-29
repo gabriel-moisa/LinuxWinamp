@@ -327,7 +327,7 @@ class TagCache:
         except (OSError, sqlite3.Error):
             self.close()
 
-    def read(self, src):
+    def read(self, src, *, force=False):
         if web(src) or self.db is None:
             return metadata(src)
         try:
@@ -336,9 +336,13 @@ class TagCache:
             return {**basic_info(src), "missing": True}
         key = (src, stat.st_mtime_ns, stat.st_size)
         try:
-            row = self.db.execute(
-                "SELECT data FROM tags WHERE path=? AND mtime=? AND size=?", key
-            ).fetchone()
+            row = (
+                None
+                if force
+                else self.db.execute(
+                    "SELECT data FROM tags WHERE path=? AND mtime=? AND size=?", key
+                ).fetchone()
+            )
             if row:
                 try:
                     record = json.loads(row[0])

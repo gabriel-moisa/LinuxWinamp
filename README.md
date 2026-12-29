@@ -21,7 +21,7 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 | I want to… | Guide |
 | --- | --- |
 | Arrange the player and equalizer | [Classic skins and docking](#winamp-classic-skins-and-windows) · [Colors](#colors) · [Transparency](#transparency) |
-| Organize my music | [Library](#playback-and-library) · [Smart Views](#smart-views) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
+| Organize my music | [Library](#playback-and-library) · [Watched folders](#watched-folders) · [Smart Views](#smart-views) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
 | Listen to a station or adjust the sound | [Internet radio](#internet-radio) · [Equalizer](#equalizer-and-windows-presets) · [ReplayGain](#replaygain) |
 | Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
 | Keep the player up to date | [Update instructions](#update-linuxwinamp) · [Check the running version](#which-copy-is-running) |
@@ -208,6 +208,16 @@ The development branch also offers **Play count**, **Last played**, **Date added
 The development branch keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
 
 **Remember local plays** and **Remember stream plays** control new history and play counts independently. Both start enabled. Turn both off to stop tracking. These options leave existing records in place. A stream record can contain its full URL. Clear the recent list separately from **History → ⋯ → Reset play statistics**, which clears all counts and last-played times across views, including filtered-out items. Ratings, library dates and Favorites remain. Older backups may contain earlier records.
+
+### Watched folders
+
+1. Choose **Add → Watched folders** or **Library → … → Watched folders**. Click **Add** and choose a local music folder. Select **Rescan now** to establish a baseline. You can close the dialog during a scan or cancel it. A completed scan adds new media and refreshes changed tags without replacing the queue.
+2. Optionally select **Rescan on startup** or choose an interval from 1 to 1,440 minutes while the player is running. Both options start off. The player runs one folder scan at a time and waits for pending imports. It skips symbolic links, playlists and other mounted filesystems inside a folder. Add a mounted volume separately. Nested watches avoid duplicate paths.
+3. If an observed file disappears, reopen **Watched folders** and review the paths. Select individual entries or use **Select all**, then **Remove from library**. Confirm to run a fresh scan. If a selected file returns before confirmation completes, review the new list. The action affects library membership and import dates only. Files, favorites, ratings, play counts, saved playlists and the queue stay intact.
+
+**Change folder** replaces a watch. **Stop watching** leaves existing library entries in place. A disconnected drive, changed folder identity, inaccessible subfolder or interrupted scan keeps the previous library. Reconnect and rescan. If the device or folder was replaced intentionally, select it again using **Change folder** to establish a fresh baseline.
+
+Watched paths and scan preferences live in the player profile. The private `watch-index.jsonl` cache records observed paths, identities, sizes and file timestamps. A missing or unreadable cache starts a fresh baseline. Only paths observed by a completed scan can appear in the removal list. Stopping the last watch clears the cache.
 
 ### Smart Views
 

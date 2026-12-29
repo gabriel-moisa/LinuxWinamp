@@ -99,6 +99,14 @@ class TrackIndex(UserDict):
         del self.search[src]
         del self.durations[src]
 
+    def merge_local(self, prepared):
+        """Publish a complete scan with search text built by its worker thread."""
+        if prepared:
+            self.data.update(prepared.data)
+            self.search.update(prepared.search)
+            self.durations.update(prepared.durations)
+            self.search_revision += 1
+
     def update_stations(self, names):
         if not names or names == self.stations:
             return
@@ -888,6 +896,19 @@ class Player(QMainWindow):
         self.shuffle_order.reset()
         self.start(i)
 
+    def forget_library_dates(self, sources):
+        # Library dates belong to membership. Listening history and ratings
+        # remain available across reimports and through other collections.
+        records = self.s["statistics"]
+        for src in sources:
+            if src in records:
+                entry = records[src]
+                entry.pop("added", None)
+                entry.pop("updated", None)
+                if not entry:
+                    del records[src]
+        self.statistics_revision += 1
+
     def remove(self, indices, *, queue=False):
         if not indices:
             return
@@ -899,20 +920,10 @@ class Player(QMainWindow):
             self.engine.stop()
         survivors = [i for i in range(len(rows)) if i not in removed]
         if view == "Library":
-            # Library dates belong to the membership. Keep any listening
-            # history and ratings until the user clears them separately.
-            records = self.s["statistics"]
-            for i in removed:
-                if 0 <= i < len(rows) and rows[i] in records:
-                    entry = records[rows[i]]
-                    entry.pop("added", None)
-                    entry.pop("updated", None)
-                    if not entry:
-                        del records[rows[i]]
+            self.forget_library_dates(rows[i] for i in removed if 0 <= i < len(rows))
         rows[:] = [rows[i] for i in survivors]
         if view == "Library":
             self.library_paths = set(rows)
-            self.statistics_revision += 1
         if view == "Queue":
             self.index = max(
                 0, min(len(rows) - 1, self.index - sum(i < self.index for i in removed))

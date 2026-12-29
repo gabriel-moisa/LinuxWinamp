@@ -139,37 +139,41 @@ def stylesheet(c, *, classic=False):
     QComboBox, QSpinBox, QDoubleSpinBox {{border:1px solid {border};
       background:{card}; border-radius:8px; padding:5px 10px;}}
     QComboBox::drop-down {{width:24px; border:none; background:transparent;}}
-    QDialog#preferences QComboBox, QDialog#preferences QSpinBox, QDialog#preferences QDoubleSpinBox {{
+    QDialog[settingsFields="true"] QComboBox, QDialog[settingsFields="true"] QSpinBox, QDialog[settingsFields="true"] QDoubleSpinBox {{
         padding-right:26px;}}
-    QDialog#preferences QSpinBox::up-button, QDialog#preferences QDoubleSpinBox::up-button,
-    QDialog#preferences QSpinBox::down-button, QDialog#preferences QDoubleSpinBox::down-button {{
+    QDialog[settingsFields="true"] QSpinBox::up-button, QDialog[settingsFields="true"] QDoubleSpinBox::up-button,
+    QDialog[settingsFields="true"] QSpinBox::down-button, QDialog[settingsFields="true"] QDoubleSpinBox::down-button {{
         subcontrol-origin:border; width:24px; border:none; background:transparent; padding:0;}}
-    QDialog#preferences QSpinBox::up-button, QDialog#preferences QDoubleSpinBox::up-button {{
+    QDialog[settingsFields="true"] QSpinBox::up-button, QDialog[settingsFields="true"] QDoubleSpinBox::up-button {{
         subcontrol-position:top right;}}
-    QDialog#preferences QSpinBox::down-button, QDialog#preferences QDoubleSpinBox::down-button {{
+    QDialog[settingsFields="true"] QSpinBox::down-button, QDialog[settingsFields="true"] QDoubleSpinBox::down-button {{
         subcontrol-position:bottom right;}}
-    QComboBox::down-arrow, QDialog#preferences QSpinBox::down-arrow,
-    QDialog#preferences QDoubleSpinBox::down-arrow {{
+    QComboBox::down-arrow, QDialog[settingsFields="true"] QSpinBox::down-arrow,
+    QDialog[settingsFields="true"] QDoubleSpinBox::down-arrow {{
         width:16px; height:16px; image:url("{down}");}}
-    QDialog#preferences QSpinBox::up-arrow, QDialog#preferences QDoubleSpinBox::up-arrow {{
+    QDialog[settingsFields="true"] QSpinBox::up-arrow, QDialog[settingsFields="true"] QDoubleSpinBox::up-arrow {{
         width:16px; height:16px; image:url("{up}");}}
     QPushButton:hover, QPushButton#chip:hover, QPushButton:pressed {{background:{hover};}}
     QPushButton#caption, QPushButton#closeWindow {{padding:0; border-radius:4px;}}
     QPushButton#closeWindow:hover {{background:#c42b1c;}}
     QPushButton#closeWindow:pressed {{background:#a51d14;}}
-    QDialog#columns QCheckBox, QDialog#preferences QCheckBox {{spacing:8px;}}
-    QDialog#columns QCheckBox::indicator, QDialog#preferences QCheckBox::indicator {{
+    QDialog#columns QCheckBox, QDialog[settingsFields="true"] QCheckBox {{spacing:8px;}}
+    QDialog#columns QCheckBox::indicator, QDialog[settingsFields="true"] QCheckBox::indicator {{
       width:15px; height:15px; border-radius:4px;
       border:1px solid {muted}; background:{field};}}
-    QDialog#columns QCheckBox::indicator:checked, QDialog#preferences QCheckBox::indicator:checked {{
+    QDialog#columns QCheckBox::indicator:checked, QDialog[settingsFields="true"] QCheckBox::indicator:checked {{
       background:{accent}; border-color:{accent};
       image:url("{check}");}}
-    QDialog#columns QCheckBox::indicator:hover, QDialog#preferences QCheckBox::indicator:hover {{
+    QDialog#columns QCheckBox::indicator:hover, QDialog[settingsFields="true"] QCheckBox::indicator:hover {{
       border-color:{accent};}}
-    QDialog#preferences QCheckBox:disabled {{color:{muted};}}
+    QDialog[settingsFields="true"] QCheckBox:disabled {{color:{muted};}}
     QDialogButtonBox QPushButton {{min-height:30px; padding:0 12px; background:{card};
         border:1px solid {border};}}
     QDialogButtonBox QPushButton:hover {{border-color:{accent};}}
+    QPushButton#formAction {{min-height:28px; padding:0 10px; background:{card};
+        border:1px solid {border};}}
+    QPushButton#formAction:hover {{border-color:{accent}; background:{hover};}}
+    QPushButton#formAction:disabled {{color:{muted}; background:transparent;}}
     QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
     QPushButton#saveColumns:enabled, QPushButton#primary:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
     QScrollBar:horizontal {{height:9px; background:transparent;}}
