@@ -104,6 +104,7 @@ Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți 
 | --- | --- |
 | Afișează sau ascunde egalizatorul | **Alt+G** |
 | Afișează sau ascunde playlistul | **Alt+E** |
+| Extinde sau restrânge selecția de piese | Ține apăsat **Shift** și folosește **↑** sau **↓**. Lista derulează automat la margine. |
 | Afișează sau ascunde biblioteca | **Alt+L** |
 | Desprinde un panou | Trage de o zonă liberă din bara lui de titlu. |
 | Lipește panoul la loc | Trage-l spre marginea altui panou și eliberează când marginea se evidențiază. |

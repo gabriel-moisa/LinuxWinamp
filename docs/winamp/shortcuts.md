@@ -49,6 +49,8 @@ Test the keypad separately with Num Lock on and off. A platform can deliver navi
 
 ## Playlist Editor
 
+**After 0.2.0** · In the current checkout, hold **Shift** and press **↑** or **↓** to extend the selection. Reverse direction to shrink it. In Classic, the first click anchors the range. With no selection, the range starts at the current queue position. The detached editor uses the same keys.
+
 | Winamp keys | Action | LinuxWinamp 0.2.0 |
 | --- | --- | --- |
 | Enter / double-click | Play selected occurrence | Same for the live queue. Library activation may enqueue. |
