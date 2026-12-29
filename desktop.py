@@ -9,9 +9,9 @@ import dbus
 from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
 
+from launcher import APP_TITLE, MIME_TYPES, REMOTE, VERSION
 from launcher import BUS_NAME as NAME
 from launcher import BUS_PATH as PATH
-from launcher import MIME_TYPES, REMOTE, VERSION
 from linux_session import desktop_name
 
 ROOT = "org.mpris.MediaPlayer2"
@@ -294,7 +294,7 @@ class Mpris(service.Object):
                 "CanQuit": True,
                 "CanRaise": True,
                 "HasTrackList": False,
-                "Identity": "LinuxWinamp",
+                "Identity": APP_TITLE,
                 "DesktopEntry": "linuxwinamp",
                 "SupportedUriSchemes": ["file", "http", "https"],
                 "SupportedMimeTypes": list(MIME_TYPES),

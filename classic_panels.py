@@ -51,7 +51,7 @@ class Panel(QWidget):
         self.translate_title()
 
     def translate_title(self):
-        self.setWindowTitle("LinuxWinamp · " + self.w.t(self.desk.names[self.key]))
+        self.setWindowTitle(self.w.windowTitle() + " · " + self.w.t(self.desk.names[self.key]))
         self.setAccessibleName(self.windowTitle())
 
     @property

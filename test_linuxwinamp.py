@@ -183,6 +183,36 @@ class TestDesktop(unittest.TestCase):
                 self.assertEqual("--import-playlist" in result.stdout, option in ("--help", "-h"))
             self.assertFalse(list(Path(temp).iterdir()))
 
+    def test_preview_profile_and_cli_stay_separate(self):
+        script = Path(__file__).resolve().with_name("linuxwinamp.py")
+        with tempfile.TemporaryDirectory() as temp:
+            for base in ("", "relative", temp + "/My Config"):
+                result = subprocess.run(
+                    [sys.executable, "-BS", script, "--preview", "--status"],
+                    env={"HOME": temp, "XDG_CONFIG_HOME": base},
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                    check=True,
+                )
+                profile = Path(base) if base.startswith("/") else Path(temp) / ".config"
+                self.assertIn(f"LinuxWinamp Preview {launcher.VERSION}", result.stdout)
+                self.assertIn(
+                    str(profile / "linuxwinamp-windows-preview/linuxwinamp"), result.stdout
+                )
+            for option in ("--enable-tray-click", "--disable-tray-click"):
+                result = subprocess.run(
+                    [sys.executable, "-BS", script, "--preview", option],
+                    check=False,
+                    env={"HOME": temp},
+                    capture_output=True,
+                    text=True,
+                    timeout=5,
+                )
+                self.assertEqual(result.returncode, 1)
+                self.assertIn("regular player", result.stderr)
+            self.assertFalse(list(Path(temp).iterdir()))
+
     def test_checkout_reinstall_preserves_custom_menu_and_accepts_relocation(self):
         with tempfile.TemporaryDirectory() as temp:
             home = Path(temp)

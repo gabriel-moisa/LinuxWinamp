@@ -6,7 +6,9 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.3.0~dev1"
+VERSION = "0.3.0~dev2"
+APP_TITLE = "LinuxWinamp"
+PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp"
 BUS_PATH = "/org/mpris/MediaPlayer2"
 REMOTE = "org.linuxwinamp.Player"
@@ -63,6 +65,26 @@ MIME_TYPES = (
 )
 
 
+def use_preview():
+    """Select a separate player instance before importing any desktop or media code."""
+    global APP_TITLE, BUS_NAME, PREVIEW
+    if PREVIEW:
+        return
+    PREVIEW = True
+    APP_TITLE = "LinuxWinamp Preview"
+    BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp.windows_preview"
+    for variable, default in (
+        ("XDG_CONFIG_HOME", ".config"),
+        ("XDG_DATA_HOME", ".local/share"),
+        ("XDG_CACHE_HOME", ".cache"),
+        ("XDG_STATE_HOME", ".local/state"),
+    ):
+        base = Path(os.environ.get(variable, ""))
+        if not base.is_absolute():
+            base = Path.home() / default
+        os.environ[variable] = str(base / "linuxwinamp-windows-preview")
+
+
 def menu_entry(data):
     return data / "applications/linuxwinamp.desktop"
 
@@ -78,7 +100,7 @@ def running_build():
         owner = bus.get_name_owner(BUS_NAME)
         obj = bus.get_object(owner, BUS_PATH, introspect=False)
         version, script = dbus.Interface(obj, REMOTE).GetBuild(timeout=1)
-        return f"LinuxWinamp {version} · {script}"
+        return f"{APP_TITLE} {version} · {script}"
     except dbus.DBusException as error:
         name = error.get_dbus_name()
         if name == "org.freedesktop.DBus.Error.NameHasNoOwner":
@@ -91,8 +113,11 @@ def running_build():
 def installation_status(source, data):
     from gnome_click import status
 
-    print(f"Invoked    LinuxWinamp {VERSION} · {source}")
+    print(f"Invoked    {APP_TITLE} {VERSION} · {source}")
     print("Running   ", running_build())
+    if PREVIEW:
+        print("Profile    ", Path(os.environ["XDG_CONFIG_HOME"]) / "linuxwinamp")
+        return
     if click := status():
         print("Tray click ", click)
     command_path = shutil.which("linuxwinamp")
@@ -128,6 +153,9 @@ def installation_status(source, data):
 
 def cli_info(option, script):
     if option in ("--enable-tray-click", "--disable-tray-click"):
+        if PREVIEW:
+            print("Use the regular player to configure GNOME tray integration.", file=sys.stderr)
+            return 1
         from gnome_click import configure
 
         return configure(option == "--enable-tray-click")
@@ -136,11 +164,12 @@ def cli_info(option, script):
             script, Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
         )
         return
-    print(f"LinuxWinamp {VERSION} · {script}")
+    print(f"{APP_TITLE} {VERSION} · {script}")
     if option != "--version":
         print("""
 Usage
   linuxwinamp [FILE | FOLDER | URL | SKIN.wsz] ...
+  linuxwinamp --preview [FILE | FOLDER | URL | SKIN.wsz] ...  Use a separate preview profile
   linuxwinamp --import-playlist PLAYLIST ...
   linuxwinamp --enable-tray-click    Enable single-click integration for GNOME AppIndicators
   linuxwinamp --disable-tray-click   Restore GNOME's default tray behavior

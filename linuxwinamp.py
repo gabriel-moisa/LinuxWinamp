@@ -10,7 +10,11 @@ from contextlib import contextmanager
 from pathlib import Path
 from time import time
 
-from launcher import VERSION, cli_info
+import launcher
+
+if __name__ == "__main__" and sys.argv[1:2] == ["--preview"]:
+    launcher.use_preview()
+    del sys.argv[1]
 
 # Handle command-line setup and queries without starting the GUI or decoder.
 if (
@@ -19,7 +23,7 @@ if (
     and sys.argv[1]
     in ("--version", "--help", "-h", "--status", "--enable-tray-click", "--disable-tray-click")
 ):
-    sys.exit(cli_info(sys.argv[1], Path(__file__).resolve()))
+    sys.exit(launcher.cli_info(sys.argv[1], Path(__file__).resolve()))
 
 from dbus import DBusException
 
@@ -130,7 +134,7 @@ from widgets import (
 class Window(Player):
     def __init__(self, name=None):
         super().__init__()
-        self.setWindowTitle("LinuxWinamp")
+        self.setWindowTitle(launcher.APP_TITLE)
         self.setWindowFlag(Qt.WindowType.FramelessWindowHint)
         self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
         available = self.screen().availableGeometry()
@@ -767,7 +771,7 @@ class Window(Player):
         self.record_playback()
         if not self.video_seen:
             self.video_seen = True
-            self.video.setWindowTitle(self.info()["title"] + " — LinuxWinamp")
+            self.video.setWindowTitle(self.info()["title"] + " — " + launcher.APP_TITLE)
             if self.in_tray:
                 # First frame of a new source while the player is hidden.
                 self.restore_video = True
@@ -827,7 +831,7 @@ class Window(Player):
         self.play_btn.setToolTip(action + "   Space")
         self.play_btn.setAccessibleName(action)
         self.tray_play.setText(action)
-        self.tray.setToolTip("LinuxWinamp — " + self.now_info()["title"])
+        self.tray.setToolTip(launcher.APP_TITLE + " — " + self.now_info()["title"])
         self.update_show_action()
         for btn, img, active in [
             (self.heart, "heart", self.src in self.s["favorites"]),
@@ -2535,7 +2539,7 @@ class Window(Player):
     def help(self):
         dlg, layout = self.dialog("Shortcuts")
         build = label(
-            f"LinuxWinamp {VERSION}  ·  Qt {qVersion()} / {QApplication.platformName()}  ·  Built with OpenAI Codex"
+            f"{launcher.APP_TITLE} {launcher.VERSION}  ·  Qt {qVersion()} / {QApplication.platformName()}  ·  Built with OpenAI Codex"
         )
         build.setWordWrap(True)
         build.setToolTip(str(Path(__file__).resolve()))
@@ -2932,9 +2936,9 @@ def classic_platform(args):
 
 def application():
     app = QApplication(["linuxwinamp", *classic_platform(sys.argv[1:])])
-    app.setApplicationName("LinuxWinamp")
-    app.setApplicationVersion(VERSION)
-    app.setApplicationDisplayName("LinuxWinamp")
+    app.setApplicationName(launcher.APP_TITLE)
+    app.setApplicationVersion(launcher.VERSION)
+    app.setApplicationDisplayName(launcher.APP_TITLE)
     app.setDesktopFileName("linuxwinamp")
     app.setStyle("Fusion")
     logo = ROOT / "linuxwinamp.svg"

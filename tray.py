@@ -7,6 +7,7 @@ from gi.repository import Gio, GLib
 from PyQt6.QtCore import QProcess, QTimer
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
+from launcher import APP_TITLE, PREVIEW
 from linux_session import desktop_name
 from media import ROOT
 
@@ -52,10 +53,10 @@ class Indicator:
         self.click_job = None
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         self.properties = {
-            "Id": GLib.Variant("s", "linuxwinamp"),
+            "Id": GLib.Variant("s", APP_TITLE.lower().replace(" ", "-")),
             "Category": GLib.Variant("s", "ApplicationStatus"),
             "Status": GLib.Variant("s", "Active"),
-            "Title": GLib.Variant("s", "LinuxWinamp"),
+            "Title": GLib.Variant("s", APP_TITLE),
             "IconName": GLib.Variant("s", str(ROOT / "linuxwinamp.svg")),
             "Menu": GLib.Variant("o", MENU),
             "ItemIsMenu": GLib.Variant("b", False),
@@ -75,12 +76,12 @@ class Indicator:
     def click_preference(self):
         from gnome_click import preference
 
-        return preference() if self.click_job is None else None
+        return preference() if not PREVIEW and self.click_job is None else None
 
     def configure_click(self, enabled):
         # Only run the setup helper for an explicit, saved change. Keep GNOME
         # Shell queries and settings writes away from the playback event loop.
-        if self.click_job is not None:
+        if PREVIEW or self.click_job is not None:
             return
         job = self.click_job = QProcess(self.window)
         job.setProcessChannelMode(QProcess.ProcessChannelMode.MergedChannels)

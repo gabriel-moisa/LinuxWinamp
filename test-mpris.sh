@@ -7,15 +7,22 @@ if [ "${1:-}" != --isolated ]; then
 fi
 export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_RUNTIME_DIR="$XDG_CONFIG_HOME"
+export XDG_DATA_HOME="$XDG_CONFIG_HOME/data" XDG_CACHE_HOME="$XDG_CONFIG_HOME/cache"
+export XDG_STATE_HOME="$XDG_CONFIG_HOME/state"
 export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1
 ./linuxwinamp.py &
 pid=$!
+regular=org.mpris.MediaPlayer2.linuxwinamp
+preview="$regular.windows_preview"
+owner="$regular"
+preview_pid=
 cleanup() {
+    if [ -n "$preview_pid" ]; then kill "$preview_pid" 2>/dev/null || true; fi
     kill "$pid" 2>/dev/null || true
     rm -rf "$XDG_CONFIG_HOME"
 }
 trap cleanup EXIT
-call(){ gdbus call --session --timeout 5 --dest org.mpris.MediaPlayer2.linuxwinamp --object-path /org/mpris/MediaPlayer2 --method "$@"; }
+call(){ gdbus call --session --timeout 5 --dest "$owner" --object-path /org/mpris/MediaPlayer2 --method "$@"; }
 player(){ call org.mpris.MediaPlayer2.Player."$@"; }
 getprop(){ call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2.Player "$@"; }
 setprop(){ call org.freedesktop.DBus.Properties.Set org.mpris.MediaPlayer2.Player "$@"; }
@@ -25,7 +32,7 @@ volume_is(){
         END { exit !ok }
     '
 }
-gdbus wait --session -t 10 org.mpris.MediaPlayer2.linuxwinamp
+gdbus wait --session -t 10 "$regular"
 sleep .3
 getprop Metadata | grep -q 'Midnight Circuit'
 getprop PlaybackStatus | grep Stopped
@@ -106,14 +113,52 @@ test -z "$(find "$XDG_RUNTIME_DIR" -name 'linuxwinamp-art-*' -print -quit)"
 ./linuxwinamp.py "$XDG_CONFIG_HOME/remote.mp3"
 sleep .5
 getprop Metadata | grep -q mpris:artUrl
+# Two independently addressable players must coexist on the desktop bus.
+player Pause
+./linuxwinamp.py --preview &
+preview_pid=$!
+gdbus wait --session -t 10 "$preview"
+sleep .3
+owner="$preview"
+call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity | grep -q 'LinuxWinamp Preview'
+getprop PlaybackStatus | grep Stopped
+getprop Metadata | grep -q 'Midnight Circuit'
+setprop Volume '<0.17>'
+cp "$XDG_CONFIG_HOME/RADIO.m3u8" "$XDG_CONFIG_HOME/Preview only.m3u8"
+QT_QPA_PLATFORM=unavailable ./linuxwinamp.py --preview --import-playlist "$XDG_CONFIG_HOME/Preview only.m3u8"
+QT_QPA_PLATFORM=unavailable ./linuxwinamp.py --preview "$PWD/demo.mp3"
+sleep .5
+getprop Metadata | grep -q demo.mp3
+getprop PlaybackStatus | grep Playing
+volume_is 0.17
+owner="$regular"
+getprop Metadata | grep -q remote.mp3
+getprop PlaybackStatus | grep Paused
+QT_QPA_PLATFORM=unavailable ./linuxwinamp.py
+owner="$preview"
+getprop PlaybackStatus | grep Playing
+call org.mpris.MediaPlayer2.Quit
+wait "$preview_pid"
+preview_pid=
+owner="$regular"
+getprop PlaybackStatus | grep Paused
 call org.mpris.MediaPlayer2.Quit
 wait "$pid"
 python3 - <<'PY'
+import launcher
 from state import StateStore, config_path
 
 state = StateStore(config_path()).load()
 assert state["playlists"]["RADIO"] == ["https://example.org/live"]
 assert state["station_names"] == {"https://example.org/live": "Radio test"}
+assert "Preview only" not in state["playlists"]
+original = config_path()
+launcher.use_preview()
+assert config_path() == original.parents[1] / "linuxwinamp-windows-preview/linuxwinamp/state.json"
+preview = StateStore(config_path()).load()
+assert preview["playlists"]["Preview only"] == ["https://example.org/live"]
+assert "RADIO" not in preview["playlists"]
+assert preview["volume"] == 17
 PY
 test -z "$(find "$XDG_RUNTIME_DIR" -name 'linuxwinamp-art-*' -print -quit)"
 echo 'MPRIS and second instance passed'
