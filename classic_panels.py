@@ -1110,6 +1110,7 @@ class Editor(Panel):
             ("Play", partial(self.play, i)),
             ("Play next", partial(self.command, "Q"), "Q"),
             ("Favorites", partial(self.w.favorite, src)),
+            lambda menu: self.w.add_rating_menu(menu, tracks),
             lambda menu: self.w.add_to_playlist_menu(menu, tracks),
             None,
             ("Move up", partial(self.command, "Alt+Up"), "Alt+↑"),

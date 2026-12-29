@@ -494,3 +494,20 @@ extend(
         "hi": "ट्रे आइकन पर एक क्लिक (GNOME एक्सटेंशन)|बदलाव लागू करने के लिए साइन आउट करके फिर से साइन इन करें।",
     }
 )
+
+extend(
+    {
+        "en": "Rating|Unrated|Which rating should be kept?|Missing track|Located file",
+        "ro": "Evaluare|Fără evaluare|Ce evaluare vrei să păstrezi?|Piesa lipsă|Fișierul găsit",
+        "de": "Bewertung|Unbewertet|Welche Bewertung soll erhalten bleiben?|Fehlender Titel|Gefundene Datei",
+        "es": "Puntuación|Sin puntuar|¿Qué puntuación quieres conservar?|Pista perdida|Archivo localizado",
+        "fr": "Note|Sans note|Quelle note conserver ?|Piste manquante|Fichier retrouvé",
+        "it": "Valutazione|Senza valutazione|Quale valutazione vuoi mantenere?|Brano mancante|File trovato",
+        "pt": "Classificação|Sem classificação|Que classificação pretende manter?|Faixa em falta|Ficheiro encontrado",
+        "ru": "Оценка|Без оценки|Какую оценку сохранить?|Отсутствующий трек|Найденный файл",
+        "zh": "评分|未评分|要保留哪个评分？|缺失的曲目|找到的文件",
+        "ja": "評価|未評価|どちらの評価を残しますか？|見つからない曲|見つかったファイル",
+        "ar": "التقييم|بلا تقييم|أي تقييم تريد الاحتفاظ به؟|المقطع المفقود|الملف الذي تم العثور عليه",
+        "hi": "रेटिंग|कोई रेटिंग नहीं|कौन सी रेटिंग रखनी है?|गायब ट्रैक|मिली हुई फ़ाइल",
+    }
+)

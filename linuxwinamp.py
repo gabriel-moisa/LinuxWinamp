@@ -1001,7 +1001,7 @@ class Window(Player):
         active = self.active_track(rows)
         self.table.setDragEnabled(self.view in ("Queue", "Playlists"))
         model = self.table.model()
-        model.replace(rows, self.visible, self.lookup, active)
+        model.replace(rows, self.visible, self.lookup, active, self.s["ratings"], self.t("Unrated"))
         if self.view == "Queue" and active in self.visible:
             self.table.scrollTo(self.table.row_index(self.visible.index(active)))
         self.visible_radio = radio
@@ -1180,6 +1180,8 @@ class Window(Player):
 
         def value(i):
             src = self.collection()[i]
+            if field == "rating":
+                return self.s["ratings"].get(src, 0)
             if field == "title" and src in self.lookup.stations:
                 return self.lookup.stations[src].casefold()
             v = field_value(self.lookup.get(src) or self.row_info(src), field)
@@ -1226,6 +1228,16 @@ class Window(Player):
             ],
             self.sender(),
         )
+
+    def add_rating_menu(self, menu, tracks):
+        submenu = menu.addMenu(self.t("Rating"))
+        selected = {self.s["ratings"].get(src, 0) for src in tracks}
+        for stars in range(6):
+            label = "★" * stars if stars else self.t("Unrated")
+            action = submenu.addAction(f"&{stars}  {label}")
+            action.setCheckable(True)
+            action.setChecked(selected == {stars})
+            action.triggered.connect(lambda checked=False, n=stars: self.rate(tracks, n))
 
     def add_to_playlist_menu(self, menu, tracks):
         submenu = menu.addMenu(self.t("Add to playlist"))
@@ -1383,6 +1395,7 @@ class Window(Player):
             ("Play", lambda: self.activate(i)),
             ("Play next", lambda: self.enqueue(indices, True), "Q"),
             ("Favorites", lambda: self.favorite(src)),
+            lambda menu: self.add_rating_menu(menu, tracks),
             lambda menu: self.add_to_playlist_menu(menu, tracks),
         ]
         if self.view in ("Queue", "Playlists"):
@@ -1442,6 +1455,27 @@ class Window(Player):
                 self.add([url], True)
             else:
                 self.error("HTTP / HTTPS")
+
+    def choose_rating(self, old, new):
+        dialog = QMessageBox(
+            QMessageBox.Icon.Question,
+            self.t("Rating"),
+            self.t("Which rating should be kept?"),
+            parent=self,
+        )
+        role = QMessageBox.ButtonRole
+        previous = dialog.addButton(f"{self.t('Missing track')}  {old}/5", role.AcceptRole)
+        located = dialog.addButton(f"{self.t('Located file')}  {new}/5", role.AcceptRole)
+        cancel = dialog.addButton(QMessageBox.StandardButton.Cancel)
+        dialog.setDefaultButton(cancel)
+        dialog.exec()
+        clicked = dialog.clickedButton()
+        dialog.deleteLater()
+        if clicked is previous:
+            return old
+        if clicked is located:
+            return new
+        return None
 
     def locate_file(self, src):
         fmt = " ".join("*." + suffix for suffix in sorted(AUDIO | VIDEO))

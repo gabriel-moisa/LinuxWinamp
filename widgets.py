@@ -836,7 +836,7 @@ class TrackModel(QAbstractTableModel):
         self.current_icon = icon("audio-lines", colors["accent"])
         self.missing_icon = icon("circle-help", colors["muted"])
 
-    def replace(self, sources, indices, lookup, active):
+    def replace(self, sources, indices, lookup, active, ratings, unrated):
         self.beginResetModel()
         # A scanner may append rows before the next refresh. Snapshot the
         # ordering, and only look up metadata for cells Qt actually paints.
@@ -844,6 +844,8 @@ class TrackModel(QAbstractTableModel):
         self.indices = indices
         self.lookup = lookup
         self.active = active
+        self.ratings = ratings
+        self.unrated = unrated
         self.endResetModel()
 
     def rowCount(self, parent=None):
@@ -863,6 +865,12 @@ class TrackModel(QAbstractTableModel):
         col = index.column()
         i = self.indices[index.row()]
         src = self.sources[i]
+        if FIELDS[col] == "rating":
+            stars = self.ratings.get(src, 0)
+            if role == Qt.ItemDataRole.DisplayRole:
+                return "★" * stars if stars else "—"
+            if role in (Qt.ItemDataRole.AccessibleTextRole, Qt.ItemDataRole.ToolTipRole):
+                return f"{self.headers[col]} {stars}/5" if stars else self.unrated
         info = self.lookup.get(src) or basic_info(src)
         active = i == self.active or src == self.active
         if role == Qt.ItemDataRole.DecorationRole and col == self.marker:
@@ -990,6 +998,9 @@ class Playlist(TrackTable):
         if "number" in shown:
             width = self.fontMetrics().horizontalAdvance("8" * len(str(count))) + 20
             widths[0] = max(48, width)
+        if "rating" in shown:
+            index = FIELDS.index("rating")
+            widths[index] = max(widths[index], self.fontMetrics().horizontalAdvance("★★★★★") + 32)
         self.widths = widths
         self.fit_fields()
 
@@ -1007,7 +1018,7 @@ class Playlist(TrackTable):
             factor = min(1.0, self.fontMetrics().height() / 18)
             widths = {
                 i: max(
-                    round(size * factor),
+                    size if FIELDS[i] == "rating" else round(size * factor),
                     self.horizontalHeader().fontMetrics().horizontalAdvance(self.model().headers[i])
                     + 20,
                 )

@@ -156,6 +156,7 @@ def defaults():
         "history": [],
         "station_names": {},
         "favorites": [],
+        "ratings": {},
         "index": 0,
     }
 
@@ -306,6 +307,11 @@ def validate(raw):
     for key in ("library", "history", "favorites"):
         state[key] = list(dict.fromkeys(filter(valid_text, state[key])))
     del state["history"][500:]
+    state["ratings"] = {
+        src: stars
+        for src, stars in state["ratings"].items()
+        if valid_text(src) and type(stars) is int and 1 <= stars <= 5
+    }
     state["playlists"] = {
         name: list(filter(valid_text, rows))
         for name, rows in state["playlists"].items()
@@ -321,7 +327,7 @@ def snapshot(state):
     """Own mutable lists while sharing the immutable paths and numeric values."""
     result = state.copy()
     for key, value in state.items():
-        if isinstance(value, list) or key == "station_names":
+        if isinstance(value, list) or key in ("station_names", "ratings"):
             result[key] = value.copy()
         elif isinstance(value, dict):
             result[key] = {name: rows.copy() for name, rows in value.items()}

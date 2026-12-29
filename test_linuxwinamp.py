@@ -1771,7 +1771,7 @@ class TestPanelLayout(unittest.TestCase):
             )
 
 
-class TestLinuxWinamp(unittest.TestCase):
+class WindowCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -1819,6 +1819,17 @@ class TestLinuxWinamp(unittest.TestCase):
             archive.writestr("../ignore.html", "ignored")
         return str(path)
 
+    def reopen(self):
+        self.w.shutdown()
+        self.w.hide()
+        self.w.deleteLater()
+        QTest.qWait(20)
+        self.w = Window()
+        self.w.show()
+        return self.w
+
+
+class TestLinuxWinamp(WindowCase):
     def test_native_window_moves_are_independent_of_track_order(self):
         w = self.w
         w.queue[:] = [DEMO, "https://radio.example/test"]
@@ -3051,15 +3062,6 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(other.engine.state, "Stopped")
         other.shutdown()
         other.deleteLater()
-
-    def reopen(self):
-        self.w.shutdown()
-        self.w.hide()
-        self.w.deleteLater()
-        QTest.qWait(20)
-        self.w = Window()
-        self.w.show()
-        return self.w
 
     def test_background_save_coalesces_pending_updates_and_flushes_on_exit(self):
         from threading import Event

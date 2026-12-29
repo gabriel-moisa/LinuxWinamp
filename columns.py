@@ -16,6 +16,7 @@ COLUMNS = {
     "country": "Country",
     "fmt": "Format",
     "bitrate": "Bitrate",
+    "rating": "Rating",
 }
 FIELDS = tuple(COLUMNS)
 DEFAULT_COLUMNS = FIELDS[:5]
@@ -43,6 +44,11 @@ def visible_fields(settings, lookup, rows, indices, radio):
         return enabled
     shown = enabled & {"number", "title"}
     pending = enabled - shown
+    if "rating" in pending:
+        pending.remove("rating")
+        ratings = settings["ratings"]
+        if ratings and any(rows[i] in ratings for i in indices):
+            shown.add("rating")
     catalog = radio and lookup.large_radio_list(rows)
     if radio:
         # A saved stream has at least its generic RADIO format.

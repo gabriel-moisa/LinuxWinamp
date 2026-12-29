@@ -673,6 +673,15 @@ class Player(QMainWindow):
         """Update saved references while leaving all media and original playlists alone."""
         if web(src) or Path(src).is_file() or not Path(replacement).is_file():
             return
+        ratings = self.s["ratings"]
+        if src in ratings:
+            stars = ratings[src]
+            if replacement in ratings and ratings[replacement] != stars:
+                stars = self.choose_rating(stars, ratings[replacement])
+                if stars is None:
+                    return
+            ratings[replacement] = stars
+            del ratings[src]
         current = src == self.src
         if current and self.engine.current:
             self.engine.stop()
@@ -690,6 +699,24 @@ class Player(QMainWindow):
             self.track_changed()
         self.refresh()
         self.dirty()
+
+    def rate(self, tracks, stars):
+        """Store a preference for each source independently of tags and Favorites."""
+        if type(stars) is not int or not 0 <= stars <= 5:
+            raise ValueError("A rating must be an integer from 0 to 5")
+        ratings = self.s["ratings"]
+        changed = False
+        for src in tracks:
+            if not src or ratings.get(src, 0) == stars:
+                continue
+            if stars:
+                ratings[src] = stars
+            else:
+                del ratings[src]
+            changed = True
+        if changed:
+            self.dirty()
+            self.refresh_background()
 
     def favorite(self, src):
         if not src:
