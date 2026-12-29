@@ -109,6 +109,9 @@ Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți 
 | Desprinde un panou | Trage de o zonă liberă din bara lui de titlu. |
 | Lipește panoul la loc | Trage-l spre marginea altui panou și eliberează când marginea se evidențiază. |
 | Mută tot grupul | Trage de bara de titlu a playerului principal. |
+| Revino la dimensiunea implicită a unui panou | Dublu clic pe colțul de redimensionare din dreapta jos. |
+
+La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își păstrează scara proprie. La prima deschidere a unui aranjament vechi, playerul corectează automat o mărire accidentală de peste 400% când dimensiunea corespunde exact unei laturi a listei.
 
 Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.
 

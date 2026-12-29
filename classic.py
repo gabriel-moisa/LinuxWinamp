@@ -381,6 +381,17 @@ class Classic(QWidget):
             self.w.raise_()
             self.w.activateWindow()
 
+    def match_edge(self, key, target, contacts=()):
+        # Only the list views can safely stretch to fit an arbitrary
+        # edge. A fixed face would magnify both axes to match a tall
+        # playlist. Link an unmodified EQ to the player alone.
+        return key in ("playlist", "library") or (
+            key == "eq"
+            and target == "main"
+            and len(contacts) <= 1
+            and key not in self.s["skin_sizes"]
+        )
+
     def attach_at(self, key, target, edge, offset=None, *, match=True, contacts=()):
         if key == target:
             return
@@ -394,7 +405,7 @@ class Classic(QWidget):
             layout = alongside(layout, key, edge, round(offset * factor))
         else:
             layout = relocate(layout, key, target, edge)
-        if match:
+        if match and self.match_edge(key, target, contacts):
             panel = self.panels[key]
             side = edge in ("left", "right")
             targets = [self.panels[k] for k in (contacts or (target,))]

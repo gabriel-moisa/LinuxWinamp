@@ -163,7 +163,9 @@ class Panel(QWidget):
         key, edge = snap_target(moving, pointer, targets)
         if event.modifiers() & Qt.KeyboardModifier.ShiftModifier:
             key = None
-        match = not (event.modifiers() & Qt.KeyboardModifier.ControlModifier)
+        match = self.desk.match_edge(self.key, key) and not (
+            event.modifiers() & Qt.KeyboardModifier.ControlModifier
+        )
         offset, contacts = None, {}
         if key and not self.desk.panels[key].isWindow():
             group = {k: r for k, r in targets.items() if not self.desk.panels[k].isWindow()}
