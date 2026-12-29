@@ -59,8 +59,10 @@ from array import array
 from pathlib import Path
 from tempfile import TemporaryFile
 
+from PyQt6 import sip
+from PyQt6.QtCore import QTimer
 from PyQt6.QtTest import QTest
-from linuxwinamp import Window, application
+from linuxwinamp import Window, application, run_player
 from state import StateStore, config_path, defaults
 
 assert not Path("/dev/snd").exists() and os.environ["PULSE_SERVER"] == "unix:/run/test/pulse/native"
@@ -181,7 +183,11 @@ with TemporaryFile() as output:
     finally:
         capture.terminate()
         capture.wait(timeout=3)
-        w.shutdown()
+        # Use the same teardown as the desktop player. The independent video
+        # window and the engine must be gone before Python releases Qt.
+        QTimer.singleShot(0, app.quit)
+        status = run_player(app, w)
+        assert status == 0 and sip.isdeleted(w) and sip.isdeleted(w.video) and sip.isdeleted(w.engine)
 PY
 echo "Private PipeWire output, stereo levels, pause, crossfade and stop passed"
 SOUND
