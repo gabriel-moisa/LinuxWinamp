@@ -136,6 +136,7 @@ def defaults():
         "track_eq": {},
         "maximized": False,
         "tray": True,
+        "always_on_top": False,
         "volume": 55,
         "balance": 0,
         "mute": False,

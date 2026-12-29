@@ -867,6 +867,7 @@ class Classic(QWidget):
             )
         fill_skins(w, menu.addMenu(w.t("Skins")))
         self.layout_menu(menu.addMenu(w.t("Layouts")))
+        w.add_on_top(menu)
         action(menu, w.t("Compact mode"), partial(self.shade, key), self.panels[key].shaded)
         for k, name in self.names.items():
             if k != "main":
@@ -890,6 +891,7 @@ class Classic(QWidget):
                 ("Columns", w.choose_columns),
                 w.add_video_menu,
                 ("Jump to track", w.jump, "J"),
+                *w.playback_commands(),
                 ("Settings", w.preferences),
                 ("Shortcuts", w.help, "F1"),
                 ("Minimize to tray", w.minimize),

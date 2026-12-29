@@ -664,3 +664,21 @@ extend(
         "hi": "मॉड्यूल का स्केल|प्लेयर का स्केल अपनाएँ|स्वचालित|स्क्रीन पर|डॉक करते समय आकार बनाए रखें|स्नैप की दूरी",
     }
 )
+
+
+extend(
+    {
+        "en": "Always on top",
+        "ro": "Mereu deasupra",
+        "de": "Immer im Vordergrund",
+        "es": "Siempre encima",
+        "fr": "Toujours au premier plan",
+        "it": "Sempre in primo piano",
+        "pt": "Sempre em primeiro plano",
+        "ru": "Поверх всех окон",
+        "zh": "始终置顶",
+        "ja": "常に手前に表示",
+        "ar": "دائمًا في المقدمة",
+        "hi": "हमेशा ऊपर रखें",
+    }
+)

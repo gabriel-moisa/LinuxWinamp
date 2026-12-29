@@ -413,3 +413,47 @@ class TestModulePreferences(WindowCase):
         ):
             self.w.run_key("Alt+Space")
         show.assert_called_once_with("eq", keyboard=True)
+
+
+class TestWindowMenus(WindowCase):
+    def actions(self, show):
+        with patch.object(self.w, "exec_menu") as execute:
+            show()
+        return {action.text(): action for action in execute.call_args.args[0].actions()}
+
+    def test_playback_checks_match_in_both_main_menus(self):
+        w = self.w
+        for skin in ("", self.classic_skin()):
+            with self.subTest(skin=skin):
+                if skin:
+                    w.set_skin(skin)
+                for state in (True, False):
+                    w.engine.stop_after = state
+                    w.s["remaining_time"] = state
+                    actions = self.actions(w.main_menu)
+                    for text in ("Remaining time\tCtrl+T", "Stop after current\tCtrl+V"):
+                        self.assertTrue(actions[text].isCheckable())
+                        self.assertEqual(actions[text].isChecked(), state)
+                    self.assertIn("Jump to time\tCtrl+J", actions)
+                    self.assertIn("Fade out and stop\tShift+V", actions)
+                    actions["Remaining time\tCtrl+T"].trigger()
+                    self.assertEqual(w.s["remaining_time"], not state)
+        w.engine.stop_after = False
+
+    def test_on_top_menu_retains_the_request_when_switching_desktops(self):
+        w = self.w
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            self.assertFalse(self.actions(w.window_menu)["Always on top"].isChecked())
+            self.actions(w.main_menu)["Always on top"].trigger()
+            self.assertTrue(w.s["always_on_top"])
+            self.assertTrue(self.actions(w.window_menu)["Always on top"].isChecked())
+            w.set_skin(self.classic_skin())
+            self.assertTrue(self.actions(w.main_menu)["Always on top"].isChecked())
+        with patch.object(QApplication, "platformName", return_value="wayland"):
+            item = self.actions(w.main_menu)["Always on top (X11)"]
+            self.assertFalse(item.isEnabled())
+            self.assertFalse(item.isChecked())
+            w.toggle_on_top()
+            self.assertTrue(w.s["always_on_top"])
+        self.assertTrue(validate(w.s)["always_on_top"])
+        self.assertFalse(validate({"always_on_top": "yes"})["always_on_top"])

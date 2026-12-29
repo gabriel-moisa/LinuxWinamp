@@ -705,6 +705,28 @@ class Window(Player):
             tools.extend(self.desk.panels.values())
         return [tool for tool in tools if tool.isWindow() and tool.isVisible()]
 
+    def apply_on_top(self, widget):
+        # Changing the QWidget flags would remap the window, losing its
+        # position and potentially dismissing open tools. Keep its XID.
+        handle = widget.windowHandle()
+        hint = Qt.WindowType.WindowStaysOnTopHint
+        if handle and bool(handle.flags() & hint) != self.s["always_on_top"]:
+            handle.setFlag(hint, self.s["always_on_top"])
+
+    def toggle_on_top(self):
+        if QApplication.platformName() == "xcb":
+            self.option("always_on_top", not self.s["always_on_top"])
+            for widget in (self, *self.visible_tools()):
+                self.apply_on_top(widget)
+
+    def add_on_top(self, menu):
+        available = QApplication.platformName() == "xcb"
+        item = menu.addAction(self.t("Always on top") + ("" if available else " (X11)"))
+        item.setEnabled(available)
+        item.setCheckable(True)
+        item.setChecked(available and self.s["always_on_top"])
+        item.triggered.connect(self.toggle_on_top)
+
     def group_visible(self):
         if self.player_visible():
             return True
@@ -1311,6 +1333,9 @@ class Window(Player):
                 continue
             key, fn, *suffix = entry
             action = menu.addAction(self.t(key) + ("\t" + suffix[0] if suffix else ""))
+            if len(suffix) > 1:
+                action.setCheckable(True)
+                action.setChecked(suffix[1])
             action.triggered.connect(lambda checked=False, f=fn: f())
 
     def build_tray(self):
@@ -1371,6 +1396,14 @@ class Window(Player):
             self.sender(),
         )
 
+    def playback_commands(self):
+        return [
+            ("Jump to time", self.jump_time, "Ctrl+J"),
+            ("Remaining time", self.toggle_time, "Ctrl+T", self.s["remaining_time"]),
+            ("Stop after current", self.stop_later, "Ctrl+V", self.stop_after),
+            ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
+        ]
+
     def main_menu(self):
         if self.desk:
             self.desk.menu(keyboard=True)
@@ -1378,12 +1411,10 @@ class Window(Player):
         self.menu(
             [
                 ("Search", self.jump, "J"),
-                ("Jump to time", self.jump_time, "Ctrl+J"),
-                ("Remaining time", self.toggle_time, "Ctrl+T"),
-                ("Stop after current", self.stop_later, "Ctrl+V"),
-                ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
+                *self.playback_commands(),
                 self.add_video_menu,
                 None,
+                self.add_on_top,
                 ("Skins", self.skins_menu, "Ctrl+Alt+W"),
                 self.colors_menu,
                 self.transparency_menu,
@@ -2272,6 +2303,13 @@ class Window(Player):
 
     def eventFilter(self, obj, event):
         kind = event.type()
+        if kind == QEvent.Type.Expose and QApplication.platformName() == "xcb" and obj.isExposed():
+            # Setting a flag before the native window is mapped can replace
+            # its XID before QWidget has finished processing the Show event.
+            for widget in (self, *self.visible_tools()):
+                if obj is widget.windowHandle():
+                    self.apply_on_top(widget)
+                    break
         if (
             kind == QEvent.Type.WindowActivate
             and obj is self
@@ -2637,7 +2675,8 @@ class Window(Player):
             [
                 ("Restore" if self.isMaximized() else "Maximize", self.zoom),
                 ("Minimize", self.showMinimized),
-                ("Compact mode", self.toggle_compact, "Ctrl+W"),
+                ("Compact mode", self.toggle_compact, "Ctrl+W", self.compact),
+                self.add_on_top,
                 None,
                 ("Hide" if self.s["tray"] and self.has_tray() else "Quit", self.close, "Alt+F4"),
             ],
