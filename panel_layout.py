@@ -97,15 +97,18 @@ def place(node, sizes, scale=1):
         axis = axis[0]
     # Slide the two groups together until their actual edges touch.
     # A tall playlist to the right of the player must not push the EQ down.
-    offset = 0
+    gaps = []
     for first in left.values():
         for second in right.values():
             if axis == "v" and first.left() <= second.right() and second.left() <= first.right():
-                offset = max(offset, first.bottom() + 1 - second.top())
+                gaps.append(first.bottom() + 1 - second.top())
             elif axis == "h" and first.top() <= second.bottom() and second.top() <= first.bottom():
-                offset = max(offset, first.right() + 1 - second.left())
-    for rect in right.values():
-        rect.translate(offset if axis == "h" else 0, offset if axis == "v" else 0)
+                gaps.append(first.right() + 1 - second.left())
+    # The only contact may be inside the far group's L-shaped recess.
+    # In that case the near group must slide in to meet the far one.
+    offset = max(gaps, default=0)
+    for rect in (right if offset >= 0 else left).values():
+        rect.translate(abs(offset) if axis == "h" else 0, abs(offset) if axis == "v" else 0)
     return left | right
 
 
@@ -157,99 +160,170 @@ def tool_position(host, size, area, occupied, *, side_first):
     return best
 
 
-def fit(settings, screen):
-    attached = set(settings["skin_panels"]) - set(settings["skin_floating"]) | {"main"}
+def scaled_edges(points, factor):
+    """Round shared coordinates once and preserve even a one-pixel contact."""
+    points = sorted(set(points))
+    last = round(points[-1] * factor)
+    step = int(last >= len(points) - 1)
+    previous = -step
+    result = {}
+    for i, point in enumerate(points):
+        maximum = last - (len(points) - i - 1) * step
+        previous = min(maximum, max(previous + step, round(point * factor)))
+        result[point] = previous
+    return result
+
+
+def fit(settings, screen=None):
+    """Fit the attached group. Keep preferred sizes independent of the screen.
+
+    Without a screen, return the requested geometry for docking and layout edits.
+    A detached tool never inherits a temporary reduction of the attached group.
+    """
+    floating = settings["skin_floating"]
+    attached = set(settings["skin_panels"]) - set(floating) | {"main"}
     shaded = settings["skin_shaded"]
     sizes = settings["skin_sizes"]
+    free = settings.get("skin_free_sizes", {})
     wide = settings["skin_wide"]
-    layout = "" if settings.get("skin_aligned") else settings["skin_layout"]
+    aligned = settings.get("skin_aligned")
+    layout = "" if aligned else settings["skin_layout"]
     root = tree(layout, wide)
-    maximum = settings["skin_scale"] / 100 or 2
-    limit_w, limit_h = screen.width(), screen.height() - 8
+    requested = settings["skin_scale"] or 200
+    maximum = requested / 100
+    bounds = (max(1, screen.width()), max(1, screen.height() - 8)) if screen is not None else None
+    heights = {"main": 116, "eq": 116, "thinger": 60, "playlist": 116 + 29 * settings["skin_rows"]}
+    if not layout and wide and "playlist" in attached:
+        heights["playlist"] = max(
+            heights["playlist"],
+            sum(
+                14 if k in shaded else heights[k]
+                for k in ("main", "eq", "thinger")
+                if k in attached
+            ),
+        )
 
     def dimensions(z):
-        heights = {
-            "main": 116,
-            "eq": 116,
-            "thinger": 60,
-            "playlist": 116 + 29 * settings["skin_rows"],
-        }
-        if not layout and wide and "playlist" in attached:
-            heights["playlist"] = max(
-                heights["playlist"],
-                sum(
-                    14 if k in shaded else heights[k]
-                    for k in ("main", "eq", "thinger")
-                    if k in attached
-                ),
-            )
         result = {}
         for key in PANELS:
             if key == "library":
                 width, height = max(680, round(z * 550)), max(290, round(z * 238))
             else:
                 width, height = round(z * 275), round(z * heights[key])
-            if key in sizes:
-                width, height = sizes[key]
-            if key in shaded:
-                height = round(
-                    14
-                    * (width / 275 if key not in ("playlist", "library") else min(z, width / 275))
-                )
-            if key not in ("playlist", "library"):
-                width = min(width, limit_w, round(limit_h * 275 / heights[key]))
-                height = round(width * (14 if key in shaded else heights[key]) / 275)
-            result[key] = (min(width, limit_w), min(height, limit_h))
-        if settings.get("skin_aligned") and not layout:
-            # Work from displayed integer sizes. Rounding just the total leaves
-            # one-pixel seams at fractional zoom. Keep free sizes for later.
+            custom = free[key] if key in floating and key in free else sizes.get(key)
+            if custom:
+                width, height = custom
+            if bounds:
+                width, height = min(width, bounds[0]), min(height, bounds[1])
+            if key in ("playlist", "library"):
+                if key in shaded:
+                    height = round(14 * min(z, width / 275))
+            else:
+                h = 14 if key in shaded else heights[key]
+                if bounds:
+                    width = min(width, round(bounds[1] * 275 / h))
+                height = round(width * h / 275)
+            result[key] = (max(1, width), max(1, height))
+        return result
+
+    def arrange(dims, z, extra=None):
+        shown = {key: dims[key] for key in attached}
+        if extra is not None:
+            # Give up excess rows and columns before shrinking the artwork.
+            # Only the temporary viewport changes. Stored dimensions stay intact.
+            for key, base in (
+                ("playlist", (round(275 * z), round(116 * z))),
+                ("library", (480, 260)),
+            ):
+                if key in shown:
+                    w, h = shown[key]
+                    shown[key] = (min(w, base[0] + extra[0]), min(h, base[1] + extra[1]))
+        if aligned:
+            # Share the rounded edges, including at fractional scales.
             side = wide and "playlist" in attached
-            span = result["main"][0]
+            span = shown["main"][0]
             if "library" in attached and not side:
-                span = min(limit_w, max(span, 480))
+                span = max(span, 480)
+                if bounds:
+                    span = min(bounds[0], span)
             stack = 0
             for key in ("main", "eq", "thinger"):
                 if key in attached:
-                    h = round(span * (14 if key in shaded else heights[key]) / 275)
-                    result[key] = (span, h)
+                    h = max(1, round(span * (14 if key in shaded else heights[key]) / 275))
+                    shown[key] = (span, h)
                     stack += h
             if "playlist" in attached:
-                w, h = result["playlist"]
+                w, h = shown["playlist"]
                 if side:
                     span += w
                     if "playlist" not in shaded:
                         h = max(116, stack)
                 else:
                     w = span
-                result["playlist"] = (w, h)
+                shown["playlist"] = (w, h)
             if "library" in attached:
-                result["library"] = (span, result["library"][1])
-        return result
+                shown["library"] = (span, shown["library"][1])
+        return place(root, shown, z / maximum)
 
-    # Try the preferred scale first. Only the default sizes shrink when
-    # a group exceeds the available area. A user-resized panel keeps its size.
+    def fits(rects):
+        width, height = extent(rects)
+        return width <= bounds[0] and height <= bounds[1]
+
+    preferred = dimensions(maximum)
+    group = arrange(preferred, maximum)
+    if bounds is None or fits(group):
+        return maximum, group, preferred
+
+    # Find the largest percentage that admits the minimum viewports. This is
+    # a screen constraint only, never the starting value for the next zoom.
     z = maximum
-    while True:
+    dims = preferred
+    extra = [0, 0]
+    group = arrange(dims, z, extra)
+    if not fits(group):
+        low, high = 100, requested - 1
+        z = 1
         dims = dimensions(z)
-        group = place(root, {key: dims[key] for key in attached}, z / maximum)
-        width, height = extent(group)
-        if width <= limit_w and height <= limit_h:
-            break
-        if z <= 1:
-            # Scale shared edges only once. Rounding each panel's size
-            # independently can leave a seam or make a row overlap a neighbour
-            # and move the EQ to the bottom of a tall playlist.
-            factor = min(limit_w / width, limit_h / height)
+        group = arrange(dims, z, extra)
+        if not fits(group):
+            # Keep shared edges coincident even on a very small display.
+            width, height = extent(group)
+            factor = min(bounds[0] / width, bounds[1] / height)
+            xs = scaled_edges((x for r in group.values() for x in (r.x(), r.right() + 1)), factor)
+            ys = scaled_edges((y for r in group.values() for y in (r.y(), r.bottom() + 1)), factor)
             for rect in group.values():
-                x, y = round(rect.x() * factor), round(rect.y() * factor)
-                right, bottom = (
-                    round((rect.right() + 1) * factor),
-                    round((rect.bottom() + 1) * factor),
-                )
+                x, y = xs[rect.x()], ys[rect.y()]
+                right, bottom = xs[rect.right() + 1], ys[rect.bottom() + 1]
                 rect.setRect(x, y, max(1, right - x), max(1, bottom - y))
-            break
-        z = max(1, min(z - 0.01, int(z * min(limit_w / width, limit_h / height) * 100) / 100))
-    return z, group, dims
+            return factor, group, preferred
+        while low <= high:
+            mid = (low + high) // 2
+            candidate = dimensions(mid / 100)
+            trial = arrange(candidate, mid / 100, extra)
+            if fits(trial):
+                z, dims, group = mid / 100, candidate, trial
+                low = mid + 1
+            else:
+                high = mid - 1
+
+    # Restore as much of each viewport as will fit. A split can stack several
+    # panels or put them alongside one another, so check the composed bounds.
+    for axis, limit in enumerate(bounds):
+        extra[axis] = limit
+        trial = arrange(dims, z, extra)
+        if fits(trial):
+            group = trial
+            continue
+        low, high = 0, limit
+        while low + 1 < high:
+            extra[axis] = (low + high) // 2
+            trial = arrange(dims, z, extra)
+            if fits(trial):
+                low, group = extra[axis], trial
+            else:
+                high = extra[axis]
+        extra[axis] = low
+    return z, group, preferred
 
 
 def snap_target(moving, pointer, panels, margin=18):

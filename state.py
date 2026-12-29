@@ -108,6 +108,7 @@ def layout_defaults():
         "skin_rows": 0,
         "skin_layout": "",
         "skin_sizes": {},
+        "skin_free_sizes": {},
         "skin_positions": {},
     }
 
@@ -226,14 +227,18 @@ def valid_layout(raw):
         state["skin_scale"] = 0
     if state["skin_layout"]:
         state["skin_layout"] = encode(tree(state["skin_layout"], state["skin_wide"]))
-    state["skin_sizes"] = {
-        key: size
-        for key, size in state["skin_sizes"].items()
-        if key in PANELS
-        and isinstance(size, list)
-        and len(size) == 2
-        and all(type(n) is int and 40 <= n <= 16384 for n in size)
-    }
+    for field in ("skin_sizes", "skin_free_sizes"):
+        free = field == "skin_free_sizes"
+        # Empty means the module had a natural size before it matched a neighbour.
+        state[field] = {
+            key: size
+            for key, size in state[field].items()
+            if key in PANELS
+            and not (free and key == "main")
+            and isinstance(size, list)
+            and (len(size) == 2 or (free and not size))
+            and all(type(n) is int and 40 <= n <= 16384 for n in size)
+        }
     state["skin_rows"] = max(0, min(64, state["skin_rows"]))
     for key in ("skin_panels", "skin_floating", "skin_shaded"):
         allowed = ("eq", "playlist", "library", "thinger")

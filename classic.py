@@ -267,10 +267,11 @@ class Classic(QWidget):
         if key == "skin_scale":
             factor = (value or 200) / (self.s["skin_scale"] or 200)
             self.s["skin_layout"] = rescale_layout(self.s["skin_layout"], factor)
-            self.s["skin_sizes"] = {
-                k: [max(40, round(n * factor)) for n in size]
-                for k, size in self.s["skin_sizes"].items()
-            }
+            for field in ("skin_sizes", "skin_free_sizes"):
+                self.s[field] = {
+                    k: [max(40, min(16384, round(n * factor))) for n in size]
+                    for k, size in self.s[field].items()
+                }
         self.s[key] = value
         self.w.dirty()
         self.arrange()
@@ -388,6 +389,18 @@ class Classic(QWidget):
         anchor = main.mapToGlobal(QPoint())
         self.release_alignment()
         layout = tree(self.s["skin_layout"], self.s["skin_wide"])
+        # A previous edge match is a docked size. Start a new drag with the
+        # module's own dimensions, including when Ctrl bypasses matching.
+        sizes = self.s["skin_sizes"].copy()
+        free = self.s["skin_free_sizes"].copy()
+        if key in free:
+            original = free.pop(key)
+            if original:
+                sizes[key] = original
+            else:
+                sizes.pop(key, None)
+        self.s.update(skin_sizes=sizes, skin_free_sizes=free)
+        _, preferred, dimensions = fit(self.s)
         self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
         if offset is not None:
             factor = (self.s["skin_scale"] or 200) / 100 / self.scale
@@ -401,21 +414,27 @@ class Classic(QWidget):
             # Only change the dragged panel. Do not save the height of a
             # collapsed title bar as the expanded height.
             if not panel.shaded and not (side and all(p.shaded for p in targets)):
-                width, height = panel.width(), panel.height()
+                width, height = dimensions[key]
+                previous = sizes.get(key, [])
+                length = 0
+                for p in targets:
+                    box = preferred.get(p.key)
+                    size = (box.width(), box.height()) if box else dimensions[p.key]
+                    length += size[1 if side else 0]
                 if side:
-                    height = sum(p.height() for p in targets)
+                    height = length
                     if key not in ("playlist", "library"):
                         width = round(height * 275 / (60 if key == "thinger" else 116))
                 else:
-                    width = sum(p.width() for p in targets)
-                sizes = self.s["skin_sizes"].copy()
+                    width = length
                 if {key, target} == {"eq", "main"} and len(targets) == 1 and target not in sizes:
                     # The EQ and player have the same default proportions.
                     # Keep them linked when another module forces a smaller zoom.
                     sizes.pop(key, None)
                 else:
-                    sizes[key] = self.panel_size(key, width, height)
-                self.s["skin_sizes"] = sizes
+                    sizes[key] = self.panel_size(key, width, height, constrain=False)
+                if sizes.get(key, []) != previous:
+                    free[key] = previous
         self.change("skin_layout", encode(layout))
         self.keep_anchor(anchor)
         self.w.raise_()
@@ -434,17 +453,23 @@ class Classic(QWidget):
     def release_alignment(self):
         if not self.s["skin_aligned"]:
             return
-        # Freeze the visible sizes and order before manual repositioning.
+        # Freeze the aligned geometry, excluding temporary screen constraints.
         dims = self.s["skin_sizes"].copy()
-        for key, panel in self.panels.items():
-            if not panel.isWindow() and not panel.isHidden() and not panel.shaded:
-                dims[key] = [panel.width(), panel.height()]
+        _, group, _ = fit(self.s)
+        for key, rect in group.items():
+            if not self.panels[key].shaded:
+                dims[key] = [rect.width(), rect.height()]
         self.s.update(skin_layout="", skin_aligned=False, skin_sizes=dims)
 
     def resize_panel(self, key, width, height):
         if key not in self.s["skin_floating"]:
             self.release_alignment()
         dims = self.s["skin_sizes"].copy()
+        restore = key in self.s["skin_free_sizes"]
+        if restore:
+            self.s["skin_free_sizes"] = {
+                k: v for k, v in self.s["skin_free_sizes"].items() if k != key
+            }
         if width is None:
             dims.pop(key, None)
             if key == "playlist":
@@ -453,27 +478,29 @@ class Classic(QWidget):
                 return
         else:
             dims[key] = self.panel_size(key, width, height)
-        if dims != self.s["skin_sizes"]:
+        if restore or dims != self.s["skin_sizes"]:
             self.change("skin_sizes", dims)
 
-    def panel_size(self, key, width, height):
-        screen = self.w.screen().availableGeometry()
+    def panel_size(self, key, width, height, *, constrain=True):
+        max_w, max_h = 16384, 16384
+        if constrain:
+            screen = self.w.screen().availableGeometry()
+            max_w, max_h = screen.width(), screen.height() - 8
         if key in ("playlist", "library"):
             min_w, min_h = (480, 260) if key == "library" else (275, 116)
-            return [
-                min(screen.width(), max(min_w, width)),
-                min(screen.height() - 8, max(min_h, height)),
-            ]
-        else:
-            h = 60 if key == "thinger" else 116
-            z = min(screen.width() / 275, (screen.height() - 8) / h, max(1, width / 275))
-            return [round(275 * z), round(h * z)]
+            return [min(max_w, max(min_w, width)), min(max_h, max(min_h, height))]
+        h = 60 if key == "thinger" else 116
+        z = min(max_w / 275, max_h / h, max(1, width / 275))
+        return [round(275 * z), round(h * z)]
+
+    def requested_percent(self):
+        return self.s["skin_scale"] or max(100, round(self.scale * 100))
 
     def zoom(self, steps):
-        self.change("skin_scale", max(100, min(400, round(self.scale * 100) + steps * 10)))
+        self.change("skin_scale", max(100, min(400, self.requested_percent() + steps * 10)))
 
     def scale_toggle(self):
-        self.change("skin_scale", 100 if self.scale > 1 else 200)
+        self.change("skin_scale", 100 if self.requested_percent() > 100 else 200)
 
     def library_icons(self, foreground, search):
         for button in self.w.bottom.findChildren(QPushButton):
@@ -604,7 +631,7 @@ class Classic(QWidget):
             panel.setFixedSize(width, height)
             z = width / 275
             if key in ("playlist", "library"):
-                z = min(z, self.scale)
+                z = min(z, (s["skin_scale"] or 200) / 100 if detached else self.scale)
                 if key == "playlist" and not panel.shaded:
                     z = min(z, height / 116)
             panel.scale = z
@@ -777,6 +804,7 @@ class Classic(QWidget):
             skin_layout="",
             skin_positions={},
             skin_sizes={},
+            skin_free_sizes={},
             skin_rows=0,
             skin_scale=0,
             skin_wide=False,
