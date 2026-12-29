@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QApplication, QMenu
 
 from panel_layout import extent, fit, seam, snap_target
 from state import StateStore, defaults, validate
-from test_linuxwinamp import WindowCase
+from test_linuxwinamp import WindowCase, wait_for
 
 
 class TestScreenFit(unittest.TestCase):
@@ -534,6 +534,19 @@ class TestWindowPlacement(WindowCase):
             self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)
             d.shade("eq")
             self.assertEqual(d.panels["main"].mapToGlobal(QPoint()), anchor)
+
+    def test_attaching_screen_listeners_does_not_schedule_a_second_layout(self):
+        self.w.set_skin(self.classic_skin())
+        desk = self.w.desk
+        self.assertIn("main", desk.handles)
+        self.assertFalse(desk.refit_timer.isActive())
+        with patch.object(desk, "reflow", wraps=desk.reflow) as reflow:
+            desk.request_fit()
+            desk.request_fit()
+            self.assertTrue(desk.refit_timer.isActive())
+            wait_for(lambda: not desk.refit_timer.isActive())
+            reflow.assert_called_once_with()
+            self.assertFalse(desk.refit_timer.isActive())
 
     def test_mode_change_keeps_positions_from_before_compositor_moves(self):
         desk = self.open()

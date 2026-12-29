@@ -101,6 +101,7 @@ class Classic(QWidget):
         app.focusChanged.connect(self.update_titles)
         app.focusWindowChanged.connect(self.update_titles)
         app.screenAdded.connect(self.watch_screen)
+        app.screenAdded.connect(self.request_fit)
         app.screenRemoved.connect(self.request_fit)
         for screen in app.screens():
             self.watch_screen(screen)
@@ -134,7 +135,6 @@ class Classic(QWidget):
     def watch_screen(self, screen):
         screen.availableGeometryChanged.connect(self.request_fit)
         screen.geometryChanged.connect(self.display_changed)
-        self.request_fit()
 
     def watch_windows(self):
         for key, window in self.windows():
@@ -142,7 +142,10 @@ class Classic(QWidget):
             if handle and self.handles.get(key) is not handle:
                 self.handles[key] = handle
                 handle.screenChanged.connect(self.request_fit)
-                self.request_fit()
+                # arrange() already fitted the main screen. Only a new tool
+                # mapped to a different display may need a second measurement.
+                if key != "main" and window.screen() != self.w.screen():
+                    self.request_fit()
 
     def display_changed(self):
         # XWayland can restore each surface to the monitor where it was
