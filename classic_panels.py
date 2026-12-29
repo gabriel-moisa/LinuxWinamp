@@ -482,6 +482,10 @@ class Panel(QWidget):
             reset = self.controls[name][3]
             if reset:
                 reset()
+            else:
+                # The second native press arrives as a double-click. Keep
+                # normal button behavior when there is no special gesture.
+                self.mousePressEvent(event)
         elif pos.y() < 15:
             if self.isWindow():
                 self.desk.dock(self.key)
@@ -1254,7 +1258,7 @@ class Editor(Panel):
         i = self.row(self.local(event))
         if i is None:
             super().mouseDoubleClickEvent(event)
-        else:
+        elif event.button() == Qt.MouseButton.LeftButton:
             self.play(i)
 
     def play(self, i):

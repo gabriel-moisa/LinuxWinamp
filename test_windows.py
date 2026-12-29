@@ -218,6 +218,18 @@ class TestPanelControls(WindowCase):
                 self.assertEqual(panel.height() == 14, shaded)
                 self.assertEqual(key in self.w.s["skin_panels"], True)
 
+    def test_native_double_click_restores_the_panel_on_second_release(self):
+        desk = self.open()
+        panel = desk.panels["library"]
+        pos = QPoint(panel.width() - 16, 6)
+        QTest.mouseClick(panel, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertTrue(panel.shaded)
+        panel.grab()
+        QTest.mouseDClick(panel, Qt.MouseButton.LeftButton, pos=pos)
+        QTest.mouseRelease(panel, Qt.MouseButton.LeftButton, pos=pos)
+        self.assertFalse(panel.shaded)
+        self.assertIsNone(panel.down)
+
     def test_press_leave_return_and_shortcut_hints(self):
         desk = self.open()
         main = desk.panels["main"]
