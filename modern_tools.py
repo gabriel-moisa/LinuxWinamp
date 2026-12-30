@@ -1,8 +1,9 @@
-"""Modeless Modern tools that share the existing EQ and loaded cover."""
+"""Modeless Modern tools for EQ presets and local album art."""
 
 from PyQt6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPolygon
 from PyQt6.QtWidgets import (
+    QAbstractButton,
     QListWidget,
     QListWidgetItem,
     QPushButton,
@@ -11,8 +12,12 @@ from PyQt6.QtWidgets import (
     QStyleOptionSlider,
 )
 
+import modern_covers
 from dialogs import PlayerDialog
 from equalizer import PRESETS
+from media import basic_info
+from modern import label
+from modern_art import blit, prepare
 from modern_menus import title
 from skin_render import gradient
 
@@ -244,51 +249,190 @@ def choose_preset(w):
     dialog.names.setFocus()
 
 
+class _Close(QAbstractButton):
+    def paintEvent(self, event):
+        with QPainter(self) as p:
+            prepare(p, self.parent().w.colors)
+            p.scale(self.width() / 13, self.height() / 12)
+            sheet = "window/titlebar.png"
+            blit(p, sheet, 0, 0, 60, 100, 13, 11)
+            x = 40 if self.isDown() else 20 if self.underMouse() or self.hasFocus() else 0
+            blit(p, sheet, 1, 0, x, 80, 11, 10)
+
+
 class Cover(PlayerDialog):
-    def __init__(self, w):
-        super().__init__(w)
+    """Resizable, tray-aware artwork with an optional Library selection."""
+
+    def __init__(self, w, selection=False):
+        super().__init__(w, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
         self.w = w
+        self.selection = selection
+        self.preview = modern_covers.Preview(w, self)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
-        self.setWindowTitle(title(w, "Album Art"))
-        self.resize(320, 320)
-        self.finished.connect(lambda: setattr(w, "album_window", None))
+        self.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground)
+        self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
+        area = self.work_area()
+        self.scale = min(w.desk.scale if w.desk else 1, area.width() / 164, area.height() / 164)
+        self.close_btn = _Close(self)
+        self.close_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.close_btn.clicked.connect(self.close)
+        self.drag_origin = self.resize_origin = None
+        self.setMouseTracking(True)
+        self.setMinimumSize(round(107 * self.scale), round(86 * self.scale))
+        self.resize(round(164 * self.scale), round(164 * self.scale))
         self.poll = QTimer(self)
         self.poll.setInterval(350)
         self.poll.timeout.connect(self.refresh)
+        w.table.selectionModel().currentChanged.connect(self.refresh)
         self.key = None
 
+    def current(self):
+        w = self.w
+        # The menu follows playback unless a track is focused in Local
+        # Media. Clicking a thumbnail also opens the first visible result.
+        if (
+            w.desk
+            and w.desk.panels["library"].isVisible()
+            and (self.selection or w.view == "Library")
+        ):
+            row = w.table.currentIndex().row()
+            if self.selection and row < 0:
+                row = 0
+            if 0 <= row < len(w.visible):
+                i = w.visible[row]
+                rows = w.collection()
+                if i < len(rows):
+                    return rows[i]
+        return w.src
+
     def refresh(self):
-        key = (self.w.art.art.cacheKey(), self.w.src, self.w.s["color_theme"])
+        if not self.isVisible() or self.w.shutting_down:
+            return
+        w = self.w
+        src = self.current()
+        self.preview.select(src)
+        key = (src, w.s["lang"], tuple(w.colors or ()), w.art.art.cacheKey())
         if key != self.key:
             self.key = key
+            self.setWindowTitle(title(w, "Album Art"))
+            self.close_btn.setAccessibleName(w.t("Close"))
+            self.close_btn.setToolTip(w.t("Close"))
+            info = w.lookup.get(src) or basic_info(src) if src else {}
+            caption = " — ".join(
+                filter(None, (info.get("artist"), info.get("album") or info.get("title")))
+            )
+            self.setToolTip(caption)
+            self.setAccessibleDescription(caption)
             self.update()
 
     def showEvent(self, event):
         super().showEvent(event)
+        self.refresh()
         self.poll.start()
 
     def hideEvent(self, event):
         self.poll.stop()
+        self.preview.select(None)
         super().hideEvent(event)
 
+    def done(self, result):
+        if self.w.album_window is self:
+            self.w.album_window = None
+        super().done(result)
+
+    def resizeEvent(self, event):
+        z = self.scale
+        self.close_btn.setGeometry(
+            self.width() - round(17 * z), round(4 * z), round(13 * z), round(12 * z)
+        )
+        self.grip = QRect(
+            self.width() - round(16 * z),
+            self.height() - round(16 * z),
+            round(16 * z),
+            round(16 * z),
+        )
+        super().resizeEvent(event)
+
+    def mousePressEvent(self, event):
+        if event.button() != Qt.MouseButton.LeftButton:
+            super().mousePressEvent(event)
+            return
+        if self.grip.contains(event.position().toPoint()):
+            if not self.windowHandle().startSystemResize(Qt.Edge.RightEdge | Qt.Edge.BottomEdge):
+                self.resize_origin = (event.globalPosition().toPoint(), self.size())
+        elif not self.windowHandle().startSystemMove():
+            self.drag_origin = event.globalPosition().toPoint() - self.pos()
+
+    def mouseMoveEvent(self, event):
+        mouse = event.globalPosition().toPoint()
+        if event.buttons() & Qt.MouseButton.LeftButton:
+            if self.drag_origin is not None:
+                self.move(mouse - self.drag_origin)
+            elif self.resize_origin:
+                point, size = self.resize_origin
+                self.resize(
+                    size.width() + mouse.x() - point.x(), size.height() + mouse.y() - point.y()
+                )
+        else:
+            self.setCursor(
+                Qt.CursorShape.SizeFDiagCursor
+                if self.grip.contains(event.position().toPoint())
+                else Qt.CursorShape.ArrowCursor
+            )
+
+    def mouseReleaseEvent(self, event):
+        self.drag_origin = self.resize_origin = None
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            area = self.work_area()
+            side = round((320 if self.width() <= 170 * self.scale else 164) * self.scale)
+            side = min(area.width(), area.height(), side)
+            self.resize(side, side)
+
     def paintEvent(self, event):
+        z = self.scale
+        width, height = round(self.width() / z), round(self.height() / z)
         with QPainter(self) as p:
-            p.fillRect(self.rect(), QColor(self.w.colors[1] if self.w.colors else "#1c3d7d"))
-            art = self.w.art.art
-            if art.isNull():
-                # Match the Library placeholder until the existing artwork job finishes.
-                self.w.art.render(p, self.rect().center() - self.w.art.rect().center())
-                return
-            area = QRect()
-            area.setSize(art.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio))
-            area.moveCenter(self.rect().center())
-            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-            p.drawPixmap(area, art)
+            prepare(p, self.w.colors)
+            p.scale(self.width() / width, self.height() / height)
+            sheet = "window/titlebar.png"
+            blit(p, sheet, 0, 0, 0, 0, 10, 18)
+            blit(p, sheet, 10, 0, 10, 0, 10, 18, dw=width - 20)
+            blit(p, sheet, width - 10, 0, 43, 0, 10, 18)
+            name = self.windowTitle().upper()
+            half = min((width - 40) // 2, len(name) * 4 + 2)
+            center = width // 2
+            for x, end in ((5, center - half - 2), (center + half + 2, width - 20)):
+                if end > x + 5:
+                    blit(p, sheet, x, 4, 0, 100, 10, 9, dw=5)
+                    blit(p, sheet, x + 5, 4, 10, 100, 10, 9, dw=max(1, end - x - 10))
+                    blit(p, sheet, end - 5, 4, 43, 100, 10, 9, dw=5)
+            text = QRect(center - half, 0, 2 * half, 17)
+            label(p, text.translated(1, 1), name, 11, "#101a2d")
+            label(p, text, name, 11, "#e1e9fa")
+            sheet = "window/mlwindow.png"
+            for x, sx, bx, bsx in ((0, 0, 0, 0), (width - 6, 58, width - 20, 44)):
+                blit(p, sheet, x, 18, sx, 0, 6, 5)
+                blit(p, sheet, x, 23, sx, 5, 6, 5, dh=height - 68)
+                blit(p, sheet, bx, height - 52, bsx, 16, 20, 52)
+            blit(p, sheet, 6, 18, 20, 0, 10, 5, dw=width - 12)
+            blit(p, sheet, 20, height - 10, 30, 58, 10, 10, dw=width - 40)
+            modern_covers.paint(
+                p, QRect(6, 23, width - 12, height - 33), self.preview.pixmap, self.w.colors
+            )
 
 
-def album(w):
-    if getattr(w, "album_window", None):
-        w.album_window.close()
-    else:
-        w.album_window = Cover(w)
+def album(w, *, selection=False):
+    if existing := getattr(w, "album_window", None):
+        if not selection:
+            existing.close()
+            return
+        existing.selection = True
+        existing.refresh()
+        existing.raise_()
+        existing.activateWindow()
+    elif not w.shutting_down:
+        w.album_window = Cover(w, selection)
         w.album_window.show()

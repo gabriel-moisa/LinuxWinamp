@@ -1,4 +1,4 @@
-"""Exercise the installed player on both sides of a disposable 0.2.0 upgrade."""
+"""Exercise the installed player on both sides of a disposable package upgrade."""
 
 import json
 import os
@@ -35,7 +35,7 @@ def main():
     store = StateStore(config_path())
     previous = root / "expected.json"
     if action == "seed":
-        assert VERSION == "0.2.0"
+        assert VERSION in ("0.2.0", "0.3.1", "0.4.2")
         shutil.copyfile(DEMO, song)
         stations = {f"https://radio.invalid/{i}": f"Station {i}" for i in range(5000)}
         first = next(iter(stations))
@@ -60,12 +60,24 @@ def main():
             hide_empty_columns=False,
             window_size=[700, 640],
         )
+        if VERSION != "0.2.0":
+            from smart import PRESETS
+
+            state.update(
+                ratings={source: 2},
+                smart_views={"Old stars": PRESETS["Liked but overlooked"]},
+                skin_scale=125,
+                skin_module_scales={"eq": 167},
+            )
+        if VERSION == "0.4.2":
+            state.update(modern_lcd="vu", modern_width=807, modern_visual=True)
         store.load()
         store.write(state)
         loaded = store.load()
         assert loaded == state and store.catalog_path.is_file()
         previous.write_text(json.dumps(loaded), encoding="utf-8")
-        print("Created a 0.2.0 profile with duplicate queue rows and 5,000 named stations.")
+        (root / "version").write_text(VERSION)
+        print(f"Created a {VERSION} profile with duplicate queue rows and 5,000 named stations.")
         return
 
     from PyQt6.QtGui import QIcon, QImageReader
@@ -75,12 +87,13 @@ def main():
     from smart import PRESETS
 
     expected = json.loads(previous.read_bytes())
+    baseline = (root / "version").read_text()
     loaded = store.load()
     assert not store.damaged and not store.recovered
     for key, value in expected.items():
         assert loaded[key] == value, key
     for key in ("ratings", "statistics", "smart_views", "watched_folders"):
-        assert loaded[key] == {}, key
+        assert loaded[key] == expected.get(key, {}), key
     assert not loaded["watch_startup"] and loaded["watch_minutes"] == 0
     assert loaded["entry_titles"] == {}
     assert not any(loaded[k] for k in ("request_q", "request_keep", "request_middle"))
@@ -118,14 +131,18 @@ def main():
         app.processEvents()
     saved = store.load()
     assert not store.damaged and not store.recovered and store.backup.is_file()
+    # Only the deliberate edits above may differ from the input profile.
+    expected.setdefault("ratings", {})[source] = 4
+    expected.setdefault("smart_views", {})["Stars"] = PRESETS["Liked but overlooked"]
+    expected["entry_titles"] = {"": {"2": [source, "Reprise"]}}
+    expected["request_q"] = True
     for key, value in expected.items():
         assert saved[key] == value, key
     assert saved["ratings"] == {source: 4}
     assert saved["entry_titles"] == {"": {"2": [source, "Reprise"]}}
     assert saved["request_q"] and "requests" not in saved
-    assert saved["smart_views"] == {"Stars": PRESETS["Liked but overlooked"]}
     assert song.read_bytes() == Path(DEMO).read_bytes()
-    print(f"Installed upgrade 0.2.0 to {VERSION} preserved all previous settings and collections.")
+    print(f"Installed upgrade {baseline} to {VERSION} preserved settings and collections.")
 
 
 if __name__ == "__main__":

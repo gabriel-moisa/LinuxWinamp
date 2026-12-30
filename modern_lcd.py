@@ -2,8 +2,9 @@
 
 from functools import partial
 
-from PyQt6.QtGui import QColor, QPen
-from PyQt6.QtWidgets import QMenu
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QColor, QPainter, QPen
+from PyQt6.QtWidgets import QApplication, QMenu
 
 from modern_art import blit, color
 from skin_render import polygon
@@ -23,6 +24,23 @@ _LABELS = {
     "ja": "スペクトラムアナライザー|オシロスコープ|VUメーター|無効|ピークを表示|細いバー|ビート表示",
     "ar": "محلل الطيف|راسم الذبذبات|مقياس مستوى الصوت|معطل|إظهار القمم|أشرطة رفيعة|عرض الإيقاع",
     "hi": "स्पेक्ट्रम विश्लेषक|ऑसिलोस्कोप|VU मीटर|बंद|शिखर दिखाएँ|पतली पट्टियाँ|ताल का प्रदर्शन",
+}
+
+
+# Keep the Modern-specific menu in the same twelve languages as the player.
+_OPTIONS = {
+    "en": "Spectrum Analyzer Options|Oscilloscope Options|VU Meter Options|Thin|Thick|Peak falloff speed|Analyzer falloff speed|Slower|Slow|Moderate|Fast|Faster|Dots|Lines|Solid|Show VU Peaks|Smooth VU Peak Falloff",
+    "ro": "Opțiuni analizor de spectru|Opțiuni osciloscop|Opțiuni vumetru|Subțire|Gros|Viteza de coborâre a vârfurilor|Viteza de coborâre a benzilor|Foarte lentă|Lentă|Moderată|Rapidă|Foarte rapidă|Puncte|Linii|Plin|Arată vârfurile vumetrului|Coborâre lină a vârfurilor",
+    "de": "Spektrumanalysator-Optionen|Oszilloskop-Optionen|VU-Meter-Optionen|Dünn|Dick|Abfallgeschwindigkeit der Spitzen|Abfallgeschwindigkeit der Balken|Sehr langsam|Langsam|Mittel|Schnell|Sehr schnell|Punkte|Linien|Gefüllt|VU-Spitzen anzeigen|Sanfter Abfall der VU-Spitzen",
+    "es": "Opciones del analizador|Opciones del osciloscopio|Opciones del vúmetro|Fino|Grueso|Velocidad de caída de los picos|Velocidad de caída de las barras|Muy lenta|Lenta|Moderada|Rápida|Muy rápida|Puntos|Líneas|Relleno|Mostrar picos del vúmetro|Caída suave de los picos",
+    "fr": "Options de l’analyseur|Options de l’oscilloscope|Options du vu-mètre|Fin|Épais|Vitesse de chute des crêtes|Vitesse de chute des barres|Très lente|Lente|Modérée|Rapide|Très rapide|Points|Lignes|Plein|Afficher les crêtes du vu-mètre|Chute progressive des crêtes",
+    "it": "Opzioni analizzatore|Opzioni oscilloscopio|Opzioni VU meter|Sottile|Spesso|Velocità di discesa dei picchi|Velocità di discesa delle barre|Molto lenta|Lenta|Moderata|Rapida|Molto rapida|Punti|Linee|Pieno|Mostra picchi VU|Discesa graduale dei picchi",
+    "pt": "Opções do analisador|Opções do osciloscópio|Opções do medidor VU|Fino|Grosso|Velocidade de queda dos picos|Velocidade de queda das barras|Muito lenta|Lenta|Moderada|Rápida|Muito rápida|Pontos|Linhas|Preenchido|Mostrar picos VU|Queda suave dos picos",
+    "ru": "Параметры анализатора спектра|Параметры осциллографа|Параметры индикатора уровня|Тонкие|Толстые|Скорость спада пиков|Скорость спада полос|Очень медленно|Медленно|Умеренно|Быстро|Очень быстро|Точки|Линии|Заливка|Показывать пики уровня|Плавный спад пиков",
+    "zh": "频谱分析仪选项|示波器选项|音量表选项|细|粗|峰值回落速度|频谱回落速度|较慢|慢|中等|快|较快|点|线|实心|显示音量表峰值|平滑回落音量表峰值",
+    "ja": "スペクトラムアナライザーの設定|オシロスコープの設定|VUメーターの設定|細い|太い|ピークの下降速度|バーの下降速度|とても遅い|遅い|標準|速い|とても速い|点|線|塗りつぶし|VUピークを表示|VUピークを滑らかに下げる",
+    "ar": "خيارات محلل الطيف|خيارات راسم الذبذبات|خيارات مقياس الصوت|رفيع|سميك|سرعة هبوط القمم|سرعة هبوط الأعمدة|بطيئة جدًا|بطيئة|متوسطة|سريعة|سريعة جدًا|نقاط|خطوط|تعبئة|إظهار قمم مستوى الصوت|هبوط سلس للقمم",
+    "hi": "स्पेक्ट्रम विश्लेषक विकल्प|ऑसिलोस्कोप विकल्प|VU मीटर विकल्प|पतली|मोटी|शिखर गिरने की गति|पट्टियाँ गिरने की गति|बहुत धीमी|धीमी|मध्यम|तेज़|बहुत तेज़|बिंदु|रेखाएँ|भरा हुआ|VU शिखर दिखाएँ|VU शिखर धीरे गिराएँ",
 }
 
 
@@ -56,6 +74,14 @@ def select(panel, name):
 
 
 def cycle(panel):
+    modifiers = Qt.KeyboardModifier
+    if QApplication.keyboardModifiers() == (
+        modifiers.ControlModifier | modifiers.AltModifier | modifiers.ShiftModifier
+    ):
+        # The original visualizer's horizontal flip is local to this session.
+        panel.lcd_reverse = not getattr(panel, "lcd_reverse", False)
+        panel.update()
+        return
     select(panel, MODES[(MODES.index(mode(panel)) + 1) % len(MODES)])
 
 
@@ -73,17 +99,39 @@ def description(panel, name):
     )
 
 
-def menu(panel):
+def menu(panel, owner=None):
     from classic import action
 
-    popup = QMenu(panel.window())
+    popup = QMenu(owner or panel.window())
     names = _LABELS[panel.s["lang"]].split("|")
     for idx in (3, 0, 1, 2):
         name = MODES[idx]
         action(popup, names[idx], partial(select, panel, name), mode(panel) == name)
     popup.addSeparator()
-    for i, key in enumerate(("modern_peaks", "modern_thin", "modern_beat"), 4):
-        action(popup, names[i], partial(toggle, panel, key), panel.s[key])
+    labels = _OPTIONS[panel.s["lang"]].split("|")
+
+    def choices(parent, key, strings, values):
+        for text, value in zip(strings, values):
+            action(parent, text, partial(panel.w.option, key, value), panel.s[key] == value)
+
+    def speeds(parent, label, key):
+        choices(parent.addMenu(label), key, labels[7:12], range(5))
+
+    analyzer = popup.addMenu(labels[0])
+    choices(analyzer, "modern_thin", labels[3:5], (True, False))
+    analyzer.addSeparator()
+    action(analyzer, names[4], partial(toggle, panel, "modern_peaks"), panel.s["modern_peaks"])
+    speeds(analyzer, labels[5], "modern_peak_falloff")
+    speeds(analyzer, labels[6], "modern_analyzer_falloff")
+    choices(
+        popup.addMenu(labels[1]), "modern_scope_style", labels[12:15], ("dots", "lines", "solid")
+    )
+    vu = popup.addMenu(labels[2])
+    for text, key in zip(labels[15:], ("modern_vu_peaks", "modern_vu_smooth")):
+        action(vu, text, partial(toggle, panel, key), panel.s[key])
+    speeds(vu, labels[5], "modern_vu_falloff")
+    popup.addSeparator()
+    action(popup, names[-1], partial(toggle, panel, "modern_beat"), panel.s["modern_beat"])
     panel.w.exec_menu(popup)
 
 
@@ -104,47 +152,89 @@ def beat(panel):
     blit(p, "player/beat_displayoverlay.png", x, 49)
 
 
-def draw(panel):
-    p, scope = panel.p, panel.w.scope
-    x = panel.logical_width - 144
-    blit(p, "player/visualization_background.png", x + 4, 50, 0, 0, 85, 33)
+def analyzer(panel, x, y, width, height):
+    """The normal and WindowShade faces share one live set of controls."""
+    name = mode(panel)
+    if name == "off":
+        return
+    p = panel.p
+    p.save()
+    if getattr(panel, "lcd_reverse", False):
+        p.translate(2 * x + width, 0)
+        p.scale(-1, 1)
+    _plot(panel, name, x, y, width, height)
+    p.restore()
+
+
+def _plot(panel, name, x, y, width, height):
+    p, scope, style = panel.p, panel.w.scope, panel.s
+    groups = getattr(p, "modern_groups", {})
     ink = QColor(
-        color(p.modern_groups, "DisplayVis", "#ffffff")
-        if p.modern_groups or not panel.w.colors
+        color(groups, "DisplayVis", "#ffffff")
+        if groups or not panel.w.colors
         else panel.w.colors[2]
     )
-    name = mode(panel)
     if name == "waveform":
+        center = y + height // 2
         samples = scope.wave
-        if scope.live and len(samples):
-            p.setPen(QPen(ink, 1))
-            p.drawPolyline(
-                polygon(
-                    (x + 10 + i, 63 - 12 * samples[i * len(samples) // 72] / 32768)
-                    for i in range(72)
-                )
-            )
+        if not scope.live or not len(samples):
+            p.fillRect(x, center, width, 1, ink)
+            return
+        points = polygon(
+            (x + i, center - (height // 2) * samples[i * len(samples) // width] / 32768)
+            for i in range(width)
+        )
+        p.setPen(QPen(ink, 1, Qt.PenStyle.SolidLine, Qt.PenCapStyle.FlatCap))
+        if style["modern_scope_style"] == "dots":
+            for point in points:
+                p.fillRect(round(point.x()), round(point.y()), 1, 1, ink)
+        elif style["modern_scope_style"] == "solid":
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+            for point in points:
+                edge = round(point.y())
+                p.fillRect(round(point.x()), min(center, edge), 1, 1 + abs(center - edge), ink)
         else:
-            p.fillRect(x + 10, 63, 72, 1, ink)
-    elif name == "vu" and scope.live:
-        # Each horizontal scanline is one complete frame, not one row of
-        # a single picture. Do not interpolate it with adjacent levels.
-        for i, y in enumerate((51, 65)):
+            p.drawPolyline(points)
+    elif name == "vu":
+        if not scope.live:
+            return
+        # The source has one 72-pixel scanline per level, stretched vertically.
+        bar = (height - 3) // 2
+        for i, top in enumerate((y, y + bar + 3)):
             for sheet, levels in (("vu", scope.levels), ("vupeaks", scope.held_levels)):
-                if sheet == "vupeaks" and not panel.s["modern_peaks"]:
+                if sheet == "vupeaks" and not style["modern_vu_peaks"]:
                     continue
                 blit(
-                    p, "player/" + sheet + ".png", x + 10, y, 0, round(72 * levels[i]), 72, 1, dh=11
+                    p,
+                    "player/" + sheet + ".png",
+                    x,
+                    top,
+                    0,
+                    round(72 * levels[i]),
+                    72,
+                    1,
+                    dw=width,
+                    dh=bar,
                 )
-    elif name == "spectrum":
-        step = 1 if panel.s["modern_thin"] else 2
-        for i in range(0, 48, step):
-            left = x + 10 + i * 72 // 48
-            level = max(scope.data[i : i + step]) if scope.live else 0
-            h = 1 + 2 * round(12 * level)
-            p.fillRect(left, 76 - h, step, h, ink)
-            if panel.s["modern_peaks"] and scope.live:
-                peak = max(scope.held_bands[i : i + step])
-                p.fillRect(left, 75 - 2 * round(12 * peak), step, 1, ink)
+    else:
+        step = 1 if style["modern_thin"] else 2
+        count = width * 2 // (3 * step)
+        cells = height // 2
+        for i in range(count):
+            start, end = i * 48 // count, (i + 1) * 48 // count
+            left = x + i * width // count
+            level = max(scope.data[start:end]) if scope.live else 0
+            h = 1 + 2 * round(cells * level)
+            p.fillRect(left, y + height - h, step, h, ink)
+            if style["modern_peaks"] and scope.live:
+                peak = max(scope.held_bands[start:end])
+                p.fillRect(left, y + height - 1 - 2 * round(cells * peak), step, 1, ink)
+
+
+def draw(panel):
+    p = panel.p
+    x = panel.logical_width - 144
+    blit(p, "player/visualization_background.png", x + 4, 50, 0, 0, 85, 33)
+    analyzer(panel, x + 10, 51, 72, 25)
     # Keep the dot grid in phase with the left edge at odd and even widths.
     blit(p, "player/visualization_overlay.png", x, 50, panel.logical_width % 2, 0, 85, 33)

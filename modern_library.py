@@ -9,8 +9,9 @@ from PyQt6.QtCore import (
     QSize,
     Qt,
 )
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter
+from PyQt6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
+    QAbstractButton,
     QAbstractItemView,
     QFrame,
     QGridLayout,
@@ -18,6 +19,7 @@ from PyQt6.QtWidgets import (
     QHeaderView,
     QLabel,
     QPushButton,
+    QSizePolicy,
     QStyle,
     QStyleOptionSlider,
     QTreeView,
@@ -27,6 +29,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+import modern_covers
 from columns import FIELDS
 from media import basic_info
 from modern_art import PALETTES, blit, color, contrast, prepare
@@ -157,6 +160,30 @@ def style(colors=None):
     ) % _palette(colors)
 
 
+def _view_icon(image, ui, size):
+    """A folded silver page with the Smart View's own symbol."""
+    sheet = QPixmap(2 * size, 2 * size)
+    sheet.setDevicePixelRatio(2)
+    sheet.fill(Qt.GlobalColor.transparent)
+    with QPainter(sheet) as p:
+        p.scale(size / 16, size / 16)
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        gradient = QLinearGradient(2, 1, 10, 14)
+        gradient.setColorAt(0, QColor("#e6edf9"))
+        gradient.setColorAt(1, QColor("#768db4"))
+        p.setPen(QPen(QColor("#243860"), 0.8))
+        p.setBrush(gradient)
+        p.drawRoundedRect(1, 1, 11, 14, 1, 1)
+        p.fillRect(8, 1, 4, 4, QColor("#6883a8"))
+        p.setPen(QColor("#ffffff"))
+        p.drawLine(8, 1, 12, 5)
+        p.setBrush(QColor(ui["bg"]))
+        p.setPen(Qt.PenStyle.NoPen)
+        p.drawRoundedRect(5, 6, 11, 10, 2, 2)
+        icon(image, ui["text"]).paint(p, QRect(5, 6, 11, 10))
+    return QIcon(sheet)
+
+
 class _Navigation(QTreeWidget):
     def __init__(self, panel):
         super().__init__(panel)
@@ -211,7 +238,8 @@ class _Navigation(QTreeWidget):
 
         def add(key, text, image, parent=None):
             item = QTreeWidgetItem(self if parent is None else parent)
-            item.setIcon(0, icon(image, ui["text"]))
+            smart = isinstance(key, tuple) and key[0] in ("preset", "saved")
+            item.setIcon(0, _view_icon(image, ui, font + 2) if smart else icon(image, ui["text"]))
             item.setText(0, text)
             item.setToolTip(0, text)
             item.setData(0, Qt.ItemDataRole.UserRole, key)
@@ -473,6 +501,29 @@ class _Browser(QTreeView):
                 self.setColumnWidth(col, width)
 
 
+class _Thumbnail(QAbstractButton):
+    def __init__(self, w):
+        super().__init__()
+        self.w = w
+        self.preview = modern_covers.Preview(w, self)
+        self.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Expanding)
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setFocusPolicy(Qt.FocusPolicy.StrongFocus)
+        self.clicked.connect(self.enlarge)
+
+    def enlarge(self):
+        from modern_tools import album
+
+        album(self.w, selection=True)
+
+    def paintEvent(self, event):
+        with QPainter(self) as p:
+            modern_covers.paint(p, self.rect(), self.preview.pixmap, self.w.colors)
+            if self.hasFocus() or self.underMouse():
+                p.setPen(QColor("#ccd8ed"))
+                p.drawRect(self.rect().adjusted(0, 0, -1, -1))
+
+
 class _Contents(QObject):
     """Add the navigation and action rows only while the silver layout has room."""
 
@@ -548,9 +599,7 @@ class _Contents(QObject):
         body = QHBoxLayout()
         body.setSpacing(3)
         box.addLayout(body, 3)
-        self.cover = QLabel()
-        self.cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.cover_key = None
+        self.cover = _Thumbnail(w)
         body.addWidget(self.cover)
         self.technical = QFrame()
         self.technical.setObjectName("modernTechnical")
@@ -695,6 +744,7 @@ class _Contents(QObject):
         if not self.active:
             return
         self.active = False
+        self.cover.preview.select(None)
         for bar in self.scrollbars:
             bar.removeEventFilter(self)
         w = self.w
@@ -787,11 +837,13 @@ class _Contents(QObject):
     def update_info(self):
         w = self.w
         if not self.active or self.details.isHidden() or not w.visible:
+            self.cover.preview.select(None)
             return
         idx = w.table.currentIndex().row()
         rows = w.collection()
         i = w.visible[idx if 0 <= idx < len(w.visible) else 0]
         if i >= len(rows):
+            self.cover.preview.select(None)
             return
         src = rows[i]
         # Never inspect a file or contact a station while scrolling.
@@ -803,22 +855,8 @@ class _Contents(QObject):
         self.duration.show_text(clock(info["length"]) if info.get("length") else "—")
         self.format.show_text(info.get("fmt") or "—")
         self.bitrate.show_text(f"{info['bitrate']} kbps" if info.get("bitrate") else "—")
-        cover = w.art.art if src == w.src else None
-        size = self.cover.width() - 6
-        key = (cover.cacheKey() if cover else 0, size)
-        if key != self.cover_key:
-            self.cover_key = key
-            pixmap = (
-                cover.scaled(
-                    size,
-                    size,
-                    Qt.AspectRatioMode.KeepAspectRatio,
-                    Qt.TransformationMode.SmoothTransformation,
-                )
-                if cover and not cover.isNull()
-                else w.windowIcon().pixmap(size, size)
-            )
-            self.cover.setPixmap(pixmap)
+        self.cover.preview.select(src)
+        self.cover.setToolTip(self.title.full)
 
     def resize(self, bounds, width):
         self.install()
@@ -853,7 +891,6 @@ class _Contents(QObject):
         w.table.verticalHeader().setDefaultSectionSize(font + 3)
         ui = _palette(w.colors)
         self.rail = blend(ui["bg"], "#000000", 0.48)
-        self.cover.setStyleSheet("background:" + blend(ui["bg"], "#000000", 0.24) + ";")
         w.empty.setStyleSheet(
             "background:{bg};color:{text};border:1px solid {header};".format(**ui)
         )
@@ -868,6 +905,8 @@ class _Contents(QObject):
         w.library_bar.reset.setFixedHeight(height)
 
     def sync(self):
+        from modern_menus import title
+
         w = self.w
         library = w.view == "Library"
         browser = (
@@ -884,6 +923,7 @@ class _Contents(QObject):
         self.play.setText(w.t("Play"))
         self.enqueue.setText(enqueue)
         self.info.setText(hide if self.show_info else show)
+        self.cover.setAccessibleName(title(w, "Album Art"))
         for name, tag in self.tags.items():
             tag.setText(w.t(name))
         self.update_actions()

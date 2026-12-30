@@ -8,7 +8,10 @@ test -f "$deb" || { echo "Run ./packaging/build-deb.sh first." >&2; exit 1; }
 baseline=()
 if [[ -n ${2:-} ]]; then
     test "$(dpkg-deb -f "$2" Package)" = linuxwinamp
-    test "$(dpkg-deb -f "$2" Version)" = 0.2.0
+    case "$(dpkg-deb -f "$2" Version)" in
+        0.2.0|0.3.1|0.4.2) ;;
+        *) echo "Use a 0.2.0, 0.3.1 or 0.4.2 baseline package." >&2; exit 1 ;;
+    esac
     baseline=(--ro-bind "$2" /previous.deb)
 fi
 scratch=$(mktemp -d)

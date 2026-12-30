@@ -607,6 +607,10 @@ class Panel(QWidget):
         if event.button() == Qt.MouseButton.RightButton:
             if self.modern and self.key == "main" and self.hit(pos) in ("LCD", "Beat"):
                 return modern_lcd.menu(self)
+            if self.modern and self.key == "main" and self.hit(pos) == "Drawer:Full screen":
+                from modern_vis import settings
+
+                return settings(self)
             self.desk.menu(self.key)
             return
         if event.button() != Qt.MouseButton.LeftButton:
@@ -835,12 +839,17 @@ class Panel(QWidget):
             self.modern
             and self.key == "eq"
             and not self.shaded
-            and getattr(self, "config_tab", "eq") == "colors"
+            and getattr(self, "config_tab", "eq") in ("colors", "options")
         ):
-            from modern_eq import scroll_themes
+            import modern_eq
 
             if event.angleDelta().y():
-                scroll_themes(self, -1 if event.angleDelta().y() > 0 else 1)
+                scroll = (
+                    modern_eq.scroll_themes
+                    if self.config_tab == "colors"
+                    else modern_eq.scroll_options
+                )
+                scroll(self, -1 if event.angleDelta().y() > 0 else 1)
         else:
             self.w.set_volume(self.s["volume"] + round(event.angleDelta().y() / 24))
 
@@ -906,6 +915,8 @@ class Main(Panel):
 
     def update_display(self, field):
         if field == "meters":
+            if self.shaded and self.modern and self.s["modern_lcd"] == "vu":
+                self.update()
             if not self.shaded and self.backdrop is not None:
                 if "beat" in self.fields and self.s["modern_beat"]:
                     self.update(self.fields["beat"])

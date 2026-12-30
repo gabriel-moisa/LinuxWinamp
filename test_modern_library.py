@@ -1,13 +1,18 @@
 """Real filters, shortcuts and shared Library controls in Modern Silver."""
 
+from pathlib import Path
+from shutil import copyfile
+from threading import Event, get_ident
 from unittest.mock import patch
 
 from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtGui import QImage
 from PyQt6.QtTest import QTest
 
 import smart
 import themes
 from columns import FIELDS
+from media import DEMO, cover, mutagen
 from modern_art import luminance
 from modern_library import _palette
 from skin import MODERN
@@ -349,6 +354,89 @@ class TestModernLibrary(WindowCase):
             play.assert_called_with([rows[0], rows[2]], 0, titles={})
         w.search.setText("missing")
         self.assertFalse(controls.play.isEnabled() or controls.enqueue.isEnabled())
+
+    def test_selected_art_uses_embedded_then_folder_without_touching_playback(self):
+        from mutagen.id3 import APIC
+
+        w = self.w
+        image = QImage(800, 400, QImage.Format.Format_RGB32)
+        image.fill(0xFF881122)
+        self.assertTrue(image.save(str(self.root / "Folder.png")))
+        image.fill(0xFF008855)
+        embedded = self.root / "embedded.png"
+        self.assertTrue(image.save(str(embedded)))
+        for i in range(3):
+            copyfile(DEMO, self.root / f"{i}.mp3")
+        tagged = mutagen.File(self.root / "1.mp3")
+        tagged.tags.add(APIC(mime="image/png", type=3, data=embedded.read_bytes()))
+        tagged.save()
+        rows = self.songs()
+        thumb = self.panel.contents.cover
+        preview = thumb.preview
+        self.app.processEvents()
+        self.assertGreater(thumb.height(), 30)
+        playback = w.src, w.engine.current, w.art.request
+        w.focus_list(1)
+        QTest.mouseClick(thumb, Qt.MouseButton.LeftButton)
+        dialog = w.album_window
+        self.assertTrue(dialog.isVisible())
+        wait_for(lambda: not preview.pixmap.isNull() and not dialog.preview.pixmap.isNull())
+        self.assertEqual(preview.source, rows[1])
+        self.assertEqual(preview.pixmap.width(), 512)
+        self.assertEqual(preview.pixmap.height(), 256)
+        self.assertEqual(preview.pixmap.toImage().pixelColor(0, 0).name(), "#008855")
+        key = preview.pixmap.cacheKey()
+        self.assertEqual(key, dialog.preview.pixmap.cacheKey())
+        w.focus_list(2)
+        self.assertTrue(preview.pixmap.isNull() and dialog.preview.pixmap.isNull())
+        wait_for(lambda: not dialog.preview.pixmap.isNull())
+        self.assertEqual(dialog.preview.pixmap.toImage().pixelColor(0, 0).name(), "#881122")
+        w.focus_list(1)
+        self.assertEqual(key, preview.pixmap.cacheKey())
+        self.assertEqual(key, dialog.preview.pixmap.cacheKey())
+        self.assertEqual(playback, (w.src, w.engine.current, w.art.request))
+        w.search.setText("absent")
+        self.assertIsNone(preview.source)
+        dialog.close()
+
+    def test_late_cover_cannot_replace_newer_selection_and_streams_skip_reader(self):
+        w = self.w
+        rows = self.songs()
+        w.art_pool.waitForDone()
+        preview = self.panel.contents.cover.preview
+        image = QImage(80, 80, QImage.Format.Format_RGB32)
+        for idx, value in enumerate((0xFFFF0000, 0xFF00FF00, 0xFF0000FF)):
+            path = Path(rows[idx])
+            path.touch()
+            image.fill(value)
+            self.assertTrue(image.save(str(path.with_suffix(".png"))))
+        started, release = Event(), Event()
+        calls = []
+
+        def delayed(src):
+            calls.append((src, get_ident()))
+            if src == rows[1]:
+                started.set()
+                release.wait(5)
+            return cover(src)
+
+        with patch("widgets.cover", side_effect=delayed):
+            try:
+                w.focus_list(1)
+                wait_for(started.is_set)
+                w.focus_list(2)
+                wait_for(lambda: not preview.pixmap.isNull())
+            finally:
+                release.set()
+            wait_for(lambda: not w.art_pool.activeThreadCount())
+            QTest.qWait(20)
+            self.assertEqual(preview.pixmap.toImage().pixelColor(0, 0).name(), "#0000ff")
+            self.assertTrue(all(thread != get_ident() for _, thread in calls))
+            w.s["library"] = ["https://example.test/stream"]
+            w.refresh()
+            QTest.qWait(120)
+            self.assertTrue(preview.pixmap.isNull())
+            self.assertTrue(all(src in rows for src, _ in calls))
 
     def test_library_menu_and_temporary_controls_leave_shared_layout_intact(self):
         w = self.w

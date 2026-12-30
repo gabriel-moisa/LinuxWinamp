@@ -77,8 +77,9 @@ class TestModernLCD(WindowCase):
             actions = {a.text(): a for a in show.call_args.args[0].actions()}
             self.assertTrue(actions["Spectrum Analyzer"].isChecked())
             actions["VU Meter"].trigger()
-            actions["Show Peaks"].trigger()
-            actions["Thin Bands"].trigger()
+            options = {a.text(): a for a in actions["Spectrum Analyzer Options"].menu().actions()}
+            options["Show Peaks"].trigger()
+            options["Thin"].trigger()
             self.assertTrue(w.engine.stereo_meter)
             self.assertEqual(w.engine.visual_mode, "spectrum")
             saved = valid_layout(w.s)
@@ -135,3 +136,125 @@ class TestModernLCD(WindowCase):
         w.show()
         wait_for(lambda: deck.wave_probe and w.engine.stereo_meter)
         self.assertIs(w.engine.current, deck)
+
+    def test_live_decay_settings_and_scope_styles_survive_restart(self):
+        main = self.open()
+        w = self.w
+
+        def entries(menu):
+            return {a.text(): a for a in menu.actions() if not a.isSeparator()}
+
+        with patch.object(w, "exec_menu") as show:
+            self.click(main, "LCD", Qt.MouseButton.RightButton)
+            actions = entries(show.call_args.args[0])
+            bands = entries(actions["Spectrum Analyzer Options"].menu())
+            vu = entries(actions["VU Meter Options"].menu())
+            scope = entries(actions["Oscilloscope Options"].menu())
+            for options, label, default, chosen in (
+                (bands, "Peak falloff speed", "Moderate", "Slow"),
+                (bands, "Analyzer falloff speed", "Fast", "Slower"),
+                (vu, "Peak falloff speed", "Moderate", "Faster"),
+            ):
+                speeds = entries(options[label].menu())
+                self.assertEqual(len(speeds), 5)
+                self.assertTrue(speeds[default].isChecked())
+                speeds[chosen].trigger()
+            vu["Show VU Peaks"].trigger()
+            vu["Smooth VU Peak Falloff"].trigger()
+            scope["Solid"].trigger()
+            for lang in LANGS:
+                w.s["lang"] = lang
+                modern_lcd.menu(main)
+                self.assertEqual(len(modern_lcd._OPTIONS[lang].split("|")), 17)
+            w.s["lang"] = "en"
+        w = self.reopen()
+        for key, value in {
+            "modern_analyzer_falloff": 0,
+            "modern_peak_falloff": 1,
+            "modern_vu_falloff": 4,
+            "modern_scope_style": "solid",
+            "modern_vu_peaks": False,
+            "modern_vu_smooth": False,
+        }.items():
+            self.assertEqual(w.s[key], value)
+        defaults = valid_layout({})
+        for key in ("modern_analyzer_falloff", "modern_peak_falloff", "modern_vu_falloff"):
+            for invalid in (-1, 5, "1", True):
+                self.assertEqual(valid_layout({key: invalid})[key], defaults[key])
+        self.assertEqual(
+            valid_layout({"modern_scope_style": "broken"})["modern_scope_style"], "lines"
+        )
+
+    def test_five_falloff_speeds_are_independent_and_smoothing_accelerates(self):
+        self.open()
+        w, scope = self.w, self.w.scope
+        peaks, bands, stereo = [], [], []
+        for speed in range(5):
+            w.s.update(
+                modern_analyzer_falloff=speed,
+                modern_peak_falloff=speed,
+                modern_vu_falloff=speed,
+                modern_vu_smooth=False,
+            )
+            scope.clear()
+            scope.receive([0] * 257, [])
+            scope.receive([], [])
+            bands.append(scope.data[0])
+            scope.data = [0] * 48
+            scope.held_bands = [1] * 48
+            scope.receive([], [])
+            peaks.append(scope.held_bands[0])
+            scope.stereo(1, 1)
+            scope.stereo(0, 1)
+            stereo.append(scope.held_levels[0])
+            self.assertEqual(scope.held_levels[1], 1)
+        for levels in (peaks, bands, stereo):
+            self.assertEqual(sorted(set(levels), reverse=True), levels)
+        w.s["modern_vu_smooth"] = True
+        scope.stereo(1, 1)
+        scope.stereo(0, 1)
+        first = scope.held_levels[0]
+        self.assertGreater(first, stereo[-1])
+        scope.stereo(0, 1)
+        self.assertGreater(first - scope.held_levels[0], 1 - first)
+        scope.clear()
+        self.assertEqual(scope.vu_speed, [0, 0])
+        w.set_skin("")
+        scope.receive([0] * 257, [])
+        scope.receive([], [])
+        self.assertAlmostEqual(scope.data[0], 0.93)
+
+    def test_dots_lines_fill_and_separate_vu_peaks_change_rendering(self):
+        main = self.open()
+        w = self.w
+        modern_lcd.select(main, "waveform")
+        scope = w.scope
+        scope.live = True
+        scope.wave = array("h", [16000, 6000, 25000, -12000, -24500, -4000] * 12)
+        images = []
+        for style in ("dots", "lines", "solid"):
+            w.s["modern_scope_style"] = style
+            current = main.grab().toImage().copy(main.fields["spectrum"])
+            self.assertNotIn(current, images)
+            images.append(current)
+        w.s.update(modern_lcd="vu", modern_peaks=False, modern_vu_peaks=True)
+        scope.levels = (0.2, 0.5)
+        scope.held_levels = (0.7, 0.9)
+        peaks = main.grab().toImage().copy(main.fields["spectrum"])
+        w.s["modern_vu_peaks"] = False
+        self.assertNotEqual(peaks, main.grab().toImage().copy(main.fields["spectrum"]))
+
+    def test_ctrl_alt_shift_click_mirrors_the_vu_without_switching_modes(self):
+        main = self.open()
+        modern_lcd.select(main, "vu")
+        self.w.scope.live = True
+        self.w.scope.levels = (0.25, 0.5)
+        image = main.grab().toImage().copy(main.fields["spectrum"])
+        key = Qt.KeyboardModifier
+        modifiers = key.ControlModifier | key.AltModifier | key.ShiftModifier
+        position = main.controls["LCD"][0].center() * main.scale
+        for reverse in (True, False):
+            QTest.mouseClick(main, Qt.MouseButton.LeftButton, modifiers, position)
+            self.assertEqual(modern_lcd.mode(main), "vu")
+            current = main.grab().toImage().copy(main.fields["spectrum"])
+            self.assertEqual(current != image, reverse)

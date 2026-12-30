@@ -208,6 +208,7 @@ class Window(PlaylistEditor, Player):
         self.shortcuts()
         self.engine.visual.connect(self.visual)
         self.engine.levels.connect(self.stereo_levels)
+        self.engine.stereo_frame.connect(self.stereo_frame)
         self.engine.frame.connect(self.show_frame)
         self.engine.stopped.connect(self.reset_video)
         self.watcher = WatchController(self)
@@ -699,6 +700,8 @@ class Window(PlaylistEditor, Player):
 
     def track_changed(self):
         self.serial += 1
+        if self.desk:
+            self.desk.panels["main"].preset_wave = None
         self.reset_video()
         self.scope.clear()
         self.art.load(self.src)
@@ -782,14 +785,26 @@ class Window(PlaylistEditor, Player):
             visible = (
                 visible and not self.desk.main_hidden and (not main.shaded or has_visual(main))
             )
-            detached = main.visual_window and main.visual_window.isVisible()
-            if main.modern and not main.shaded:
+            detached = (
+                main.visual_window
+                and main.visual_window.isVisible()
+                and not main.visual_window.isMinimized()
+            )
+            if main.modern:
                 from modern_lcd import has_beat
 
                 lcd = self.s["modern_lcd"]
-                stereo = visible and (lcd == "vu" or (has_beat(main) and self.s["modern_beat"]))
-                drawer = main.expanded and not (self.inline_video or main.video_page)
-                if lcd != "sync" and not drawer and not detached:
+                stereo = visible and (
+                    lcd == "vu" or (not main.shaded and has_beat(main) and self.s["modern_beat"])
+                )
+                drawer = (
+                    visible
+                    and main.expanded
+                    and not (self.inline_video or main.video_page or main.visual_window)
+                )
+                if (drawer or detached) and self.s["modern_effect"] in ("MilkDrop", "AVS"):
+                    mode = "preset"
+                elif lcd != "sync" and not drawer and not detached:
                     mode = None
             if detached:
                 visible = True
@@ -800,6 +815,12 @@ class Window(PlaylistEditor, Player):
             self.scope.idle_preview(self.src, self.info())
         else:
             self.scope.cancel()
+
+    def stereo_frame(self, channels):
+        if self.desk:
+            self.desk.panels["main"].preset_wave = channels
+            if self.scope.waveform:
+                self.scope.wave = [(l + r) / 2 for l, r in zip(*channels)]
 
     def stereo_levels(self, left, right):
         if self.desk:

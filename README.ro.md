@@ -6,6 +6,10 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în 0.4.3** · Modern Silver include nouă [vizualizări MilkDrop și AVS](docs/winamp/visuals.md#modern-silver-in-043). Dă clic pe coperta din bibliotecă pentru a o mări sau clic dreapta pe analizor pentru a regla indicatoarele.
+
+![LinuxWinamp Modern Silver cu Northern Lights, egalizator și bibliotecă demonstrativă](docs/winamp/linuxwinamp-0.4.3.png)
+
 **Noutăți în 0.4.2** · Apasă **Ctrl+Alt+W** și alege **Modern Silver**. Skinul are afișaj albastru, meniuri, egalizator și bibliotecă cu navigare laterală. Este inclus în LinuxWinamp și nu necesită o arhivă.
 
 **Noutăți în 0.4.1** · Poți previzualiza skinuri Classic și gestiona copiile importate. Cu **Alt+W** ascunzi doar playerul și lași celelalte ferestre deschise. Am îmbunătățit afișarea titlurilor lungi, a butoanelor și a ramelor pentru Bibliotecă și Thinger. Pentru piesele Apple Lossless fără bitrate declarat, playerul poate calcula media în kbps din datele audio.
@@ -22,11 +26,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.2. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.3. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.2_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.2_all.deb
+sha256sum -c linuxwinamp_0.4.3_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.3_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -83,7 +87,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.2_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.3_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -126,9 +130,9 @@ Apasă **Ctrl+Alt+W → Modern Silver**. La **100%**, playerul pornește de la *
 * **CONFIG** și săgeata de sub el afișează sau ascund panoul de jos. Săgeata din partea de jos îl închide. **Alt+G** deschide fila **Equalizer** sau o ascunde dacă e deja selectată. Ascunderea panoului păstrează reglajele audio.
 * **EQ** de pe afișajul albastru și **ON** activează sau dezactivează procesarea sunetului. Apasă **PRESETS** și deschide lista de presetări. Dă dublu clic pe nume sau apasă **Încarcă**. Toate cele 50 de presetări incluse fixează preamplificarea la **0,0 dB**. Cele salvate sau importate păstrează valoarea proprie.
 * În **Options** poți regla alipirea, meniurile și modul compact. În **Color Themes** alege o temă și apasă **Switch** sau dă dublu clic pe ea. Ai la dispoziție 66 de variante Winamp Modern, pe lângă paletele LinuxWinamp și cele proprii. **Default** restabilește culorile inițiale.
-* Dă clic pe analizorul din dreapta afișajului albastru pentru a trece de la spectru la osciloscop, apoi la vumetru și la afișaj oprit. Cu clic dreapta alegi direct modul, vârfurile sau benzile subțiri. Vumetrul urmărește separat cele două canale după reglarea volumului și a balansului. De la 530 de pixeli lățime la 100% apare și **BEAT**. Dă clic pe el pentru a opri sau a reporni indicatoarele.
-* **VIDEO/VIS** deschide panoul superior. **Ctrl+Shift+K** afișează sau ascunde vizualizarea. Poți alege spectrul, forma de undă sau Aurora. **Alt+V** deschide pagina video chiar înainte să alegi un film. În timpul redării video, comanda afișează sau ascunde fereastra video separată. Butonul TV deschide dialogul pentru adresa unui flux. **PL** și **ML** deschid playlistul și biblioteca. Dă dublu clic pe bara de titlu a playerului sau a playlistului pentru modul compact.
-* În bibliotecă alege **Audio** pentru a filtra după artist și album. **Alt+A** deschide coperta. În timpul redării unui post de radio, meniul **Vizualizare** îți permite să deschizi informațiile despre post și să copiezi adresa. **Ctrl+P** deschide preferințele.
+* Dă clic pe analizorul din dreapta afișajului albastru pentru a trece de la spectru la osciloscop, apoi la vumetru și la afișaj oprit. Cu clic dreapta reglezi viteza barelor și a vârfurilor, netezirea vumetrului și stilul osciloscopului. Ține apăsat **Ctrl+Alt+Shift** și dă clic pentru a oglindi afișajul în sesiunea curentă. Vumetrul urmărește separat cele două canale după reglarea volumului și a balansului. De la 530 de pixeli lățime la 100% apare și **BEAT**. Dă clic pe el pentru a opri sau a reporni indicatoarele.
+* **VIDEO/VIS** deschide panoul superior. **Ctrl+Shift+K** afișează sau ascunde vizualizarea. Poți alege spectrul, forma de undă sau Aurora. În meniul de vizualizări, alege **MilkDrop** sau **AVS** pentru a încărca presetări incluse sau fișiere locale compatibile. Presetările cu shadere, scripturi AVS sau module externe nu sunt acceptate. **Alt+V** deschide pagina video chiar înainte să alegi un film. În timpul redării video, comanda afișează sau ascunde fereastra video separată. Butonul TV deschide dialogul pentru adresa unui flux. **PL** și **ML** deschid playlistul și biblioteca. Dă dublu clic pe bara de titlu a playerului sau a playlistului pentru modul compact.
+* În bibliotecă alege **Audio** pentru a filtra după artist și album. **Alt+A** deschide coperta piesei selectate din biblioteca locală sau a celei redate. Dă clic pe miniatură pentru a urmări selecția într-o fereastră redimensionabilă. Imaginile provin din fișierele audio sau din folderul lor. În timpul redării unui post de radio, meniul **Vizualizare** îți permite să deschizi informațiile despre post și să copiezi adresa. **Ctrl+P** deschide preferințele.
 
 LinuxWinamp folosește grafica și paletele [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). Vezi [autorii și licența](modern_art/README.md). Pachetele externe `.wal` și scripturile de skin rămân indisponibile.
 

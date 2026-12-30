@@ -223,6 +223,7 @@ def _view(panel, menu):
     module("playlist", "Playlist Editor", "Alt+E")
     action(menu, w.t("Video") + "\tAlt+V", w.toggle_video, video or w.video_visible())
     module("library", "Media Library", "Alt+L")
+    import modern_presets
     import modern_vis
     from modern_tools import album
 
@@ -235,6 +236,7 @@ def _view(panel, menu):
     modes.addSeparator()
     for name in modern_vis.MODES:
         action(modes, w.t(name), partial(show_visuals, main, name), modern_vis.mode(main) == name)
+    modern_presets.add_menus(main, modes)
     module("eq", "Equalizer", "Alt+G")
     action(
         menu,
@@ -269,6 +271,11 @@ def _view(panel, menu):
 def show_visuals(main, name=None):
     import modern_vis
 
+    if main.visual_window and name:
+        # A preset change in the pop-out must leave the video drawer and
+        # player visibility alone, including changes made by the timer.
+        modern_vis.select(main, name)
+        return
     if main.desk.main_hidden:
         main.desk.toggle_main()
     if not main.expanded and not main.visual_window:

@@ -8,6 +8,10 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.4.3** · Try nine original [MilkDrop and AVS visualizations](docs/winamp/visuals.md#modern-silver-in-043) in Modern Silver. Click a Library cover to follow the selected track in a resizable Album Art window. Right-click the LCD to adjust the meters.
+
+![LinuxWinamp Modern Silver with Northern Lights, the equalizer and a sample library](docs/winamp/linuxwinamp-0.4.3.png)
+
 **New in 0.4.2** · Press **Ctrl+Alt+W → Modern Silver** for a built-in silver player, blue displays, a playlist editor and a media library with a navigation tree. [Three layouts](#modern-silver) arrange these windows for music, EQ adjustments or video and visualizations.
 
 **New in 0.4.1** · [Preview Classic skins](#winamp-classic-skins-and-windows), manage copies and use **Alt+W** to hide just the player. Long titles, shaped controls and the Library and Thinger frames now follow the selected skin more closely. Apple Lossless tracks with a missing bitrate can display their average audio bitrate.
@@ -38,11 +42,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.2 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.3 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.2_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.2_all.deb
+sha256sum -c linuxwinamp_0.4.3_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.3_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -121,7 +125,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.2_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.3_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -277,11 +281,11 @@ For the familiar two-column layout, choose **Options → Layouts → Modern Silv
 * **CONFIG** or the arrow below it opens and closes the lower drawer. The lower arrow closes it too. **Alt+G** takes you to the **Equalizer** tab or hides it when already selected. Hiding the drawer leaves the audio settings active.
 * The small **EQ** indicator on the blue display and **ON** switch EQ processing on and off. **PRESETS → Browse presets…** opens the list. Double-click a name or press **Load** to apply it. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported curves keep their own preamp.
 * **Options** in the drawer controls docking, menu behavior, WindowShade and playback settings. In **Color Themes**, select a theme and press **Switch** or double-click it. **Default** restores the original colors. The drawer includes 66 Winamp Modern variants along with LinuxWinamp and custom palettes.
-* Click the analyzer on the right of the blue display to cycle through **Spectrum Analyzer → Oscilloscope → VU Meter → Disabled**. Right-click it to pick a mode, show peaks or use thin bands. The VU bars follow left and right output levels, including balance and mute. Widen the player to 530 pixels at 100% to reveal **BEAT**. Click it to pause or resume those two meters.
-* **VIDEO/VIS** toggles the upper drawer. **Ctrl+Shift+K** opens the visualizer or closes it when active. Choose **Spectrum**, **Waveform** or **Aurora** under **View → Visualizations**. The arrow buttons cycle effects. **Random** changes the effect every 15 seconds. **Detach** opens a separate window and **Dock** brings it back. **Alt+V** opens the video page even before a movie is playing. During video playback it toggles the separate video window. The TV button opens a stream address. Video supports 1×, 2× and full screen.
+* Click the analyzer on the right of the blue display to cycle through **Spectrum Analyzer → Oscilloscope → VU Meter → Disabled**. Right-click it to adjust bar and peak speeds, VU smoothing or the oscilloscope style. The same menu is available on wide WindowShade strips. Hold **Ctrl+Alt+Shift** and click the meter to mirror it for this session. The VU bars follow left and right output levels, including balance and mute. Widen the player to 530 pixels at 100% to reveal **BEAT**. Click it to pause or resume those two meters.
+* **VIDEO/VIS** toggles the upper drawer. **Ctrl+Shift+K** opens the visualizer or closes it when active. Choose **Spectrum**, **Waveform** or **Aurora** under **View → Visualizations**. Choose **MilkDrop** or **AVS** in the same menu to load a built-in effect or a [compatible local preset](docs/winamp/visuals.md#modern-silver-in-043). **CONFIG → Options → VIS BUTTON** also opens the controls. The arrow buttons cycle effects within the current group. **Random** changes the effect every 15 seconds during playback. **Detach** opens a separate window and **Dock** brings it back. **Alt+V** opens the video page even before a movie is playing. During video playback it toggles the separate video window. The TV button opens a stream address. Video supports 1×, 2× and full screen.
 * **PL** and **ML** toggle the playlist and Library. Double-click either the player or playlist title bar to switch to its 25-pixel WindowShade strip. Drag the seek handle on either strip to move through a track.
 * In the Library choose **Local Media → Audio** to browse artists and albums. Click column headings to sort by track count or year. Select a track to inspect its format, length and bitrate. **Clear Search** removes the text filter. **Play** starts a selection and **Enqueue** adds it to the queue. **Hide Info** frees up space for more rows. Narrow windows switch to tabs.
-* **Alt+F** opens File. Move between menus with the arrow keys. **Alt+A** opens Album Art. During radio playback choose **View → Station Info** to see stream details and copy its address. **Ctrl+P** opens preferences.
+* **Alt+F** opens File. Move between menus with the arrow keys. **Alt+A** opens Album Art for the focused Local Media track or the playing track. Click the Library thumbnail to enlarge the cover and follow your selection. Previews use embedded pictures or nearby image files and never contact an online artwork service. During radio playback choose **View → Station Info** to see stream details and copy its address. **Ctrl+P** opens preferences.
 
 LinuxWinamp renders the [Winamp Modern++ artwork and theme data](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8) with Qt. See the [credits and license](modern_art/README.md) and [comparison guide](docs/winamp/modern-silver.md). External `.wal` packages and skin scripts are unsupported.
 
@@ -527,7 +531,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.4.2_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.4.3_all.deb ~/Downloads/linuxwinamp_0.3.1_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
@@ -536,6 +540,6 @@ The installation test uses a temporary home and a private session bus to verify 
 
 The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. LinuxWinamp uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
 
-LinuxWinamp does not load Winamp Windows DLLs or MilkDrop presets. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
+LinuxWinamp supports a [subset of MilkDrop and AVS presets](docs/winamp/visuals.md#modern-silver-in-043). Windows DLLs, external AVS components and MilkDrop shaders are unsupported. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
 The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/icons/LICENSE).

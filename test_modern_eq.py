@@ -62,6 +62,8 @@ class TestModernEqualizer(WindowCase):
         wait_for(lambda: w.engine.position > 0.1)
         deck = w.engine.current
         self.tab("options")
+        self.click(64, 80)
+        self.eq.grab()
         self.click(61, 68)
         self.eq.grab()
         self.click(173, 54)
@@ -139,6 +141,8 @@ class TestModernEqualizer(WindowCase):
         self.click(172, 22)
         self.assertTrue(self.w.desk.panels["main"].shaded)
         with patch.object(self.w, "preferences") as settings:
+            self.click(64, 80)
+            self.eq.grab()
             self.click(62, 68)
             self.eq.grab()
             self.click(172, 22)
@@ -304,3 +308,47 @@ class TestModernEqualizer(WindowCase):
             self.click(width - 60, 108)
             self.assertFalse(self.eq.isVisible())
             self.w.desk.toggle("eq")
+
+    def test_scrolling_options_visualization_controls_and_detached_lcd_menu(self):
+        w = self.w
+        main = w.desk.panels["main"]
+        self.tab("options")
+        self.click(62, 68)
+        self.eq.grab()
+        self.assertEqual(self.eq.config_page, "Visualizations")
+        self.click(166, 22)
+        self.assertFalse(w.s["modern_beat"])
+        self.click(166, 38)
+        self.assertTrue(main.visual_window.isVisible())
+        self.click(166, 38)
+        self.assertIsNone(main.visual_window)
+        w.desk.detach("eq")
+        self.eq.grab()
+        with patch.object(w, "exec_menu") as show:
+            self.click(166, 54)
+            menu = show.call_args.args[0]
+            self.assertIs(menu.parent(), self.eq)
+            next(a for a in menu.actions() if a.text() == "VU Meter").trigger()
+            self.assertEqual(w.s["modern_lcd"], "vu")
+            self.click(166, 70)
+            self.assertIn("Full screen", [a.text() for a in show.call_args.args[0].actions()])
+        volume = w.s["volume"]
+        point = self.point(66, 42)
+        event = QWheelEvent(
+            QPointF(point),
+            QPointF(self.eq.mapToGlobal(point)),
+            QPoint(),
+            QPoint(0, -120),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        self.app.sendEvent(self.eq, event)
+        self.eq.grab()
+        self.assertIn("Misc", self.eq.controls)
+        self.assertEqual(w.s["volume"], volume)
+        self.click(62, 15)
+        self.eq.grab()
+        self.assertIn("Drawers", self.eq.controls)
+        self.assertNotIn("Misc", self.eq.controls)

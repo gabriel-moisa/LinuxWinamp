@@ -121,6 +121,12 @@ def layout_defaults():
         "modern_beat": True,
         "modern_peaks": True,
         "modern_thin": False,
+        "modern_analyzer_falloff": 3,
+        "modern_peak_falloff": 2,
+        "modern_vu_falloff": 2,
+        "modern_scope_style": "lines",
+        "modern_vu_peaks": True,
+        "modern_vu_smooth": True,
         "modern_width": MODERN_WIDTH,
         "modern_library_height": 400,
         "modern_vis_height": VIS_HEIGHT,
@@ -179,6 +185,10 @@ def defaults():
         "entry_titles": {},
         "reconnect": True,
         "waveform": False,
+        "modern_effect": "Spectrum",
+        "modern_milk": "",
+        "modern_avs": "",
+        "modern_recent": [],
         "queue": [DEMO],
         "library": [DEMO],
         "playlists": {},
@@ -256,6 +266,11 @@ def valid_layout(raw):
         state["modern_library_height"] = 400
     if state["modern_lcd"] not in ("sync", "vu", "off"):
         state["modern_lcd"] = "sync"
+    if state["modern_scope_style"] not in ("dots", "lines", "solid"):
+        state["modern_scope_style"] = "lines"
+    for key in ("modern_analyzer_falloff", "modern_peak_falloff", "modern_vu_falloff"):
+        if not 0 <= state[key] <= 4:
+            state[key] = 3 if key == "modern_analyzer_falloff" else 2
     if not 120 <= state["modern_vis_height"] <= 2160:
         state["modern_vis_height"] = VIS_HEIGHT
     if not 100 <= state["skin_scale"] <= 400:
@@ -363,6 +378,7 @@ def validate(raw):
         ("eq_layout", ("Classic", "ISO"), "Classic"),
         ("replaygain", ("Off", "Track", "Album"), "Off"),
         ("repeat", ("None", "Track", "Playlist"), "None"),
+        ("modern_effect", ("Spectrum", "Aurora", "MilkDrop", "AVS"), "Spectrum"),
     ):
         if state[key] not in choices:
             state[key] = fallback
@@ -385,6 +401,19 @@ def validate(raw):
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
     if not valid_text(state["skin"]):
         state["skin"] = ""
+    for key in ("modern_milk", "modern_avs"):
+        if not valid_text(state[key]) or len(state[key]) > 4096:
+            state[key] = ""
+    state["modern_recent"] = list(
+        dict.fromkeys(
+            name
+            for name in state["modern_recent"]
+            if valid_text(name)
+            and len(name) <= 4096
+            and Path(name).is_absolute()
+            and Path(name).suffix.lower() in (".milk", ".avs")
+        )
+    )[:12]
     folder = state["skin_folder"]
     if not valid_text(folder) or not Path(folder).is_absolute():
         state["skin_folder"] = ""

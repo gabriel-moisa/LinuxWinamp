@@ -646,7 +646,7 @@ class Deck:
         # per 40 ms. Reset the window between modes so a partial reading
         # without magnitudes never reaches the display.
         analyzer = self.analyzer.props
-        if mode == "spectrum":
+        if mode in ("spectrum", "preset"):
             analyzer.message_magnitude = True
             analyzer.interval = VISUAL_MS * Gst.MSECOND
             analyzer.post_messages = True
@@ -654,7 +654,7 @@ class Deck:
             analyzer.post_messages = False
             analyzer.interval = 20 * Gst.MSECOND
             analyzer.message_magnitude = False
-        needs_buffer = mode == "waveform" or stereo
+        needs_buffer = mode in ("waveform", "preset") or stereo
         if needs_buffer and not self.wave_probe:
             self.wave_probe = self.wave_pad.add_probe(Gst.PadProbeType.BUFFER, self.capture_wave)
         elif not needs_buffer and self.wave_probe:
@@ -705,6 +705,15 @@ class Deck:
             values = self.visual_samples()
         step = 2 * max(1, len(values) // 1024)
         return [(values[i] + values[i + 1]) * 16384 for i in range(0, len(values), step)]
+
+    @staticmethod
+    def stereo_wave(values):
+        # A preset uses the same post-fader buffer as the meters and scope.
+        # Sample at most 512 points on each channel, including short tails.
+        step = 2 * max(1, (len(values) + 1023) // 1024)
+        return tuple(
+            [int(max(-32768, min(32767, v * 32768))) for v in values[i::step]] for i in (0, 1)
+        )
 
     @staticmethod
     def stereo_peaks(values):
@@ -862,6 +871,7 @@ class Engine(QObject):
     seeked = pyqtSignal(float)
     visual = pyqtSignal(list, object)
     levels = pyqtSignal(float, float)
+    stereo_frame = pyqtSignal(object)
     frame = pyqtSignal(QImage)
     stream = pyqtSignal()
     hls_error = pyqtSignal(object)
@@ -1166,9 +1176,9 @@ class Engine(QObject):
         if self.state != "Playing":
             return
         timed = self.timer.interval() == VISUAL_MS
-        if self.visual_mode == "spectrum" and deck.spectra:
+        if self.visual_mode in ("spectrum", "preset") and deck.spectra:
             self.visual.emit(deck.spectrum(timed), [])
-        if self.visual_mode == "waveform" or self.stereo_meter:
+        if self.visual_mode in ("waveform", "preset") or self.stereo_meter:
             now = time.monotonic()
             if not timed and now < self.next_wave:
                 return
@@ -1182,6 +1192,8 @@ class Engine(QObject):
                     self.levels.emit(*deck.stereo_peaks(samples))
                 if self.visual_mode == "waveform":
                     self.visual.emit([], deck.waveform(samples))
+                elif self.visual_mode == "preset":
+                    self.stereo_frame.emit(deck.stereo_wave(samples))
 
     def tick(self):
         d = self.current
@@ -1277,7 +1289,11 @@ class Engine(QObject):
                     return
                 if network and st and st.get_name() == "http-headers":
                     stream_changed |= network.headers(st)
-                if self.visual_mode == "spectrum" and st and st.get_name() == "spectrum":
+                if (
+                    self.visual_mode in ("spectrum", "preset")
+                    and st
+                    and st.get_name() == "spectrum"
+                ):
                     d.spectra.append(msg)
         if stream_changed:
             self.stream.emit()

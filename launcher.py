@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.4.2"
+VERSION = "0.4.3"
 APP_TITLE = "LinuxWinamp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp"

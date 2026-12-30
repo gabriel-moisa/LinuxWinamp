@@ -3,10 +3,11 @@
 from functools import partial
 
 from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QFont, QPen
+from PyQt6.QtGui import QColor, QFont
 
+import modern_lcd
 from modern_art import blit, color
-from skin_render import TickerText, display_text, polygon
+from skin_render import TickerText, display_text
 
 MAIN = "shade/shade_bg.png"
 BUTTONS = "shade/buttons.png"
@@ -224,30 +225,6 @@ def _extra_controls(panel, extra):
         blit(p, "shade/led.png", x + 42, 2, 0 if panel.s["always_on_top"] else 20, 0, 9, 9)
 
 
-def _analyzer(p, scope, x):
-    ink = QColor(color(getattr(p, "modern_groups", {}), "DisplayVis", "#eff8ff"))
-    if scope.waveform:
-        samples = scope.wave
-        if scope.live and len(samples):
-            p.save()
-            p.setPen(QPen(ink, 1))
-            p.drawPolyline(
-                polygon(
-                    (x + i, 10 - 6 * samples[i * len(samples) // 54] / 32768) for i in range(54)
-                )
-            )
-            p.restore()
-        else:
-            p.fillRect(x, 10, 54, 1, ink)
-    else:
-        for i in range(18):
-            level = (
-                max(scope.data[i * 48 // 18 : (i + 1) * 48 // 18], default=0) if scope.live else 0
-            )
-            height = 1 + round(11 * level)
-            p.fillRect(x + i * 3, 16 - height, 2, height, ink)
-
-
 def _wide_display(panel):
     extra = _extras(panel)
     expandable = panel.logical_width > 573
@@ -279,16 +256,9 @@ def _wide_display(panel):
         x = panel.logical_width - extra - 130
         sheet = "shade/display_overlay.png"
         blit(p, sheet, x, 4, 0, 20, 60, 13)
-        _analyzer(p, panel.w.scope, x + 3)
+        modern_lcd.analyzer(panel, x + 3, 4, 54, 13)
         blit(p, sheet, x, 4, 0, 0, 60, 13)
-        panel.control(
-            "Spectrum" if panel.w.scope.waveform else "Waveform",
-            x,
-            4,
-            60,
-            11,
-            panel.w.toggle_visual,
-        )
+        panel.control("LCD", x, 4, 60, 11, partial(modern_lcd.cycle, panel))
     _seek(panel, 300, width - (11 if expandable else 1))
     if extra:
         _extra_controls(panel, extra)

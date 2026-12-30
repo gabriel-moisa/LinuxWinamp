@@ -101,7 +101,7 @@ class TestModernShade(WindowCase):
         main, _ = self.open_shades(574)
         self.assertTrue(modern_shade.has_visual(main))
         initial = w.scope.waveform
-        self.click(main, "Spectrum" if initial else "Waveform")
+        self.click(main, "LCD")
         self.assertNotEqual(w.scope.waveform, initial)
         self.click(main, "Controls")
         self.assertFalse(modern_shade.has_visual(main))
@@ -163,3 +163,25 @@ class TestModernShade(WindowCase):
             images.append(main.grab(area).toImage())
         self.assertNotEqual(images[0], images[1])
         self.assertNotEqual(images[1], images[2])
+
+    def test_shaded_lcd_shares_vu_scope_and_disabled_modes_without_beat_probe(self):
+        w = self.w
+        main, _ = self.open_shades(806, 125)
+        self.click(main, "Play")
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        self.assertFalse(w.engine.stereo_meter)
+        self.click(main, "LCD")
+        self.assertTrue(w.scope.waveform)
+        self.click(main, "LCD")
+        self.assertEqual(w.s["modern_lcd"], "vu")
+        wait_for(lambda: min(w.scope.levels) > 0)
+        self.assertTrue(w.engine.stereo_meter)
+        self.assertIsNone(w.engine.visual_mode)
+        self.click(main, "LCD")
+        self.assertFalse(w.engine.stereo_meter)
+        self.assertIsNone(deck.wave_probe)
+        self.assertEqual(w.s["modern_lcd"], "off")
+        self.click(main, "Restore")
+        self.assertTrue(w.engine.stereo_meter)  # Wide player has a separate beat display.
+        self.assertIs(w.engine.current, deck)

@@ -50,8 +50,9 @@ from PyQt6.QtWidgets import (
 )
 
 from columns import DATES, FIELDS, STATISTICS, field_value
-from media import ROOT, basic_info, cover
+from media import ROOT, VISUAL_MS, basic_info, cover
 from player import clock
+from skin import MODERN
 from themes import blend, ink
 
 DARK = {
@@ -533,24 +534,49 @@ class Scope(QWidget):
         self.data = [0] * 48
         self.held_bands = [0] * 48
         self.levels = self.held_levels = (0, 0)
+        self.vu_speed = [0.0, 0.0]
         self.wave = []
         self.update()
 
+    def modern_settings(self):
+        # The regular player and classic bitmap skins retain their own response.
+        settings = getattr(self.window(), "s", {})
+        return settings if settings.get("skin") == MODERN else {}
+
     def stereo(self, left, right):
         self.levels = left, right
-        self.held_levels = tuple(
-            max(level, peak - 0.035) for level, peak in zip(self.levels, self.held_levels)
-        )
+        settings = self.modern_settings()
+        # Winamp Modern's peak moves on a 72-pixel scale every 16 ms. Adapt
+        # its gravity or constant falloff to the engine's meter interval.
+        ticks = VISUAL_MS / 16
+        fall = (settings.get("modern_vu_falloff", 2) + 2) / 100 / 72
+        smooth = settings.get("modern_vu_smooth", False)
+        held = []
+        for i, (level, peak) in enumerate(zip(self.levels, self.held_levels)):
+            if smooth:
+                acceleration = fall * ticks * ticks
+                drop = self.vu_speed[i] + acceleration / 2
+                self.vu_speed[i] += acceleration
+            else:
+                drop = fall * 60 * ticks if settings else 0.035
+            peak = max(level, peak - drop)
+            if not smooth or peak == level:
+                self.vu_speed[i] = 0.0
+            held.append(peak)
+        self.held_levels = tuple(held)
 
     def receive(self, bins, wave):
         if len(wave):
             self.wave = wave
             self.update()
             return
+        settings = self.modern_settings()
+        fall = (0.02, 0.035, 0.05, 0.07, 0.12)[settings.get("modern_analyzer_falloff", 3)]
+        peak_fall = (0.008, 0.015, 0.025, 0.04, 0.06)[settings.get("modern_peak_falloff", 2)]
         for i, (start, stop) in enumerate(spectrum_ranges(len(bins), len(self.data))):
             db = max(bins[start:stop], default=-80)
-            self.data[i] = min(1, max(self.data[i] - 0.07, (80 + db) / 72, 0))
-            self.held_bands[i] = max(self.data[i], self.held_bands[i] - 0.025)
+            self.data[i] = min(1, max(self.data[i] - fall, (80 + db) / 72, 0))
+            self.held_bands[i] = max(self.data[i], self.held_bands[i] - peak_fall)
         self.update()
 
     def mousePressEvent(self, event):

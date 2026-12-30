@@ -5,10 +5,11 @@ from math import sin
 from random import choice
 from time import monotonic
 
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPen, QTransform
 from PyQt6.QtWidgets import QMenu
 
+import modern_presets
 from dialogs import PlayerDialog
 from media import VISUAL_MS
 from modern import label, sprite
@@ -19,15 +20,25 @@ MODES = ("Spectrum", "Waveform", "Aurora")
 
 
 def mode(panel):
+    effect = panel.s["modern_effect"]
+    if effect in modern_presets.ENGINES:
+        return effect
     if panel.w.scope.waveform:
         return "Waveform"
-    return getattr(panel, "spectrum_style", "Spectrum")
+    return effect
 
 
 def select(panel, name):
-    panel.spectrum_style = "Aurora" if name == "Aurora" else "Spectrum"
-    if (name == "Waveform") != panel.w.scope.waveform:
+    preset = name in modern_presets.ENGINES
+    panel.spectrum_style = name if preset or name == "Aurora" else "Spectrum"
+    panel.s["modern_effect"] = panel.spectrum_style
+    if not preset:
+        panel.preset_view = None
+        panel.preset_wave = None
+    if not preset and (name == "Waveform") != panel.w.scope.waveform:
         panel.w.toggle_visual()
+    panel.w.update_visuals()
+    panel.w.dirty()
     panel.update()
     if panel.visual_window:
         panel.visual_window.update()
@@ -35,6 +46,8 @@ def select(panel, name):
 
 def step(panel, delta):
     current = mode(panel)
+    if current in modern_presets.ENGINES:
+        return modern_presets.step(panel, delta)
     select(panel, MODES[(MODES.index(current) + delta) % len(MODES)])
 
 
@@ -58,7 +71,10 @@ def randomize(panel):
                     )
                 )
             ):
-                select(panel, choice([name for name in MODES if name != mode(panel)]))
+                if mode(panel) in modern_presets.ENGINES:
+                    modern_presets.step(panel, 0)
+                else:
+                    select(panel, choice([name for name in MODES if name != mode(panel)]))
 
         panel.random_vis = QTimer(panel)
         panel.random_vis.timeout.connect(change)
@@ -69,6 +85,8 @@ def randomize(panel):
 
 def cleanup(panel):
     panel.aurora = None
+    panel.preset_view = None
+    panel.preset_wave = None
     if panel.visual_window:
         panel.visual_window.close()
     if panel.random_vis:
@@ -76,17 +94,17 @@ def cleanup(panel):
 
 
 def settings(panel):
-    menu = QMenu(panel.window())
+    menu = QMenu(panel.visual_window or panel.window())
     for name in MODES:
         item = menu.addAction(panel.w.t(name))
         item.setCheckable(True)
         item.setChecked(name == mode(panel))
         item.triggered.connect(partial(select, panel, name))
+    modern_presets.add_menus(panel, menu)
     menu.addSeparator()
     menu.addAction(panel.w.t("Full screen"), partial(fullscreen, panel))
     menu.addAction(panel.w.t("Dock" if panel.visual_window else "Detach"), partial(detach, panel))
     panel.w.exec_menu(menu)
-    menu.deleteLater()
 
 
 @cache
@@ -264,6 +282,11 @@ def visual(p, panel, box):
     scope = panel.w.scope
     bands = scope.data
     selected = mode(panel)
+    if selected in modern_presets.ENGINES:
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(QRect(0, 0, width, height), modern_presets.image(panel))
+        p.restore()
+        return
     if selected == "Aurora":
         if getattr(panel, "aurora", None) is None:
             panel.aurora = Aurora()
@@ -306,6 +329,11 @@ class Visualizer(PlayerDialog):
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
         self.finished.connect(self.reattach)
 
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "panel"):
+            self.panel.w.update_visuals()
+
     def reattach(self):
         self.panel.visual_window = None
         self.panel.update()
@@ -331,6 +359,10 @@ class Visualizer(PlayerDialog):
     def keyPressEvent(self, event):
         if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
             step(self.panel, -1 if event.key() == Qt.Key.Key_Left else 1)
+        elif event.key() == Qt.Key.Key_R:
+            randomize(self.panel)
+        elif event.key() == Qt.Key.Key_Menu:
+            settings(self.panel)
         elif self.isFullScreen() and event.key() == Qt.Key.Key_Escape:
             self.showNormal()
         else:
@@ -501,6 +533,8 @@ def draw(panel):
         control("Drawer:Next", 94, 49, 41, partial(step, panel, 1), True)
         control("Drawer:Random", 152, 107, 60, partial(randomize, panel), True)
         sprite(p, "shufflerepeat_led", 210, y - 2, 0 if panel.random_vis else 20, 0, 13, 13)
+        if mode(panel) in modern_presets.ENGINES:
+            label(p, QRect(225, y, width - 260, 16), modern_presets.caption(panel), 10, bold=False)
         control("Drawer:Settings", width - 30, 143, 17, partial(settings, panel))
         panel.control(
             "Drawer:Dock" if detached else "Drawer:Full screen",

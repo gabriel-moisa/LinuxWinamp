@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**0.4.3 adds [visualizations and album art](#043--visualizations-and-album-art).** Try the nine built-in presets from View → Visualizations.
+
 **0.4.2 includes [Modern Silver](../../README.md#modern-silver).** Choose the built-in skin from Ctrl+Alt+W.
 
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
@@ -76,6 +78,13 @@ These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.
 - [x] Drive Aurora from live audio and fit the video controls into the narrow drawer. [Visualizer and video tests](../../test_modern_vis.py)
 
 The [comparison guide](modern-silver.md) tracks differences from the Windows screenshots, including plugin and service pages.
+
+## 0.4.3 · Visualizations and album art
+
+- [x] Load and save examples for a [documented subset of MilkDrop and AVS](visuals.md#modern-silver-in-043). Reject unsupported presets before changing the current effect. [Preset tests](../../test_modern_presets.py) and [AVS tests](../../test_modern_avs.py)
+- [x] Share live audio between the LCD, drawer, detached window and full screen. Keep video in place while changing detached presets.
+- [x] Adjust analyzer and VU speeds, scope styles and mirroring in the [player](../../test_modern_lcd.py) and [wide WindowShade](../../test_modern_shade.py). Connect the [Options drawer](../../test_modern_eq.py) scroll arrows and VIS BUTTON.
+- [x] Refresh the [Library icons and selected-track thumbnail](../../test_modern_library.py). Open [resizable Album Art](../../test_modern_tools.py) without starting playback or fetching remote images.
 
 ## 0.5.0 · Metadata and audio tools
 

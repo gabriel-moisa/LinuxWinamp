@@ -6,9 +6,64 @@ from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtTest import QTest
 
 from equalizer import PRESETS
-from modern_tools import choose_preset
+from modern_tools import album, choose_preset
 from skin import MODERN
 from test_linuxwinamp import WindowCase, wait_for
+
+
+class TestModernAlbumArt(WindowCase):
+    def test_frame_zoom_resize_close_and_tray_restore(self):
+        w = self.w
+        w.s.update(skin_scale=125, skin_panels=[])
+        w.set_skin(MODERN)
+        album(w)
+        dialog = w.album_window
+        self.app.processEvents()
+        self.assertTrue(dialog.windowFlags() & Qt.WindowType.FramelessWindowHint)
+        self.assertEqual(dialog.width(), 205)
+        self.assertEqual(dialog.windowTitle(), "Album Art")
+        self.assertTrue(dialog.rect().contains(dialog.close_btn.geometry()))
+        QTest.mouseDClick(dialog, Qt.MouseButton.LeftButton, pos=dialog.rect().center())
+        self.assertEqual(dialog.width(), 400)
+        dialog.resize(285, 250)
+        self.assertTrue(dialog.rect().contains(dialog.close_btn.geometry()))
+        self.assertTrue(dialog.rect().contains(dialog.grip))
+        with patch.object(w, "has_tray", return_value=True):
+            w.minimize()
+            self.assertFalse(dialog.poll.isActive())
+            w.reveal()
+            wait_for(dialog.isVisible)
+        self.assertTrue(dialog.poll.isActive())
+        self.assertEqual(dialog.width(), 285)
+        QTest.mouseClick(dialog.close_btn, Qt.MouseButton.LeftButton)
+        self.assertIsNone(w.album_window)
+
+    def test_art_window_follows_playback_without_a_visible_library(self):
+        from PyQt6.QtGui import QImage
+
+        w = self.w
+        w.s.update(skin_scale=100, skin_panels=[])
+        w.set_skin(MODERN)
+        src = self.root / "cover-test.mp3"
+        src.touch()
+        image = QImage(64, 32, QImage.Format.Format_RGB32)
+        image.fill(0xFF0055EE)
+        self.assertTrue(image.save(str(src.with_suffix(".png"))))
+        w.queue[:] = [str(src), "https://example.test/radio"]
+        w.index = 0
+        w.track_changed()
+        album(w)
+        dialog = w.album_window
+        wait_for(lambda: not dialog.preview.pixmap.isNull())
+        self.assertEqual(dialog.preview.source, str(src))
+        grab = dialog.grab().toImage()
+        self.assertEqual(grab.pixelColor(grab.rect().center()).name(), "#0055ee")
+        w.index = 1
+        dialog.refresh()
+        self.assertTrue(dialog.preview.pixmap.isNull())
+        self.assertNotEqual(dialog.grab().toImage(), grab)
+        album(w)
+        self.assertIsNone(w.album_window)
 
 
 class TestModernPresets(WindowCase):

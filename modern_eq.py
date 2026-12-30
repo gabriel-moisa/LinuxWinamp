@@ -6,6 +6,8 @@ from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtGui import QColor, QFont
 from PyQt6.QtWidgets import QToolTip
 
+import modern_lcd
+import modern_vis
 import themes
 from equalizer import frequencies
 from modern import button, panel_box, sprite
@@ -19,6 +21,14 @@ TABS = (
     ("colors", "Color Themes", 162, 96),
 )
 THEME_ROWS = 6
+OPTION_PAGES = (
+    ("Drawers", 0),
+    ("Menus", 14),
+    ("Winshade", 28),
+    ("Visualizations", 42),
+    ("Misc", 84),
+)
+OPTION_ROWS = 4
 
 
 def change(panel, field, value):
@@ -205,11 +215,26 @@ def option_rows(panel, page):
     elif page == "Winshade":
         for key in ("main", "playlist", "library", "thinger"):
             yield desk.names[key], key in panel.s["skin_shaded"], partial(desk.shade, key)
+    elif page == "Visualizations":
+        main = desk.panels["main"]
+        yield "Beat", panel.s["modern_beat"], partial(modern_lcd.toggle, main, "modern_beat")
+        yield "Detach", bool(main.visual_window), partial(modern_vis.detach, main)
+        yield "LCD", None, partial(modern_lcd.menu, main, panel.window())
+        yield "Drawer:Settings", None, partial(modern_vis.settings, main)
     else:
         yield "Waveform", panel.s["waveform"], w.toggle_visual
         yield "Remaining time", panel.s["remaining_time"], w.toggle_time
         yield "Frequency bands", None, w.eq_dialog
         yield "Settings", None, w.preferences
+
+
+def scroll_options(panel, delta):
+    top = min(len(OPTION_PAGES) - OPTION_ROWS, max(0, getattr(panel, "option_top", 0) + delta))
+    page = getattr(panel, "config_page", OPTION_PAGES[0][0])
+    visible = OPTION_PAGES[top : top + OPTION_ROWS]
+    if page not in dict(visible):
+        panel.config_page = visible[-1 if delta > 0 else 0][0]
+    change(panel, "option_top", top)
 
 
 def options(panel):
@@ -219,9 +244,14 @@ def options(panel):
     for sx in (571, 21):
         sprite(p, "options_elements", 33, 6, sx, 6, 291, 85)
     page = getattr(panel, "config_page", "Drawers")
-    for row, (name, sy) in enumerate(
-        (("Drawers", 0), ("Menus", 14), ("Winshade", 28), ("Misc", 84))
-    ):
+    top = getattr(panel, "option_top", 0)
+    for name, y, sy, delta in (("Scroll up", 10, 0, -1), ("Scroll down", 76, 66, 1)):
+        if not 0 <= top + delta <= len(OPTION_PAGES) - OPTION_ROWS:
+            continue
+        down = panel.control(name, 36, y, 69, 9, partial(scroll_options, panel, delta))
+        sx = 0 if down else 80 if name == panel.hover else 160
+        sprite(p, "options_scrollbuttons", 36, y, sx, sy, 69, 9)
+    for row, (name, sy) in enumerate(OPTION_PAGES[top : top + OPTION_ROWS]):
         y = 20 + row * 14
         pressed = panel.control(name, 36, y, 77, 14, partial(change, panel, "config_page", name))
         sx = 0 if page == name or pressed else 90 if panel.hover == name else 180
@@ -231,10 +261,18 @@ def options(panel):
         y = 16 + row * 16
         down = panel.control(name, 126, y, 136 if active is None else 181, 14, action)
         if active is None:
-            button(p, QRect(126, y, 136, 14), panel.w.t(name) + "…", down, size=9)
+            label = panel.w.t(name)
+            if name == "LCD":
+                label = "LCD · " + panel.w.t("Settings")
+            elif name == "Drawer:Settings":
+                label = panel.describe_control("Visualizations")
+            button(p, QRect(126, y, 136, 14), label + "…", down, size=10)
         else:
+            label = panel.describe_control(name) if name == "Beat" else panel.w.t(name)
+            if name == "Detach":
+                label += " · " + panel.describe_control("Visualizations")
             sprite(p, "options_buttons2", 126, y, 0, 100 if active else 80, 181, 13)
-            caption(p, QRect(140, y, 167, 13), panel.w.t(name), "#ffffff", fit=True)
+            caption(p, QRect(140, y, 167, 13), label, "#ffffff", fit=True)
 
 
 def theme_names(panel):
