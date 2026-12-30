@@ -3,7 +3,10 @@
 import unicodedata
 
 from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, QTextBoundaryFinder
-from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF, QRegion
+from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPen, QPolygonF, QRegion
+
+from ui_graphics import WINDOW, draw_caption
+from ui_graphics import symbol as paint_icon
 
 # Match the supplied Main.bmp artwork, not a particular archive filename.
 SILVER = 0xDCCD1C7F
@@ -52,13 +55,7 @@ def polygon(coords):
 
 
 def label(p, box, value, size, color, mono=False):
-    font = QFont("DejaVu Sans Mono" if mono else "Liberation Sans")
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-    font.setBold(True)
-    font.setPixelSize(size)
-    p.setFont(font)
-    p.setPen(QColor(color))
-    p.drawText(box, Qt.AlignmentFlag.AlignCenter, value)
+    draw_caption(p, box, value, color, size=size, stretch=100, lcd=mono)
 
 
 def band_text(hz):
@@ -127,18 +124,6 @@ class TickerText:
         return "".join(page)
 
 
-def display_text(metrics, text):
-    """Let Qt shape each script and try installed fallback fonts before substituting."""
-    if text.isascii():
-        return text
-    return "".join(
-        ch
-        if ch.isascii() or unicodedata.category(ch) in ("Cf", "Mn") or metrics.inFontUcs4(ord(ch))
-        else "�"
-        for ch in text
-    )
-
-
 def bitmap_ink(skin):
     """Use the skin's own LCD ink for a title outside its sprite alphabet."""
     if hasattr(skin, "lcd_ink"):
@@ -156,22 +141,17 @@ def bitmap_ink(skin):
 
 
 def lcd(p, style, x, y, text, limit, custom=None):
-    p.save()
     color = custom or ("#00f625" if style == BASE else "#ffffff")
-    p.setClipRect(QRectF(x, y - 2, limit * 5, 10), Qt.ClipOperation.IntersectClip)
-    font = QFont("DejaVu Sans Mono")
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-    font.setBold(True)
-    font.setPixelSize(8)
-    p.setFont(font)
-    p.setPen(QColor(color))
-    metrics = p.fontMetrics()
-    value = display_text(metrics, text.upper())
-    width = max(1, metrics.horizontalAdvance(value))
-    p.translate(x, y - 2)
-    p.scale(min(1, limit * 5 / width), 1)
-    p.drawText(QRectF(0, 0, width + 1, 10), Qt.AlignmentFlag.AlignVCenter, value)
-    p.restore()
+    draw_caption(
+        p,
+        QRectF(x, y - 2, limit * 5, 10),
+        text.upper(),
+        color,
+        size=8,
+        stretch=100,
+        lcd=True,
+        left=True,
+    )
 
 
 SEGMENTS = ("abcdef", "bc", "abged", "abgcd", "fgbc", "afgcd", "afgecd", "abc", "abcdefg", "abcdfg")
@@ -281,22 +261,11 @@ def transport(p, i, x, y, pressed, style):
 
 
 def symbol(p, i):
-    if i in (0, 4):
-        if i == 0:
-            p.scale(-1, 1)
-        for start in (-4, 0):
-            p.drawPolygon(polygon(((start, -3.3), (start, 3.3), (start + 3.4, 0))))
-        p.drawRect(QRectF(3.6, -3.3, 1.1, 6.6))
-    elif i == 1:
-        p.drawPolygon(polygon(((-2.6, -3.8), (-2.6, 3.8), (3.9, 0))))
-    elif i == 2:
-        for bar in (-2.5, 0.65):
-            p.drawRect(QRectF(bar, -3.3, 1.85, 6.6))
-    elif i == 3:
-        p.drawRect(QRectF(-2.9, -2.9, 5.8, 5.8))
-    else:
-        p.drawPolygon(polygon(((-4, 1), (4, 1), (0, -3))))
-        p.drawRect(QRectF(-4, 2, 8, 1.5))
+    # The original Classic chrome and miniature controls have different
+    # coordinate systems, both centered on the current painter origin.
+    glyph = ("skip-back", "play", "pause", "square", "skip-forward", "eject")[i]
+    side = (10, 9.5, 9, 8, 10, 10)[i]
+    paint_icon(p, glyph, QPointF(), side, p.brush().color().name())
 
 
 def knob(p, x, y, w, h, pressed):
@@ -340,7 +309,7 @@ class VectorSkin:
         self.p.setPen(QPen(QColor(color), width))
         self.p.drawLine(QPointF(x, y), QPointF(u, v))
 
-    def face(self, x, y, w, h, key, title="", on=False, led=False, size=7):
+    def face(self, x, y, w, h, key, title="", on=False, led=False, size=7, *, glyph=""):
         rect = QRectF(x, y, w, h)
         pressed = self.down == key
         if self.silver:
@@ -353,14 +322,12 @@ class VectorSkin:
                     x + 2.5, y + h / 2 - 1.6, 3, 2.4, "#62ff33" if on else "#265d20", "#515554"
                 )
                 rect.adjust(5, 0, 0, 0)
-        if title:
-            label(
-                self.p,
-                rect.translated(0, 0.5 if pressed else 0),
-                title,
-                size,
-                PAPER if on and self.silver else self.ink,
-            )
+        ink = PAPER if on and self.silver else self.ink
+        rect.translate(0, 0.5 if pressed else 0)
+        if glyph:
+            paint_icon(self.p, glyph, rect.center(), min(h - 2, rect.width() - 3), ink)
+        elif title:
+            label(self.p, rect, title, size, ink)
 
     def frame(self, key, w, h, shaded, *, floating=False):
         main = key == "main"
@@ -469,24 +436,7 @@ class VectorSkin:
                     DARK,
                     2 if self.silver else 1,
                 )
-            if name == "Hide":
-                self.line(x + 2, 5, x + 6.5, 9.5, color, 1.1)
-                self.line(x + 2, 9.5, x + 6.5, 5, color, 1.1)
-            elif name == "Menu":
-                self.line(x + 1.5, 7, x + 3.5, 5, color, 1.2)
-                self.line(x + 3.5, 5, x + 5.5, 9, color, 1.2)
-                self.line(x + 5.5, 9, x + 7.5, 7, color, 1.2)
-            else:
-                self.line(
-                    x + 2,
-                    9 if name == "Minimize" else 6,
-                    x + 6.5,
-                    9 if name == "Minimize" else 6,
-                    color,
-                    1.6,
-                )
-                if name == "Restore":
-                    self.line(x + 2, 9, x + 6.5, 9, color)
+            paint_icon(self.p, WINDOW[name], QPointF(x + 4.25, 7.25), 7.4, color)
 
     def mini(self, i, x, y, pressed):
         p = self.p
@@ -718,16 +668,15 @@ class VectorSkin:
                 polygon(((w - 16, y - sign * 2), (w - 6, y - sign * 2), (w - 11, y + sign * 2)))
             )
         self.playlist_display(w, h)
-        for key, x, title in (
-            ("Add", 14, "ADD" if self.base else "Add"),
-            ("Remove", 43, "REM" if self.base else "Del"),
-            ("Select all", 72, "SEL" if self.base else "Sel"),
-            ("Menu", 101, "Misc"),
-            ("Playlists", w - 43, "LIST" if self.base else "List"),
+        for key, x, title, glyph in (
+            ("Add", 14, "ADD" if self.base else "Add", "plus"),
+            ("Remove", 43, "REM" if self.base else "Del", "minus"),
+            ("Select all", 72, "SEL" if self.base else "Sel", "check"),
+            ("Menu", 101, "Misc", "ellipsis"),
+            ("Playlists", w - 43, "LIST" if self.base else "List", "folder"),
         ):
             if self.silver:
-                self.face(x, h - 27, 21, 14, key)
-                self.list_icon(x + 10.5, h - 20, key)
+                self.face(x, h - 27, 21, 14, key, glyph=glyph)
             else:
                 self.face(x, h - 30, 22, 18, key, title, size=7 if self.base else 8)
 
@@ -738,26 +687,6 @@ class VectorSkin:
         else:
             self.box(x, h - 31, 93, 11, "black", "#686a7c")
             self.box(x + 62, h - 17, 31, 10, "black", "#686a7c")
-
-    def list_icon(self, x, y, key):
-        if key in ("Add", "Remove"):
-            self.box(x - 4, y - 4, 8, 8, DARK, r=2)
-            self.line(x - 2.6, y, x + 2.6, y, "white", 1.3)
-            if key == "Add":
-                self.line(x, y - 2.6, x, y + 2.6, "white", 1.3)
-        elif key == "Select all":
-            for j in (-3, -1, 1, 3):
-                self.line(x - 3, y + j, x + 3, y + j, DARK, 1)
-        elif key == "Menu":
-            for j in (0, 45, 90, 135):
-                self.p.save()
-                self.p.translate(x, y)
-                self.p.rotate(j)
-                self.line(-4, 0, 4, 0, DARK)
-                self.p.restore()
-        else:
-            self.box(x - 4, y - 3, 8, 6, PAPER, DARK)
-            self.line(x - 4, y - 4, x - 0.5, y - 4, DARK, 1.3)
 
     def scroll_thumb(self, x, y, pressed):
         if self.silver:

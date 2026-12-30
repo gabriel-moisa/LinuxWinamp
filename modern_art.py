@@ -118,7 +118,15 @@ def blit(p, name, x, y, sx=0, sy=0, width=None, height=None, *, dw=None, dh=None
         role = SHEETS.get(name)
         if name == "window/titlebar.png" and sy >= 18:
             role = "TitlebarElements"
-        elif name == "player/display.png" and sy >= 124:
+        elif name == "player/seekbar.png" and sx >= 97:
+            role = "ButtonsHover" if sx == 137 else "Buttons"
+        elif name in ("shade/buttons2.png", "shade/pl_shade.png") and sy == 0:
+            role = "Backgrounds"
+        elif name == "shade/pl_shade.png" and sy == 65:
+            role = "Buttons"
+        elif name == "player/display.png" and sy == 0:
+            role = "Backgrounds"
+        elif (name == "player/display.png" and sy >= 124) or name == "player/displayoverlay.png":
             role = "DisplaySongtickerBG"
         elif name == "player/menubar.png" and sx == 125:
             role = "MenubarText"

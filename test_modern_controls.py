@@ -1,0 +1,156 @@
+"""Check the edges of actual Modern Silver controls, including highlighted icons."""
+
+from functools import partial
+from types import SimpleNamespace
+from unittest.mock import patch
+
+from PyQt6.QtCore import QRect, QRectF, Qt
+from PyQt6.QtGui import QImage, QPainter
+
+import modern
+import modern_controls as controls
+import skin_render
+from modern_art import PROFILES
+from skin import MODERN
+from test_linuxwinamp import WindowCase
+
+DARK = PROFILES["Good Ol' Winamp"]
+
+
+def render(paint, width, height, zoom, dpr=1, groups=DARK):
+    image = QImage(
+        round(width * zoom * dpr),
+        round(height * zoom * dpr),
+        QImage.Format.Format_ARGB32_Premultiplied,
+    )
+    image.setDevicePixelRatio(dpr)
+    image.fill(Qt.GlobalColor.transparent)
+    with QPainter(image) as p:
+        p.modern_groups = groups
+        p.scale(zoom, zoom)
+        paint(p)
+    return image
+
+
+def bounds(image, base=None):
+    """Find the actual painted extent, optionally excluding the bevel."""
+    extent = QRect()
+    for y in range(image.height()):
+        for x in range(image.width()):
+            if image.pixel(x, y) != (base.pixel(x, y) if base is not None else 0):
+                extent |= QRect(x, y, 1, 1)
+    return extent
+
+
+class TestModernControls(WindowCase):
+    def test_symbols_have_a_clear_margin_when_lit_hovered_and_pressed(self):
+        for zoom in (1, 1.25, 1.30, 1.5, 2):
+            for glyph, width, height in (
+                ("skip-back", 30, 29),
+                ("play", 30, 29),
+                ("pause", 30, 29),
+                ("square", 30, 29),
+                ("skip-forward", 30, 29),
+                ("play", 21, 21),
+                ("volume-2", 19, 19),
+                ("repeat-1", 22, 17),
+                ("shuffle", 22, 17),
+                ("eject", 23, 16),
+                ("chevron-down", 27, 9),
+            ):
+                rect = QRect(3, 3, width, height)
+                draw = controls.transport if height >= 21 else controls.pill
+                states = []
+                for hovered, down in ((False, False), (True, False), (True, True)):
+                    with self.subTest(
+                        zoom=zoom, glyph=glyph, size=height, hover=hovered, pressed=down
+                    ):
+                        paint = partial(
+                            draw, rect=rect, glyph=glyph, active=True, hovered=hovered, pressed=down
+                        )
+
+                        image = render(paint, width + 6, height + 6, zoom)
+                        with patch.object(controls, "symbol"):
+                            base = render(paint, width + 6, height + 6, zoom)
+                        mark = bounds(image, base)
+                        frame = bounds(base)
+                        self.assertFalse(mark.isEmpty())
+                        self.assertTrue(frame.adjusted(1, 1, -1, -1).contains(mark))
+                        box = QRectF(rect.x() * zoom, rect.y() * zoom, width * zoom, height * zoom)
+                        self.assertTrue(box.toAlignedRect().contains(frame))
+                        self.assertLessEqual(abs(mark.center().x() - box.center().x()), 2 * zoom)
+                        self.assertLessEqual(abs(mark.center().y() - box.center().y()), 2 * zoom)
+                        self.assertNotIn(image, states)
+                        states.append(image)
+
+    def test_effective_resolution_includes_desktop_and_window_scaling(self):
+        def draw(p):
+            controls.window_button(p, "Hide", 1, 2)
+            controls.transport(p, QRect(15, 1, 30, 29), "play", active=True)
+            controls.pill(p, QRect(47, 6, 32, 16), "PL", active=True)
+
+        for theme in ({}, DARK):
+            for zoom, dpr in ((1.25, 1.5), (1.3, 2), (4, 2)):
+                with self.subTest(zoom=zoom, dpr=dpr):
+                    native = render(draw, 80, 31, zoom * dpr, groups=theme)
+                    scaled = render(draw, 80, 31, zoom, dpr, groups=theme)
+                    scaled.setDevicePixelRatio(1)
+                    self.assertEqual(native, scaled)
+
+    def test_full_and_compact_players_draw_the_same_transport_symbols(self):
+        w = self.w
+        w.s.update(skin_scale=130, skin_panels=[])
+        w.set_skin(MODERN)
+        for compact in (False, True):
+            if compact:
+                w.desk.shade("main")
+            self.app.processEvents()
+            with patch.object(controls, "symbol", wraps=controls.symbol) as painted:
+                w.desk.panels["main"].grab()
+            names = [call.args[1] for call in painted.call_args_list]
+            for glyph in (
+                "skip-back",
+                "play",
+                "pause",
+                "square",
+                "skip-forward",
+                "volume-2",
+                "eject",
+            ):
+                self.assertIn(glyph, names)
+
+    def test_classic_smoothing_uses_the_same_icons_and_respects_bitmap_mode(self):
+        self.w.s.update(skin_scale=130, skin_smooth=True, skin_panels=[])
+        self.w.set_skin(self.classic_skin())
+        desk = self.w.desk
+        main = desk.panels["main"]
+        for style in skin_render.STYLES:
+            desk.skin.artwork = style
+            main.backdrop = None
+            with patch.object(skin_render, "paint_icon", wraps=skin_render.paint_icon) as paint:
+                main.grab()
+                names = {call.args[1] for call in paint.call_args_list}
+                self.assertTrue(
+                    {"skip-back", "play", "pause", "square", "skip-forward", "eject", "x"} <= names
+                )
+        desk.change("skin_smooth", False)
+        with patch.object(skin_render, "paint_icon") as paint:
+            main.grab()
+            paint.assert_not_called()
+
+    def test_clock_keeps_hours_sign_and_seconds_inside_its_refresh_area(self):
+        engine = SimpleNamespace(state="Playing")
+        elapsed = SimpleNamespace(text=lambda: value)
+        window = SimpleNamespace(engine=engine, elapsed=elapsed)
+        for zoom in (1, 1.30, 2):
+            images = []
+            for value in ("−1:23:45", "−2:23:45", "−2:23:46", "2:23:46", "0:00"):
+
+                def clock(p):
+                    p.translate(-18, -54)
+                    modern.clock_face(SimpleNamespace(w=window, p=p))
+
+                image = render(clock, 81, 24, zoom)
+                self.assertTrue(image.rect().adjusted(1, 1, -1, -1).contains(bounds(image)))
+                self.assertNotIn(image, images)
+                images.append(image)

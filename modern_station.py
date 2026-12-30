@@ -1,14 +1,15 @@
 """A nonmodal Modern Silver view of the current HTTP playback session."""
 
-from PyQt6.QtCore import QRect, Qt, QTimer, QUrl
+from PyQt6.QtCore import Qt, QTimer, QUrl
 from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton
 
 from dialogs import PlayerDialog
-from modern import label
-from modern_art import blit
+from modern_art import blit, prepare
+from modern_tools import ToolClose, tool_titlebar
 from radio import clean
 from skin_render import gradient
+from ui_graphics import FAMILY, ui_font
 
 _LABELS = {
     "en": ("Station Info", "Now Playing", "Copy URL", "No active stream"),
@@ -64,16 +65,6 @@ def _fields(w):
     return station, session.src, "   ·   ".join(filter(None, details)), status, song
 
 
-class _Close(QPushButton):
-    def paintEvent(self, event):
-        with QPainter(self) as p:
-            p.scale(self.width() / 13, self.height() / 12)
-            sheet = "window/titlebar.png"
-            blit(p, sheet, 0, 0, 60, 100, 13, 11)
-            x = 40 if self.isDown() else 20 if self.underMouse() or self.hasFocus() else 0
-            blit(p, sheet, 1, 0, x, 80, 11, 10)
-
-
 class StationInfo(PlayerDialog):
     def __init__(self, w):
         super().__init__(w, Qt.WindowType.Tool | Qt.WindowType.FramelessWindowHint)
@@ -86,10 +77,11 @@ class StationInfo(PlayerDialog):
         z = min(w.desk.scale if w.desk else 1, area.width() / 430, area.height() / 250)
         self.scale = z
         self.setFixedSize(round(418 * z), round(230 * z))
+        self.setFont(ui_font(max(10, 12 * z)))
         self.setStyleSheet(
             f"""
             QDialog#stationInfo QWidget {{
-                color:white; background:transparent; font-family:"Liberation Sans";
+                color:white; background:transparent; font-family:"{FAMILY}";
                 font-size:{max(10, round(12 * z))}px; border:none; padding:0; min-height:0; min-width:0;
             }}
             QDialog#stationInfo QLabel#station {{font-weight:bold; font-size:{max(11, round(15 * z))}px;}}
@@ -117,10 +109,8 @@ class StationInfo(PlayerDialog):
             widget.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
             return widget
 
-        self.close_btn = place(_Close(self), 401, 4, 13, 12)
-        self.close_btn.setAutoDefault(False)
+        self.close_btn = place(ToolClose(self), 401, 4, 13, 12)
         self.close_btn.setFixedSize(round(13 * z), round(12 * z))
-        self.close_btn.clicked.connect(self.close)
         self.station = field("station", 40, 23, 366, 37)
         self.url = place(QLineEdit(self), 13, 68, 282, 20)
         self.url.setReadOnly(True)
@@ -226,19 +216,8 @@ class StationInfo(PlayerDialog):
     def paintEvent(self, event):
         with QPainter(self) as p:
             p.scale(self.scale, self.scale)
-            sheet = "window/titlebar.png"
-            blit(p, sheet, 0, 0, 0, 0, 10, 18)
-            blit(p, sheet, 10, 0, 10, 0, 10, 18, dw=398)
-            blit(p, sheet, 408, 0, 43, 0, 10, 18)
-            name = self.windowTitle().upper()
-            half = min(117, len(name) * 4 + 3)
-            for x, end in ((20, 209 - half), (209 + half, 396)):
-                blit(p, sheet, x, 4, 0, 100, 10, 9)
-                blit(p, sheet, x + 10, 4, 10, 100, 10, 9, dw=end - x - 20)
-                blit(p, sheet, end - 10, 4, 43, 100, 10, 9)
-            rect = QRect(209 - half, 0, 2 * half, 17)
-            label(p, rect.translated(1, 1), name, 11, "#101a2d")
-            label(p, rect, name, 11, "#e1e9fa")
+            prepare(p, self.w.colors)
+            tool_titlebar(p, 418, self.windowTitle())
             sheet = "window/mlwindow.png"
             for x, sx, bx, bsx in ((0, 0, 0, 0), (412, 58, 398, 44)):
                 blit(p, sheet, x, 18, sx, 0, 6, 5)

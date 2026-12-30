@@ -1,10 +1,11 @@
 """Modern Silver playlist. Positions and sprite slices follow pledit-normal.xml."""
 
-from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtCore import QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter
 
-from modern import label
-from modern_art import blit
+from modern_art import blit, color, contrast
+from modern_controls import pill
+from ui_graphics import display_text, draw_caption, ui_font
 
 ROW_HEIGHT = 14
 THUMB = 17
@@ -15,6 +16,36 @@ CLOCK = "player/pe_time.png"
 
 def rows_rect(panel):
     return QRect(6, 40, panel.logical_width - 25, panel.logical_height - 65)
+
+
+def line(panel, x, y, width, value, current=False, duration="", selected=False):
+    """Align the title and duration on one physical baseline at fractional zoom."""
+    p = panel.p
+    transform = p.deviceTransform()
+    sx, sy = transform.m11(), transform.m22()
+    rect = transform.mapRect(QRectF(x, y, width, ROW_HEIGHT))
+    p.save()
+    p.translate(-transform.dx() / sx, -transform.dy() / sy)
+    p.scale(1 / sx, 1 / sy)
+    p.setFont(ui_font(11 * sy))
+    colors = panel.desk.playlist_colors
+    key = "current" if current else "normal"
+    p.setPen(colors.get("selected" + key, colors[key]) if selected else colors[key])
+    metrics = p.fontMetrics()
+    # Qt vertically centers fallback scripts independently of the duration.
+    # Anchor both to the same baseline, rounding each shared row edge once.
+    left, right = round(rect.left()), round(rect.right())
+    top, bottom = round(rect.top()), round(rect.bottom())
+    baseline = round((top + bottom + metrics.ascent() - metrics.descent()) / 2)
+    p.setClipRect(left, top, right - left, bottom - top, Qt.ClipOperation.IntersectClip)
+    if duration:
+        advance = metrics.horizontalAdvance(duration)
+        p.drawText(right - advance, baseline, duration)
+        right -= max(round(36 * sx), advance + round(2 * sx)) + round(4 * sx)
+        p.setClipRect(left, top, right - left, bottom - top, Qt.ClipOperation.IntersectClip)
+    title = metrics.elidedText(value, Qt.TextElideMode.ElideRight, right - left)
+    p.drawText(left, baseline, display_text(metrics, title))
+    p.restore()
 
 
 def rail(panel):
@@ -92,14 +123,25 @@ def draw_clock(panel):
         blit(p, CLOCK, x - 35, y + 4, 5, 34, 50, 11)
     text = panel.w.elapsed.text() + "/" + panel.w.total.text()
     display = area.adjusted(7, 6, -7, -6)
-    if len(text) * 4 > display.width() or any(ch not in GLYPHS for ch in text):
+    if scale == 1 and len(text) * 4 <= display.width() and all(ch in GLYPHS for ch in text):
+        for i, ch in enumerate(text):
+            blit(
+                p,
+                "player/pe_time_font.png",
+                display.x() + 4 * i,
+                display.y(),
+                GLYPHS[ch] * 4,
+                8,
+                4,
+                8,
+            )
+    else:
         # Keep hour-long remaining and total times visible in the small display.
-        label(p, display, text, 8, "#ffffff")
-        return
-    for i, ch in enumerate(text):
-        blit(
-            p, "player/pe_time_font.png", display.x() + 4 * i, display.y(), GLYPHS[ch] * 4, 8, 4, 8
+        ink = contrast(
+            color(p.modern_groups, "Backgrounds", "#1c3d7d"),
+            color(p.modern_groups, "DisplayElements", "#ffffff"),
         )
+        draw_caption(p, display.adjusted(0, -1, 0, 1), text, ink, size=8.5)
 
 
 def footer(panel):
@@ -107,26 +149,35 @@ def footer(panel):
     w, y = panel.logical_width, panel.logical_height - 23
     # The backplates overlap by two pixels. Draw the button within its
     # plate and use that same rectangle for the press and menu action.
-    for key, x, sx, width, fn in (
-        ("Add", 8, 4, 37, panel.w.add_menu),
-        ("Remove", 51, 49, 38, panel.remove_menu),
-        ("Select all", 95, 95, 31, panel.select_menu),
-        ("Menu", 132, 134, 38, panel.misc_menu),
-        ("Playlists", w - 110, 220, 91, panel.list_menu),
+    for key, title, icon, x, sx, width, fn in (
+        ("Add", "Add", "plus", 8, 4, 37, panel.w.add_menu),
+        ("Remove", "Rem", "minus", 51, 49, 38, panel.remove_menu),
+        ("Select all", "Sel", "check", 95, 95, 31, panel.select_menu),
+        ("Menu", "Misc", "ellipsis", 132, 134, 38, panel.misc_menu),
+        ("Playlists", "Manage Playlist", "folder", w - 110, 220, 91, panel.list_menu),
     ):
         left = 3 if key == "Add" else 4
         blit(p, BUTTONS, x - left, y, sx - left, 36, width + left + 4, 21)
-        down = panel.control(key, x, y + 4, width, 13, fn)
-        blit(p, BUTTONS, x, y + 4, sx, 20 if down else 0, width, 13)
-        if not down and panel.hover == key:
-            hover(p, panel.controls[key][0])
+        rect = QRect(x, y + 4, width, 13)
+        down = panel.control(key, *rect.getRect(), fn)
+        pill(p, rect, title, glyph=icon, pressed=down, hovered=panel.hover == key)
     blit(p, "player/resize_pl.png", w - 19, y + 4, 0, 0, 15, 15)
     clock = clock_rect(panel)
     panel.control("Remaining time", *clock.getRect(), panel.w.toggle_time)
     draw_clock(panel)
     if clock.x() >= 235:
         position = panel.w.index + 1 if panel.w.queue else 0
-        label(p, QRect(174, y + 4, clock.x() - 180, 13), f"{position}/{len(panel.w.queue)}", 10)
+        ink = contrast(
+            color(p.modern_groups, "Backgrounds", "#d9dbe4"),
+            color(p.modern_groups, "TextDark", "#16263e"),
+        )
+        draw_caption(
+            p,
+            QRect(174, y + 4, clock.x() - 180, 13),
+            f"{position}/{len(panel.w.queue)}",
+            ink,
+            size=10,
+        )
 
 
 def draw(panel):

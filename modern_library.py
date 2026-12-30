@@ -35,6 +35,7 @@ from media import basic_info
 from modern_art import PALETTES, blit, color, contrast, prepare
 from player import clock
 from themes import blend
+from ui_graphics import FAMILY, ui_font
 from widgets import Elided, icon
 
 _MEDIA = (
@@ -126,7 +127,7 @@ def style(colors=None):
     return (
         _HEADER
         + """
-        QFrame#card QWidget {font-family:"Liberation Sans";}
+        QFrame#card QWidget {font-family:"%(family)s";}
         QFrame#card QTableView, QFrame#card QTreeView, QFrame#card QLineEdit {
             background:%(bg)s; color:%(text)s; border:1px solid #151d2b;
             border-bottom-color:#ccd0d9; border-right-color:#ccd0d9;
@@ -147,6 +148,7 @@ def style(colors=None):
             background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #f6f7fb,stop:1 #c0c6d3);
             color:#000000; border:1px solid #1b2030; border-radius:0; padding:0 5px;
         }
+        QFrame#card QPushButton#silverAction[iconOnly="true"] {padding:0;}
         QFrame#card QPushButton#silverAction:disabled {color:#707887;}
         QFrame#card QPushButton#silverAction:checked {background:#aeb8cb;}
         QFrame#card QPushButton#silverAction:hover {background:#ffffff;}
@@ -157,7 +159,7 @@ def style(colors=None):
         QFrame#card QLineEdit:focus {border-color:#ccd0d9;}
         QFrame#card QComboBox, QFrame#card QPushButton {border-radius:1px;}
     """
-    ) % _palette(colors)
+    ) % dict(_palette(colors), family=FAMILY)
 
 
 def _view_icon(image, ui, size):
@@ -213,13 +215,14 @@ class _Navigation(QTreeWidget):
         self.setAccessibleName(w.t("Library"))
         self.setIconSize(QSize(font + 2, font + 2))
         self.setIndentation(max(8, font - 3))
+        self.setFont(ui_font(font))
         self.setStyleSheet(
             _HEADER % ui
             + f"""
             QTreeWidget#modernNavigation {{
                 background: {ui["bg"]}; color: {ui["text"]};
                 border: 1px solid #141b2b; border-bottom-color:#ccd0d9; border-right-color:#ccd0d9;
-                font-family: "Liberation Sans"; font-size: {font}px; outline: none;
+                font-family: "{FAMILY}"; font-size: {font}px; outline: none;
             }}
             QTreeWidget::item {{
                 height: {round(font * 1.6)}px; padding: 0 1px;
@@ -565,6 +568,7 @@ class _Contents(QObject):
             ("columns", w.choose_columns),
         ):
             tool = button(action)
+            tool.setProperty("iconOnly", True)
             tool.setIcon(icon(image, "#171b25"))
             tool.setCheckable(image != "columns")
             self.tools.append(tool)
@@ -876,8 +880,9 @@ class _Contents(QObject):
             button.setIconSize(QSize(height - 4, height - 4))
         self.play.setMinimumWidth(round(52 * z))
         self.enqueue.setMinimumWidth(round(52 * z))
+        self.library.setFont(ui_font(font))
         self.library.setStyleSheet(
-            f"QPushButton {{font: {font}px 'Liberation Sans';color:black;border:1px solid #151d2b;"
+            f"QPushButton {{font: {font}px '{FAMILY}';color:black;border:1px solid #151d2b;"
             "border-radius:0;background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #c1c8d6);padding:0;}"
             "QPushButton:hover{background:#ffffff;} QPushButton:pressed{background:#bac7df;}"
         )

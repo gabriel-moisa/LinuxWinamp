@@ -13,6 +13,8 @@ import modern_presets
 from dialogs import PlayerDialog
 from media import VISUAL_MS
 from modern import label, sprite
+from modern_art import color, contrast
+from modern_controls import pill
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import gradient, polygon
 
@@ -454,64 +456,78 @@ def draw(panel):
         detached = bool(panel.visual_window)
         callback = partial(detach, panel)
     name = "Dock" if detached else "Detach"
-    pressed = panel.control(name, 5, 38, 116 if detached else 93 if video else 108, 15, callback)
-    if detached:
-        sprite(p, "buttons_detach", 5, 36, 148, 106 if video else 76, 105 if video else 114, 21)
-    else:
-        sprite(p, "buttons_detach", 5, 38, 0, 118 if video else 78, 92 if video else 108, 15)
-    sprite(
-        p,
-        "buttons_detach",
-        8,
-        40,
-        153 if detached else 3,
-        (40 if video else 0) + 20 * pressed,
-        (97 if video else 106) if detached else (86 if video else 102),
-        11,
+
+    def control(key, rect, fn, caption="", glyph="", *, enabled=True):
+        pressed = enabled and panel.control(key, *rect.getRect(), fn)
+        p.save()
+        if not enabled:
+            p.setOpacity(0.4)
+        pill(
+            p,
+            rect,
+            caption,
+            glyph=glyph,
+            pressed=pressed,
+            hovered=enabled and panel.hover == key,
+            size=9.5,
+        )
+        p.restore()
+
+    source = "Video" if video else "Visualizer"
+    control(
+        name,
+        QRect(5, 38, 116 if detached else 93 if video else 108, 15),
+        callback,
+        ("Reattach " if detached else "Detach ") + source,
+        "arrow-down" if detached else "arrow-up",
     )
-    down = panel.control(
+    control(
         "Drawer:Visualizations" if video else "Drawer:Video",
-        width - 170,
-        38,
-        120,
-        15,
+        QRect(width - 170, 38, 120, 15),
         partial(show_video, panel, not video),
+        "Switch to " + ("Visualizer" if video else "Video"),
+        "audio-lines" if video else "monitor",
     )
-    sx = 1 if video else 131
-    sprite(p, "buttons_switchto", width - 170, 38, sx, 40, 120, 15)
-    sprite(p, "buttons_switchto", width - 167, 40, sx + 3, 2 + 20 * down, 113, 11)
-    down = panel.control("Visualizations", width - 45, 35, 43, 18, panel.toggle_drawer)
     sprite(p, "videoavs_buttonup_bg", width - 45, 35)
-    sprite(p, "button_videoavs", width - 37, 37, 50 if down else 0, 10, 27, 9)
+    down = panel.control("Visualizations", width - 45, 35, 43, 18, panel.toggle_drawer)
+    pill(
+        p,
+        QRect(width - 37, 37, 27, 10),
+        glyph="chevron-up",
+        pressed=down,
+        hovered=panel.hover == "Visualizations",
+        role="Buttons2",
+    )
     y = bottom + 5
-
-    def control(name, x, sx, sw, callback, vis=False, *, enabled=True):
-        pressed = enabled and panel.control(name, x, y, sw, 16, callback)
-        if not enabled:
-            p.save()
-            p.setOpacity(0.35)
-        sprite(p, "buttons_vis" if vis else "buttons_video", x, y + 2, sx, 20 * pressed, sw, 13)
-        if not enabled:
-            p.restore()
-
+    ink = contrast(color(p.modern_groups, "Backgrounds", "#d4d7de"), "#14233a")
     if video:
-        sprite(p, "buttons_video", 10, y, 0, 38, 97, 18)
-        # Both ends have a ten-pixel inset. Keep the two buttons at the
-        # right out of the stretchable video status field.
-        sprite(p, "buttons_video", 107, y, 97, 38, 10, 18, dw=width - 169)
-        sprite(p, "buttons_video", width - 62, y, 111, 38, 52, 18)
-        control("Full screen", 13, 3, 17, w.fullscreen_video, enabled=w.video_seen)
-        control("1×", 36, 26, 17, partial(video_size, panel, 1), enabled=w.video_seen)
-        control("2×", 59, 49, 18, partial(video_size, panel, 2), enabled=w.video_seen)
+        control(
+            "Full screen",
+            QRect(13, y, 17, 16),
+            w.fullscreen_video,
+            glyph="scan",
+            enabled=w.video_seen,
+        )
+        control(
+            "1×", QRect(36, y, 17, 16), partial(video_size, panel, 1), "1×", enabled=w.video_seen
+        )
+        control(
+            "2×", QRect(59, y, 18, 16), partial(video_size, panel, 2), "2×", enabled=w.video_seen
+        )
         control(
             "Restore" if panel.before_maximize else "Maximize",
-            83,
-            173 if panel.before_maximize else 73,
-            17,
+            QRect(83, y, 17, 16),
             partial(maximize, panel),
+            glyph="minimize-2" if panel.before_maximize else "maximize-2",
         )
-        control("Open URL", width - 55, 118, 19, w.url)
-        control("Drawer:Video", width - 30, 143, 17, w.video_menu, enabled=w.video_seen)
+        control("Open URL", QRect(width - 55, y, 19, 16), w.url, glyph="globe")
+        control(
+            "Drawer:Video",
+            QRect(width - 30, y, 17, 16),
+            w.video_menu,
+            glyph="menu",
+            enabled=w.video_seen,
+        )
         if w.video_seen:
             if w.inline_video:
                 panel.control("Video", *box.getRect(), w.fullscreen_video)
@@ -524,18 +540,34 @@ def draw(panel):
         else:
             panel.control("Open video", *box.getRect(), partial(w.files, True))
             status = w.t("Open files")
-        label(p, QRect(110, y, width - 174, 16), status, 11, bold=False)
+        label(p, QRect(110, y, width - 174, 16), status, 11, ink, bold=False)
     else:
-        sprite(p, "buttons_vis", 10, y, 0, 38, 213, 18)
-        sprite(p, "buttons_vis", width - 33, y, 216, 38, 23, 18)
-        control("Full screen", 13, 3, 17, partial(fullscreen, panel))
-        control("Drawer:Previous", 48, 3, 40, partial(step, panel, -1), True)
-        control("Drawer:Next", 94, 49, 41, partial(step, panel, 1), True)
-        control("Drawer:Random", 152, 107, 60, partial(randomize, panel), True)
-        sprite(p, "shufflerepeat_led", 210, y - 2, 0 if panel.random_vis else 20, 0, 13, 13)
+        control("Full screen", QRect(13, y, 17, 16), partial(fullscreen, panel), glyph="scan")
+        control(
+            "Drawer:Previous", QRect(48, y, 40, 16), partial(step, panel, -1), "Prev", "skip-back"
+        )
+        control(
+            "Drawer:Next", QRect(94, y, 41, 16), partial(step, panel, 1), "Next", "skip-forward"
+        )
+        control(
+            "Drawer:Random", QRect(152, y, 60, 16), partial(randomize, panel), "Random", "shuffle"
+        )
+        sprite(p, "shufflerepeat_led", 212, y + 1, 0 if panel.random_vis else 20, 0, 13, 13)
         if mode(panel) in modern_presets.ENGINES:
-            label(p, QRect(225, y, width - 260, 16), modern_presets.caption(panel), 10, bold=False)
-        control("Drawer:Settings", width - 30, 143, 17, partial(settings, panel))
+            label(
+                p,
+                QRect(225, y, width - 260, 16),
+                modern_presets.caption(panel),
+                10,
+                ink,
+                bold=False,
+            )
+        control(
+            "Drawer:Settings",
+            QRect(width - 30, y, 17, 16),
+            partial(settings, panel),
+            glyph="settings",
+        )
         panel.control(
             "Drawer:Dock" if detached else "Drawer:Full screen",
             *box.getRect(),

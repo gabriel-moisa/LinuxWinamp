@@ -94,7 +94,7 @@ class TestModernPlaylist(WindowCase):
 
     def test_footer_actions_are_separate_from_menu_bar_and_resize_grip(self):
         e = self.editor()
-        for scale in (100, 125, 200):
+        for scale in (100, 125, 130, 200):
             e.desk.change("skin_scale", scale)
             QTest.qWait(30)
             for name in ("Add", "Remove", "Select all", "Menu", "Playlists"):
@@ -162,6 +162,44 @@ class TestModernPlaylist(WindowCase):
             e.p = None
             self.assertEqual(image, after)
 
+    def test_hinted_row_keeps_duration_separate_at_fractional_zoom(self):
+        e = self.editor()
+        self.w.set_colors("Good Ol' Winamp")
+
+        def render(zoom, title):
+            image = QImage(600, 50, QImage.Format.Format_ARGB32_Premultiplied)
+            image.fill(Qt.GlobalColor.transparent)
+            with QPainter(image) as p, patch.object(e, "p", p):
+                p.scale(zoom, zoom)
+                p.translate(3, 4)
+                before = p.deviceTransform()
+                modern_playlist.line(e, 0, 0, 260, title, True, "100:02:03", True)
+                self.assertEqual(p.deviceTransform(), before)
+            return image
+
+        for zoom in (1.3, 1.67, 1.3 * 1.25):
+            duration = render(zoom, "")
+            both = render(zoom, "[4] 12345. Țară 東京 " * 15)
+            # Locate the actual ink so the test is independent of the installed fonts.
+            start = next(
+                x
+                for x in range(duration.width())
+                for y in range(duration.height())
+                if duration.pixelColor(x, y).alpha()
+            )
+            split = start - round(4 * zoom)
+            self.assertEqual(
+                duration.copy(split, 0, 600 - split, 50), both.copy(split, 0, 600 - split, 50)
+            )
+            self.assertNotEqual(duration, both)
+            self.assertTrue(
+                all(
+                    not both.pixelColor(x, y).alpha()
+                    for x in range(both.width())
+                    for y in (round(4 * zoom) - 1, round(18 * zoom))
+                )
+            )
+
     def test_long_title_highlight_duration_and_partial_clock(self):
         e = self.editor()
         self.w.set_transparency(0)
@@ -189,7 +227,9 @@ class TestModernPlaylist(WindowCase):
         controls = e.controls.copy()
         surface = QImage(e.size(), QImage.Format.Format_ARGB32_Premultiplied)
         with patch.object(e, "draw_rows") as rows, QPainter(surface) as p:
-            with patch.object(modern_playlist, "label", wraps=modern_playlist.label) as draw:
+            with patch.object(
+                modern_playlist, "draw_caption", wraps=modern_playlist.draw_caption
+            ) as draw:
                 e.paint_surface(p, QPaintEvent(e.clock_rect()))
             rows.assert_not_called()
             self.assertEqual(draw.call_args.args[2], "−1:22:05/1:45:37")

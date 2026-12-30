@@ -2,7 +2,7 @@
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QPixmap
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
@@ -10,9 +10,10 @@ from PyQt6.QtWidgets import QApplication
 from languages import LANGS
 from media import DEMO
 from modern_art import luminance, prepare
-from modern_menus import BARS, draw_bar, open_menu, title
+from modern_menus import BARS, draw_bar, open_menu, style_popup, title
 from skin import MODERN
 from test_linuxwinamp import WindowCase, wait_for
+from ui_graphics import FAMILY, draw_caption
 
 
 def actions(menu):
@@ -69,6 +70,8 @@ class TestModernMenus(WindowCase):
         visited = []
 
         def switch(menu, anchor):
+            style_popup(menu, editor)
+            self.assertEqual(menu.font().family(), FAMILY)
             visited.append(menu.label)
             if menu.label == "File":
                 self.assertNotEqual(hover, editor.grab().toImage())
@@ -148,6 +151,33 @@ class TestModernMenus(WindowCase):
         for code in ("en", "ro"):
             self.w.s["lang"] = code
             self.assertEqual(bar(1, 1.5), bar(1.5, 1))
+
+    def test_translated_captions_snap_to_the_same_physical_ink_box(self):
+        def draw(dpr, zoom, text):
+            image = QImage(120, 50, QImage.Format.Format_ARGB32_Premultiplied)
+            image.setDevicePixelRatio(dpr)
+            image.fill(Qt.GlobalColor.transparent)
+            with QPainter(image) as p:
+                p.scale(zoom, zoom)
+                p.translate(4.5, 3.75)
+                p.setClipRect(QRect(3, 0, 60, 25))
+                clip, font, transform = p.clipBoundingRect(), p.font(), p.deviceTransform()
+                rect = QRectF(7, 4, 39, 8)
+                draw_caption(p, rect, text, "#ffffff")
+                self.assertEqual((p.clipBoundingRect(), p.font()), (clip, font))
+                self.assertEqual(p.deviceTransform(), transform)
+            image.setDevicePixelRatio(1)
+            ink = QRect()
+            for y in range(image.height()):
+                for x in range(image.width()):
+                    if image.pixel(x, y):
+                        ink |= QRect(x, y, 1, 1)
+            self.assertFalse(ink.isEmpty())
+            self.assertTrue(transform.mapRect(rect).toRect().contains(ink))
+            return image
+
+        for text in ("VIDEO/VIS", "Bibliotecă", "アルバムアート"):
+            self.assertEqual(draw(1, 1.875, text), draw(1.5, 1.25, text))
 
     def test_only_floating_library_keeps_search_focus_when_host_toggles(self):
         w = self.w

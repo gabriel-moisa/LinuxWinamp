@@ -1,7 +1,7 @@
 """Modeless Modern tools for EQ presets and local album art."""
 
 from PyQt6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QPolygon
+from PyQt6.QtGui import QColor, QPainter, QPen, QPolygon
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QListWidget,
@@ -16,10 +16,11 @@ import modern_covers
 from dialogs import PlayerDialog
 from equalizer import PRESETS
 from media import basic_info
-from modern import label
-from modern_art import blit, prepare
+from modern_art import blit, color, prepare
+from modern_controls import window_button
 from modern_menus import title
 from skin_render import gradient
+from ui_graphics import FAMILY, draw_caption, ui_font
 
 _LOAD = {
     "en": "Load",
@@ -122,10 +123,11 @@ class PresetDialog(PlayerDialog):
             return round(n * z)
 
         self.setFixedSize(px(264), px(296))
+        self.setFont(ui_font(px(11)))
         self.setStyleSheet(f"""
             QDialog {{ background:transparent; }}
             QListWidget, QPushButton {{
-                color:#111; font:{px(11)}px "Liberation Sans"; padding:0; min-height:0;
+                color:#111; font:{px(11)}px "{FAMILY}"; padding:0; min-height:0;
                 min-width:0; border-radius:0;
             }}
             QListWidget {{
@@ -227,16 +229,12 @@ class PresetDialog(PlayerDialog):
             p.fillRect(0, 29, 264, 267, QColor("#5984b9"))
             p.fillRect(2, 29, 260, 265, QColor("#ffffff"))
             p.fillRect(3, 30, 258, 263, QColor("#ecebf0"))
-            font = QFont("Liberation Sans")
-            font.setPixelSize(13)
-            font.setBold(True)
-            p.setFont(font)
-            box = QRect(6, 2, 252, 26)
-            align = Qt.AlignmentFlag.AlignLeading | Qt.AlignmentFlag.AlignVCenter
-            p.setPen(QColor("#124384"))
-            p.drawText(box.translated(1, 1), align, self.windowTitle())
-            p.setPen(QColor("#fff"))
-            p.drawText(box, align, self.windowTitle())
+            p.setFont(ui_font(13, True))
+            name = self.windowTitle()
+            width = min(252, p.fontMetrics().horizontalAdvance(name) + 2)
+            box = QRect(6, 2, width, 26)
+            draw_caption(p, box.translated(1, 1), name, "#124384", size=13, stretch=100)
+            draw_caption(p, box, name, "#ffffff", size=13, stretch=100)
 
 
 def choose_preset(w):
@@ -249,15 +247,40 @@ def choose_preset(w):
     dialog.names.setFocus()
 
 
-class _Close(QAbstractButton):
+class ToolClose(QAbstractButton):
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
+        self.clicked.connect(parent.close)
+
     def paintEvent(self, event):
         with QPainter(self) as p:
             prepare(p, self.parent().w.colors)
             p.scale(self.width() / 13, self.height() / 12)
-            sheet = "window/titlebar.png"
-            blit(p, sheet, 0, 0, 60, 100, 13, 11)
-            x = 40 if self.isDown() else 20 if self.underMouse() or self.hasFocus() else 0
-            blit(p, sheet, 1, 0, x, 80, 11, 10)
+            window_button(p, "Hide", 1, 0, self.isDown(), self.underMouse() or self.hasFocus())
+
+
+def tool_titlebar(p, width, title):
+    """Keep translated names and the title ornament clear of the close button."""
+    sheet = "window/titlebar.png"
+    blit(p, sheet, 0, 0, 0, 0, 10, 18)
+    blit(p, sheet, 10, 0, 10, 0, 10, 18, dw=width - 20)
+    blit(p, sheet, width - 10, 0, 43, 0, 10, 18)
+    name = title.upper()
+    p.setFont(ui_font(12, True))
+    center = width // 2
+    half = min(center - 21, (p.fontMetrics().horizontalAdvance(name) + 1) // 2 + 2)
+    for x, end in ((5, center - half - 3), (center + half + 3, width - 20)):
+        if end - x < 11:
+            continue
+        cap = min(10, (end - x - 1) // 2)
+        blit(p, sheet, x, 4, 0, 100, 10, 9, dw=cap)
+        blit(p, sheet, x + cap, 4, 10, 100, 10, 9, dw=end - x - 2 * cap)
+        blit(p, sheet, end - cap, 4, 43, 100, 10, 9, dw=cap)
+    rect = QRect(center - half, 0, 2 * half, 17)
+    ink = color(p.modern_groups, "TitlebarText", "#ffffff")
+    draw_caption(p, rect.translated(1, 1), name, "#101a2d", size=12, stretch=100)
+    draw_caption(p, rect, name, ink, size=12, stretch=100)
 
 
 class Cover(PlayerDialog):
@@ -273,9 +296,7 @@ class Cover(PlayerDialog):
         self.setLayoutDirection(Qt.LayoutDirection.LeftToRight)
         area = self.work_area()
         self.scale = min(w.desk.scale if w.desk else 1, area.width() / 164, area.height() / 164)
-        self.close_btn = _Close(self)
-        self.close_btn.setFocusPolicy(Qt.FocusPolicy.TabFocus)
-        self.close_btn.clicked.connect(self.close)
+        self.close_btn = ToolClose(self)
         self.drag_origin = self.resize_origin = None
         self.setMouseTracking(True)
         self.setMinimumSize(round(107 * self.scale), round(86 * self.scale))
@@ -397,21 +418,7 @@ class Cover(PlayerDialog):
         with QPainter(self) as p:
             prepare(p, self.w.colors)
             p.scale(self.width() / width, self.height() / height)
-            sheet = "window/titlebar.png"
-            blit(p, sheet, 0, 0, 0, 0, 10, 18)
-            blit(p, sheet, 10, 0, 10, 0, 10, 18, dw=width - 20)
-            blit(p, sheet, width - 10, 0, 43, 0, 10, 18)
-            name = self.windowTitle().upper()
-            half = min((width - 40) // 2, len(name) * 4 + 2)
-            center = width // 2
-            for x, end in ((5, center - half - 2), (center + half + 2, width - 20)):
-                if end > x + 5:
-                    blit(p, sheet, x, 4, 0, 100, 10, 9, dw=5)
-                    blit(p, sheet, x + 5, 4, 10, 100, 10, 9, dw=max(1, end - x - 10))
-                    blit(p, sheet, end - 5, 4, 43, 100, 10, 9, dw=5)
-            text = QRect(center - half, 0, 2 * half, 17)
-            label(p, text.translated(1, 1), name, 11, "#101a2d")
-            label(p, text, name, 11, "#e1e9fa")
+            tool_titlebar(p, width, self.windowTitle())
             sheet = "window/mlwindow.png"
             for x, sx, bx, bsx in ((0, 0, 0, 0), (width - 6, 58, width - 20, 44)):
                 blit(p, sheet, x, 18, sx, 0, 6, 5)

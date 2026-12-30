@@ -11,6 +11,7 @@ import skin_render as render
 from classic_panels import Main
 from skin import GLYPHS, glyphs
 from test_linuxwinamp import WindowCase, wait_for
+from ui_graphics import display_text
 
 
 class TestTickerText(unittest.TestCase):
@@ -49,7 +50,7 @@ class TestClassicText(WindowCase):
     def test_unsupported_unicode_uses_font_fallback_without_losing_marks(self):
         metrics = QFontMetrics(QFont("DejaVu Sans Mono"))
         text = "ȘȚĂ Îâ ☁\ufe0f \U0010ffff"
-        self.assertEqual(render.display_text(metrics, text), text[:-1] + "�")
+        self.assertEqual(display_text(metrics, text), text[:-1] + "�")
 
     def test_bitmap_ascii_and_unicode_ticker_repaint_only_the_title(self):
         self.desk.title = "Original - 012"

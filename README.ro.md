@@ -145,6 +145,8 @@ Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încar
 
 ## Ferestre, skinuri și culori
 
+**În pregătire pentru 0.5.0** · În Modern Silver, playerul și bara compactă folosesc aceleași pictograme de redare. Conturul butonului lasă spațiu în jurul pictogramei și când treci cu mouse-ul peste ea sau o apeși. Ceasul, meniurile, playlistul și etichetele egalizatorului țin cont atât de scara skinului, cât și de cea a desktopului. Poți [verifica aspectul](docs/winamp/modern-silver.md#other-checks) la 130% cu tema **Good Ol' Winamp**.
+
 Apasă **Ctrl+Alt+W → Modern Silver**. La **100%**, playerul pornește de la **354 × 164**. Trage de marginea din dreapta ca să lărgești afișajul fără să mărești butoanele. În meniul **Opțiuni**, deschide submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea lată cu egalizatorul centrat și biblioteca dedesubt. Ultima variantă ascunde playlistul. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
 
 * **CONFIG** și săgeata de sub el afișează sau ascund panoul de jos. Săgeata din partea de jos îl închide. **Alt+G** deschide fila **Equalizer** sau o ascunde dacă e deja selectată. Ascunderea panoului păstrează reglajele audio.

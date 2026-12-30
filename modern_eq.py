@@ -2,17 +2,20 @@
 
 from functools import partial
 
-from PyQt6.QtCore import QPoint, QRect, Qt
-from PyQt6.QtGui import QColor, QFont
+from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
+from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import QToolTip
 
 import modern_lcd
 import modern_vis
 import themes
 from equalizer import frequencies
-from modern import button, panel_box, sprite
-from modern_art import contrast
+from modern import panel_box, sprite
+from modern_art import color, contrast
+from modern_controls import pill
 from skin import MODERN_WIDTH
+from skin_render import band_text
+from ui_graphics import draw_caption, ui_font
 
 # The original drawer is centered, with its top 13 pixels behind the player.
 TABS = (
@@ -41,6 +44,8 @@ def frame(panel):
     extra = panel.logical_width - MODERN_WIDTH
     for x, sx, width, dest in ((14, 0, 10, 10), (24, 68, 10, 296), (320, 186, 20, 20)):
         sprite(p, "config_tabs", x, 0, sx, 17, width, 106, dw=dest)
+    paper = color(p.modern_groups, "Backgrounds", "#d9dbe4")
+    ink = contrast(paper, color(p.modern_groups, "TextDark", "#000000"))
     # Tabs overlap by three pixels. Paint the active tab last but keep hit areas distinct.
     for key, name, x, width in sorted(TABS, key=lambda tab: tab[0] == panel.config_tab):
         sx = 79 if key == panel.config_tab else 19
@@ -50,22 +55,24 @@ def frame(panel):
         pressed = panel.control(
             name, x + 1, 96, width - 3, 15, partial(change, panel, "config_tab", key)
         )
-        for i, char in enumerate(name.upper()):
-            if char != " ":
-                sprite(
-                    p,
-                    "smallfont",
-                    x + 11 + i * 6,
-                    101 + int(pressed),
-                    6 * (ord(char) - ord("A")),
-                    0,
-                    6,
-                    8,
-                )
+        draw_caption(
+            p,
+            QRect(x + 11, 99 + int(pressed), width - 22, 10),
+            name.upper(),
+            ink,
+            size=8.5,
+            stretch=100,
+        )
     close_x = 274 + extra - extra // 2
     sprite(p, "config_tabs", close_x, 100, 139, 117, 41, 15)
     pressed = panel.control("Config", close_x + 5, 102, 31, 12, partial(panel.desk.toggle, "eq"))
-    sprite(p, "button_config_drawer", close_x + 8, 105, 50 if pressed else 0, 20, 25, 7)
+    pill(
+        p,
+        QRect(close_x + 7, 104, 27, 9),
+        glyph="chevron-up",
+        pressed=pressed,
+        hovered=panel.hover == "Config",
+    )
 
 
 def slide(panel, index, pos):
@@ -88,11 +95,22 @@ def bands(panel):
     layout = panel.s["eq_layout"]
     sprite(p, "eq_bg", 17, 2)
     sprite(p, "eq_textoverlay", 17, 2, 0, 0, 318, 76)
-    sprite(p, "eq_textoverlay", 17, 84, 0, 82, 318, 7)
-    sprite(p, "eq_labels", 152, 84, 0, 5 if layout == "ISO" else 0, 174, 5)
+    # The gain values and PREAMP are also baked into the background. Restore
+    # their matching gradients from the gaps beside the slider and label.
+    sprite(p, "eq_bg", 121, 6, 94, 4, 2, 72, dw=21)
+    sprite(p, "eq_bg", 101, 82, 115, 80, 5, 9, dw=29)
+    paper = color(p.modern_groups, "Backgrounds", "#858c9c")
+    ink = contrast(paper, color(p.modern_groups, "BGOverlayBright", "#ffffff"))
+    draw_caption(p, QRect(92, 82, 46, 9), "PREAMP", ink)
+    gain_ink = contrast(
+        color(p.modern_groups, "Backgrounds", "#d9dbe4"),
+        color(p.modern_groups, "BGOverlayDark", "#3c4353"),
+    )
     for i, hz in enumerate((0, *frequencies(layout))):
         x = 99 if not i else 151 + (i - 1) * 18
         name = f"{hz:g} Hz" if hz else "Preamp"
+        if hz:
+            draw_caption(p, QRect(x - 1, 82, 15, 9), band_text(hz), ink)
         down = panel.control(
             name, x, 3, 13, 80, drag=partial(slide, panel, i), reset=partial(panel.set_gain, i, 0)
         )
@@ -100,7 +118,9 @@ def bands(panel):
         sprite(p, "button_eq", x, y, 18 if down else 0, 0, 13, 23)
     for db in (12, 0, -12):
         name = f"{db:+d} dB" if db else "0 dB"
-        panel.control(name, 121, 8 + (12 - db) * 5 // 2, 21, 7, partial(level, panel, db))
+        y = 8 + (12 - db) * 5 // 2
+        panel.control(name, 121, y, 21, 7, partial(level, panel, db))
+        draw_caption(p, QRect(121, y - 1, 21, 9), name, gain_ink, size=7)
 
 
 def change_fade(panel, delta=None):
@@ -119,7 +139,13 @@ def equalizer(panel):
     p = panel.p
     bands(panel)
     sprite(p, "eq_balance", 22, 2)
-    sprite(p, "eq_textoverlay", 24, 4, 0, 89, 63, 5)
+    ink = contrast(
+        color(p.modern_groups, "Backgrounds", "#858c9c"),
+        color(p.modern_groups, "BGOverlayBright", "#ffffff"),
+    )
+    for x, side in ((22, "L"), (82, "R")):
+        sprite(p, "eq_balance", x, 3, 0, 1, 2, 7, dw=7)
+        draw_caption(p, QRect(x, 3, 7, 7), side, ink, size=7)
     down = panel.control(
         "Balance",
         18,
@@ -141,22 +167,32 @@ def equalizer(panel):
         23,
         13,
     )
-    for label, key, x, y, sx, sy, width in (
-        ("EQ on/off", "enabled", 33, 49, 8, 21, 20),
-        ("Auto EQ", "eq_auto", 33, 63, 8, 35, 33),
-        ("Crossfade", "fade", 25, 28, 0, 0, 18),
+    for label, key, x, y, width, title in (
+        ("EQ on/off", "enabled", 33, 49, 20, "ON"),
+        ("Auto EQ", "eq_auto", 33, 63, 33, "AUTO"),
+        ("Crossfade", "fade", 25, 28, 18, ""),
     ):
+        crossfade = key == "fade"
         toggle = (
             partial(change_fade, panel)
-            if key == "fade"
+            if crossfade
             else (lambda key=key: panel.w.option(key, not panel.s[key]))
         )
         down = panel.control(label, x - 1, y - 2, width + 15, 13, toggle)
-        sprite(p, "buttons_eq", x, y, sx + 80 * down, sy, width, 9)
+        face = QRect(x - 1, y - 2, width + 2, 13)
+        pill(
+            p,
+            face if crossfade else face.adjusted(0, 1, 0, -1),
+            title,
+            glyph="crossfade" if crossfade else "",
+            pressed=down,
+            hovered=panel.hover == label,
+            size=8,
+        )
         sprite(
             p,
             "shufflerepeat_led",
-            x + width + int(key == "fade"),
+            x + width + int(crossfade),
             y - 2,
             0 if panel.s[key] else 20,
             0,
@@ -164,29 +200,58 @@ def equalizer(panel):
             13,
         )
     down = panel.control("Presets", 32, 75, 51, 13, panel.presets)
-    sprite(p, "buttons_eq", 33, 77, 8 + 80 * down, 49, 49, 9)
-    for x, sx, delta in ((60, 35, -1), (81, 56, 1)):
-        down = panel.control(f"{delta:+d} s", x - 1, 26, 9, 13, partial(change_fade, panel, delta))
-        sprite(p, "buttons_eq", x, 28, sx + 80 * down, 0, 7, 9)
-    sprite(p, "buttons_eq", 68, 28, 46, 21, 12, 9)
-    value = str(panel.s["fade"])
-    for i, char in enumerate(value):
-        sprite(p, "pe_time_font", 74 - len(value) * 2 + i * 4, 29, int(char) * 4, 8, 4, 8)
+    pill(
+        p,
+        QRect(32, 76, 51, 11),
+        "PRESETS",
+        pressed=down,
+        hovered=panel.hover == "Presets",
+        size=8,
+    )
+    # The original arrows are part of the background. Cover both with the
+    # seconds display before painting the independent step controls over it.
+    paper = color(p.modern_groups, "Display", "#1c3d7d")
+    ink = contrast(paper, color(p.modern_groups, "DisplayElements", "#ffffff"))
+    panel_box(p, QRectF(59, 27, 30, 11), paper, "#101321", 5)
+    for x, delta, glyph in ((59, -1, "chevron-left"), (80, 1, "chevron-right")):
+        name = f"{delta:+d} s"
+        down = panel.control(name, x, 26, 9, 13, partial(change_fade, panel, delta))
+        pill(p, QRectF(x - 0.5, 27, 10, 11), glyph=glyph, pressed=down, hovered=panel.hover == name)
+    draw_caption(p, QRect(69, 28, 10, 9), str(panel.s["fade"]), ink, size=8)
 
 
-def caption(p, rect, text, color, *, fit=False):
+def caption(p, rect, text, ink, *, fit=False, bold=False):
     p.save()
-    p.setPen(QColor(color))
+    p.setPen(QColor(ink))
+    transform = p.deviceTransform()
+    sx, sy = transform.m11(), transform.m22()
+    rect = transform.mapRect(QRectF(rect)).toRect()
+    p.translate(-transform.dx() / sx, -transform.dy() / sy)
+    p.scale(1 / sx, 1 / sy)
+    font = ui_font(10 * sy, bold)
+    p.setFont(font)
     # Keep translated settings readable in the fixed bitmap inset. User-defined
     # theme names may be arbitrarily long.
-    metrics = p.fontMetrics()
-    width = metrics.horizontalAdvance(text)
-    if fit and width > rect.width():
-        p.translate(rect.topLeft())
-        p.scale(rect.width() / width, 1)
-        rect = QRect(0, 0, width + 1, rect.height())
-    elif not fit:
-        text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, rect.width())
+    if fit:
+        # Hinting rounds each glyph's advance separately. A proportional
+        # stretch alone can still cut the last word off a translated option.
+        available = rect.width() - 1
+        stretch = 100
+        for _ in range(3):
+            width = p.fontMetrics().horizontalAdvance(text)
+            if width <= available:
+                break
+            stretch = max(1, int(stretch * available / width))
+            font.setStretch(stretch)
+            p.setFont(font)
+        else:
+            width = p.fontMetrics().horizontalAdvance(text)
+            if width > available:
+                p.translate(rect.topLeft())
+                p.scale(available / width, 1)
+                rect = QRect(0, 0, width + 1, rect.height())
+    else:
+        text = p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, rect.width())
     p.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
     p.restore()
 
@@ -243,6 +308,9 @@ def options(panel):
         sprite(p, "options_bg", 19, 0, 0, sy, 314, 93)
     for sx in (571, 21):
         sprite(p, "options_elements", 33, 6, sx, 6, 291, 85)
+    paper = color(p.modern_groups, "Display", "#1c3d7d")
+    accent = color(p.modern_groups, "DisplayElements", "#ffffff")
+    ink = contrast(paper, accent)
     page = getattr(panel, "config_page", "Drawers")
     top = getattr(panel, "option_top", 0)
     for name, y, sy, delta in (("Scroll up", 10, 0, -1), ("Scroll down", 76, 66, 1)):
@@ -255,8 +323,14 @@ def options(panel):
         y = 20 + row * 14
         pressed = panel.control(name, 36, y, 77, 14, partial(change, panel, "config_page", name))
         sx = 0 if page == name or pressed else 90 if panel.hover == name else 180
-        sprite(p, "options_buttons", 36, y, 290, sy, 77, 14)
-        sprite(p, "options_buttons", 36, y, sx, sy, 77, 14)
+        # Reuse the arrow, dotted divider and empty portion of the original
+        # backplate without the pre-rendered lettering in the middle.
+        sprite(p, "options_buttons", 36, y, sx, sy, 3, 13, dw=69)
+        sprite(p, "options_buttons", 105, y, sx + 69, sy, 8, 13)
+        sprite(p, "options_buttons", 36, y + 13, sx, sy + 13, 77, 1)
+        title = "VIS BUTTON" if name == "Visualizations" else name.upper()
+        tint = contrast(accent, paper) if sx == 0 else ink
+        caption(p, QRect(41, y, 63, 13), title, tint, fit=True, bold=True)
     for row, (name, active, action) in enumerate(option_rows(panel, page)):
         y = 16 + row * 16
         down = panel.control(name, 126, y, 136 if active is None else 181, 14, action)
@@ -266,13 +340,20 @@ def options(panel):
                 label = "LCD · " + panel.w.t("Settings")
             elif name == "Drawer:Settings":
                 label = panel.describe_control("Visualizations")
-            button(p, QRect(126, y, 136, 14), label + "…", down, size=10)
+            pill(
+                p,
+                QRect(126, y, 136, 14),
+                label + "…",
+                pressed=down,
+                hovered=panel.hover == name,
+                size=10,
+            )
         else:
             label = panel.describe_control(name) if name == "Beat" else panel.w.t(name)
             if name == "Detach":
                 label += " · " + panel.describe_control("Visualizations")
             sprite(p, "options_buttons2", 126, y, 0, 100 if active else 80, 181, 13)
-            caption(p, QRect(140, y, 167, 13), label, "#ffffff", fit=True)
+            caption(p, QRect(140, y, 167, 13), label, contrast(paper, "#ffffff"), fit=True)
 
 
 def theme_names(panel):
@@ -303,7 +384,12 @@ def step_theme(panel, delta):
 def colors(panel):
     p = panel.p
     sprite(p, "ct_background", 22, 1, 0, 0, 306, 90)
-    sprite(p, "ct_background", 250, 21, 318, 20, 72, 21)
+    ink = contrast(
+        color(p.modern_groups, "Backgrounds", "#d9dbe4"),
+        color(p.modern_groups, "BGOverlayDark", "#7f8795"),
+    )
+    draw_caption(p, QRect(250, 19, 72, 14), "COLOR", ink, size=17, stretch=116)
+    draw_caption(p, QRect(267, 33, 55, 10), "THEMES", ink, size=11, stretch=113)
     colors = themes.available(panel.s)
     names = ["", *colors]
     current = panel.s["color_theme"]
@@ -335,8 +421,8 @@ def colors(panel):
             ink = selected
         caption(p, QRect(32, y, 166, 13), title, ink)
         if name:
-            for i, color in enumerate(colors[name]):
-                p.fillRect(200 + i * 4, y + 3, 4, 7, QColor(color))
+            for i, swatch in enumerate(colors[name]):
+                p.fillRect(200 + i * 4, y + 3, 4, 7, QColor(swatch))
     if limit:
         for y, delta in ((6, -1), (73, 1)):
             pressed = panel.control(
@@ -347,7 +433,12 @@ def colors(panel):
                 13,
                 partial(scroll_themes, panel, delta),
             )
-            button(p, QRect(219, y, 13, 13), "▲" if delta < 0 else "▼", pressed)
+            pill(
+                p,
+                QRect(219, y, 13, 13),
+                glyph="chevron-up" if delta < 0 else "chevron-down",
+                pressed=pressed,
+            )
         p.fillRect(220, 19, 11, 54, QColor("#8991a4"))
         height = max(9, round(54 * THEME_ROWS / len(names)))
         travel = 54 - height
@@ -368,23 +459,24 @@ def colors(panel):
         )
     custom = QRect(269, 49, 50, 14)
     down = panel.control("Custom", *custom.getRect(), partial(themes.edit, panel.w))
-    button(p, custom, panel.w.t("Custom") + "…", down, size=8)
+    pill(
+        p, custom, panel.w.t("Custom") + "…", pressed=down, hovered=panel.hover == "Custom", size=8
+    )
     for name, x, sx, width, action in (
         ("Drawer:Previous", 239, 0, 12, partial(step_theme, panel, -1)),
         ("Drawer:Next", 251, 22, 11, partial(step_theme, panel, 1)),
         ("Switch", 272, 43, 48, lambda: select_theme(panel, panel.theme_choice, True)),
     ):
         pressed = panel.control(name, x, 73, width, 13, action)
-        sprite(p, "button_ct_switch", x, 73, sx, 20 if pressed else 0, width, 13)
+        if name == "Switch":
+            pill(p, QRect(x, 73, width, 13), name, pressed=pressed, hovered=panel.hover == name)
+        else:
+            sprite(p, "button_ct_switch", x, 73, sx, 20 if pressed else 0, width, 13)
 
 
 def draw(panel):
     p = panel.p
     p.save()
-    font = QFont("Liberation Sans")
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-    font.setPixelSize(10)
-    p.setFont(font)
     panel.config_tab = getattr(panel, "config_tab", "eq")
     frame(panel)
     {"eq": equalizer, "options": options, "colors": colors}[panel.config_tab](panel)

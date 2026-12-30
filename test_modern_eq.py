@@ -2,13 +2,15 @@
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
-from PyQt6.QtGui import QMouseEvent, QWheelEvent
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSizeF, Qt
+from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QWheelEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QMenu, QMessageBox
 
+import modern_eq
 import themes
 from equalizer import PRESETS, frequencies
+from languages import LANGS
 from skin import MODERN, MODERN_NAME
 from state import validate
 from test_linuxwinamp import WindowCase, wait_for
@@ -36,6 +38,50 @@ class TestModernEqualizer(WindowCase):
         self.click({"eq": 62, "options": 132, "colors": 209}[name], 104)
         self.eq.grab()
         self.assertEqual(self.eq.config_tab, name)
+
+    def test_fractional_drawer_captions_follow_their_slots_when_detached(self):
+        self.w.set_colors("Good Ol' Winamp")
+        self.w.desk.change("skin_scale", 130)
+        self.w.desk.change("modern_width", 529)
+        self.w.option("eq_layout", "ISO")
+        for detached in (False, True):
+            if detached:
+                self.w.desk.detach("eq")
+            with patch.object(modern_eq, "draw_caption", wraps=modern_eq.draw_caption) as draw:
+                face = self.eq.grab().toImage()
+            with patch.object(modern_eq, "draw_caption"):
+                bare = self.eq.grab().toImage()
+            labels = {call.args[2]: call.args[1] for call in draw.call_args_list}
+            self.assertTrue({"PREAMP", "31.5", "16K", "0 dB", "L", "R"} <= labels.keys())
+            dx = (self.eq.logical_width - 354) // 2
+            dy = 18 if detached else 0
+            scale = self.eq.scale * face.devicePixelRatio()
+            for title, slot in labels.items():
+                slot = slot.translated(dx, dy)
+                if title in ("EQUALIZER", "OPTIONS", "COLOR THEMES"):
+                    self.assertTrue(self.eq.controls[title.title()][0].contains(slot))
+                rect = QRectF(QPointF(slot.topLeft()) * scale, QSizeF(slot.size()) * scale).toRect()
+                self.assertNotEqual(face.copy(rect), bare.copy(rect), title)
+
+    def test_translated_menu_options_fit_the_drawer_at_fractional_zoom(self):
+        class Captions(QPainter):
+            def drawText(self, rect, flags, text):
+                self.width = (
+                    self.fontMetrics().horizontalAdvance(text) * self.deviceTransform().m11()
+                )
+                self.caption = text
+                super().drawText(rect, flags, text)
+
+        slot = QRect(140, 64, 167, 13)
+        image = QImage(630, 155, QImage.Format.Format_ARGB32_Premultiplied)
+        for language, (_, words) in LANGS.items():
+            label = words.get("Open playlist menus on press", "Open playlist menus on press")
+            for zoom in (1, 1.3, 1.67, 2):
+                with self.subTest(language=language, zoom=zoom), Captions(image) as p:
+                    p.scale(zoom, zoom)
+                    modern_eq.caption(p, slot, label, "#ffffff", fit=True)
+                    self.assertEqual(p.caption, label)
+                    self.assertLessEqual(p.width, round(slot.width() * zoom))
 
     def test_preamp_and_all_ten_bands_in_both_frequency_layouts(self):
         for layout, scale in (("Classic", 125), ("ISO", 175)):
@@ -92,6 +138,28 @@ class TestModernEqualizer(WindowCase):
             self.assertEqual(w.s["eq"], expected)
             self.assertEqual([v.value() for v in w.equalizer.values], expected)
         self.assertIs(w.engine.current, deck)
+
+    def test_dark_crossfade_symbols_and_seconds_have_separate_slots(self):
+        self.w.set_colors("Good Ol' Winamp")
+        self.w.option("fade", 12)
+        for zoom in (100, 130):
+            self.w.desk.change("skin_scale", zoom)
+            with patch.object(modern_eq, "draw_caption", wraps=modern_eq.draw_caption) as draw:
+                face = self.eq.grab().toImage()
+            seconds = next(call.args[1] for call in draw.call_args_list if call.args[2] == "12")
+            with patch("modern_controls.symbol"):
+                bare = self.eq.grab().toImage()
+            scale = self.eq.scale * face.devicePixelRatio()
+            for name in ("Crossfade", "-1 s", "+1 s"):
+                slot = self.eq.controls[name][0]
+                self.assertFalse(seconds.intersects(slot))
+                self.assertEqual(self.eq.hit(slot.center()), name)
+                rect = QRectF(QPointF(slot.topLeft()) * scale, QSizeF(slot.size()) * scale).toRect()
+                self.assertNotEqual(face.copy(rect), bare.copy(rect), name)
+            rect = QRectF(
+                QPointF(seconds.topLeft()) * scale, QSizeF(seconds.size()) * scale
+            ).toRect()
+            self.assertEqual(face.copy(rect), bare.copy(rect))
 
     def test_balance_drag_and_crossfade_limits_without_waiting_for_repaint(self):
         QTest.mousePress(self.eq, LEFT, pos=self.point(29, 16))

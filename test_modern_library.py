@@ -8,6 +8,7 @@ from unittest.mock import patch
 from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtGui import QImage
 from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QStyle, QStyleOptionButton
 
 import smart
 import themes
@@ -17,6 +18,7 @@ from modern_art import luminance
 from modern_library import _palette
 from skin import MODERN
 from test_linuxwinamp import WindowCase, wait_for
+from ui_graphics import FAMILY
 
 
 class TestModernLibrary(WindowCase):
@@ -284,6 +286,15 @@ class TestModernLibrary(WindowCase):
             self.assertEqual(c.bitrate.full, "192 kbps")
             self.click(("kind", "audio"))
             self.assertTrue(all(tool.isVisible() and tool.accessibleName() for tool in c.tools))
+            self.assertEqual(self.nav.font().family(), FAMILY)
+            for tool in c.tools:
+                option = QStyleOptionButton()
+                option.initFrom(tool)
+                content = tool.style().subElementRect(
+                    QStyle.SubElement.SE_PushButtonContents, option, tool
+                )
+                self.assertGreaterEqual(content.width(), tool.iconSize().width())
+                self.assertGreaterEqual(content.height(), tool.iconSize().height())
             c.tools[0].click()
             self.assertFalse(c.details.isVisible())
             c.tools[0].click()

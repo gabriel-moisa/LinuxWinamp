@@ -1,0 +1,145 @@
+"""Scalable Modern Silver buttons. Each face and symbol share one inset box."""
+
+from functools import lru_cache
+
+from PyQt6.QtCore import QRectF, Qt
+from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QPen
+from PyQt6.QtSvg import QSvgRenderer
+
+from media import ROOT
+from modern_art import color, contrast
+from skin_render import gradient
+from themes import blend
+from ui_graphics import WINDOW, draw_caption, symbol, ui_font
+
+
+def _colors(p, role, pressed, hovered):
+    groups = getattr(p, "modern_groups", {})
+    if hovered and not pressed:
+        hover = {"Buttons": "ButtonsHover", "Buttons2": "ButtonsHover2"}.get(role)
+        if hover in groups:
+            role = hover
+        else:
+            return tuple(color(groups, role, c) for c in ("#ffffff", "#f7faff", "#b6c8ef"))
+    tones = ("#9098a9", "#c5cad6", "#f7f9ff") if pressed else ("#ffffff", "#e7eaf0", "#acb2c0")
+    return tuple(color(groups, role, c) for c in tones)
+
+
+def _face(p, box, role, pressed, hovered, *, radius=None):
+    """Keep shadows, bevels and the face inside the control's own bounds."""
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    hi, mid, lo = _colors(p, role, pressed, hovered)
+    edge = blend(mid, "#000312", 0.83)
+    r = box.height() / 2 if radius is None else radius
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(0, 0, 10, 98))
+    p.drawRoundedRect(box.adjusted(0, 0.6, 0, 0), r, r)
+    face = box.adjusted(0.65, 0.65, -0.65, -1.05)
+    p.setPen(QPen(QColor(edge), 0.85))
+    p.setBrush(gradient(face.y(), face.height(), hi, mid, lo))
+    p.drawRoundedRect(face, r, r)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(QColor(255, 255, 255, 60 if pressed else 136), 0.6))
+    p.drawRoundedRect(face.adjusted(0.8, 0.8, -0.8, -0.8), r, r)
+    return mid
+
+
+@lru_cache(maxsize=1)
+def _logo():
+    return QSvgRenderer(str(ROOT / "linuxwinamp.svg"))
+
+
+def bolt(p, x, y, pressed, hovered):
+    # Keep the application mark clear of the diagonal resize grip.
+    box = QRectF(x, y, 18, 18)
+    inset = 1 if pressed else -0.5 if hovered else 0
+    _logo().render(p, box.adjusted(inset, inset, -inset, -inset))
+
+
+def window_button(p, name, x, y, pressed=False, hovered=False, dim=False):
+    p.save()
+    box = QRectF(x, y, 11, 10)
+    if dim and not hovered and not pressed:
+        p.setOpacity(p.opacity() * 0.65)
+    mid = _face(p, box, "TitlebarElements", pressed, hovered, radius=1.5)
+    ink = contrast(mid, "#101320")
+    symbol(p, WINDOW[name], box.translated(0, 0.35 if pressed else -0.3).center(), 8, ink)
+    p.restore()
+
+
+def pill(
+    p,
+    rect,
+    caption="",
+    *,
+    glyph="",
+    pressed=False,
+    hovered=False,
+    active=False,
+    size=9,
+    role="Buttons",
+):
+    p.save()
+    box = QRectF(rect)
+    mid = _face(p, box, role, pressed, hovered)
+    groups = getattr(p, "modern_groups", {})
+    ink = contrast(mid, color(groups, "ButtonsActive", "#193f84") if active else "#090e18")
+    inner = box.adjusted(2, 1, -2, -1).translated(0, 0.4 if pressed else -0.4)
+    if glyph:
+        side = min(inner.width(), inner.height() - 3)
+        if glyph.startswith("chevron-"):
+            side = min(inner.width(), box.height())
+        center = inner.center()
+        if caption:
+            # Centre the icon and text as a group. Keep both away from the
+            # curved ends, even in a wide drawer or a short playlist button.
+            z = p.deviceTransform().m11()
+            advance = QFontMetricsF(ui_font(size * z, True)).horizontalAdvance(caption) / z
+            gap = 1.5
+            pad = max(1.5, (inner.width() - side - gap - advance) / 2)
+            center.setX(inner.left() + side / 2 + pad)
+            inner.adjust(pad + side + gap, 0, -pad, 0)
+        symbol(p, glyph, center, side, ink)
+    if caption:
+        draw_caption(p, inner, caption, ink, size=size, stretch=96)
+    p.restore()
+
+
+def transport(p, rect, glyph, *, pressed=False, hovered=False, active=False):
+    """The bezel and the lit symbol stay concentric through every button state."""
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    groups = getattr(p, "modern_groups", {})
+    box = QRectF(rect)
+    scale = min(box.height(), box.width()) / 28
+    p.translate(box.center())
+    p.scale(scale, scale)
+    # A recessed ring follows the housing, not the lighter button palette.
+    rim = color(groups, "Backgrounds", "#a9afbc")
+    shadow = blend(rim, "#000212", 0.76)
+    edge = blend(rim, "#ffffff", 0.33)
+    if hovered and not pressed:
+        edge = color(groups, "ButtonGlow", "#7bb3ff")
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(gradient(-13.5, 27, shadow, rim, edge))
+    p.drawEllipse(QRectF(-13.5, -13.5, 27, 27))
+    p.setBrush(QColor(shadow))
+    p.drawEllipse(QRectF(-12.4, -12.4, 24.8, 24.8))
+    hi, mid, lo = _colors(p, "Buttons", pressed, hovered)
+    face = QRectF(-11.5, -11.5, 23, 23)
+    p.setBrush(gradient(-11, 22, hi, mid, lo))
+    p.drawEllipse(face)
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.setPen(QPen(QColor(255, 255, 255, 75 if pressed else 180), 0.9))
+    p.drawEllipse(face.adjusted(1.05, 1.05, -1.05, -1.05))
+    ink = contrast(mid, "#090e18")
+    center = face.translated(0, 0.6 if pressed else 0).center()
+    side = {"play": 13.8, "pause": 12, "square": 10.8}.get(glyph, 13)
+    if active:
+        # Keep a contrasting silhouette when a theme uses a bright status color.
+        status = color(groups, "ButtonStatus", "#346bc4")
+        if contrast(mid, status) != status:
+            symbol(p, glyph, center, side + 1.8, ink)
+        ink = status
+    symbol(p, glyph, center, side, ink)
+    p.restore()

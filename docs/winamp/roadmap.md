@@ -100,7 +100,11 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 - [x] Match the bottom edge of the player to the selected color theme. Place CONFIG behind the curved opening. Shape the lower corners of both the attached and detached EQ. [Player tests](../../test_modern_silver.py)
 - [x] Sharpen menu headings, CONFIG, VIDEO/VIS, the bitrate and sample rate badges and the dot-matrix title at fractional zoom. Preserve the controls’ hit areas. [Menu tests](../../test_modern_menus.py)
 
-## 0.5.0 · Metadata and audio tools
+## 0.5.0 · Interface clarity, metadata and audio tools
+
+- [x] Share vector playback icons between the standard player, Modern Silver, WindowShade and the three supported Classic smoothing styles. Keep the original bitmap buttons with smoothing disabled. Inset the icon, rim and highlight so each button stays readable during hover and press. [Control tests](../../test_modern_controls.py)
+- [x] Match the controls across Modern Silver windows, the EQ, playlist and video and visualization drawers. Fit translated captions and keep row titles clear of durations. [Visual checks](modern-silver.md#other-checks)
+- [x] Draw the elapsed and remaining clock at screen resolution. Check fractional skin zoom in combination with desktop scaling.
 
 - [ ] **TAG-07–08, ART-03** Preview batch tag edits and cover changes before writing. Report individual failures and preserve originals on error.
 - [ ] **CONV-05–08** Convert a selection with saved encoder settings, filename rules and metadata retention. Default to `~/Music` and avoid overwriting existing files.

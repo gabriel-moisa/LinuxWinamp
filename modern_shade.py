@@ -2,15 +2,15 @@
 
 from functools import partial
 
-from PyQt6.QtCore import QRect, Qt
-from PyQt6.QtGui import QColor, QFont
+from PyQt6.QtCore import QRect, QRectF, Qt
 
 import modern_lcd
 from modern_art import blit, color
-from skin_render import TickerText, display_text
+from modern_controls import pill, transport, window_button
+from skin_render import TickerText
+from ui_graphics import draw_caption, symbol
 
 MAIN = "shade/shade_bg.png"
-BUTTONS = "shade/buttons.png"
 LIST = "shade/pl_shade.png"
 EXTRA = "shade/buttons2.png"
 
@@ -37,17 +37,17 @@ def _window_buttons(panel):
     w = panel.logical_width
     is_main = panel.key == "main"
     buttons = [
-        ("Restore", w - 29, 140, partial(panel.desk.shade, panel.key)),
-        ("Hide", w - 17, 80, panel.w.close if is_main else partial(panel.desk.toggle, panel.key)),
+        ("Restore", w - 29, partial(panel.desk.shade, panel.key)),
+        ("Hide", w - 17, panel.w.close if is_main else partial(panel.desk.toggle, panel.key)),
     ]
     if is_main:
-        buttons.append(("Minimize", w - 41, 40, panel.w.showMinimized))
+        buttons.append(("Minimize", w - 41, panel.w.showMinimized))
     # The detached playlist has a dock arrow in the system menu's place.
     if not panel.isWindow():
-        buttons.append(("Menu", 6, 20, partial(panel.desk.menu, panel.key)))
-    for key, x, sy, fn in buttons:
+        buttons.append(("Menu", 6, partial(panel.desk.menu, panel.key)))
+    for key, x, fn in buttons:
         down = panel.control(key, x, 3, 12, 12, fn)
-        blit(panel.p, "window/titlebar.png", x, 4, 40 if down else 0, sy, 11, 10)
+        window_button(panel.p, key, x, 4, down, panel.hover == key)
 
 
 def _ticker(panel):
@@ -93,20 +93,20 @@ def _title(panel, x):
     area = QRect(x, 4, title.cells * 6 + 1, 13)
     p.save()
     p.setClipRect(area, Qt.ClipOperation.IntersectClip)
-    if panel.shade_bitmap:
+    if panel.shade_bitmap and p.deviceTransform().m11().is_integer():
         _glyphs(p, x, text.upper())
     else:
-        font = QFont("DejaVu Sans Mono")
-        font.setPixelSize(10)
-        font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-        p.setFont(font)
-        p.setPen(
-            QColor(color(getattr(p, "modern_groups", {}), "DisplaySongtickerShade", "#ffffff"))
-        )
-        p.drawText(
+        ink = color(p.modern_groups, "DisplaySongtickerShade", "#ffffff")
+        draw_caption(
+            p,
             area,
-            Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-            display_text(p.fontMetrics(), text),
+            text.upper() if panel.shade_bitmap else text,
+            ink,
+            size=10,
+            bold=False,
+            stretch=100,
+            lcd=True,
+            left=True,
         )
     p.restore()
 
@@ -157,7 +157,13 @@ def playlist(panel):
     _title(panel, 26)
     _seek(panel, 22, w - 87)
     down = panel.control("Playlists", w - 59, 5, 15, 15, panel.list_menu)
-    blit(p, LIST, w - 59, 5, 228, 65 if down else 35, 15, 15)
+    pill(
+        p,
+        QRect(w - 59, 5, 15, 15),
+        glyph="folder",
+        pressed=down,
+        hovered=panel.hover == "Playlists",
+    )
     _window_buttons(panel)
 
 
@@ -199,29 +205,42 @@ def _extra_controls(panel, extra):
         ("Shuffle", 19, w.shuffle_click, panel.s["shuffle"]),
     ):
         down = panel.control(key, x + offset + 1, 2, 19, 21, fn)
-        sx, sy = (
-            (19, 45)
-            if not offset and panel.s["repeat"] == "Track" and not down
-            else (offset, 25 if down else 5)
+        glyph = "repeat-1" if not offset and panel.s["repeat"] == "Track" else key.lower()
+        pill(
+            p,
+            QRect(x + offset + 1, 8, 16, 15),
+            glyph=glyph,
+            pressed=down,
+            hovered=panel.hover == key,
+            active=active,
         )
-        blit(p, BUTTONS, x + offset + 1, 8, sx, sy, 15, 15)
         blit(p, "shade/led.png", x + offset + 12, 1, 0 if active else 20, 0, 9, 9)
     if extra >= 68:
         x += 43
         blit(p, "shade/buttons_bg.png", x, 0, 42, 0, 23, 25)
         down = panel.control("Config", x + 3, 4, 17, 17, partial(_config, panel, "eq"))
-        blit(p, BUTTONS, x + 3, 4, 109, 21 if down else 1, 17, 17)
+        pill(
+            p, QRect(x + 3, 4, 17, 17), "EQ", pressed=down, hovered=panel.hover == "Config", size=8
+        )
     if extra == 127:
         x += 23
         blit(p, EXTRA, x, 1, 26, 0, 59, 23)
-        for key, offset, sy, width, fn in (
-            ("Always on top", 7, 2, 34, w.toggle_on_top),
-            ("Previous color", 6, 13, 8, partial(_theme, panel, -1)),
-            ("Colors", 15, 13, 29, partial(_config, panel, "colors")),
-            ("Next color", 45, 13, 8, partial(_theme, panel, 1)),
+        for key, offset, sy, width, text, glyph, fn in (
+            ("Always on top", 7, 2, 34, "ON TOP", "", w.toggle_on_top),
+            ("Previous color", 6, 13, 8, "", "chevron-left", partial(_theme, panel, -1)),
+            ("Colors", 15, 13, 29, "COLORS", "", partial(_config, panel, "colors")),
+            ("Next color", 45, 13, 8, "", "chevron-right", partial(_theme, panel, 1)),
         ):
             down = panel.control(key, x + offset, sy + 1, width, 8, fn)
-            blit(p, EXTRA, x + offset, sy + 1, 26 + offset, sy + (60 if down else 30), width, 7)
+            pill(
+                p,
+                QRect(x + offset, sy, width, 10),
+                text,
+                glyph=glyph,
+                pressed=down,
+                hovered=panel.hover == key,
+                size=7,
+            )
         blit(p, "shade/led.png", x + 42, 2, 0 if panel.s["always_on_top"] else 20, 0, 9, 9)
 
 
@@ -234,22 +253,29 @@ def _wide_display(panel):
     if expandable:
         blit(p, EXTRA, 278 + width, 1, 5, 0, 21, 23)
         down = panel.control("Controls", 288 + width, 7, 10, 10, partial(_switch_buttons, panel))
-        blit(p, EXTRA, 289 + width, 8, 16 if extra else 96, 67 if down else 37, 7, 7)
+        pill(
+            p,
+            QRect(288 + width, 7, 10, 10),
+            glyph="chevron-right" if extra else "chevron-left",
+            pressed=down,
+            hovered=panel.hover == "Controls",
+        )
     else:
         blit(p, LIST, 289 + width, 0, 208, 0, 10, 22)
     _display(panel, 302, width - (16 if expandable else 5))
-    panel.control("Search", 306, 6, 10, 10, panel.w.jump)
-    state = 20 if panel.down == "Search" else 10 if panel.hover == "Search" else 0
-    blit(p, "shade/nowplaying.png", 306, 6, state, 0, 10, 10)
+    down = panel.control("Search", 306, 6, 10, 10, panel.w.jump)
+    ink = color(p.modern_groups, "DisplaySongtickerShade", "#ffffff")
+    symbol(
+        p,
+        "search",
+        QRectF(306, 6, 10, 10).center(),
+        8 if down else 11 if panel.hover == "Search" else 10,
+        ink,
+    )
     panel.control("Remaining time", 317, 4, 34, 11, panel.w.toggle_time)
     # Keep long times and the minus sign inside the LCD when showing remaining time.
     clock = panel.w.elapsed.text().replace("−", "-")
-    span = len(clock) * 6 + 1
-    p.save()
-    p.translate(317 + max(0, (34 - span) // 2), 0)
-    p.scale(min(1, 34 / span), 1)
-    _glyphs(p, 0, clock)
-    p.restore()
+    draw_caption(p, QRect(317, 4, 34, 13), clock, ink, size=10, stretch=100, lcd=True)
     if panel.logical_width > 433:
         _title(panel, 352)
     if has_visual(panel):
@@ -273,53 +299,66 @@ def draw(panel):
     blit(p, MAIN, width - 54, 0, 358, 0, 9, 21)
     blit(p, LIST, width - 54, 1, 137, 57, 9, 23)
     _window_buttons(panel)
-    status = {"Playing": 0, "Paused": 20, "Stopped": 40}.get(w.engine.state)
-    if status is not None:
-        blit(p, "shade/playbackstatus.png", 54, 8, 0, status, 51, 9)
-    for name, x, y, sx, sy, sw, sh, fn, active in (
-        ("Previous", 29, 6, 212, 3, 14, 13, partial(w.step, -1), False),
-        ("Play", 49, 4, 232, 1, 17, 17, w.play_from_key, False),
-        ("Pause", 71, 4, 254, 1, 17, 17, w.toggle, False),
-        ("Stop", 93, 4, 276, 1, 17, 17, w.engine.stop, False),
-        ("Next", 116, 6, 299, 3, 14, 13, partial(w.step, 1), False),
+    # Shade has the same commands as the large face, within 25 logical pixels.
+    for name, glyph, x, state, fn in (
+        ("Previous", "skip-back", 36, None, partial(w.step, -1)),
+        ("Play", "play", 57, "Playing", w.play_from_key),
+        ("Pause", "pause", 79, "Paused", w.toggle),
+        ("Stop", "square", 101, "Stopped", w.engine.stop),
+        ("Next", "skip-forward", 123, None, partial(w.step, 1)),
+    ):
+        rect = QRect(x - 10, 2, 21, 21)
+        down = panel.control(name, *rect.getRect(), fn)
+        transport(
+            p,
+            rect,
+            glyph,
+            pressed=down,
+            hovered=panel.hover == name,
+            active=state == w.engine.state,
+        )
+    for name, x, button_width, glyph, caption, fn, active in (
         (
             "Mute",
-            148,
-            8,
-            328,
-            5,
-            13,
-            13,
+            146,
+            17,
+            "volume-x" if panel.s["mute"] else "volume-2",
+            "",
             lambda: w.option("mute", not panel.s["mute"]),
             panel.s["mute"],
         ),
-        ("Open files", 229, 10, 349, 7, 14, 9, partial(w.files, True), False),
+        ("Open files", 227, 18, "eject", "", partial(w.files, True), False),
         (
             "Queue",
-            249,
-            10,
-            369,
-            7,
-            14,
-            9,
+            247,
+            18,
+            "",
+            "PL",
             partial(panel.desk.toggle, "playlist"),
             "playlist" in panel.s["skin_panels"],
         ),
         (
             "Library",
-            267,
-            10,
-            387,
-            7,
-            15,
-            9,
+            265,
+            19,
+            "",
+            "ML",
             partial(panel.desk.toggle, "library"),
             "library" in panel.s["skin_panels"],
         ),
     ):
-        down = panel.control(name, x - 2, y - 2, sw + 4, sh + 4, fn)
-        row = 20 if down else 40 if active else 0
-        blit(p, BUTTONS, x, y, sx, sy + row, sw, sh)
+        rect = QRect(x, 6 if name == "Mute" else 8, button_width, 17 if name == "Mute" else 13)
+        down = panel.control(name, *rect.getRect(), fn)
+        pill(
+            p,
+            rect,
+            caption,
+            glyph=glyph,
+            pressed=down,
+            hovered=panel.hover == name,
+            active=active,
+            size=8,
+        )
     down = panel.control(
         "Volume",
         164,

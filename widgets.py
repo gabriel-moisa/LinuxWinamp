@@ -54,6 +54,7 @@ from media import ROOT, VISUAL_MS, basic_info, cover
 from player import clock
 from skin import MODERN
 from themes import blend, ink
+from ui_graphics import FAMILY, svg_symbol
 
 DARK = {
     "bg": "#20202b",
@@ -116,7 +117,7 @@ def stylesheet(c, *, classic=False):
         """
     return (
         """
-    QWidget {{ color: {text}; font-size: 14px; }}
+    QWidget {{ color: {text}; font-family: "{family}"; font-size: 14px; }}
     QMainWindow {{ background:transparent; }} QDialog {{ background: {bg}; }}
     QFrame#card {{background:{panel}; border:1px solid {rim}; border-radius:16px;}}
     QListView, QTableView#jumpResults {{background:{card}; border:1px solid {border}; border-radius:8px; padding:4px;}}
@@ -220,6 +221,7 @@ def stylesheet(c, *, classic=False):
     """
         + extra
     ).format(
+        family=FAMILY,
         check=glyph("check", c["accent"]),
         clear=ROOT / "icons" / "clear.svg",
         up=glyph("chevron-up", c["card"]),
@@ -232,10 +234,16 @@ def stylesheet(c, *, classic=False):
 
 @lru_cache(maxsize=256)
 def icon(name, color):
-    svg = (ROOT / "icons" / (name + ".svg")).read_bytes().replace(b"currentColor", color.encode())
-    if name in ["play", "pause", "square", "skip-forward", "skip-back"]:
-        svg = svg.replace(b'fill="none"', f'fill="{color}"'.encode())
-    return rendered_icon(svg)
+    renderer = svg_symbol(name, color)
+    result = QIcon()
+    # Native renditions avoid downsampling the fine strokes on small buttons.
+    for size in (14, 16, 18, 20, 22, 23, 24, 32, 36, 44, 48, 64):
+        image = QPixmap(size, size)
+        image.fill(Qt.GlobalColor.transparent)
+        with QPainter(image) as p:
+            renderer.render(p)
+        result.addPixmap(image)
+    return result
 
 
 def rendered_icon(svg, size=64):

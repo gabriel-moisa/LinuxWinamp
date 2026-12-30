@@ -3,12 +3,13 @@
 from functools import partial
 from math import ceil
 
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt
+from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PyQt6.QtWidgets import QMenu
 
 from modern_art import blit, color, contrast, luminance, pix
 from playlists import web
+from ui_graphics import FAMILY, draw_caption, ui_font
 
 BARS = {
     "main": ("File", "Play", "Options", "View", "Help"),
@@ -47,11 +48,12 @@ def style_popup(menu, panel):
     active = contrast(selected, text)
     z = panel.scale
     right = 60 if isinstance(menu, _Popup) and menu.label == "View" else 17
+    menu.setFont(ui_font(12 * z))
     menu.setStyleSheet(f"""
         QMenu {{
             background: {bg}; color: {ink}; padding: 1px; border-radius: 0;
             border: 1px solid #e3e5e9; border-bottom-color: #3c4656; border-right-color: #3c4656;
-            font: {round(12 * z)}px "Liberation Sans";
+            font: {round(12 * z)}px "{FAMILY}";
         }}
         QMenu::item {{ padding: {round(3 * z)}px {round(right * z)}px {round(3 * z)}px {round(15 * z)}px; border-radius: 0; }}
         QMenu::item:selected {{ background: {selected}; color: {active}; }}
@@ -69,46 +71,16 @@ def _highlight(p, rect, down):
     blit(p, sheet, rect.right() - 2, 18, 79, y, 3, 16)
 
 
-def _bar_ink(groups, background, original, native):
+def _bar_ink(groups, background, original):
     # The bitmap stripe changes under the pointer. Keep the profile's color
     # when it reads clearly against that particular patch of the gradient.
     bg = color(groups, "Menubar", background)
     ink = contrast(bg, original)
-    if not native:
-        # Antialiasing reduces contrast on fine stems. Aim for 7:1 here.
-        paper, text = luminance(bg) + 0.05, luminance(ink) + 0.05
-        if max(paper, text) < 7 * min(paper, text):
-            return "#ffffff" if text > paper else "#000000"
+    # Antialiasing reduces contrast on fine stems. Aim for 7:1 here.
+    paper, text = luminance(bg) + 0.05, luminance(ink) + 0.05
+    if max(paper, text) < 7 * min(paper, text):
+        return "#ffffff" if text > paper else "#000000"
     return ink
-
-
-def _fit_font(p, text, zoom, available, *, caption=False):
-    font = QFont("Liberation Sans")
-    font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
-    font.setPixelSize(max(1, round((7.5 if caption else 11.5) * zoom)))
-    if caption:
-        font.setBold(True)
-        font.setStretch(88)
-    p.setFont(font)
-    width = p.fontMetrics().horizontalAdvance(text)
-    if width and width > available:
-        font.setStretch(max(1, int((font.stretch() or 100) * available / width)))
-        p.setFont(font)
-
-
-def draw_caption(p, rect, text, ink):
-    """Fit the small silver button label to its native ink box in device pixels."""
-    z = p.deviceTransform().m11()
-    p.save()
-    p.scale(1 / z, 1 / z)
-    _fit_font(p, text, z, rect.width() * z, caption=True)
-    metrics = p.fontMetrics()
-    middle = QRectF(rect).center() * z
-    x = round(middle.x() - metrics.horizontalAdvance(text) / 2)
-    y = round(middle.y() + metrics.capHeight() / 2)
-    p.setPen(QColor(ink))
-    p.drawText(x, y, text)
-    p.restore()
 
 
 def _heading(p, rect, text, ink, english):
@@ -123,7 +95,12 @@ def _heading(p, rect, text, ink, english):
         round(rect.width() * z),
         round(rect.height() * z),
     )
-    _fit_font(p, text, z, bounds.width() - 2)
+    font = ui_font(11.5 * z)
+    p.setFont(font)
+    width = p.fontMetrics().horizontalAdvance(text)
+    if width and width > bounds.width() - 2:
+        font.setStretch(max(1, int(100 * (bounds.width() - 2) / width)))
+        p.setFont(font)
     p.setPen(QColor(ink))
     flags = Qt.AlignmentFlag.AlignCenter | Qt.TextFlag.TextSingleLine
     if english:
@@ -144,14 +121,10 @@ def draw_bar(panel):
     blit(p, sheet, 5, 18, 5, 0, 5, 17, dw=w - 50)
     blit(p, sheet, w - 45, 18, 75, 0, 45, 17)
     original = color(p.modern_groups, "MenubarText", "#000000")
-    native = p.deviceTransform().m11() == 1
-    ink = _bar_ink(p.modern_groups, "#eaeaef", original, native)
+    ink = _bar_ink(p.modern_groups, "#eaeaef", original)
     if panel.key == "main":
         blit(p, sheet, w - 45, 18, 25, 0, 45, 17)
-        if native and ink == original:
-            blit(p, sheet, w - 45, 18, 125, 0, 45, 17)
-        else:
-            draw_caption(p, QRect(w - 43, 26, 39, 5), "VIDEO/VIS", ink)
+        draw_caption(p, QRect(w - 43, 25, 39, 7), "VIDEO/VIS", ink)
     names = BARS[panel.key]
     available = w - (46 if panel.key == "main" else 2)
     english = panel.s["lang"] == "en"
@@ -160,9 +133,8 @@ def draw_bar(panel):
         widths = [pix("window/menu/" + name.lower() + ".png").width() for name in names]
     else:
         labels = [title(panel.w, name) for name in names]
-        font = QFont("Liberation Sans")
+        font = ui_font(11)
         font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-        font.setPixelSize(11)
         metrics = QFontMetricsF(font)
         widths = [ceil(metrics.horizontalAdvance(text)) for text in labels]
         pad = max(4, min(15, (available - sum(widths)) // len(names)))
@@ -178,11 +150,8 @@ def draw_bar(panel):
         if key == (active or panel.hover):
             _highlight(p, rect, key == active)
             bg = "#b9bfcb" if key == active else "#efeff2"
-            foreground = _bar_ink(p.modern_groups, bg, original, native)
-        if english and native and foreground == original and width == rect.width():
-            blit(p, "window/menu/" + name.lower() + ".png", x, 18)
-        else:
-            _heading(p, rect, text, foreground, english)
+            foreground = _bar_ink(p.modern_groups, bg, original)
+        _heading(p, rect, text, foreground, english)
         x += rect.width()
     p.restore()
 

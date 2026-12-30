@@ -292,6 +292,8 @@ LinuxWinamp remembers the normal window size and maximized state on exit. The eq
 
 ### Modern Silver
 
+**0.5.0 preview** · The full player and compact bar share the same playback symbols. Buttons keep a clear margin around each icon when you hover or press. The clock, menus, playlist and EQ labels follow both skin zoom and desktop scaling. Try [the visual checks](docs/winamp/modern-silver.md#other-checks) at 130% with **Good Ol' Winamp**.
+
 Press **Ctrl+Alt+W → Modern Silver**. At **100%** the player starts at **354 × 164**. Drag its right edge to widen the display at the same zoom. Switching skins keeps the current track and queue. **Ctrl+Alt+W → LinuxWinamp** returns to the regular interface.
 
 For the familiar two-column layout, choose **Options → Layouts → Modern Silver → Media Library**. The playlist sits beside the player and the Library spans both windows. **Equalizer** opens the lower drawer with the playlist on the right. **Visualizations** widens the player, centers the EQ, hides the playlist and opens the Library below. Save a custom arrangement with **Layouts → Save layout** before applying a preset.

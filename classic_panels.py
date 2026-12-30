@@ -34,6 +34,7 @@ from player import clock
 from playlists import web
 from skin import GLYPHS, MODERN, glyphs
 from themes import ink as contrast_ink
+from ui_graphics import display_text, symbol
 from widgets import icon
 
 PANEL_TYPE = "application/x-linuxwinamp-panel"
@@ -287,7 +288,7 @@ class Panel(QWidget):
         # works with bitmap buttons that have no separate pressed sprite.
         name = self.down or self.hover
         if self.modern:
-            return  # The Modern sprites draw their own feedback.
+            return  # Modern controls render their own feedback.
         if name not in self.controls or (self.armed and self.down != self.armed):
             return
         rect, _, drag, _ = self.controls[name]
@@ -393,6 +394,12 @@ class Panel(QWidget):
     def dock_button(self):
         # A detached title can be dragged onto another window even on Wayland,
         # where native window moves are handled entirely by the compositor.
+        if self.modern:
+            from modern_controls import window_button
+
+            down = self.control("Dock", 5, 3, 14, 12, partial(self.desk.dock, self.key))
+            window_button(self.p, "Dock", 6, 4, down, self.hover == "Dock")
+            return
         if self.silver:
             self.control(
                 "Dock",
@@ -414,10 +421,7 @@ class Panel(QWidget):
             p.translate(3.5, 2.25)
             p.scale(0.8, 0.72)
         p.drawRoundedRect(3, 1, 16, 12, 2, 2)
-        p.setPen(QPen(QColor(ui["accent"]), 1.15))
-        p.drawLine(6, 4, 16, 4)
-        p.drawLine(11, 6, 11, 11)
-        p.drawPolyline(QPolygon([QPoint(8, 9), QPoint(11, 6), QPoint(14, 9)]))
+        symbol(p, "arrow-up", QRectF(3, 1, 16, 12).center(), 10, ui["accent"])
         p.restore()
 
     @property
@@ -1085,17 +1089,18 @@ class Main(Panel):
         ):
             pressed = self.control(key, x, 89, width, 15, fn)
             if self.art:
-                title = "↻" if key == "Repeat" else "123" if self.silver else "SHUFFLE"
+                repeat = "repeat-1" if s["repeat"] == "Track" else "repeat"
+                glyph = repeat if key == "Repeat" else "shuffle" if self.silver else ""
                 self.art.face(
                     x + (6 if key == "Shuffle" else 0) if self.silver else x + 1,
                     91,
                     17 if self.silver else width - 2,
                     12,
                     key,
-                    title,
+                    "" if glyph else "SHUFFLE",
                     on,
                     True,
-                    10 if key == "Repeat" else 7,
+                    glyph=glyph,
                 )
             self.blit("shufrep", x, 89, u, 15 * pressed + 30 * on, width, 15)
         self.transport(16, 88)
@@ -1581,13 +1586,12 @@ class Editor(Panel):
             self.line(area.x() + 3, area.y(), area.width() - 7, self.w.t("Drop files here"))
 
     def line(self, x, y, width, value, current=False, duration="", selected=False):
-        font = QFont(self.skin.font)
-        if self.art or self.modern:
-            font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         if self.modern:
-            font.setPixelSize(11)
-        else:
-            font.setPixelSize(8 if self.shaded else 10)
+            return modern_playlist.line(self, x, y, width, value, current, duration, selected)
+        font = QFont(self.skin.font)
+        if self.art:
+            font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+        font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
         key = "current" if current else "normal"
         colors = self.desk.playlist_colors
@@ -1606,7 +1610,7 @@ class Editor(Panel):
         self.p.drawText(
             QRect(x, y, width, self.row_height),
             flags | Qt.AlignmentFlag.AlignLeft,
-            render.display_text(metrics, visible),
+            display_text(metrics, visible),
         )
 
     def scroll_to_pointer(self, pos):
