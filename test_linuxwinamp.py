@@ -38,6 +38,7 @@ import install_deps
 import launcher
 import linux_session
 import skin_render
+import soak
 import themes
 from columns import DEFAULT_COLUMNS, FIELDS
 from dialogs import PlayerDialog
@@ -883,6 +884,7 @@ class TestCodecs(unittest.TestCase):
                     )
                 else:
                     args.append("-vn")
+                args.extend(soak.demo_encoder_options(fmt))
                 subprocess.run(
                     [*args, "-t", "0.35", "-threads", "1", *options.get(fmt, "").split(), path],
                     timeout=10,
@@ -1602,9 +1604,7 @@ class TestTags(unittest.TestCase):
                 "album_artist=Various Artists",
                 "-metadata",
                 "date=2026",
-                # FFmpeg 9 can pass the MP3's short first frame to WavPack,
-                # below its minimum block size. Use a fixed encoder block.
-                *(["-frame_size", "1024"] if suffix == "wv" else []),
+                *soak.demo_encoder_options(suffix),
                 str(path),
             ],
             check=True,

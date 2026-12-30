@@ -13,6 +13,12 @@ from pathlib import Path
 MIXED_FORMATS = ("mp3", "flac", "ogg", "m4a", "opus", "wma", "wv", "wav", "mp4")
 
 
+def demo_encoder_options(fmt):
+    # FFmpeg 9 can pass the demo MP3's short first frame to WavPack,
+    # below its minimum block size. Use a fixed encoder block instead.
+    return ["-frame_size", "1024"] if fmt == "wv" else []
+
+
 def mixed_queue(root, demo):
     """Keep the original demo intact and exercise fresh decoders at every transition."""
     paths = []
@@ -46,6 +52,7 @@ def mixed_queue(root, demo):
             str(rate),
             "-metadata",
             "REPLAYGAIN_TRACK_GAIN=-4 dB",
+            *demo_encoder_options(fmt),
             str(path),
         ]
         subprocess.run(args, timeout=15, check=True)
