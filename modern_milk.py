@@ -16,6 +16,8 @@ from pathlib import Path
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QTransform
 
+from modern_render import feedback_size
+
 W, H = 480, 240
 MAX_FILE = 256 * 1024
 
@@ -258,23 +260,23 @@ def _quad(x, y, w, h):
     return QPolygonF([QPointF(x, y), QPointF(x + w, y), QPointF(x + w, y + h), QPointF(x, y + h)])
 
 
-def _texture_point(v):
+def _texture_point(v, width, height):
     x, y = v["x"], v["y"]
-    dx, dy = (x - v["cx"]) * W, (y - v["cy"]) * H
+    dx, dy = (x - v["cx"]) * width, (y - v["cy"]) * height
     spin = v["rot"]
     c, s = math.cos(spin), math.sin(spin)
     # Per-pixel equations can overwrite the normalized mesh radius.
     # Keep both powers finite, including for a negative or oversized radius.
     exponent = clamp(v["zoomexp"], 0.1, 4) ** (2 * clamp(v["rad"]) - 1)
     zoom = clamp(v["zoom"], 0.5, 2) ** exponent
-    a = clamp(v["warp"], -12, 12) * 1.6
+    a = clamp(v["warp"], -12, 12) * min(width, height) / 150
     t = v["time"] * v["warp_speed"]
     wave = clamp(v["warp_scale"], 0.1, 9)
-    u = clamp(v["cx"], -2, 3) * W + (dx * c - dy * s) / (zoom * clamp(v["sx"], 0.25, 4))
-    z = clamp(v["cy"], -2, 3) * H + (dx * s + dy * c) / (zoom * clamp(v["sy"], 0.25, 4))
+    u = clamp(v["cx"], -2, 3) * width + (dx * c - dy * s) / (zoom * clamp(v["sx"], 0.25, 4))
+    z = clamp(v["cy"], -2, 3) * height + (dx * s + dy * c) / (zoom * clamp(v["sy"], 0.25, 4))
     return QPointF(
-        clamp(u - v["dx"] * W + a * math.sin(7 * y / wave + t), -W, 2 * W),
-        clamp(z - v["dy"] * H + a * math.cos(9 * x / wave - t), -H, 2 * H),
+        clamp(u - v["dx"] * width + a * math.sin(7 * y / wave + t), -width, 2 * width),
+        clamp(z - v["dy"] * height + a * math.cos(9 * x / wave - t), -height, 2 * height),
     )
 
 
@@ -286,10 +288,36 @@ class Renderer:
         self.init = equations(preset.code["per_frame_init"], self.env)
         self.frame = equations(preset.code["per_frame"], self.env)
         self.mesh = equations(preset.code["per_pixel"], self.vertex, 112)
-        self.previous = QImage()
+        self.previous = self.source = QImage()
+        self.width = self.height = 0
+        self.resize(W, H)
         self.frame_no = 0
         self.time = 0.0
         self.avg = [0.1, 0.1, 0.1]
+
+    def resize(self, width, height):
+        """Return the last frame at the new size without advancing the preset."""
+        width, height = max(1, round(width)), max(1, round(height))
+        if (width, height) == (self.width, self.height):
+            return self.previous
+        self.width, self.height = width, height
+        self.fw, self.fh = feedback_size(width, height)
+        self.cols = min(self.fw, max(6, min(18, round(self.fw / 40))))
+        self.rows = min(self.fh, max(6, min(14, round(self.fh / 40))))
+        # Always sample the most recent rendered frame. Repeated resizes while
+        # paused must not blur the original or gradually crop its edges.
+        image = self.source
+        if image.isNull() or (width, height) == (image.width(), image.height()):
+            self.previous = image
+        else:
+            fit = min(image.width() / width, image.height() / height)
+            crop = QRectF(0, 0, width * fit, height * fit)
+            crop.moveCenter(QPointF(image.width() / 2, image.height() / 2))
+            self.previous = QImage(width, height, QImage.Format.Format_RGB32)
+            with QPainter(self.previous) as p:
+                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+                p.drawImage(QRectF(0, 0, width, height), image, crop)
+        return self.previous
 
     def _values(self, bands, dt):
         v = self.env
@@ -300,12 +328,12 @@ class Renderer:
             frame=self.frame_no,
             fps=1 / max(0.001, dt),
             progress=0.0,
-            meshx=12.0,
-            meshy=6.0,
-            pixelsx=W,
-            pixelsy=H,
-            aspectx=1.0,
-            aspecty=H / W,
+            meshx=self.cols,
+            meshy=self.rows,
+            pixelsx=self.width,
+            pixelsy=self.height,
+            aspectx=self.width / max(self.width, self.height),
+            aspecty=self.height / max(self.width, self.height),
         )
         for i, (name, lo, hi) in enumerate((("bass", 0, 10), ("mid", 10, 30), ("treb", 30, 48))):
             level = sum(bands[lo:hi]) / (hi - lo)
@@ -321,100 +349,102 @@ class Renderer:
         self.frame_no += 1
         return v
 
-    def _feedback(self, p, v):
-        if self.previous.isNull():
+    def _feedback(self, p, v, previous):
+        if previous.isNull():
             return
         p.save()
         p.setOpacity(clamp(v["decay"]))
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         # Inverse-map a small shared vertex mesh onto the previous frame.
-        cols, rows = (12, 6) if self.mesh or v["warp"] or v["zoomexp"] != 1 else (1, 1)
-        w, h = W // cols, H // rows
+        cols, rows = (
+            (self.cols, self.rows) if self.mesh or v["warp"] or v["zoomexp"] != 1 else (1, 1)
+        )
+        width, height = self.fw, self.fh
+        diagonal = math.hypot(width, height)
+        x_edges = [round(i * width / cols) for i in range(cols + 1)]
+        y_edges = [round(i * height / rows) for i in range(rows + 1)]
         last = []
-        for j in range(rows + 1):
+        for j, bottom in enumerate(y_edges):
             row = []
-            y = j / rows
-            for i in range(cols + 1):
-                x = i / cols
+            dy = bottom - height / 2
+            for i, right in enumerate(x_edges):
+                dx = right - width / 2
                 self.vertex.clear()
                 self.vertex.update(v)
                 self.vertex.update(
-                    x=x,
-                    y=y,
-                    rad=math.hypot(x - 0.5, y - 0.5) * math.sqrt(2),
-                    ang=math.atan2(y - 0.5, x - 0.5) % math.tau,
+                    x=right / width,
+                    y=bottom / height,
+                    rad=math.hypot(dx, dy) * 2 / diagonal,
+                    ang=math.atan2(dy, dx) % math.tau,
                 )
                 for key, fn in self.mesh:
                     self.vertex[key] = fn()
-                row.append(_texture_point(self.vertex))
+                row.append(_texture_point(self.vertex, width, height))
                 if i and j:
                     src = QPolygonF([last[i - 1], last[i], row[i], row[i - 1]])
-                    dest = _quad((i - 1) * w, (j - 1) * h, w, h)
+                    left, top = x_edges[i - 1], y_edges[j - 1]
+                    dest = _quad(left, top, right - left, bottom - top)
                     transform = QTransform()
                     if QTransform.quadToQuad(src, dest, transform):
                         p.save()
-                        p.setClipRect((i - 1) * w, (j - 1) * h, w, h)
+                        p.setClipRect(left, top, right - left, bottom - top)
                         p.setTransform(transform)
-                        p.drawImage(0, 0, self.previous)
+                        p.drawImage(0, 0, previous)
                         p.restore()
             last = row
         p.restore()
         if v["echo_alpha"] > 0:
             p.save()
             p.setOpacity(clamp(v["echo_alpha"]))
-            p.translate(W / 2, H / 2)
+            p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+            p.translate(width / 2, height / 2)
             z = clamp(v["echo_zoom"], 0.2, 4)
             flip = int(v["echo_orient"])
             p.scale(-z if flip & 1 else z, -z if flip & 2 else z)
-            p.drawImage(-W // 2, -H // 2, self.previous)
+            p.drawImage(QPointF(-width / 2, -height / 2), previous)
             p.restore()
 
-    def _wave(self, p, v, wave):
+    def _wave(self, v, wave):
         mode = int(v["wave_mode"]) % 8
         scale = clamp(v["wave_scale"], 0, 20)
-        thick = bool(v["wave_thick"])
-        rgb = [clamp(v["wave_" + c]) for c in "rgb"]
-        if v["wave_brighten"] and max(rgb):
-            factor = max(rgb)
-            rgb = [c / factor for c in rgb]
-        alpha = v["wave_a"]
-        if v["modwavealphabyvolume"]:
-            lo, hi = v["modwavealphastart"], v["modwavealphaend"]
-            alpha *= clamp((v["bass"] - lo) / max(0.001, hi - lo))
-        x = W * clamp(v["wave_x"], -0.5, 1.5)
-        y = H * (1 - clamp(v["wave_y"], -0.5, 1.5))
+        short = min(self.width, self.height)
+        x = self.width * clamp(v["wave_x"], -0.5, 1.5)
+        y = self.height * (1 - clamp(v["wave_y"], -0.5, 1.5))
         mystery = clamp(v["wave_mystery"], -2, 2)
-        smoothing = clamp(v["wave_smoothing"], 0, 0.98)
         lines = [QPolygonF(), QPolygonF()]
         left, right = wave
         n = min(len(left), len(right))
         a = b = 0.0
-        count = 256
+        # Use the full stereo capture. Interpolate short decoder buffers so
+        # repeated samples do not become visible steps on a large display.
+        count = min(512, max(256, n))
+        smoothing = clamp(v["wave_smoothing"], 0, 0.98) ** (256 / count)
+        amplitude = (1 - smoothing) / 32768
+        tilt = mystery * math.pi / 2
+        cos, sin = math.cos(tilt), math.sin(tilt)
+        span = max(self.width, self.height) * 1.25
         for i in range(count):
             u = i / (count - 1)
             if n:
-                k = int((n - 1) * u)
-                a = a * smoothing + (1 - smoothing) * left[k] / 32768
-                b = b * smoothing + (1 - smoothing) * right[k] / 32768
+                position = (n - 1) * u
+                k = int(position)
+                j = min(k + 1, n - 1)
+                f = position - k
+                a = a * smoothing + amplitude * (left[k] + f * (left[j] - left[k]))
+                b = b * smoothing + amplitude * (right[k] + f * (right[j] - right[k]))
             if mode in (6, 7):
-                angle = mystery * math.pi / 2
-                t = (u - 0.5) * W * 1.25
+                t = (u - 0.5) * span
                 values = (
-                    (a * scale * H * 0.34 - H * 0.09, b * scale * H * 0.34 + H * 0.09)
+                    (short * (a * scale * 0.34 - 0.09), short * (b * scale * 0.34 + 0.09))
                     if mode == 7
-                    else ((a + b) * scale * H * 0.2,)
+                    else ((a + b) * scale * short * 0.2,)
                 )
                 for line, d in zip(lines, values):
-                    line.append(
-                        QPointF(
-                            x + t * math.cos(angle) - d * math.sin(angle),
-                            y + t * math.sin(angle) + d * math.cos(angle),
-                        )
-                    )
+                    line.append(QPointF(x + t * cos - d * sin, y + t * sin + d * cos))
             elif mode in (2, 3):
-                lines[0].append(QPointF(x + a * scale * H * 0.4, y + b * scale * H * 0.4))
+                lines[0].append(QPointF(x + a * scale * short * 0.4, y + b * scale * short * 0.4))
             elif mode == 4:
-                lines[0].append(QPointF(W * u, y + H * (a + b) * scale * 0.2))
+                lines[0].append(QPointF(self.width * u, y + short * (a + b) * scale * 0.2))
             else:
                 angle = u * math.tau + v["time"] * 0.32
                 radius = 0.23 + 0.11 * mystery + scale * (a + b) * 0.09
@@ -425,41 +455,86 @@ class Renderer:
                     angle += a * scale * 0.9
                     radius += 0.09 * math.sin(3 * angle + v["time"])
                 lines[0].append(
-                    QPointF(x + H * radius * math.cos(angle), y + H * radius * math.sin(angle))
+                    QPointF(
+                        x + short * radius * math.cos(angle), y + short * radius * math.sin(angle)
+                    )
                 )
         if mode == 0:
             lines[0].append(lines[0][0])
+        return [line for line in lines if not line.isEmpty()]
+
+    def _stroke(self, p, v, lines, *, glow):
+        rgb = [clamp(v["wave_" + c]) for c in "rgb"]
+        if v["wave_brighten"] and max(rgb):
+            factor = max(rgb)
+            rgb = [c / factor for c in rgb]
+        alpha = v["wave_a"]
+        if v["modwavealphabyvolume"]:
+            lo, hi = v["modwavealphastart"], v["modwavealphaend"]
+            alpha *= clamp((v["bass"] - lo) / max(0.001, hi - lo))
+        if alpha <= 0:
+            return
         p.save()
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        weight = max(1.0, math.sqrt(min(self.width, self.height) / H))
+        if glow:
+            # The soft underpainting scales up with the echo. Keep the fine
+            # antialiased trace on the output surface, even on a HiDPI screen.
+            p.scale(self.fw / self.width, self.fh / self.height)
+            # A zero-width cosmetic pen stays one antialiased pixel wide on
+            # the smaller surface, even with a fractional scale transform.
+            strokes = ((6 * weight, 0.1), (0, 0.32 if v["wave_thick"] else 0.66))
+        else:
+            strokes = ((1.0, 1.0),)
         if v["wave_additive"]:
             p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
-        for line in lines:
-            if line.isEmpty():
-                continue
-            for width, opacity in ((6, 0.09), (2.3 if thick else 1.15, 1)):
-                pen = QPen(QColor.fromRgbF(*rgb, clamp(alpha * opacity)), width)
-                pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
-                p.setPen(pen)
-                if v["wave_dots"]:
-                    p.drawPoints(line)
+        for width, opacity in strokes:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, width <= 1)
+            pen = QPen(QColor.fromRgbF(*rgb, clamp(alpha * opacity)), width)
+            pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
+            p.setPen(pen)
+            for line in lines:
+                draw = p.drawPoints if v["wave_dots"] else p.drawPolyline
+                if width == 0 and v["wave_thick"]:
+                    # A wide, antialiased path with hundreds of intersections
+                    # can stall the rasterizer on noisy audio. Spread a few
+                    # single-pixel traces around the center instead.
+                    d = weight * 0.42
+                    for dx, dy in ((d, 0), (-d, 0), (0, d), (0, -d)):
+                        p.translate(dx, dy)
+                        draw(line)
+                        p.translate(-dx, -dy)
                 else:
-                    p.drawPolyline(line)
+                    draw(line)
         p.restore()
 
     def render(self, wave, bands, dt):
         v = self._values(bands, clamp(dt, 0.0, 0.1))
-        frame = QImage(W, H, QImage.Format.Format_RGB32)
+        lines = self._wave(v, wave)
+        frame = QImage(self.fw, self.fh, QImage.Format.Format_RGB32)
         frame.fill(Qt.GlobalColor.black)
+        previous = self.previous
+        if not previous.isNull() and previous.size() != frame.size():
+            previous = previous.scaled(
+                frame.size(), transformMode=Qt.TransformationMode.SmoothTransformation
+            )
         with QPainter(frame) as p:
-            self._feedback(p, v)
-            self._wave(p, v, wave)
+            self._feedback(p, v, previous)
+            self._stroke(p, v, lines, glow=True)
+        if (self.fw, self.fh) != (self.width, self.height):
+            frame = frame.scaled(
+                self.width, self.height, transformMode=Qt.TransformationMode.SmoothTransformation
+            )
+        with QPainter(frame) as p:
+            self._stroke(p, v, lines, glow=False)
             inset = 0.0
             for edge in ("ob_", "ib_"):
-                size = H * clamp(v[edge + "size"], 0, 0.22)
+                size = min(self.width, self.height) * clamp(v[edge + "size"], 0, 0.22)
                 if size and v[edge + "a"] > 0:
                     p.setPen(QPen(QColor.fromRgbF(*(clamp(v[edge + c]) for c in "rgba")), size))
                     margin = inset + size * 0.5
-                    p.drawRect(QRectF(margin, margin, W - 2 * margin, H - 2 * margin))
+                    p.drawRect(
+                        QRectF(margin, margin, self.width - 2 * margin, self.height - 2 * margin)
+                    )
                 inset += size
             for key, composition in (
                 ("brighten", QPainter.CompositionMode.CompositionMode_Screen),
@@ -470,7 +545,7 @@ class Renderer:
                     p.drawImage(0, 0, frame.copy())
         if v["invert"]:
             frame.invertPixels()
-        self.previous = frame
+        self.previous = self.source = frame
         return frame
 
 

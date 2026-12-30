@@ -18,6 +18,8 @@ from random import Random
 from PyQt6.QtCore import QPointF, QRect, Qt
 from PyQt6.QtGui import QBrush, QColor, QImage, QPainter, QPen, QPolygonF
 
+from modern_render import draw_trace, feedback_size
+
 WIDTH, HEIGHT = 384, 192
 _MAX_BYTES = 1024 * 1024
 _MAX_RECORDS = 32
@@ -350,8 +352,6 @@ _BLEND = {
     9: _CM.CompositionMode_Darken,
 }
 _SMOOTH = Qt.TransformationMode.SmoothTransformation
-_RECT = QRect(0, 0, WIDTH, HEIGHT)
-_CX, _CY = WIDTH // 2, HEIGHT // 2
 
 
 def _blend(p, mode):
@@ -377,51 +377,68 @@ def _fade(frame, amount, rgb):
 
 
 def _mirror(frame, mask, state, transition):
-    for bit, horizontal, start in ((4, True, _CX), (8, True, 0), (1, False, _CY), (2, False, 0)):
+    w, h = frame.width(), frame.height()
+    cx, cy = w // 2, h // 2
+    for bit, horizontal, start in (
+        (4, True, w - cx),
+        (8, True, 0),
+        (1, False, h - cy),
+        (2, False, 0),
+    ):
         target = float(bool(mask & bit))
         value = state.get(bit, target)
         value += min(transition, max(-transition, target - value))
         state[bit] = value
         if not value:
             continue
-        reflected = frame.mirrored(horizontal, not horizontal)
-        area = QRect(start, 0, _CX, HEIGHT) if horizontal else QRect(0, start, WIDTH, _CY)
+        area = QRect(start, 0, cx, h) if horizontal else QRect(0, start, w, cy)
+        if area.isEmpty():
+            continue
+        source = (
+            QRect(w - area.right() - 1, 0, cx, h)
+            if horizontal
+            else QRect(0, h - area.bottom() - 1, w, cy)
+        )
+        reflected = frame.copy(source).mirrored(horizontal, not horizontal)
         with QPainter(frame) as p:
             p.setOpacity(value)
-            p.drawImage(area, reflected, area)
+            p.drawImage(area.topLeft(), reflected)
 
 
 def _line(p, flags, samples):
+    w, cy = p.device().width(), p.device().height() / 2
     position = flags >> 4 & 3
     kind = flags & 3
     if kind & 2:
-        base = (_CY / 2, 1.5 * _CY, _CY)[position]
-        scale = _CY / 2
+        base = (cy / 2, 1.5 * cy, cy)[position]
+        scale = cy / 2
     else:
-        base = (_CY, _CY, 1.5 * _CY)[position]
-        scale = _CY if position == 1 else -_CY
+        base = (cy, cy, 1.5 * cy)[position]
+        scale = cy if position == 1 else -cy
     points = QPolygonF(
         [
-            QPointF(i * (WIDTH - 1) / max(1, len(samples) - 1), base + v * scale)
+            QPointF(i * (w - 1) / max(1, len(samples) - 1), base + v * scale)
             for i, v in enumerate(samples)
         ]
     )
     if flags & 64:
         p.drawPoints(points)
     elif kind in (0, 3):
-        points.append(QPointF(WIDTH, base))
+        points.append(QPointF(w, base))
         points.append(QPointF(0, base))
         p.setBrush(p.pen().color())
         p.setPen(Qt.PenStyle.NoPen)
         p.drawPolygon(points)
     else:
-        p.drawPolyline(points)
+        draw_trace(p, points)
 
 
 def _radial(p, kind, fields, samples, frames):
+    w, h = p.device().width(), p.device().height()
+    cx, cy = w / 2, h / 2
     flags, size, option = fields
-    x = (_CX * 0.5, _CX * 1.5, _CX)[flags >> 4 & 3]
-    radius = min(HEIGHT, WIDTH) * max(0, min(size, 64)) / 32
+    x = (cx * 0.5, cx * 1.5, cx)[flags >> 4 & 3]
+    radius = min(h, w) * max(0, min(size, 64)) / 32
     if kind == 14:
         points = QPolygonF()
         for i in range(80):
@@ -429,9 +446,9 @@ def _radial(p, kind, fields, samples, frames):
             value = value if option else (value + 1) * 0.5
             r = (0.1 + 0.9 * value) * radius
             angle = -i * tau / 80
-            points.append(QPointF(x + cos(angle) * r, _CY + sin(angle) * r))
+            points.append(QPointF(x + cos(angle) * r, cy + sin(angle) * r))
         points.append(points[0])
-        p.drawPolyline(points)
+        draw_trace(p, points)
     else:
         for spoke in range(5):
             angle = spoke * tau / 5 + frames * 0.01 * option
@@ -440,8 +457,8 @@ def _radial(p, kind, fields, samples, frames):
             for i in range(64):
                 along = i / 64 * radius
                 across = samples[(64 * spoke + i) * len(samples) // 320] * (radius + along * 7) / 8
-                points.append(QPointF(x + c * along - s * across, _CY + s * along + c * across))
-            p.drawPolyline(points)
+                points.append(QPointF(x + c * along - s * across, cy + s * along + c * across))
+            draw_trace(p, points)
 
 
 def _feedback(frame, effect, beat, state):
@@ -461,21 +478,30 @@ def _feedback(frame, effect, beat, state):
     state["scale"] = value + min(3, max(-3, scale - value))
     zoom = 64 / max(32, 32 + value) if effect.kind == 4 else 31 / max(1, value)
     zoom = min(4, max(0.4, zoom))
+    w, h = frame.width(), frame.height()
+    cx, cy = w / 2, h / 2
     old = QImage(frame)
     with QPainter(frame) as p:
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, bool(smooth))
         p.setOpacity(0.5 if blend else 1)
-        p.translate(_CX, _CY)
+        p.translate(cx, cy)
         p.rotate(angle)
         p.scale(zoom, zoom)
-        p.translate(-_CX, -_CY)
+        p.translate(-cx, -cy)
         if effect.kind == 4:
             p.drawImage(0, 0, old)
         else:
-            p.fillRect(-WIDTH * 2, -HEIGHT * 3, WIDTH * 5, HEIGHT * 7, QBrush(old))
+            p.fillRect(-w * 2, -h * 3, w * 5, h * 7, QBrush(old))
+
+
+def _weight(w, h):
+    # Grow strokes more slowly than the canvas so fine lines stay distinct.
+    return max(1, math.sqrt(min(w / WIDTH, h / HEIGHT)))
 
 
 def _stars(p, fields, state, beat, dt):
+    w, h = p.device().width(), p.device().height()
+    cx, cy = w / 2, h / 2
     _, rgb, add, average, speed, count, pulse, burst, duration = fields
     if "stars" not in state:
         rng = Random(31)
@@ -494,13 +520,13 @@ def _stars(p, fields, state, beat, dt):
     for x, y, z in state["stars"]:
         depth = max(0.001, (z - travel) % 1)
         groups[min(7, int(depth * 8))].append(
-            QPointF(_CX * (1 + x * 0.48 / depth), _CY * (1 + y * 0.48 / depth))
+            QPointF(cx * (1 + x * 0.48 / depth), cy * (1 + y * 0.48 / depth))
         )
     _blend(p, 1 if add else 3 if average else 0)
     for i, group in enumerate(groups):
         shade = _color(rgb)
         shade.setAlpha(255 - i * 25)
-        p.setPen(QPen(shade, 1 if i > 2 else 1.6))
+        p.setPen(QPen(shade, _weight(w, h) * (1 if i > 2 else 1.6), cap=Qt.PenCapStyle.RoundCap))
         p.drawPoints(group)
 
 
@@ -511,6 +537,12 @@ class Renderer:
         self.preset = preset
         self.image = QImage(WIDTH, HEIGHT, QImage.Format.Format_RGB32)
         self.image.fill(Qt.GlobalColor.black)
+        self.source = self.image
+        self.filters = 0
+        for effect in preset.effects:
+            if effect.kind not in (3, 4, 6, 9):
+                break
+            self.filters += 1
         self.states = [{} for _ in preset.effects]
         self.frames = 0
         self.elapsed = 0
@@ -518,6 +550,13 @@ class Renderer:
         self.last_beat = -1
         self.energy = 0
         self.rng = Random(72)
+
+    def resize(self, width, height):
+        """Keep the original paused frame and the preset's accumulated state."""
+        width, height = max(1, round(width)), max(1, round(height))
+        if (width, height) != (self.image.width(), self.image.height()):
+            self.image = self.source.scaled(width, height, transformMode=_SMOOTH)
+        return QImage(self.image)
 
     def render(self, wave, bands, dt):
         dt = max(0, min(0.1, dt))
@@ -532,11 +571,19 @@ class Renderer:
             self.beats += 1
             self.last_beat = self.elapsed
         self.elapsed += dt
+        # Blur, fade and zoom the trailing image on a smaller surface. Restore
+        # the full canvas before drawing any new audio samples or geometry.
+        w, h = self.image.width(), self.image.height()
+        if self.filters:
+            self.image = self.image.scaled(*feedback_size(w, h), transformMode=_SMOOTH)
         if self.preset.clear:
             self.image.fill(Qt.GlobalColor.black)
         self.line_mode = 0
-        for effect, state in zip(self.preset.effects, self.states, strict=True):
-            self._apply(effect, state, waves, spectra, beat, dt)
+        for i, effect in enumerate(self.preset.effects, 1):
+            self._apply(effect, self.states[i - 1], waves, spectra, beat, dt)
+            if i == self.filters:
+                self.image = self.image.scaled(w, h, transformMode=_SMOOTH)
+        self.source = self.image
         self.frames += dt * 25
         return QImage(self.image)
 
@@ -547,6 +594,8 @@ class Renderer:
         if kind in (6, 7, 25, 26, 27, 30, 37, 39) and not values[0]:
             return
         image = self.image
+        w, h = image.width(), image.height()
+        cx, cy = w / 2, h / 2
         if kind == 40:
             if values[0] & 0x80000000:
                 self.line_mode = values[0]
@@ -571,8 +620,8 @@ class Renderer:
             if kind == 6:
                 ratio, opacity = {1: (0.5, 0.65), 2: (0.5, 0.33), 3: (0.33, 0.88)}[values[0]]
                 source = image.scaled(
-                    round(WIDTH * ratio),
-                    round(HEIGHT * ratio),
+                    max(1, round(w * ratio)),
+                    max(1, round(h * ratio)),
                     Qt.AspectRatioMode.IgnoreAspectRatio,
                     _SMOOTH,
                 )
@@ -590,7 +639,7 @@ class Renderer:
                 if kind == 30 and add:
                     p.setCompositionMode(_CM.CompositionMode_Plus)
                 p.setOpacity(opacity)
-                p.drawImage(_RECT, source)
+                p.drawImage(image.rect(), source)
             return
         if kind == 44:
             if values[0] == 0:
@@ -600,15 +649,17 @@ class Renderer:
                     p.drawImage(0, 0, source)
             elif values[0] == 1:
                 with QPainter(image) as p:
-                    p.fillRect(_RECT, QColor(0, 0, 0, 128))
+                    p.fillRect(image.rect(), QColor(0, 0, 0, 128))
             return
         with QPainter(image) as p:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             _blend(p, self.line_mode)
-            width = max(1, min(8, self.line_mode >> 16 & 255))
+            width = max(1, min(8, self.line_mode >> 16 & 255)) * _weight(w, h)
             if colors:
                 color = _cycle(colors, self.frames)
-                p.setPen(QPen(color, width))
+                p.setPen(
+                    QPen(color, width, cap=Qt.PenCapStyle.RoundCap, join=Qt.PenJoinStyle.RoundJoin)
+                )
             if kind in (0, 2, 14):
                 flags = values[0]
                 spectrum = kind == 0 and not flags & 2 or kind == 14 and values[2]
@@ -621,25 +672,25 @@ class Renderer:
                 rgb, average, every = values
                 if beat and every and self.beats % every == 0:
                     _blend(p, 3 if average else 0)
-                    p.fillRect(_RECT, _color(rgb))
+                    p.fillRect(image.rect(), _color(rgb))
             elif kind == 25:
                 _, rgb, blend, avg, first = values
                 if not first or not self.frames:
                     if blend != 2:
                         _blend(p, 1 if blend else 3 if avg else 0)
-                    p.fillRect(_RECT, _color(rgb))
+                    p.fillRect(image.rect(), _color(rgb))
             elif kind == 13:
                 angle = self.frames * 0.1
                 for sign, channel in zip((-1, 1), spectra[:2], strict=True):
-                    x = _CX + sign * cos(angle) * WIDTH / 4
-                    y = _CY + sign * sin(angle) * HEIGHT / 4
+                    x = cx + sign * cos(angle) * w / 4
+                    y = cy + sign * sin(angle) * h / 4
                     level = 0.15 + max(channel[:10])
                     p.drawPolyline(
                         QPolygonF(
                             [
                                 QPointF(
-                                    x + cos(i * tau * 0.4 - angle) * level * WIDTH / 8,
-                                    y + sin(i * tau * 0.4 - angle) * level * HEIGHT / 8,
+                                    x + cos(i * tau * 0.4 - angle) * level * w / 8,
+                                    y + sin(i * tau * 0.4 - angle) * level * h / 8,
                                 )
                                 for i in range(6)
                             ]
@@ -651,24 +702,32 @@ class Renderer:
                     if not sides & (1 << i):
                         continue
                     sign = 2 * i - 1
-                    x = _CX + sign * _CY / 2
+                    x = cx + sign * cx / 2
                     level = max(channel[:8])
                     angle = state.get(i, 0) + sign * (0.06 + 0.45 * level) * dt * 25
                     previous = state.get(i, angle - 0.1)
                     state[i] = angle
                     color = _color((left, right)[i])
-                    p.setPen(QPen(color, width))
+                    p.setPen(
+                        QPen(
+                            color,
+                            width,
+                            cap=Qt.PenCapStyle.RoundCap,
+                            join=Qt.PenJoinStyle.RoundJoin,
+                        )
+                    )
                     if fill:
                         p.setBrush(color)
-                    for radius in (-_CY * level, _CY * level):
+                    length = min(cx, cy) * level
+                    for radius in (-length, length):
                         p.drawPolygon(
                             QPolygonF(
                                 [
-                                    QPointF(x, _CY),
+                                    QPointF(x, cy),
                                     QPointF(
-                                        x + radius * cos(previous), _CY + radius * sin(previous)
+                                        x + radius * cos(previous), cy + radius * sin(previous)
                                     ),
-                                    QPointF(x + radius * cos(angle), _CY + radius * sin(angle)),
+                                    QPointF(x + radius * cos(angle), cy + radius * sin(angle)),
                                 ]
                             )
                         )
@@ -682,22 +741,23 @@ class Renderer:
                 p.setBrushOrigin(
                     int(dx * self.frames / 256) % spacing, int(dy * self.frames / 256) % spacing
                 )
-                p.fillRect(_RECT, QBrush(dot))
+                p.fillRect(image.rect(), QBrush(dot))
             elif kind == 27:
                 _stars(p, values, state, beat, dt)
             elif kind == 39:
                 _, rgb, blend, avg, channel, nbands = values
                 if blend != 2:
                     _blend(p, 1 if blend else 3 if avg else 0)
-                column = QImage(1, HEIGHT, QImage.Format.Format_RGB32)
+                column = QImage(1, h, QImage.Format.Format_RGB32)
                 source = spectra[channel]
-                for i in range(HEIGHT):
-                    value = source[i * nbands * len(source) // (HEIGHT * 576)]
+                for i in range(h):
+                    value = source[i * nbands * len(source) // (h * 576)]
                     column.setPixel(
                         0,
                         i,
                         0xFF000000
                         | sum(int((rgb >> shift & 255) * value) << shift for shift in (16, 8, 0)),
                     )
-                p.drawImage(state.get("x", 0), 0, column)
-                state["x"] = (state.get("x", 0) + 1) % WIDTH
+                x = state.get("x", 0) % w
+                p.drawImage(x, 0, column)
+                state["x"] = (x + 1) % w

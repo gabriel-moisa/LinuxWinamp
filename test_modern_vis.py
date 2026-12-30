@@ -6,8 +6,8 @@ import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
 
-from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QImage
+from PyQt6.QtCore import QRect, QSize, Qt
+from PyQt6.QtGui import QImage, QPainter
 from PyQt6.QtTest import QTest
 
 import modern_lcd
@@ -79,6 +79,53 @@ class TestAnimation(unittest.TestCase):
                     self.assertFalse(frame.isNull())
                     self.assertNotIn(frame, images)
                     images.append(frame)
+
+    def test_physical_frames_follow_skin_zoom_and_monitor_scale_without_new_audio(self):
+        scope = SimpleNamespace(live=True, spectrum_bins=[-38.0] * 257, data=[0.6] * 48)
+        engine = SimpleNamespace(visual_mode="preset", state="Playing")
+        panel = SimpleNamespace(
+            w=SimpleNamespace(engine=engine, scope=scope),
+            s={"modern_avs": "Stereo Glass", "modern_milk": "Northern Lights"},
+            preset_wave=([500, -500] * 100, [6100, -6100] * 100),
+        )
+        canvas = QImage(1920, 1200, QImage.Format.Format_RGB32)
+        canvas.setDevicePixelRatio(1.25)
+        for style in (*EFFECTS, "Aurora", "AVS", "MilkDrop"):
+            with self.subTest(style=style), QPainter(canvas) as p:
+                panel.s["modern_effect"] = style
+                engine.state = "Playing"
+                modern_vis.visual(p, panel, QRect(0, 0, 352, 160))
+                view = panel.preset_view if style in ("AVS", "MilkDrop") else panel.animation
+                first = view.frame
+                self.assertEqual(first.size(), QSize(440, 200))
+                engine.state = "Paused"
+                p.save()
+                p.scale(1.5, 1.5)
+                large = QRect(0, 0, 1024, 640)
+                modern_vis.visual(p, panel, large)
+                frame = view.frame
+                self.assertEqual(frame.size(), canvas.size())
+                modern_vis.visual(p, panel, large)
+                self.assertIs(view.frame, frame)
+                p.restore()
+                modern_vis.visual(p, panel, QRect(0, 0, 352, 160))
+                self.assertEqual(view.frame, first)
+                self.assertEqual(modern_vis.render_size(p, 3072, 1728), (2560, 1440))
+
+    def test_waveform_interpolates_short_buffers_and_spectrum_obeys_peak_setting(self):
+        scope = SimpleNamespace(
+            live=True, data=[0.2] * 48, held_bands=[0.75] * 48, waveform=False, wave=[16384, -16384]
+        )
+        panel = SimpleNamespace(w=SimpleNamespace(scope=scope), s={"modern_effect": "Waveform"})
+        canvas = QImage(1201, 800, QImage.Format.Format_RGB32)
+        with QPainter(canvas) as p:
+            modern_vis.visual(p, panel, canvas.rect())
+            self.assertGreater(canvas.pixelColor(300, 308).green(), 160)
+            self.assertLess(canvas.pixelColor(300, 216).green(), 100)
+            for peaks in (True, False):
+                panel.s.update(modern_effect="Spectrum", modern_peaks=peaks)
+                modern_vis.visual(p, panel, canvas.rect())
+                self.assertEqual(canvas.pixelColor(10, 203).green() > 160, peaks)
 
     def test_new_audio_only_and_freeze_on_pause_disabled_analysis_and_silence(self):
         engine = SimpleNamespace(visual_mode="spectrum", state="Playing")
@@ -204,15 +251,18 @@ class TestModernDrawer(WindowCase):
         wait_for(lambda: animation.frame is not first)
         self.click(main, "Pause")
         wait_for(lambda: w.engine.state == "Paused")
-        frozen = animation.frame
+        phase = animation.audio.phase
         self.click(main, "Full screen")
-        self.assertTrue(window.isFullScreen())
+        self.check_fullscreen(window)
+        window.grab()
+        frozen = animation.frame
         QTest.qWait(VISUAL_MS * 3)
         window.grab()
+        self.assertEqual(animation.audio.phase, phase)
         self.assertIs(animation.frame, frozen)
         QTest.keyClick(window, Qt.Key.Key_Escape)
         self.click(main, "Pause")
-        wait_for(lambda: animation.frame is not frozen)
+        wait_for(lambda: animation.audio.phase > phase)
         self.click(main, "Dock")
         self.assertIsNone(main.visual_window)
         self.assertIs(main.animation, animation)

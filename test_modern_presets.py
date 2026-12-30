@@ -222,10 +222,18 @@ class TestVisualPresets(WindowCase):
             w.toggle()
             wait_for(lambda: w.engine.state == "Paused")
             popup.grab()
-            frozen = main.preset_view.frame
+            view = main.preset_view
+            frozen, last = view.renderer.source, view.last
             QTest.qWait(120)
             popup.grab()
-            self.assertIs(frozen, main.preset_view.frame)
+            # A compositor may deliver the post-fullscreen size after pause.
+            # The output can resize, but no new audio or feedback may advance.
+            self.assertIs(view, main.preset_view)
+            self.assertIs(frozen, view.renderer.source)
+            self.assertEqual(last, view.last)
+            cached = view.frame
+            popup.grab()
+            self.assertIs(cached, view.frame)
             w.toggle()
             wait_for(lambda: w.engine.state == "Playing")
             popup.close()

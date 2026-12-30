@@ -177,7 +177,11 @@ class Display:
         self.last = None
         self.frame = QImage()
 
-    def image(self, panel):
+    def image(self, panel, width, height):
+        if (width, height) != (self.frame.width(), self.frame.height()):
+            resized = self.renderer.resize(width, height)
+            if not self.frame.isNull():
+                self.frame = resized
         now = monotonic()
         dt = now - self.last if self.last is not None else VISUAL_MS / 1000
         active = panel.w.engine.state == "Playing" and panel.w.engine.visual_mode == "preset"
@@ -189,7 +193,7 @@ class Display:
         return self.frame
 
 
-def image(panel):
+def image(panel, width, height):
     engine = panel.s["modern_effect"]
     name = current(panel, engine)
     display = getattr(panel, "preset_view", None)
@@ -207,4 +211,4 @@ def image(panel):
             panel.w.dirty()
             QTimer.singleShot(0, partial(panel.w.show_notice, f"{engine} · {exc}"))
         panel.preset_view = display = Display(engine, name, renderer)
-    return display.image(panel)
+    return display.image(panel, width, height)

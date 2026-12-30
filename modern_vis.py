@@ -16,6 +16,7 @@ from modern import label, sprite
 from modern_art import color, contrast, prepare
 from modern_controls import pill
 from modern_effects import EFFECTS
+from modern_render import draw_trace, render_size
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import gradient, polygon
 from widgets import spectrum_ranges
@@ -118,25 +119,38 @@ def settings(panel):
 def _palette():
     """Map a continuous field to hot amber, deep shadows and an icy core."""
     stops = (
-        (0, "#8e1001"),
-        (22, "#db3200"),
-        (44, "#ffbc17"),
-        (51, "#c14c03"),
-        (57, "#e87a04"),
-        (73, "#602704"),
-        (84, "#230801"),
-        (104, "#160201"),
-        (117, "#281805"),
-        (126, "#261403"),
-        (136, "#632b0d"),
-        (146, "#462404"),
-        (156, "#55816f"),
-        (163, "#5ebdf4"),
-        (180, "#61d7ff"),
-        (198, "#b2ffff"),
-        (217, "#92effe"),
-        (231, "#5cbbff"),
-        (255, "#71c6ff"),
+        (0, "#670801"),
+        (18, "#ca2300"),
+        (26, "#e73700"),
+        (33, "#fa6b00"),
+        (40, "#ffb114"),
+        (45, "#ffe15c"),
+        (49, "#ff9104"),
+        (54, "#d94d01"),
+        (60, "#ff8807"),
+        (67, "#993002"),
+        (73, "#602206"),
+        (78, "#7f3101"),
+        (88, "#330a00"),
+        (104, "#100309"),
+        (117, "#2a110b"),
+        (126, "#281005"),
+        (134, "#903105"),
+        (138, "#ff8c09"),
+        (143, "#5a1a0e"),
+        (146, "#27161d"),
+        (151, "#124575"),
+        (156, "#127abb"),
+        (163, "#55caff"),
+        (167, "#94f6ff"),
+        (174, "#389efc"),
+        (184, "#69dbff"),
+        (198, "#edffff"),
+        (208, "#85fbff"),
+        (216, "#489aff"),
+        (222, "#5efffb"),
+        (231, "#358cfe"),
+        (255, "#81d6ff"),
     )
     tones = QLinearGradient(0, 0, 256, 0)
     for value, rgb in stops:
@@ -147,19 +161,19 @@ def _palette():
     return [ramp.pixel(i, 0) for i in range(256)]
 
 
-def _ripple(source, margin, shift):
-    """Shift whole rows. Crop the overscan so there are no seams at the edges."""
-    width, height = source.width() - 2 * margin, source.height()
-    out = QImage(width, height, QImage.Format.Format_Grayscale8)
-    pixels = source.constBits().asstring(source.sizeInBytes())
-    dst = out.bits()
-    dst.setsize(out.sizeInBytes())
-    rows = memoryview(dst)
-    stride, dest_stride = source.bytesPerLine(), out.bytesPerLine()
-    for i in range(height):
-        offset = i * stride + margin + round(shift(i / height))
-        start = i * dest_stride
-        rows[start : start + width] = pixels[offset : offset + width]
+def _ripple(source, margin, width, height, shift):
+    """Warp and resize in one pass. Bilinear sampling smooths bright edges."""
+    out = QImage(width, height, source.format())
+    span = source.width() - 2 * margin
+    dy = source.height() / height
+    with QPainter(out) as painter:
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        destination = QRectF(0, 0, width, 1)
+        sample = QRectF(0, 0, span, dy)
+        for i in range(height):
+            destination.moveTop(i)
+            sample.moveTo(margin + shift(i / height), i * dy)
+            painter.drawImage(destination, source, sample)
     return out
 
 
@@ -167,7 +181,7 @@ def _ripple(source, margin, shift):
 def _field(step):
     """Slowly drifting current. Cache only the two adjacent keyframes."""
     t = step / 8
-    width, height = 52, 24
+    width, height = 64, 30
     table = bytearray(width * height)
     for j in range(height):
         y = j / height
@@ -188,58 +202,92 @@ def _field(step):
                 + 14 * sin(14 * u + 9 * v - 0.54 * t)
                 + 9 * sin(23 * v - 12 * u + t)
                 + 7 * sin(40 * u - 21 * v + 1.6 * t)
+                + 3.1 * sin(174 * u + 47 * v - 1.8 * t)
             )
             fire += 69 * max(0, 1 - abs((u - 0.29) * 5)) + 18 * max(0, 1 - abs((u - 0.55) * 10))
             table[j * width + i] = int(max(fire, core))
     return QImage(table, width, height, width, QImage.Format.Format_Grayscale8).copy()
 
 
-def _flow(t, bass, mid, treble):
-    # Interpolate the slow current before adding fast, audio-driven ripples.
-    # Only the final blit depends on the display resolution.
+def _flow(t, bass, mid, treble, width=600, height=204):
+    """Draw the slow field, then bend it across each output column and row."""
     step = int(t * 8)
     current = _field(step).copy()
     with QPainter(current) as painter:
         painter.setOpacity(t * 8 - step)
         painter.drawImage(0, 0, _field(step + 1))
-    field = QImage(768, 240, QImage.Format.Format_Grayscale8)
+
+    # Shade a compact field before the full-resolution passes. Leave enough
+    # overscan for all three waves at maximum level, even on odd-sized panels.
+    # Supersample narrow ridges in the drawer to prevent shimmer at small sizes.
+    columns, rows = min(width * 3 // 2, 848), min(height * 3 // 2, 480)
+    side = 1 + int(columns * 0.1)
+    top = 1 + int(rows * 0.08)
+    fringe = 1 + int(columns * 0.045)
+    field = QImage(columns + 2 * (side + fringe), rows + 2 * top, QImage.Format.Format_Grayscale8)
     with QPainter(field) as painter:
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         painter.drawImage(field.rect(), current)
     field = _ripple(
         field,
-        60,
+        side,
+        columns + 2 * fringe,
+        rows + 2 * top,
         lambda y: (
-            (8 + 16 * bass) * sin(23 * y + t)
-            + (7 + 7 * mid) * sin(37 * y - 2 * t)
-            + 4.5 * sin(58 * y + t)
-            + 2 * sin(98 * y - 1.5 * t)
-            + 1.5 * sin(172 * y + 2 * t)
-        ),
-    )
-    field = _ripple(
-        field.transformed(QTransform().rotate(90)),
-        18,
-        lambda x: (
-            7.5 * sin(27 * x + t)
-            + 3 * sin(39 * x - 1.4 * t)
-            + 1.5 * sin(92 * x + t)
-            + (0.5 + treble) * sin(187 * x - 1.5 * t)
-        ),
-    )
-    field = _ripple(
-        field.transformed(QTransform().rotate(-90)),
-        24,
-        lambda y: (
-            (6 + 8 * bass) * sin(17 * y - 1.6 * t)
-            + 4.5 * sin(32 * y + 1.54 * t)
-            + 1.5 * sin(64 * y - t)
-            + (1 + 3 * treble) * sin(113 * y + 2 * t)
+            (columns / 600)
+            * (
+                (8 + 16 * bass) * sin(23 * y + t)
+                + (7 + 7 * mid) * sin(37 * y - 2 * t)
+                + 4.5 * sin(58 * y + t)
+                + 2 * sin(98 * y - 1.5 * t)
+                + 1.5 * sin(172 * y + 2 * t)
+                + 0.8 * sin(296 * y + 2 * t)
+                + 0.4 * sin(479 * y - 2.2 * t)
+            )
         ),
     )
     field.reinterpretAsFormat(QImage.Format.Format_Indexed8)
     field.setColorTable(_palette())
-    return field.convertToFormat(QImage.Format.Format_RGB32)
+    field = field.convertToFormat(QImage.Format.Format_RGB32)
+
+    # Rotate first to keep the column pass on contiguous scanlines too.
+    overscan = 1 + int(width * 0.045)
+    field = _ripple(
+        field.transformed(QTransform().rotate(90)),
+        top,
+        rows,
+        width + 2 * overscan,
+        lambda x: (
+            (rows / 204)
+            * (
+                7.5 * sin(27 * x + t)
+                + 3 * sin(39 * x - 1.4 * t)
+                + 1.5 * sin(92 * x + t)
+                + (0.5 + treble) * sin(187 * x - 1.5 * t)
+                + 0.45 * sin(323 * x + 1.6 * t)
+                + 0.25 * sin(596 * x + 1.2 * t)
+                + 0.13 * sin(960 * x - 1.65 * t)
+            )
+        ),
+    )
+    return _ripple(
+        field.transformed(QTransform().rotate(-90)),
+        overscan,
+        width,
+        height,
+        lambda y: (
+            (width / 600)
+            * (
+                (6 + 8 * bass) * sin(17 * y - 1.6 * t)
+                + 4.5 * sin(32 * y + 1.54 * t)
+                + 1.5 * sin(64 * y - t)
+                + (1 + 3 * treble) * sin(113 * y + 2 * t)
+                + 0.66 * sin(206 * y + 1.5 * t)
+                + 0.36 * sin(457 * y - 1.3 * t)
+                + 0.18 * sin(735 * y + 2.8 * t)
+            )
+        ),
+    )
 
 
 class Audio:
@@ -322,21 +370,20 @@ class Animation:
         if active and bins is not None and bins is not self.source:
             self.source = bins
             changed = self.audio.advance(bins)
-        # Bound software rendering work on high-DPI monitors.
-        scale = min(1, 1600 / width, 1000 / height)
-        w, h = max(1, round(width * scale)), max(1, round(height * scale))
-        key = (selected, w, h) if selected != "Aurora" else selected
+        key = selected, width, height
         if self.key == key and not changed:
             return self.frame
         self.key = key
         a = self.audio
         if selected == "Aurora":
-            self.frame = _flow(a.phase, min(1, a.bass + 0.25 * a.pulse), a.mid, a.treble)
+            self.frame = _flow(
+                a.phase, min(1, a.bass + 0.25 * a.pulse), a.mid, a.treble, width, height
+            )
         else:
-            self.frame = QImage(w, h, QImage.Format.Format_RGB32)
+            self.frame = QImage(width, height, QImage.Format.Format_RGB32)
             with QPainter(self.frame) as painter:
                 painter.setRenderHint(QPainter.RenderHint.Antialiasing)
-                EFFECTS[selected](painter, w, h, a)
+                EFFECTS[selected](painter, width, height, a)
         return self.frame
 
 
@@ -351,42 +398,49 @@ def visual(p, panel, box):
     scope = panel.w.scope
     bands = scope.data
     selected = mode(panel)
-    if selected in modern_presets.ENGINES:
-        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawImage(QRect(0, 0, width, height), modern_presets.image(panel))
-        p.restore()
-        return
-    if selected in EFFECTS or selected == "Aurora":
-        if getattr(panel, "animation", None) is None:
-            panel.animation = Animation()
-        transform = p.deviceTransform()
-        frame = panel.animation.image(
-            panel, selected, width * transform.m11(), height * transform.m22()
-        )
+    if selected in modern_presets.ENGINES or selected in EFFECTS or selected == "Aurora":
+        w, h = render_size(p, width, height)
+        if selected in modern_presets.ENGINES:
+            frame = modern_presets.image(panel, w, h)
+        else:
+            if getattr(panel, "animation", None) is None:
+                panel.animation = Animation()
+            frame = panel.animation.image(panel, selected, w, h)
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
         p.drawImage(QRect(0, 0, width, height), frame)
         p.restore()
         return
     p.fillRect(0, 0, width, height, gradient(0, height, "#071427", "#112b54", "#030a1c"))
     if selected == "Waveform":
-        p.setPen(QPen(QColor("#9befff"), 1.4))
-        if scope.live and len(scope.wave):
+        # Place each decoded sample once. Repeating samples at every screen
+        # pixel produces a visible staircase on displays wider than the buffer.
+        weight = max(1.4, min(3.0, height / 460))
+        p.setPen(QPen(QColor("#9befff"), weight))
+        if scope.live and len(scope.wave) > 1:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
-            p.drawPolyline(
-                polygon(
-                    (i, height * (0.5 - 0.46 * scope.wave[i * len(scope.wave) // width] / 32768))
-                    for i in range(width)
-                )
+            step = (width - 1) / (len(scope.wave) - 1)
+            trace = polygon(
+                (i * step, height * (0.5 - 0.46 * sample / 32768))
+                for i, sample in enumerate(scope.wave)
             )
+            draw_trace(p, trace)
         else:
             p.drawLine(0, height // 2, width, height // 2)
     else:
         dx = width / len(bands)
+        gap = max(1, round(dx / 16))
+        pitch = max(3, round(height / 90))
         fill = gradient(0, height, "#fff8c7", "#54ddff", "#508aff", "#314dce")
         for i, level in enumerate(bands):
-            high = max(3, round((height - 4) * level)) if scope.live else 3
-            p.fillRect(QRectF(i * dx, height - high, dx - 1, high), fill)
-        for y in range(height - 1, 0, -3):
+            high = max(pitch, round((height - 4) * level)) if scope.live else pitch
+            x = round(i * dx)
+            bar = max(1, round((i + 1) * dx) - x - gap)
+            p.fillRect(x, height - high, bar, high, fill)
+            if scope.live and pitch >= 6 and panel.s["modern_peaks"]:
+                peak = round((height - 4) * scope.held_bands[i])
+                if peak > high + pitch // 2:
+                    p.fillRect(x, height - peak, bar, max(2, pitch // 5), QColor("#adf6ff"))
+        for y in range(height - 1, 0, -pitch):
             p.fillRect(0, y, width, 1, QColor(8, 21, 54, 170))
     p.restore()
 

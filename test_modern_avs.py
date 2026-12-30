@@ -55,6 +55,37 @@ class TestAVSPresets(unittest.TestCase):
                 one.render(WAVE, [], 0.04)
                 self.assertEqual(saved, active)
 
+    def test_full_size_presets_retain_feedback_and_timing_after_a_paused_resize(self):
+        for name, preset in modern_avs.PRESETS.items():
+            with self.subTest(preset=name):
+                renderer = modern_avs.Renderer(preset)
+                renderer.resize(1920, 1200)
+                for _ in range(2):
+                    full = renderer.render((WAVE, WAVE[::-1]), BANDS, 0.04)
+                    self.assertEqual(full.size(), QSize(1920, 1200))
+                small = renderer.resize(351, 157)
+                self.assertEqual(small.size(), QSize(351, 157))
+                self.assertEqual(renderer.render([], [], 0), small)
+                self.assertEqual(renderer.resize(1920, 1200), full)
+                self.assertEqual(renderer.frames, 2)
+                self.assertNotEqual(renderer.render([], [], 0.04), full)
+
+    def test_strokes_rasterize_at_target_resolution(self):
+        preset = self.read(HEADER + b"\x01" + record(0, 34, 1, 0xFF0000))
+        renderer = modern_avs.Renderer(preset)
+        renderer.resize(1920, 1200)
+        frame = renderer.render([0] * 512, [], 0.04)
+        self.assertGreater(frame.pixelColor(960, 600).red(), 230)
+        self.assertEqual(frame.pixelColor(960, 603).red(), 0)
+
+    def test_additive_trace_does_not_double_brightness_at_sample_joins(self):
+        preset = self.read(HEADER + b"\x01" + record(40, -2147418111) + record(0, 34, 1, 0x007788))
+        renderer = modern_avs.Renderer(preset)
+        renderer.resize(1920, 1200)
+        frame = renderer.render([0] * 512, [], 0.04)
+        values = [frame.pixelColor(x, 600).blue() for x in range(10, 1910)]
+        self.assertLessEqual(max(values) - min(values), 2)
+
     def test_real_legacy_fields_stereo_and_channel_mix(self):
         # A Simple line scope centered vertically, with one red palette entry.
         for channel, y in ((0, 120), (1, 72), (2, 96)):
