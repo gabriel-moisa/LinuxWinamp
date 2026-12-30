@@ -116,6 +116,7 @@ from playlists import (
 from replaygain import OPTIONS as GAIN_OPTIONS
 from skin import Skin
 from state import PlaylistImport, config_path
+from tag_dialog import BatchTagDialog, CoverChoice
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import TRAY_GRACE_MS, Indicator, create_tray, watch_native_tray
 from watch_dialog import WatchDialog
@@ -1630,16 +1631,14 @@ class Window(PlaylistEditor, Player):
             )
         if self.view != "Queue":
             items.append(("Add to queue", lambda: self.enqueue(indices)))
+        if len(tracks) > 1:
+            items.extend([None, ("Edit selected files", lambda: self.edit_files(tracks), "Alt+3")])
         if not web(src) and not Path(src).is_file():
             items.append(("Locate file", lambda: self.locate_file(src)))
         elif not web(src):
-            items.extend(
-                [
-                    None,
-                    ("Edit tags", lambda: self.edit_tags(src)),
-                    ("Convert", lambda: self.convert(src)),
-                ]
-            )
+            if len(tracks) < 2:
+                items.extend([None, ("Edit tags", lambda: self.edit_tags(src))])
+            items.append(("Convert", lambda: self.convert(src)))
         self.menu(
             items + [None, ("Remove", lambda: self.remove(indices), "Del")],
             self.table.viewport().mapToGlobal(point) if keyboard else None,
@@ -2186,6 +2185,19 @@ class Window(PlaylistEditor, Player):
         dlg.raise_()
         dlg.activateWindow()
 
+    def edit_files(self, sources):
+        if len(sources) == 1:
+            if not web(sources[0]):
+                self.edit_tags(sources[0])
+            return
+        if not sources:
+            return
+        if self.tag_jobs:
+            return self.show_notice(self.t("Already saving tags"))
+        dialog = BatchTagDialog(self, sources)
+        dialog.exec()
+        dialog.deleteLater()
+
     def edit_tags(self, src):
         if src in self.tag_jobs:
             return
@@ -2198,10 +2210,12 @@ class Window(PlaylistEditor, Player):
         editable = ext(src) in EDITABLE
         dlg, layout = self.dialog("Edit tags" if editable else "File info")
         dlg.setMinimumWidth(495)
+        body = box(dlg.scrollable_fields(), True, 12, 4)
         details = box(gap=16)
-        art = Art(self.art_pool)
-        art.load(src)
-        details.addWidget(art)
+        if not editable:
+            art = Art(self.art_pool)
+            art.load(src)
+            details.addWidget(art)
         specs = box(vertical=True, gap=5)
         filename = Elided("artist")
         filename.show_text(Path(src).name)
@@ -2223,8 +2237,12 @@ class Window(PlaylistEditor, Player):
             )
         )
         details.addLayout(specs, 1)
-        layout.addLayout(details)
+        body.addLayout(details)
+        if editable:
+            artwork = CoverChoice(self, src)
+            body.addWidget(artwork)
         form = QFormLayout()
+        form.setVerticalSpacing(6)
         fields = {}
         for field, title in FIELDS.items():
             edit = QLineEdit(info.get(field, ""))
@@ -2232,15 +2250,15 @@ class Window(PlaylistEditor, Player):
             edit.setAccessibleName(self.t(title))
             fields[field] = edit
             form.addRow(self.t(title), edit)
-        layout.addLayout(form)
+        body.addLayout(form)
         if editable and self.accept_dialog(dlg, layout):
             changes = {
                 key: field.text().strip()
                 for key, field in fields.items()
                 if field.text().strip() != info.get(key, "")
             }
-            if changes:
-                job = TagWriter(src, changes, original)
+            if changes or artwork.artwork is not None:
+                job = TagWriter(src, changes, original, artwork.artwork)
                 self.tag_jobs[src] = job
                 job.saved.connect(self.tags_saved)
                 job.failed.connect(self.tag_error)
@@ -2260,12 +2278,21 @@ class Window(PlaylistEditor, Player):
         self.error(self.t(message))
 
     def tags_saved(self, src, info):
-        self.pending_tags.discard(src)
-        self.lookup[src] = info
-        if src in self.library_paths:
-            self.update_library_date(src, int(time()))
+        self.files_updated({src: info})
+
+    def files_updated(self, updates):
+        if not updates:
+            return
+        now = int(time())
+        self.pending_tags.difference_update(updates)
+        self.lookup.update(updates)
+        library = self.library_paths.intersection(updates)
+        for src in library:
+            self.update_library_date(src, now)
+        if library:
             self.dirty()
-        if self.src == src:
+        if self.src in updates:
+            self.art.load(self.src)
             self.show_track()
         self.refresh_background()
 
@@ -2902,9 +2929,11 @@ class Window(PlaylistEditor, Player):
 
     def tag_selected(self):
         sel = self.edit_selection()
-        src = self.collection()[sel[0]] if sel else self.src
-        if src and not web(src):
-            self.edit_tags(src)
+        if sel:
+            rows = self.collection()
+            self.edit_files([rows[i] for i in sel])
+        elif self.src:
+            self.edit_files([self.src])
 
     def jump_time(self):
         if not self.engine.duration:

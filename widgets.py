@@ -176,6 +176,8 @@ def stylesheet(c, *, classic=False):
         border:1px solid {border};}}
     QPushButton#formAction:hover {{border-color:{accent}; background:{hover};}}
     QPushButton#formAction:disabled {{color:{muted}; background:transparent;}}
+    QDialog#batchTags QPushButton#primary {{min-height:28px; padding:0 10px;
+      border:1px solid {border};}}
     QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
     QPushButton#saveColumns:enabled, QPushButton#primary:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
     QScrollBar:horizontal {{height:9px; background:transparent;}}
@@ -194,6 +196,12 @@ def stylesheet(c, *, classic=False):
       lineedit-clear-button-icon:url("{clear}");
       border-radius:8px; selection-background-color:{accent}; selection-color:{ink};}}
     QLineEdit:focus {{border:1px solid {accent};}}
+    QDialog#batchTags QPlainTextEdit {{background:{card}; color:{nav};
+      selection-background-color:{accent}; selection-color:{ink};
+      border:1px solid {border}; border-radius:5px; padding:6px;}}
+    QDialog#batchTags QLineEdit:disabled, QDialog#batchTags QPushButton:disabled,
+    QWidget#frontCover QPushButton:disabled {{color:{inactive}; border-color:{rim};}}
+    QWidget#frontCover QLabel#coverPreview {{background:{card}; border-radius:5px;}}
     QTableView {{background:transparent; border:none; outline:none;
       selection-background-color:{selected}; selection-color:{text};}}
     QTableView::item {{border:0; padding:0 6px;}}
@@ -222,6 +230,7 @@ def stylesheet(c, *, classic=False):
         + extra
     ).format(
         family=FAMILY,
+        inactive=blend(c["text"], c["bg"], 0.35),
         check=glyph("check", c["accent"]),
         clear=ROOT / "icons" / "clear.svg",
         up=glyph("chevron-up", c["card"]),

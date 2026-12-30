@@ -6,6 +6,16 @@ Use disposable tagged files with known audio, multiple pictures, blank fields, a
 
 Check the Linux side in [`tag_editor.py`](../../tag_editor.py), [`media.py`](../../media.py), [`columns.py`](../../columns.py), [`classic_panels.py`](../../classic_panels.py), [`conversion.py`](../../conversion.py), [`linuxwinamp.py`](../../linuxwinamp.py).
 
+## 0.5.0 preview
+
+Select an album and press **Alt+3**. Check **Genre** and enter a new value. The other fields stay untouched, even when they show *Mixed values*. A checked empty field removes that tag. **Review changes** shows old and new values per file. Select a row to read its path and complete changes. **Back** revises the proposal. **Save** commits the reviewed changes.
+
+The front cover accepts a local JPEG or PNG of up to 16 MiB and 48 megapixels. **Reset** discards the proposed artwork edit. **Remove** removes the embedded front after you save. The editor leaves sidecar files and other picture types alone. MP4 and legacy Ogg cover lists have no picture types, so the first entry acts as the front. Removing it can reveal the next image. The player can also fall back to another picture or a nearby cover file.
+
+The batch worker reads each distinct file once for the selection, including repeated playlist entries. It stages each write in the original directory, verifies the tags and pictures and checks the file for external changes before replacement. Read-only and hard-linked files are reported separately and streams are never fetched. Cancel finishes the current file and leaves later files alone. **Retry failed files** reads those files again and requires another review. The previous successes remain saved.
+
+The comparison tables below keep the 0.2.0 baseline. See the [interactive checks](../../test_tag_dialog.py), [batch tests](../../test_batch_tags.py) and [artwork tests](../../test_tag_artwork.py).
+
 ## Read and edit tags
 
 The editable Linux set is MP3, FLAC, M4A, M4B, Ogg Vorbis and Opus. A file can be playable even when the editor opens it read-only. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp release history](https://winampheritage.com/version-history).

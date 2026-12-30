@@ -217,6 +217,10 @@ Choose **Add → Add to library → ~/Music** for a one-time scan. This keeps th
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 * On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinuxWinamp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinuxWinamp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
+### Editing tags and artwork in the 0.5.0 preview
+
+Press **Alt+3** for one local file, or select several tracks and choose **Edit selected files**. Tick only the fields you want to change. Leaving a checked field empty removes that tag. Choose a JPEG or PNG to replace the embedded front cover. **Review changes** shows the proposed edits for each file before **Save**. You can [retry just the failed files](docs/winamp/tags.md#050-preview).
+
 ### Tray clicks
 
 With Xfce Status Tray, left-click the lightning bolt to hide or restore LinuxWinamp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.

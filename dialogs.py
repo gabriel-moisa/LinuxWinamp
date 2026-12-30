@@ -1,7 +1,7 @@
 """Player tools that stay open across tray visibility changes."""
 
 from PyQt6 import sip
-from PyQt6.QtCore import QEventLoop, QSize, Qt
+from PyQt6.QtCore import QEventLoop, QPoint, QSize, Qt
 from PyQt6.QtWidgets import QApplication, QDialog, QLineEdit, QScrollArea, QWidget
 
 
@@ -20,7 +20,16 @@ class FormArea(QScrollArea):
 
     def reveal_field(self, previous, current):
         if current and self.isVisible() and self.widget().isAncestorOf(current):
+            # Qt follows the input cursor for a line edit. Reserve enough
+            # space above and below it for the complete field and focus ring.
             self.ensureWidgetVisible(current, 4, 6)
+            if isinstance(current, QLineEdit):
+                top = current.mapTo(self.viewport(), QPoint()).y()
+                bottom = top + current.height()
+                offset = min(0, top - 4) + max(0, bottom + 4 - self.viewport().height())
+                if offset:
+                    bar = self.verticalScrollBar()
+                    bar.setValue(bar.value() + offset)
 
     def sizeHint(self):
         body = self.widget()

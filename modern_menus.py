@@ -177,6 +177,14 @@ def _file(panel, menu):
         if not w.art.art.isNull():
             label = title(w, "Album Art") + " · " + label
         menu.addAction(label + "…", lambda: w.edit_tags(w.src))
+    if panel.key == "playlist" and panel.valid() and len(panel.selection) > 1:
+        tracks = [panel.selection[i] for i in sorted(panel.selection)]
+        w.fill(menu, [("Edit selected files", partial(w.edit_files, tracks), "Alt+3")])
+    elif panel.key == "library":
+        rows = w.selected()
+        if len(rows) > 1:
+            tracks = [w.collection()[i] for i in rows]
+            w.fill(menu, [("Edit selected files", partial(w.edit_files, tracks), "Alt+3")])
     w.fill(
         menu,
         [

@@ -1713,7 +1713,9 @@ class Editor(Panel):
             ("Move to top", partial(self.move_to, 0)),
             ("Move to bottom", partial(self.move_to, len(self.w.queue))),
         ]
-        if not web(src):
+        if len(tracks) > 1:
+            items.append(("Edit selected files", partial(self.w.edit_files, tracks), "Alt+3"))
+        elif not web(src):
             items.append(
                 ("Edit tags", partial(self.w.edit_tags, src))
                 if Path(src).is_file()
@@ -1809,7 +1811,7 @@ class Editor(Panel):
                 self.desk.menu("playlist", keyboard=True)
         elif key == "Alt+3":
             if self.w.queue:
-                self.w.edit_tags(self.w.queue[min(selection, default=self.w.index)])
+                self.w.edit_files([self.w.queue[i] for i in sorted(selection or {self.w.index})])
         elif key in ("Return", "Enter"):
             if selection:
                 self.play(min(selection))

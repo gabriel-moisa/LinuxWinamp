@@ -131,6 +131,10 @@ Pentru fișiere audio, playlisturi, conversii și presetări EQ, ferestrele de d
 3. Folosește **Smart Views** pentru liste dinamice. După schimbarea unei evaluări, rezultatele se actualizează. Coada aflată deja în redare rămâne neschimbată.
 4. În **Add → Watched folders**, selectează un folder și pornește prima scanare. Verificarea la pornire și scanarea periodică sunt opționale. Pentru eliminarea pieselor lipsă din bibliotecă, verifică lista și confirmă. Playerul mai face o scanare și păstrează fișierele de pe disc.
 
+### Etichete și coperte în versiunea de dezvoltare 0.5.0
+
+Apasă **Alt+3** pentru un fișier local sau selectează mai multe piese și alege **Editează fișierele selectate**. Bifează doar câmpurile pe care vrei să le modifici. Dacă lași un câmp bifat gol, eticheta respectivă se șterge. Poți alege o imagine JPEG sau PNG pentru coperta frontală încorporată. Apasă **Verifică modificările** înainte de **Salvează**. Dacă apar erori, poți [reîncerca doar pentru fișierele afectate](docs/winamp/tags.md#050-preview).
+
 ## Pictograma din panou
 
 În Xfce cu Status Tray, un clic stânga pe fulger ascunde sau readuce playerul. Clicul dreapta deschide meniul, iar clicul pe rotiță comută între redare și pauză. Redarea continuă când ascunzi ferestrele. La revenire regăsești panourile desprinse, textul din căutarea **J**, modificările nesalvate din **Setări** și fereastra video dacă era deschisă.
