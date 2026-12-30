@@ -7,13 +7,13 @@ from time import monotonic
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPen, QTransform
-from PyQt6.QtWidgets import QMenu
+from PyQt6.QtWidgets import QAbstractButton, QMenu
 
 import modern_presets
 from dialogs import PlayerDialog
 from media import VISUAL_MS
 from modern import label, sprite
-from modern_art import color, contrast
+from modern_art import color, contrast, prepare
 from modern_controls import pill
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import gradient, polygon
@@ -320,6 +320,32 @@ def visual(p, panel, box):
     p.restore()
 
 
+class _Reattach(QAbstractButton):
+    """Use the drawer control over the detached picture, including drag cancellation."""
+
+    def __init__(self, window):
+        super().__init__(window)
+        self.setText("Reattach Visualizer")
+        self.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
+        self.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.clicked.connect(window.close)
+
+    def paintEvent(self, event):
+        with QPainter(self) as p:
+            prepare(p, self.parent().panel.w.colors)
+            p.scale(self.width() / 116, self.height() / 15)
+            pill(
+                p,
+                QRect(0, 0, 116, 15),
+                self.text(),
+                glyph="arrow-down",
+                pressed=self.isDown(),
+                hovered=self.underMouse(),
+                size=9.5,
+            )
+
+
 class Visualizer(PlayerDialog):
     def __init__(self, panel):
         super().__init__(panel.w)
@@ -329,11 +355,29 @@ class Visualizer(PlayerDialog):
         self.setMinimumSize(250, 126)
         self.resize(550, 310)
         self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
+        self.dock_button = _Reattach(self)
+        panel.installEventFilter(self)
         self.finished.connect(self.reattach)
+
+    def layout_button(self):
+        scale = min(self.panel.scale, self.width() / 124)
+        margin = round(4 * scale)
+        self.dock_button.setGeometry(margin, margin, round(116 * scale), round(15 * scale))
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self.layout_button()
+
+    def eventFilter(self, source, event):
+        if event.type() == QEvent.Type.Resize and source is self.panel:
+            # The desk assigns panel.scale just after resizing the panel.
+            QTimer.singleShot(0, self.layout_button)
+        return super().eventFilter(source, event)
 
     def changeEvent(self, event):
         super().changeEvent(event)
-        if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "panel"):
+        if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "dock_button"):
+            self.dock_button.setVisible(not self.isFullScreen())
             self.panel.w.update_visuals()
 
     def reattach(self):
@@ -345,15 +389,12 @@ class Visualizer(PlayerDialog):
     def paintEvent(self, event):
         with QPainter(self) as p:
             visual(p, self.panel, self.rect())
-            if not self.isFullScreen():
-                sprite(p, "buttons_detach", 4, 4, 148, 76, 114, 21)
-                sprite(p, "buttons_detach", 9, 6, 153, 0, 106, 11)
 
     def mousePressEvent(self, event):
         if event.button() == Qt.MouseButton.RightButton:
             settings(self.panel)
-        elif not self.isFullScreen() and QRect(4, 4, 114, 21).contains(event.pos()):
-            self.close()
+        else:
+            super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event):
         self.showNormal() if self.isFullScreen() else self.showFullScreen()

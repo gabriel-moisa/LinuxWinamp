@@ -6,7 +6,7 @@ from PyQt6.QtCore import QRect, QRectF, Qt
 
 import modern_lcd
 from modern_art import blit, color
-from modern_controls import pill, seek_handle, transport, window_button
+from modern_controls import pill, slider_handle, transport, window_button
 from skin_render import TickerText
 from ui_graphics import draw_caption, symbol
 
@@ -141,7 +141,7 @@ def _seek(panel, x, width):
     )
     value = panel.preview if down else max(0, min(1, engine.position / engine.duration))
     thumb = x + round(value * travel)
-    seek_handle(
+    slider_handle(
         panel.p, QRect(thumb, 15, 24, 9), pressed=down, hovered=panel.hover == "Jump to time"
     )
 
@@ -368,7 +368,12 @@ def draw(panel):
         reset=lambda: w.option("mute", not panel.s["mute"]),
     )
     volume = 0 if panel.s["mute"] else round(panel.s["volume"] * 0.4)
-    blit(p, "player/progressbar.png", 168, 17, 10, 1, 2, 2, dw=volume + 5)
-    blit(p, "shade/volume.png", 164 + volume, 12, 20 if down else 0, 0, 16, 11)
+    slider_handle(
+        p,
+        QRect(164 + volume, 12, 16, 11),
+        pressed=down,
+        hovered=panel.hover == "Volume",
+        rail_start=168,
+    )
     if width > 413:
         _wide_display(panel)

@@ -319,6 +319,15 @@ class TestModernLibrary(WindowCase):
         self.assertGreater(self.nav.horizontalScrollBar().maximum(), 0)
         self.assertEqual(self.nav.links[("saved", name)].toolTip(0), name)
 
+    def test_sidebar_fits_wider_linux_fallback_font(self):
+        with patch("modern_library.FAMILY", "DejaVu Sans"):
+            self.open()
+            self.panel.desk.set_scale("library", 100)
+            self.panel.desk.resize_panel("library", 708, 400)
+            self.app.processEvents()
+            self.assertLessEqual(self.nav.sizeHintForColumn(0), self.nav.viewport().width())
+            self.assertGreaterEqual(self.w.bottom.width(), 480)
+
     def test_large_audio_browser_does_not_recount_during_playback_sync(self):
         w = self.w
         rows = w.s["library"] = [f"/test/{i}.mp3" for i in range(17000)]

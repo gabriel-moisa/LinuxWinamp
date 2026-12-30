@@ -134,3 +134,16 @@ def blit(p, name, x, y, sx=0, sy=0, width=None, height=None, *, dw=None, dh=None
     h = sheet.height() - sy if height is None else height
     target = QRectF(x, y, w if dw is None else dw, h if dh is None else dh)
     p.drawPixmap(target, sheet, QRectF(sx, sy, w, h))
+
+
+def library_frame(p, width, height, *, top=18):
+    """Draw the shared Library, Station Info and Album Art frame below the title."""
+    sheet = "window/mlwindow.png"
+    for x, sx, bx, bsx in ((0, 0, 0, 0), (width - 6, 58, width - 20, 44)):
+        blit(p, sheet, x, top, sx, 0, 6, 5)
+        # Row 17 is a black divider. Keep the straight rail down to the
+        # last 45 pixels and take only the lower corners from the sheet.
+        blit(p, sheet, x, top + 5, sx, 5, 6, 5, dh=height - top - 50)
+        blit(p, sheet, bx, height - 45, bsx, 23, 20, 45)
+    blit(p, sheet, 6, top, 20, 0, 10, 5, dw=width - 12)
+    blit(p, sheet, 20, height - 10, 30, 58, 10, 10, dw=width - 40)

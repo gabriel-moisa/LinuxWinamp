@@ -20,6 +20,8 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 
 ## Other checks
 
+- **0.5.0 preview** · Compare the amber volume grip in the main window and WindowShade. Hover over the LCD's EQ, Repeat and Shuffle buttons. Only the target should light up. Detach the visualizer, then drag off **Reattach Visualizer** before releasing. The window stays detached until you click the button. Check that the Library, Album Art and Station Info side rails are continuous. [Detached control tests](../../test_detached_controls.py)
+
 - **0.5.0 preview** · Select **Good Ol' Winamp** at 130% and compare the standard playback controls with the compact bar. Press Play, drag off the button and release. The rim should change without covering the symbol or triggering playback. Repeat at 100%, 125%, 150% and 200%. Check that the [clock and controls](../../test_modern_controls.py) stay inside their bounds. Widen WindowShade to expose the extra controls and check the background behind **ON TOP** and **COLORS**.
 - In the EQ, check the crossfade time, frequency labels and translated options. In the playlist, check that the duration stays visible beside a long title. In the Library, check the top and bottom of the toolbar icons. Change the desktop scale while keeping the skin at 130%.
 - **0.4.5** · Choose **Good Ol' Winamp** at 130% zoom. Look for a dark, inset lower edge below the transport controls and a curved opening around **CONFIG**. Click its label or arrow, detach the EQ, resize the player and dock the EQ again. Both lower corners should follow the outline. Check the menu text, VIDEO/VIS, bitrate, sample rate and scrolling title at 125%, 130% and 150%. The player draws the lit dots from the original ticker font separately at fractional zoom.

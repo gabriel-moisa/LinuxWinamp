@@ -190,6 +190,50 @@ class TestModernControls(WindowCase):
                         self.assertAlmostEqual(min(middle), start * zoom, delta=1.5)
                         self.assertLess(max(middle), round((left + 36) * zoom))
 
+    def test_volume_grip_has_three_distinct_states_and_stays_on_its_rail(self):
+        for zoom in (1, 1.25, 1.30, 1.5, 2):
+            for width, height, travel in ((21, 13, 65), (16, 11, 40)):
+                for position in (0, travel // 2, travel):
+                    states = []
+                    for hover, down in ((False, False), (True, False), (True, True)):
+                        draw = partial(
+                            controls.slider_handle,
+                            rect=QRect(3 + position, 3, width, height),
+                            pressed=down,
+                            hovered=hover,
+                            rail_start=5,
+                        )
+                        image = render(draw, travel + width + 6, height + 6, zoom)
+                        box = QRectF(3 * zoom, 3 * zoom, (travel + width) * zoom, height * zoom)
+                        self.assertTrue(box.toAlignedRect().contains(bounds(image)))
+                        self.assertNotIn(image, states)
+                        states.append(image)
+
+    def test_lcd_button_feedback_does_not_change_adjacent_indicators(self):
+        for theme in ({}, DARK):
+            for zoom in (1, 1.3, 2):
+                settings = {"enabled": False, "repeat": "Track", "shuffle": True}
+
+                def draw(hover=None, down=None, settings=settings, zoom=zoom, theme=theme):
+                    def paint(p):
+                        p.translate(-173, -49)
+                        modern.readouts(p, {}, settings, hovered=hover, pressed=down)
+
+                    return render(paint, 37, 29, zoom, groups=theme)
+
+                idle = draw()
+                for name, x, y, w, h in (
+                    ("Equalizer", 17, 3, 17, 11),
+                    ("Display repeat", 3, 14, 15, 12),
+                    ("Display shuffle", 18, 14, 16, 12),
+                ):
+                    area = QRectF(x * zoom, y * zoom, w * zoom, h * zoom).toAlignedRect()
+                    hover, down = draw(name), draw(name, name)
+                    self.assertNotEqual(hover, down)
+                    for state in (hover, down):
+                        self.assertNotEqual(state, idle)
+                        self.assertTrue(area.contains(bounds(state, idle)))
+
     def test_clock_keeps_hours_sign_and_seconds_inside_its_refresh_area(self):
         engine = SimpleNamespace(state="Playing")
         elapsed = SimpleNamespace(text=lambda: value)

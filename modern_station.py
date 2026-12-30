@@ -5,7 +5,7 @@ from PyQt6.QtGui import QColor, QPainter
 from PyQt6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton
 
 from dialogs import PlayerDialog
-from modern_art import blit, prepare
+from modern_art import blit, library_frame, prepare
 from modern_tools import ToolClose, tool_titlebar
 from radio import clean
 from skin_render import gradient
@@ -218,13 +218,7 @@ class StationInfo(PlayerDialog):
             p.scale(self.scale, self.scale)
             prepare(p, self.w.colors)
             tool_titlebar(p, 418, self.windowTitle())
-            sheet = "window/mlwindow.png"
-            for x, sx, bx, bsx in ((0, 0, 0, 0), (412, 58, 398, 44)):
-                blit(p, sheet, x, 18, sx, 0, 6, 5)
-                blit(p, sheet, x, 23, sx, 5, 6, 5, dh=162)
-                blit(p, sheet, bx, 178, bsx, 16, 20, 52)
-            blit(p, sheet, 6, 18, 20, 0, 10, 5, dw=406)
-            blit(p, sheet, 20, 220, 30, 58, 10, 10, dw=378)
+            library_frame(p, 418, 230)
             p.fillRect(6, 23, 406, 197, QColor("#1c3d7d"))
             p.fillRect(6, 23, 406, 39, gradient(23, 39, "#ccd2e3", "#546c9c", "#223a66", "#415c92"))
             blit(p, "player/bolt.png", 13, 30, 33, 1, 18, 20, dw=22, dh=25)

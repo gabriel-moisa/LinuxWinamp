@@ -65,6 +65,26 @@ class TestModernSilver(WindowCase):
             self.assertIs(w.engine.current, deck)
             preferences.assert_not_called()
 
+    def test_volume_grip_reaches_both_ends_in_the_drawer_and_compact_bar(self):
+        main = self.open(True)
+        for compact in (False, True):
+            if compact:
+                self.w.desk.shade("main")
+                self.app.processEvents()
+            main.grab()
+            rect = main.controls["Volume"][0]
+            self.click(main, "Mute")
+            self.assertTrue(self.w.s["mute"])
+            for x, value in (
+                (rect.left() + 1, 0),
+                (rect.center().x(), 50),
+                (rect.right() - 1, 100),
+            ):
+                pos = QPoint(x, rect.center().y()) * main.scale
+                QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=pos)
+                self.assertFalse(self.w.s["mute"])
+                self.assertAlmostEqual(self.w.s["volume"], value, delta=5)
+
     def test_config_reopens_floating_eq_with_visualizations_expanded(self):
         main = self.open(True)
         d = self.w.desk

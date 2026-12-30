@@ -105,8 +105,8 @@ def pill(
     p.restore()
 
 
-def seek_handle(p, rect, *, pressed, hovered, rail_start=None):
-    """Keep the playhead visible over both the blue display and dark housing."""
+def slider_handle(p, rect, *, pressed, hovered, rail_start=None):
+    """Draw the playhead and volume grip at the actual display resolution."""
     p.save()
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(Qt.PenStyle.NoPen)
@@ -130,7 +130,7 @@ def seek_handle(p, rect, *, pressed, hovered, rail_start=None):
     p.drawRoundedRect(body, radius, radius)
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(QColor("#69350b"))
-    for dx in (-3, 0, 3):
+    for dx in (-3, 0, 3) if body.width() >= 16 else (-1.5, 1.5):
         half = body.height() * 0.23
         p.drawRoundedRect(QRectF(x + dx - 0.6, y - half, 1.2, 2 * half), 0.5, 0.5)
     p.restore()

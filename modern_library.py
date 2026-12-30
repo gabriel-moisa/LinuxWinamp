@@ -32,7 +32,7 @@ from PyQt6.QtWidgets import (
 import modern_covers
 from columns import FIELDS
 from media import basic_info
-from modern_art import PALETTES, blit, color, contrast, prepare
+from modern_art import PALETTES, blit, color, contrast, library_frame, prepare
 from player import clock
 from themes import blend
 from ui_graphics import FAMILY, ui_font
@@ -89,13 +89,7 @@ def _palette(colors):
 def draw(panel):
     """The Library frame uses a five-pixel top edge and a ten-pixel bottom."""
     p, w, h = panel.p, panel.logical_width, panel.logical_height
-    sheet = "window/mlwindow.png"
-    for x, sx, bx, bsx in ((0, 0, 0, 0), (w - 6, 58, w - 20, 44)):
-        blit(p, sheet, x, 35, sx, 0, 6, 5)
-        blit(p, sheet, x, 40, sx, 5, 6, 5, dh=h - 85)
-        blit(p, sheet, bx, h - 52, bsx, 16, 20, 52)
-    blit(p, sheet, 6, 35, 20, 0, 10, 5, dw=w - 12)
-    blit(p, sheet, 20, h - 10, 30, 58, 10, 10, dw=w - 40)
+    library_frame(p, w, h, top=35)
     ui = _palette(panel.w.colors)
     p.fillRect(6, 40, w - 12, h - 50, QColor(ui["frame"]))
     if hasattr(panel, "navigation") and not panel.navigation.isHidden():
@@ -1020,7 +1014,9 @@ def arrange(panel):
         width = min(
             max(width, panel.navigation.preferred_width),
             bounds.width() - round(17 * z) - 480,
-            round(bounds.width() * 0.24),
+            # A wider system fallback such as DejaVu Sans needs room for
+            # "Recently Modified" and the scrollbar at the default width.
+            round(bounds.width() * 0.27),
         )
         panel.contents.resize(bounds, width)
         panel.navigation.show()

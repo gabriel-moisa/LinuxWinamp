@@ -16,7 +16,7 @@ import modern_covers
 from dialogs import PlayerDialog
 from equalizer import PRESETS
 from media import basic_info
-from modern_art import blit, color, prepare
+from modern_art import blit, color, library_frame, prepare
 from modern_controls import window_button
 from modern_menus import title
 from skin_render import gradient
@@ -419,13 +419,7 @@ class Cover(PlayerDialog):
             prepare(p, self.w.colors)
             p.scale(self.width() / width, self.height() / height)
             tool_titlebar(p, width, self.windowTitle())
-            sheet = "window/mlwindow.png"
-            for x, sx, bx, bsx in ((0, 0, 0, 0), (width - 6, 58, width - 20, 44)):
-                blit(p, sheet, x, 18, sx, 0, 6, 5)
-                blit(p, sheet, x, 23, sx, 5, 6, 5, dh=height - 68)
-                blit(p, sheet, bx, height - 52, bsx, 16, 20, 52)
-            blit(p, sheet, 6, 18, 20, 0, 10, 5, dw=width - 12)
-            blit(p, sheet, 20, height - 10, 30, 58, 10, 10, dw=width - 40)
+            library_frame(p, width, height)
             modern_covers.paint(
                 p, QRect(6, 23, width - 12, height - 33), self.preview.pixmap, self.w.colors
             )

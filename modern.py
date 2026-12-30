@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QRegion
 
 import modern_lcd
 from modern_art import blit, color, contrast, pix
-from modern_controls import bolt, pill, seek_handle, transport, window_button
+from modern_controls import bolt, pill, slider_handle, transport, window_button
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import SEGMENTS, gradient
 from ui_graphics import draw_caption, symbol, ui_font
@@ -250,8 +250,13 @@ def volume(panel):
         reset=lambda: w.option("mute", not s["mute"]),
     )
     offset = round(65 * s["volume"] / 100) if not s["mute"] else 0
-    sprite(p, "progressbar", 185, 150, 10, 1, 2, 2, dw=offset + 5)
-    sprite(p, "button_volume", 183 + offset, 145, 60 if down else 0, 0, 21, 13)
+    slider_handle(
+        p,
+        QRect(183 + offset, 145, 21, 13),
+        pressed=down,
+        hovered=panel.hover == "Volume",
+        rail_start=185,
+    )
 
 
 def about(panel):
@@ -272,7 +277,7 @@ def pattern(p, sheet, x, y, sx, sy, width, height, span):
         sprite(p, sheet, x + offset, y, sx, sy, min(width, span - offset), height)
 
 
-def readouts(p, info, settings):
+def readouts(p, info, settings, *, hovered=None, pressed=None):
     rate = info.get("rate")
     ink = color(p.modern_groups, "DisplayElements", "#ffffff")
     digits_ink = contrast(ink, color(p.modern_groups, "Display", "#1c3d7d"))
@@ -305,13 +310,30 @@ def readouts(p, info, settings):
                 p.drawEllipse(QRectF(x + 2.5 + 2.9 * i, 66.5, 4, 4))
     else:
         sprite(p, "songinfo", 101, 64, 0, 43, 74, 9)
-    p.setOpacity(1 if settings["enabled"] else 0.32)
-    draw_caption(p, QRect(192, 55, 12, 7), "EQ", ink)
-    p.setOpacity(1 if settings["repeat"] != "None" else 0.28)
+    # These three status indicators are also buttons. Light only the target,
+    # preserving its actual on/off state when the pointer leaves.
     repeat = "repeat-1" if settings["repeat"] == "Track" else "repeat"
-    symbol(p, repeat, QRectF(178, 63, 12, 12).center(), 11, ink)
-    p.setOpacity(1 if settings["shuffle"] else 0.28)
-    symbol(p, "shuffle", QRectF(192, 63, 12, 12).center(), 11, ink)
+    for name, rect, glyph, active in (
+        ("Equalizer", QRectF(190, 52, 17, 11), "", settings["enabled"]),
+        ("Display repeat", QRectF(176, 63, 15, 12), repeat, settings["repeat"] != "None"),
+        ("Display shuffle", QRectF(191, 63, 16, 12), "shuffle", settings["shuffle"]),
+    ):
+        down = pressed == name
+        lit = hovered == name or down
+        p.setOpacity(1 if lit or active else 0.28)
+        if lit:
+            panel_box(
+                p,
+                rect.adjusted(0.5, 0.5, -0.5, -0.5),
+                ink if down else Qt.BrushStyle.NoBrush,
+                ink,
+                2,
+            )
+        fg = digits_ink if down else ink
+        if glyph:
+            symbol(p, glyph, rect.center(), 10 if lit else 11, fg)
+        else:
+            draw_caption(p, QRect(192, 54, 13, 7), "EQ", fg)
     p.restore()
 
 
@@ -328,7 +350,7 @@ def screen(panel):
         p.fillRect(10, 44, width - 10, 54, color)
     sprite(p, "displayoverlay", 5, 38, 0, 0, 21, 63)
     sprite(p, "displayoverlay", width - 16, 38, 56, 0, 17, 63)
-    readouts(p, w.now_info(), s)
+    readouts(p, w.now_info(), s, hovered=panel.hover, pressed=panel.down)
     panel.control("Settings", 98, 51, 78, 25, w.preferences)
     panel.control("Equalizer", 190, 51, 17, 12, lambda: w.option("enabled", not s["enabled"]))
     panel.control("Display repeat", 176, 63, 15, 12, w.cycle)
@@ -349,21 +371,13 @@ def screen(panel):
 def player_frame(panel):
     p = panel.p
     width = panel.logical_width
-    # Only the last three rows of the drawer show below the rail. The CONFIG
-    # button sits behind the rail's transparent notch, just like the drawer.
+    # Only the last three rows of the drawer show below the rail.
     sprite(p, "drawer_bg", 10, 148, 10, 117, 10, 16)
     sprite(p, "drawer_bg", 20, 148, 20, 117, 20, 16, dw=width - 40)
     sprite(p, "drawer_bg", width - 20, 148, 50, 117, 10, 16)
     pressed = panel.control("Config", width - 78, 138, 37, 25, partial(panel.desk.toggle, "eq"))
     opened = "eq" in panel.s["skin_panels"]
     sprite(p, "config_tabs", width - 80, 148, 139, 117, 41, 15)
-    pill(
-        p,
-        QRect(width - 73, 152, 27, 9),
-        glyph="chevron-up" if opened else "chevron-down",
-        pressed=pressed,
-        hovered=panel.hover == "Config",
-    )
     # The upper and lower rails have separate fixed ends. Only their middles stretch.
     blit(p, "window/main.png", 0, 35, 0, 0, 180, 126)
     blit(p, "window/main.png", 180, 35, 200, 0, 20, 126, dw=width - 270)
@@ -377,6 +391,15 @@ def player_frame(panel):
     # Cover the lettering baked into the sheet with the adjacent blank gradient.
     blit(p, "window/main2.png", width - 74, 141, 139, 11, 3, 7, dw=29)
     draw_caption(p, QRect(width - 76, 141, 33, 7), "CONFIG", ink)
+    # Paint the complete button last. At fractional scale the rail's edge
+    # can otherwise bleed into the bevel and the tip of the arrow.
+    pill(
+        p,
+        QRect(width - 73, 152, 27, 9),
+        glyph="chevron-up" if opened else "chevron-down",
+        pressed=pressed,
+        hovered=panel.hover == "Config",
+    )
 
 
 def main_face(panel):
@@ -581,7 +604,7 @@ def live_field(panel, field):
         if e.duration:
             down = panel.down == "Jump to time"
             pos = panel.preview if down else max(0, min(1, e.position / e.duration))
-            seek_handle(
+            slider_handle(
                 p,
                 QRect(6 + round((size - 36) * pos), 110, 36, 13),
                 pressed=down,
