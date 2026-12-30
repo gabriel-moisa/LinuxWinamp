@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.4.4** · Choose [which files open in LinuxWinamp](#commands-and-file-associations) on first launch or from **Ctrl+P → File associations**. Every box starts unchecked. Only **Set as default** changes your choices.
+
 **New in 0.4.3** · Try nine original [MilkDrop and AVS visualizations](docs/winamp/visuals.md#modern-silver-in-043) in Modern Silver. Click a Library cover to follow the selected track in a resizable Album Art window. Right-click the LCD to adjust the meters.
 
 ![LinuxWinamp Modern Silver with Northern Lights, the equalizer and a sample library](docs/winamp/linuxwinamp-0.4.3.png)
@@ -42,11 +44,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.3 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.4 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.3_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.3_all.deb
+sha256sum -c linuxwinamp_0.4.4_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.4_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -123,9 +125,17 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py` | Check required runtime dependencies in a temporary copy, then advance the checkout by fast-forward. |
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 
+**Updating a per-user checkout to 0.4.4** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
+
+```sh
+./update.py && ./install.sh --no-deps
+```
+
+Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status` to check the running version. Your explicit desktop choices remain in place. If you have never set a default for a format, the desktop may choose a different fallback. Select the formats you want in the first-launch dialog.
+
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.3_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.4_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -532,10 +542,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from 0.3.1, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from 0.4.3, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.4.3_all.deb ~/Downloads/linuxwinamp_0.3.1_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.4.4_all.deb ~/Downloads/linuxwinamp_0.4.3_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
