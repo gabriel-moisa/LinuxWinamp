@@ -57,6 +57,14 @@ per_pixel_1=zoom=1+.1*rad;
             self.assertAlmostEqual(obj.env["rot"], 0.1 * math.sin(obj.time))
         self.assertAlmostEqual(obj.vertex["zoom"], 1.1)
 
+    def test_per_pixel_radius_stays_bounded_across_feedback_frames(self):
+        for radius, zoom, exponent in ((1e6, 2, 4), (-1e6, 0.5, 0.1)):
+            body = f"[preset00]\nzoom={zoom}\nzoomexp={exponent}\nper_pixel_1=rad={radius};"
+            obj = milk.Renderer(milk.parse(body.encode()))
+            for _ in range(2):
+                image = obj.render(([], []), [0] * 48, 0.04)
+                self.assertFalse(image.isNull())
+
     def test_all_standard_wave_modes_render_with_volume_and_borders(self):
         for i in range(8):
             body = f"""[preset00]

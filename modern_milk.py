@@ -263,7 +263,9 @@ def _texture_point(v):
     dx, dy = (x - v["cx"]) * W, (y - v["cy"]) * H
     spin = v["rot"]
     c, s = math.cos(spin), math.sin(spin)
-    exponent = clamp(v["zoomexp"], 0.1, 4) ** (2 * v["rad"] - 1)
+    # Per-pixel equations can overwrite the normalized mesh radius.
+    # Keep both powers finite, including for a negative or oversized radius.
+    exponent = clamp(v["zoomexp"], 0.1, 4) ** (2 * clamp(v["rad"]) - 1)
     zoom = clamp(v["zoom"], 0.5, 2) ** exponent
     a = clamp(v["warp"], -12, 12) * 1.6
     t = v["time"] * v["warp_speed"]
