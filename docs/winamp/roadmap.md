@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**[0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · [Docking and equalizer controls](#051--docking-and-equalizer-controls)
+
 **[0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · [Interface clarity, metadata and audio tools](#050--interface-clarity-metadata-and-audio-tools)
 
 **[0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)

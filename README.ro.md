@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Reglează o bandă a [egalizatorului](#presetările-egalizatorului) cu rotița mouse-ului sau ține apăsat **Shift** pentru pași de 0,1 dB. Modern Silver afișează valoarea în dB și presetarea activă. Când lipești panourile unul deasupra altuia, ele se centrează automat în limita unei abateri de 10%.
+
 **Noutăți în [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Poți edita etichete și coperte, converti fișiere și analiza nivelul sonor cu ReplayGain pentru mai multe piese deodată. Poți schimba ieșirea audio în timpul redării. Modern Silver are butoane mai clare și un cursor portocaliu pentru derulare. Acum poți instala și [pachetul pentru Arch Linux și CachyOS](#instalare-pe-arch-linux-și-cachyos).
 
 **Noutăți în [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**. Dacă ai văzut fereastra în 0.4.4, folosește **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere… → Audio uzual**.
@@ -30,11 +32,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Salvează [pachetul LinuxWinamp 0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinuxWinamp 0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.5.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.5.0_all.deb
+sha256sum -c linuxwinamp_0.5.1_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.5.1_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -61,11 +63,11 @@ Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, f
 
 ## Instalare pe Arch Linux și CachyOS
 
-Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
+Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
 
 ```sh
-sha256sum -c linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linuxwinamp-0.5.0-1-any.pkg.tar.zst
+sha256sum -c linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linuxwinamp-0.5.1-1-any.pkg.tar.zst
 ```
 
 ## Instalare pentru utilizatorul curent
@@ -113,7 +115,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 | `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.5.0** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
+**Actualizarea instalării personale la 0.5.1** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -121,7 +123,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 
 Închide playerul cu **Ctrl+Q**, redeschide-l și verifică versiunea cu `linuxwinamp --status`. Alegerile explicite rămân valabile. Pentru formatele fără o alegere explicită, sistemul poate folosi altă aplicație. Bifează în fereastra de la prima pornire formatele pe care vrei să le deschizi cu LinuxWinamp.
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.5.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.5.1_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -204,7 +206,7 @@ Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în 
 | Mută tot grupul | Trage de bara de titlu a playerului principal. |
 | Revino la dimensiunea implicită a unui panou | Dublu clic pe colțul de redimensionare din dreapta jos. |
 
-**În versiunea de dezvoltare 0.5.1** · Când lipești un panou deasupra sau dedesubtul altuia, acesta se centrează automat dacă distanța pe orizontală dintre centre este de cel mult 10% din lățimea panoului fix. Pentru un panou de 500 de pixeli, marja este de 50 de pixeli spre stânga sau spre dreapta, inclusiv. Ține apăsat **Ctrl** pentru poziționare manuală sau **Shift** pentru deplasare liberă.
+**0.5.1** · Când lipești un panou deasupra sau dedesubtul altuia, acesta se centrează automat dacă distanța pe orizontală dintre centre este de cel mult 10% din lățimea panoului fix. Pentru un panou de 500 de pixeli, marja este de 50 de pixeli spre stânga sau spre dreapta, inclusiv. Ține apăsat **Ctrl** pentru poziționare manuală sau **Shift** pentru deplasare liberă.
 
 La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își păstrează scara proprie. La prima deschidere a unui aranjament vechi, playerul corectează automat o mărire accidentală de peste 400% când dimensiunea corespunde exact unei laturi a listei.
 
@@ -218,7 +220,7 @@ Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru 
 
 ### Presetările egalizatorului
 
-**În versiunea de dezvoltare 0.5.1** · În Classic și Modern Silver, treci cu mouse-ul peste un glisor, peste frecvența lui sau peste **PREAMP** ca să vezi valoarea în dB. Rotița reglează câte **0,5 dB** la fiecare pas. Cu **Shift** apăsat, pasul scade la **0,1 dB**. **Ctrl + rotița** schimbă în continuare scara panoului. Un dublu clic pe glisor îl readuce la zero.
+**0.5.1** · În Classic și Modern Silver, treci cu mouse-ul peste un glisor, peste frecvența lui sau peste **PREAMP** ca să vezi valoarea în dB. Rotița reglează câte **0,5 dB** la fiecare pas. Cu **Shift** apăsat, pasul scade la **0,1 dB**. **Ctrl + rotița** schimbă în continuare scara panoului. Un dublu clic pe glisor îl readuce la zero.
 
 În Modern Silver, marcajul portocaliu indică poziția fiecărui glisor. Afișajul de deasupra butonului **PRESETS** arată valoarea în dB în timp ce reglezi o bandă, apoi revine la numele presetării active sau la **Personalizat**. Treci cu mouse-ul peste **PRESETS** ca să vezi numele complet. Dacă două presetări au aceleași valori, playerul ține minte ce nume ai ales și după repornire.
 

@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Adjust one [EQ band](#equalizer-and-windows-presets) with the wheel or hold **Shift** for 0.1 dB steps. Modern Silver shows the live gain and active preset. When you [dock panels](#winamp-classic-skins-and-windows) above or below each other, they center automatically within a 10% margin.
+
 **New in [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Select several tracks to [edit tags and covers](#editing-tags-and-artwork), [convert files or scan ReplayGain](#audio-tools). Switch audio outputs during playback. Modern Silver has sharper buttons and an amber seek handle. There’s now a [pacman package for Arch Linux and CachyOS](#install-on-arch-linux-or-cachyos).
 
 **New in [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, the [file association chooser](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults. If you saw the prompt in 0.4.4, use **Ctrl+P → File associations → Choose file types… → Common audio**.
@@ -46,11 +48,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the [LinuxWinamp 0.5.0 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
+Save the [LinuxWinamp 0.5.1 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.5.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.5.0_all.deb
+sha256sum -c linuxwinamp_0.5.1_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.5.1_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -71,11 +73,11 @@ From the project root, run `./test-install.sh --system` after installing the pac
 
 ## Install on Arch Linux or CachyOS
 
-Save the [pacman package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
+Save the [pacman package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
 
 ```sh
-sha256sum -c linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linuxwinamp-0.5.0-1-any.pkg.tar.zst
+sha256sum -c linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linuxwinamp-0.5.1-1-any.pkg.tar.zst
 ```
 
 For a local build and a list of dependencies, see the [Arch Linux and CachyOS guide](packaging/arch/README.md).
@@ -148,7 +150,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 | `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.5.0** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.5.1** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -158,7 +160,7 @@ Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status
 
 For either package format the updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and repeat the same command.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.5.0_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.5.1_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -398,7 +400,7 @@ Search results update as tracks arrive and titles load. Appending tracks keeps t
 
 During a drag, a small arrow in the skin’s colors marks each edge that will join. The arrows disappear on release or cancellation. On X11 and XWayland, reopening a detached panel brings it forward. If other panels completely cover its saved position, LinuxWinamp looks for free space on the same display.
 
-**0.5.1 preview** · Drag a panel above or below another to center it. The player corrects a horizontal offset of up to 10% of the target panel’s width, measured between the two centers. For example, a 500-pixel target allows 50 pixels to either side. Hold **Ctrl** for manual placement. **Shift** still lets you move freely.
+**0.5.1** · Drag a panel above or below another to center it. The player corrects a horizontal offset of up to 10% of the target panel’s width, measured between the two centers. For example, a 500-pixel target allows 50 pixels to either side. Hold **Ctrl** for manual placement. **Shift** still lets you move freely.
 
 **Scale → Module scale** lets you choose a separate percentage for the EQ, Queue, Library or Thinger. **Follow player scale** restores linked zoom. **On screen** shows the rendered percentage while the check mark preserves your choice, even when a small display temporarily limits the group. Turn on **Layouts → Keep size when docking** to keep list views from stretching along an edge. On X11 and XWayland press **Esc** during a title drag to cancel.
 
@@ -430,7 +432,7 @@ Double-click the video or press **F** to toggle full screen. **Escape** restores
 
 ### Equalizer and Windows presets
 
-**0.5.1 preview** · In Classic and Modern Silver, hover over a band, its label or the preamp to see its gain. Turn the wheel for **0.5 dB** steps or hold **Shift** for **0.1 dB** steps. **Ctrl+wheel** still zooms the panel. Double-click a slider to reset it to zero.
+**0.5.1** · In Classic and Modern Silver, hover over a band, its label or the preamp to see its gain. Turn the wheel for **0.5 dB** steps or hold **Shift** for **0.1 dB** steps. **Ctrl+wheel** still zooms the panel. Double-click a slider to reset it to zero.
 
 In Modern Silver, the amber mark shows each slider’s position. The display above **PRESETS** shows the gain while you adjust a band, then returns to the active preset or **Custom**. Hover over **PRESETS** to read the full name. If two presets have the same curve, the player remembers which one you selected after a restart.
 
@@ -590,10 +592,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from 0.4.5 to 0.5.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from 0.5.0 to 0.5.1, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.5.0_all.deb ~/Downloads/linuxwinamp_0.4.5_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.5.1_all.deb ~/Downloads/linuxwinamp_0.5.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
