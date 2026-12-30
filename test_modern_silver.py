@@ -176,7 +176,8 @@ class TestModernSilver(WindowCase):
                 first = panel.grab().toImage()
                 info.return_value = {"rate": 191000, "bitrate": 12346, "channels": 2}
                 second = panel.grab().toImage()
-            for rect in (QRect(120, 55, 22, 7), QRect(171, 55, 14, 7)):
+            # Compare just the final digit, inside each rounded LCD badge.
+            for rect in (QRect(143, 55, 4, 7), QRect(184, 55, 4, 7)):
                 ratio = panel.scale * first.devicePixelRatio()
                 box = QRect(rect.topLeft() * ratio, rect.size() * ratio)
                 self.assertNotEqual(first.copy(box), second.copy(box))

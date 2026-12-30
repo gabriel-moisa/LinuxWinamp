@@ -74,7 +74,7 @@ def titlebar(panel):
         "thinger": "THINGER",
     }[panel.key]
     end = width - (47 if main else 35)
-    center = (end + 22) // 2
+    center = width // 2
     if panel.shaded and panel.key == "playlist":
         label(
             p,
@@ -92,8 +92,8 @@ def titlebar(panel):
             blit(p, sheet, start + 10, 4, 10, 100, 10, 9, dw=stop - start - 20)
             blit(p, sheet, stop - 10, 4, 43, 100, 10, 9)
         box = QRect(center - half, 0, half * 2, 17)
-        label(p, box.translated(1, 1), name, 11, "#101a2d")
-        label(p, box, name, 11, color(p.modern_groups, "TitlebarText", "#e1e9fa"))
+        label(p, box.translated(1, 1), name, 12, "#101a2d")
+        label(p, box, name, 12, color(p.modern_groups, "TitlebarText", "#e1e9fa"))
     buttons = [
         (
             "Restore" if panel.shaded else "Compact mode",
@@ -273,13 +273,26 @@ def screen(panel):
     rate = info.get("rate")
     sprite(p, "songinfo", 101, 55, 0, 0, 20, 7)
     sprite(p, "songinfo", 151, 55, 47, 0, 22, 7)
-    for x, value in [(121, info.get("bitrate")), (172, round(rate / 1000) if rate else 0)]:
+    # The brackets in the song-info bitmap font form the rounded white
+    # ends of each readout. Leave room for lossless rates and 192 kHz.
+    for x, value, digits in [
+        (123, info.get("bitrate"), 3),
+        (174, round(rate / 1000) if rate else 0, 2),
+    ]:
         if value:
-            text = str(value)
-            p.fillRect(x - 1, 55, len(text) * 4 + 2, 7, QColor("#173b77"))
+            text = str(value).rjust(digits)
+            if digits == 2 and len(text) > 2:
+                x -= 2
+            span = max(4, min(len(text) * 4, 20 if digits == 3 else 12))
+            sprite(p, "songinfofont", x, 55, 88, 8, 4, 7)
+            sprite(p, "songinfofont", x + span + 4, 55, 92, 8, 4, 7)
+            p.save()
+            p.translate(x + 4, 55)
+            p.scale(span / (4 * len(text)), 1)
             for i, char in enumerate(text):
-                if char.isdigit():
-                    sprite(p, "songinfofont", x + i * 4, 55, int(char) * 4, 8, 4, 7)
+                sx = int(char) * 4 if char.isdecimal() else 0
+                sprite(p, "songinfofont", i * 4, 0, sx, 8 if char.isdecimal() else 0, 4, 7)
+            p.restore()
     channels = info.get("channels")
     row = 33 if not channels else 13 if channels == 2 else 23 if channels == 1 else 43
     sprite(p, "songinfo", 101, 64, 0, row, 74, 9)
@@ -397,8 +410,8 @@ def clock_face(panel):
     value = w.elapsed.text().replace("−", "-") or "0:00"
     width = sum(5 if ch == ":" else 12 for ch in value)
     p.save()
-    p.translate(32, 55)
-    p.scale(min(1, 65 / width), 1)
+    p.translate(36, 55)
+    p.scale(min(1, 61 / width), 1)
     x = 0
     for ch in value:
         index = 12 if ch == ":" else 15 if ch == "-" else int(ch)
