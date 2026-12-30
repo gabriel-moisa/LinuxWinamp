@@ -2,7 +2,7 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
-**0.4.5 in development** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)
+**[0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)
 
 **0.4.3 adds [visualizations and album art](#043--visualizations-and-album-art).** Try the nine built-in presets from View → Visualizations.
 
@@ -10,7 +10,7 @@
 
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
 
-**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Later versions are tentative. A checked box means the change is implemented in the project.
+**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.4.5 are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 

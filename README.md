@@ -8,7 +8,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-**0.4.5 in development** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, [File associations](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults.
+**New in [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, the [file association chooser](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults. If you saw the prompt in 0.4.4, use **Ctrl+P → File associations → Choose file types… → Common audio**.
 
 **New in 0.4.3** · Try nine original [MilkDrop and AVS visualizations](docs/winamp/visuals.md#modern-silver-in-043) in Modern Silver. Click a Library cover to follow the selected track in a resizable Album Art window. Right-click the LCD to adjust the meters.
 
@@ -44,11 +44,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.4 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save the [LinuxWinamp 0.4.5 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.4_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.4_all.deb
+sha256sum -c linuxwinamp_0.4.5_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.5_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -125,7 +125,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py` | Check required runtime dependencies in a temporary copy, then advance the checkout by fast-forward. |
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 
-**Updating a per-user checkout to 0.4.4** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.4.5** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -135,7 +135,7 @@ Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.4_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.5_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -167,11 +167,11 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add the checkout to your application menu. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
-The installed player offers **File associations** once per profile and shows the current app for each format. In **0.4.4** all boxes start empty. In the **0.4.5 development build** the first 11 audio rows, from MP3 through APE, start checked. Playlists and video stay unchecked. If you saw the prompt in 0.4.4, it won’t appear again after upgrading.
+The installed player offers **File associations** once per profile and shows the current app for each format. In **0.4.5**, the first 11 audio rows, from MP3 through APE, start checked. Playlists and video stay unchecked. If you saw the prompt in 0.4.4, it won’t appear again after upgrading.
 
-* In 0.4.5, click a checkbox, format name or group name to toggle it. The arrow expands or collapses a group.
+* Click a checkbox, format name or group name to toggle it. The arrow expands or collapses a group.
 * Click **Set as default** to apply the checked formats to your account. To keep your defaults, click **Skip**, press **Esc** or close the window. Preview profiles and command-line imports never set associations.
-* In **Ctrl+P → File associations → Choose file types…**, all boxes start empty. In 0.4.5, **Common audio** replaces the selection with the same 11 suggestions. Clearing a box never removes an existing default.
+* Open **Settings (Ctrl+P) → File associations → Choose file types…** to start with empty boxes. Click **Common audio** to replace the current selection with the 11 suggestions. Clearing a box never removes an existing default.
 
 Linux file managers use content types, so some extensions share one choice, such as M3U and M3U8. Double-clicking an associated file plays it unless you enabled **Enqueue on double-click**. To switch back, choose another default in your file manager. LinuxWinamp respects that choice on future launches.
 
@@ -546,10 +546,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from 0.4.3, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from 0.4.4 to 0.4.5, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.4.4_all.deb ~/Downloads/linuxwinamp_0.4.3_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.4.5_all.deb ~/Downloads/linuxwinamp_0.4.4_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

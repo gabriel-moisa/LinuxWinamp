@@ -6,7 +6,7 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
-**0.4.5 în dezvoltare** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**.
+**Noutăți în [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**. Dacă ai văzut fereastra în 0.4.4, folosește **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere… → Audio uzual**.
 
 **Noutăți în 0.4.3** · Modern Silver include nouă [vizualizări MilkDrop și AVS](docs/winamp/visuals.md#modern-silver-in-043). Dă clic pe coperta din bibliotecă pentru a o mări sau clic dreapta pe analizor pentru a regla indicatoarele.
 
@@ -28,11 +28,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.4. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinuxWinamp 0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.4_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.4_all.deb
+sha256sum -c linuxwinamp_0.4.5_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.5_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -49,11 +49,11 @@ Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxw
 
 ### Asocieri de fișiere
 
-După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentru fiecare profil și arată aplicația curentă pentru fiecare format. În **0.4.4**, toate căsuțele sunt inițial nebifate. În **versiunea de dezvoltare 0.4.5**, primele 11 rânduri audio, de la MP3 la APE, sunt bifate. Playlisturile și fișierele video rămân nebifate. Dacă ai văzut deja fereastra în 0.4.4, ea nu mai apare automat după actualizare.
+După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentru fiecare profil și arată aplicația curentă pentru fiecare format. În **0.4.5**, primele 11 rânduri audio, de la MP3 la APE, sunt bifate. Playlisturile și fișierele video rămân nebifate. Dacă ai văzut deja fereastra în 0.4.4, ea nu mai apare automat după actualizare.
 
-* În 0.4.5, dă clic pe căsuță sau pe numele unui format ori al unei grupe pentru a schimba selecția. Săgeata extinde sau restrânge grupa.
+* Dă clic pe căsuță sau pe numele unui format ori al unei grupe pentru a schimba selecția. Săgeata extinde sau restrânge grupa.
 * Apasă **Setează ca implicită** pentru a folosi LinuxWinamp la deschiderea formatelor bifate. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, aplicațiile implicite rămân neschimbate.
-* Când revii din **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere…**, toate căsuțele sunt nebifate. În 0.4.5, butonul **Audio uzual** înlocuiește selecția cu cele 11 propuneri inițiale. Debifarea unei căsuțe păstrează asocierea existentă.
+* Când revii din **Setări (Ctrl+P) → Asocieri de fișiere → Alege tipurile de fișiere…**, toate căsuțele sunt nebifate. Butonul **Audio uzual** înlocuiește selecția cu cele 11 propuneri inițiale. Debifarea unei căsuțe păstrează asocierea existentă.
 
 Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinuxWinamp îți respectă alegerea la următoarele porniri.
 
@@ -99,7 +99,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-**Actualizarea instalării personale la 0.4.4** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
+**Actualizarea instalării personale la 0.4.5** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -107,7 +107,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 
 Închide playerul cu **Ctrl+Q**, redeschide-l și verifică versiunea cu `linuxwinamp --status`. Alegerile explicite rămân valabile. Pentru formatele fără o alegere explicită, sistemul poate folosi altă aplicație. Bifează în fereastra de la prima pornire formatele pe care vrei să le deschizi cu LinuxWinamp.
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.4_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.5_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
