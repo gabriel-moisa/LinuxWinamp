@@ -109,9 +109,14 @@ class TestUpdate(unittest.TestCase):
         self.update("--deb", success=False)
         self.assertEqual(self.head(), self.start)
 
-    def setup_package(self, *, mismatch=False):
-        package = "linuxwinamp_1.1_all.deb"
-        script = self.repo / "packaging/build-deb.sh"
+    def setup_package(self, *, mismatch=False, arch_release=None):
+        package = (
+            f"linuxwinamp-{arch_release}-any.pkg.tar.zst"
+            if arch_release
+            else "linuxwinamp_1.1_all.deb"
+        )
+        script = self.repo / "packaging" / ("arch/build.sh" if arch_release else "build-deb.sh")
+        script.parent.mkdir(exist_ok=True)
         script.write_text(
             "#!/bin/sh\nset -eu\nmkdir -p .build/release\ncd .build/release\n"
             f"echo package > {package}\n"
@@ -144,6 +149,27 @@ class TestUpdate(unittest.TestCase):
         self.update("--deb", success=False)
         self.assertEqual(self.head(), self.start)
         self.assertEqual(package.read_text(), "previous")
+
+    def test_arch_update_verifies_package_without_installing_it(self):
+        package = self.setup_package(arch_release="1.1-2")
+        for _ in range(2):
+            output = self.update("--arch")
+            self.assertIn(f"sudo pacman -U '{package}'", output)
+            self.assertEqual(self.head(), self.git("rev-parse", "HEAD"))
+            self.assertEqual(package.read_text(), "package\n")
+            subprocess.run(
+                ["sha256sum", "--check", "--status", package.name + ".sha256"],
+                cwd=package.parent,
+                check=True,
+            )
+            package.unlink()
+
+    def test_arch_update_rejects_stale_version_and_bad_checksum(self):
+        for release in ("1.0-1", "1.1-1"):
+            package = self.setup_package(arch_release=release, mismatch=release == "1.1-1")
+            self.update("--arch", success=False)
+            self.assertEqual(self.head(), self.start)
+            self.assertFalse(package.exists())
 
     def test_deb_digest_must_describe_the_package_being_installed(self):
         package = self.setup_package(mismatch=True)

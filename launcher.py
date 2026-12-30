@@ -135,20 +135,22 @@ def installation_status(source, data):
             if matches_desktop_entry(content, "/usr/bin/linuxwinamp"):
                 print("Menu uses the system package.")
             elif matches_desktop_entry(content, str(source)):
-                print("Menu uses this checkout, even when a Debian package is installed.")
+                print("Menu uses this checkout, even when a system package is installed.")
             elif folder == data:
                 print("A different local menu entry takes precedence over the system package.")
             break
     else:
         print("Menu       no desktop entry found")
-    if shutil.which("dpkg-query"):
-        pkg = subprocess.run(
-            ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}", "linuxwinamp"],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        print("Debian    ", pkg.stdout.strip() or "not installed")
+    for label, query in (
+        ("Debian", ["dpkg-query", "-W", "-f=${db:Status-Status} ${Version}"]),
+        ("Pacman", ["pacman", "-Q"]),
+        ("RPM", ["rpm", "-q"]),
+    ):
+        if shutil.which(query[0]):
+            pkg = subprocess.run(
+                [*query, "linuxwinamp"], capture_output=True, text=True, check=False
+            )
+            print(f"{label:<10}", pkg.stdout.strip() if pkg.returncode == 0 else "not installed")
 
 
 def cli_info(option, script):
@@ -185,10 +187,16 @@ Press F1 in the running player for its version and keyboard shortcuts.
 def matches_desktop_entry(content, executable):
     """Recognize our exact current and pre-0.4.4 entries during upgrades."""
     entry = desktop_entry(executable)
-    if content == entry.encode():
-        return True
     old_types = "MimeType=" + ";".join(MIME_TYPES) + ";\n"
-    return content == entry.replace("\nKeywords=", "\n" + old_types + "Keywords=").encode()
+    # Older launchers also repeated the application name in Keywords.
+    for prefix in ("", "LinuxWinamp;"):
+        previous = entry.replace("\nKeywords=", "\nKeywords=" + prefix)
+        if content in (
+            previous.encode(),
+            previous.replace("\nKeywords=", "\n" + old_types + "Keywords=").encode(),
+        ):
+            return True
+    return False
 
 
 def desktop_entry(executable):
@@ -211,7 +219,7 @@ Icon=linuxwinamp-bolt
 Terminal=false
 StartupWMClass=linuxwinamp
 Categories=AudioVideo;Audio;Player;
-Keywords=LinuxWinamp;Music;Video;Radio;Playlist;Equalizer;
+Keywords=Music;Video;Radio;Playlist;Equalizer;
 """
 
 

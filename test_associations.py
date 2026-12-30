@@ -38,8 +38,10 @@ class DesktopDefaults(unittest.TestCase):
         )
         with tempfile.TemporaryDirectory() as home:
             entry = Path(home) / "linuxwinamp.desktop"
-            entry.write_text(old)
-            install_deps.check_menu(entry, source)
+            for entry_text in (current, old):
+                for prefix in ("", "LinuxWinamp;"):
+                    entry.write_text(entry_text.replace("Keywords=", "Keywords=" + prefix))
+                    install_deps.check_menu(entry, source)
             entry.write_text(old + "# personal menu\n")
             with self.assertRaises(SystemExit):
                 install_deps.check_menu(entry, source)

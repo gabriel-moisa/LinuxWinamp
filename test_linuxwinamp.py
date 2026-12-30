@@ -1602,6 +1602,9 @@ class TestTags(unittest.TestCase):
                 "album_artist=Various Artists",
                 "-metadata",
                 "date=2026",
+                # FFmpeg 9 can pass the MP3's short first frame to WavPack,
+                # below its minimum block size. Use a fixed encoder block.
+                *(["-frame_size", "1024"] if suffix == "wv" else []),
                 str(path),
             ],
             check=True,

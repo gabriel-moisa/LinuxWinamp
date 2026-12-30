@@ -17,31 +17,82 @@ from linux_session import desktop_name, platforms
 # Capability -> package(s). Use distro repositories, never mix Qt major
 # versions or replace the display server, compositor or audio server.
 PACKAGES = {
-    #                              APT                         DNF                         Pacman
-    "qt": ("python3-pyqt6", "python3-pyqt6", "python-pyqt6"),
-    "svg": ("python3-pyqt6.qtsvg", "python3-pyqt6 qt6-qtsvg", "python-pyqt6 qt6-svg"),
-    "svg-icons": ("qt6-svg-plugins", "qt6-qtsvg", "qt6-svg"),
-    "xcb": ("qt6-qpa-plugins", "qt6-qtbase-gui", "qt6-base"),
-    "cursor": ("libxcb-cursor0", "xcb-util-cursor", "xcb-util-cursor"),
-    "wayland": ("qt6-wayland", "qt6-qtwayland", "qt6-wayland"),
-    "gi": ("python3-gi", "python3-gobject", "python-gobject"),
-    "gst": ("gir1.2-gstreamer-1.0", "gstreamer1", "gstreamer"),
-    "dbus": ("python3-dbus", "python3-dbus", "python-dbus"),
-    "mutagen": ("python3-mutagen", "python3-mutagen", "python-mutagen"),
-    "subtitles": ("gstreamer1.0-x", "gstreamer1-plugins-base", "gst-plugins-base"),
-    "base": ("gstreamer1.0-plugins-base", "gstreamer1-plugins-base", "gst-plugins-base"),
-    "good": ("gstreamer1.0-plugins-good", "gstreamer1-plugins-good", "gst-plugins-good"),
-    "bad": ("gstreamer1.0-plugins-bad", "gstreamer1-plugins-bad-free", "gst-plugins-bad"),
-    "ugly": ("gstreamer1.0-plugins-ugly", "gstreamer1-plugins-ugly-free", "gst-plugins-ugly"),
-    "libav": ("gstreamer1.0-libav", "gstreamer1-plugin-libav", "gst-libav"),
-    "pipewire": ("gstreamer1.0-pipewire", "pipewire-gstreamer", "gst-plugin-pipewire"),
-    "alsa": ("gstreamer1.0-alsa", "gstreamer1-plugins-base", "gst-plugins-base"),
-    "ffmpeg": ("ffmpeg", "ffmpeg-free", "ffmpeg"),
-    "launcher": ("desktop-file-utils",) * 3,
-    "xfconf": ("xfconf",) * 3,
-    "indicator": ("gir1.2-dbusmenu-glib-0.4", "libdbusmenu", "libdbusmenu-glib"),
+    # APT, DNF, Pacman, Zypper. On Tumbleweed use the python3-* provides
+    # for the distribution interpreter, even across Python minor upgrades.
+    "qt": ("python3-pyqt6", "python3-pyqt6", "python-pyqt6", "python3-PyQt6"),
+    "svg": (
+        "python3-pyqt6.qtsvg",
+        "python3-pyqt6 qt6-qtsvg",
+        "python-pyqt6 qt6-svg",
+        "python3-PyQt6 libQt6Svg6",
+    ),
+    "svg-icons": ("qt6-svg-plugins", "qt6-qtsvg", "qt6-svg", "libQt6Svg6"),
+    "xcb": ("qt6-qpa-plugins", "qt6-qtbase-gui", "qt6-base", "libQt6Gui6"),
+    "cursor": ("libxcb-cursor0", "xcb-util-cursor", "xcb-util-cursor", "libxcb-cursor0"),
+    "wayland": ("qt6-wayland", "qt6-qtwayland", "qt6-base qt6-wayland", "libQt6Gui6 qt6-wayland"),
+    "gi": ("python3-gi", "python3-gobject", "python-gobject", "python3-gobject"),
+    "gst": ("gir1.2-gstreamer-1.0", "gstreamer1", "gstreamer", "typelib-1_0-Gst-1_0"),
+    "dbus": ("python3-dbus", "python3-dbus", "python-dbus", "python3-dbus-python"),
+    "mutagen": ("python3-mutagen", "python3-mutagen", "python-mutagen", "python3-mutagen"),
+    "subtitles": (
+        "gstreamer1.0-x",
+        "gstreamer1-plugins-base",
+        "gst-plugins-base",
+        "gstreamer-plugins-base",
+    ),
+    "base": (
+        "gstreamer1.0-plugins-base",
+        "gstreamer1-plugins-base",
+        "gst-plugins-base",
+        "gstreamer-plugins-base",
+    ),
+    "good": (
+        "gstreamer1.0-plugins-good",
+        "gstreamer1-plugins-good",
+        "gst-plugins-good",
+        "gstreamer-plugins-good",
+    ),
+    "bad": (
+        "gstreamer1.0-plugins-bad",
+        "gstreamer1-plugins-bad-free",
+        "gst-plugins-bad",
+        "gstreamer-plugins-bad",
+    ),
+    "ugly": (
+        "gstreamer1.0-plugins-ugly",
+        "gstreamer1-plugins-ugly-free",
+        "gst-plugins-ugly",
+        "gstreamer-plugins-ugly",
+    ),
+    "libav": (
+        "gstreamer1.0-libav",
+        "gstreamer1-plugin-libav",
+        "gst-libav",
+        "gstreamer-plugins-libav",
+    ),
+    "pipewire": (
+        "gstreamer1.0-pipewire",
+        "pipewire-gstreamer",
+        "gst-plugin-pipewire",
+        "gstreamer-plugin-pipewire",
+    ),
+    "alsa": (
+        "gstreamer1.0-alsa",
+        "gstreamer1-plugins-base",
+        "gst-plugins-base",
+        "gstreamer-plugins-base",
+    ),
+    "ffmpeg": ("ffmpeg", "ffmpeg-free", "ffmpeg", "ffmpeg"),
+    "launcher": ("desktop-file-utils",) * 4,
+    "xfconf": ("xfconf",) * 4,
+    "indicator": (
+        "gir1.2-dbusmenu-glib-0.4",
+        "libdbusmenu",
+        "libdbusmenu-glib",
+        "typelib-1_0-Dbusmenu-0_4",
+    ),
 }
-TOOLS = ("apt-get", "dnf", "pacman")
+TOOLS = ("apt-get", "dnf", "pacman", "zypper")
 PLUGINS = {
     "subtitles": "textoverlay",
     "base": "playbin appsink audioconvert audioresample",
@@ -55,14 +106,22 @@ EXTRAS = {"indicator", "xfconf", "bad", "ugly", "libav"}
 
 def manager(release):
     # ID_LIKE lists compatible distributions, not necessarily in a fixed order.
-    names = [release.get("ID", ""), *release.get("ID_LIKE", "").split()]
-    for name in names:
-        if name in ("ubuntu", "debian", "linuxmint", "pop", "xubuntu"):
+    distro = release.get("ID", "").lower()
+    variant = release.get("VARIANT_ID", "").lower()
+    # A matching base distribution does not make an immutable host writable.
+    if distro in {"steamos", "bazzite", "opensuse-microos", "opensuse-aeon", "opensuse-kalpa"}:
+        return None
+    if variant in {"silverblue", "kinoite", "sericea", "onyx", "coreos"}:
+        return None
+    for name in (distro, *release.get("ID_LIKE", "").lower().split()):
+        if name in ("ubuntu", "debian", "linuxmint", "pop", "xubuntu", "zorin", "neon"):
             return "apt-get"
         if name == "fedora":
             return "dnf"
-        if name in ("arch", "manjaro", "endeavouros"):
+        if name in ("cachyos", "arch", "manjaro", "endeavouros", "garuda"):
             return "pacman"
+        if name == "opensuse-tumbleweed":
+            return "zypper"
     return None
 
 
@@ -92,6 +151,7 @@ def command(tool, missing):
         "apt-get": ["install", "--no-remove", "--no-install-recommends"],
         "dnf": ["install"],
         "pacman": ["-S", "--needed"],
+        "zypper": ["install", "--no-recommends"],
     }
     return [tool, *options[tool], *sorted(packages)]
 
@@ -309,11 +369,16 @@ def main():
     except OSError:
         release = {}
     print(release.get("PRETTY_NAME", "Linux"), platform.machine())
-    tool = manager(release)
+    tool = None if Path("/run/ostree-booted").exists() else manager(release)
     missing = inspect()
     cmd = command(tool, missing)
     if cmd:
         print("Packages:", shlex.join(cmd), flush=True)
+    elif missing:
+        print(
+            "No automatic package installation on this system. Prepare dependencies with "
+            "your distribution's tools, then run ./install.sh --no-deps."
+        )
     if args.dry_run:
         return 0
     if (

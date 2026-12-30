@@ -59,7 +59,9 @@ Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, f
 
 ### Instalare pentru utilizatorul curent
 
-Ca alternativă la pachetul Debian, poți rula aplicația din surse. Ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4 sau mai nou. Scriptul poate identifica dependențele prin APT, DNF și Pacman. Disponibilitatea codecurilor depinde de distribuție.
+Pentru instalarea din surse ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4 sau mai nou. Scriptul identifică dependențele prin APT, DNF și Pacman. Disponibilitatea codecurilor depinde de distribuție.
+
+**În dezvoltare pentru 0.5.0** · Pe **CachyOS** și Arch Linux poți folosi instalarea din surse sau poți [construi un pachet local pentru pacman](packaging/arch/README.md) cu `./packaging/arch/build.sh`. Pentru openSUSE Tumbleweed, scriptul de instalare folosește Zypper. Recunoaște direct și EndeavourOS, Manjaro, Garuda, Linux Mint, Pop!_OS, Zorin OS și KDE neon. Folosește depozitele configurate pe sistemul tău. Pe sistemele imuabile verifică întâi dependențele cu `./install.sh --check-core`.
 
 ```sh
 git clone https://github.com/gabriel-moisa/LinuxWinamp.git
@@ -81,7 +83,7 @@ Dacă ai instalat și din surse, și din pachetul Debian, rulează comenzile de 
 
 | Comandă | Ce face |
 | --- | --- |
-| `./install.sh --status` | Verifică sursele, comanda din terminal, intrarea din meniu și versiunea instalată prin APT. |
+| `./install.sh --status` | Verifică sursele, comanda din terminal, intrarea din meniu și versiunea instalată prin APT, Pacman sau RPM. |
 | `./install.sh --use-system` | Activează intrarea din meniul sistemului și redirecționează scurtăturile create de proiect către `/usr/bin/linuxwinamp`. |
 | `./install.sh --no-deps` | Revine la lansarea din surse fără să instaleze pachete. |
 
@@ -98,6 +100,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py --check` | Verifică versiunea de pe ramura Git urmărită și afișează ultimele modificări. Fișierele de lucru rămân intacte. |
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
+| `./update.py --arch` | În 0.5.0 construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
 **Actualizarea instalării personale la 0.4.5** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
 

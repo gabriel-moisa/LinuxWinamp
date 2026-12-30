@@ -35,17 +35,30 @@ def version(control):
     raise SystemExit("Missing Debian package version.")
 
 
-def prepare(target, folder, deb):
+def prepare(target, folder, package_type):
     # Test the candidate before advancing HEAD. Untracked files, local playlists
     # and additional icons must never enter a distribution package.
     archive = folder / "source.tar"
     git("archive", "--format=tar", f"--output={archive}", target)
     subprocess.run(["tar", "-xf", archive], cwd=folder, check=True)
-    if deb:
+    if package_type:
         env = dict(os.environ, SOURCE_DATE_EPOCH=git("show", "-s", "--format=%ct", target))
-        subprocess.run(["./packaging/build-deb.sh"], cwd=folder, env=env, check=True)
+        script = "arch/build.sh" if package_type == "arch" else "build-deb.sh"
+        subprocess.run([f"./packaging/{script}"], cwd=folder, env=env, check=True)
         release = folder / ".build/release"
         name = version((folder / "packaging/control").read_text())
+        if package_type == "arch":
+            # The package release can advance independently of the app version.
+            files = [
+                p
+                for p in release.glob("*.pkg.tar.zst")
+                if re.fullmatch(
+                    rf"linuxwinamp-{re.escape(name)}-[1-9][0-9]*-any\.pkg\.tar\.zst", p.name
+                )
+            ]
+            if len(files) != 1:
+                raise SystemExit(f"Expected one Arch package for LinuxWinamp {name}.")
+            return files[0]
         return release / f"linuxwinamp_{name}_all.deb"
     if (ROOT / "vendor").is_dir():
         (folder / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
@@ -79,7 +92,18 @@ def main():
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="fetch and compare without updating")
     mode.add_argument(
-        "--deb", action="store_true", help="also build a .deb for manual installation"
+        "--deb",
+        action="store_const",
+        const="deb",
+        dest="package_type",
+        help="also build a .deb for manual installation",
+    )
+    mode.add_argument(
+        "--arch",
+        action="store_const",
+        const="arch",
+        dest="package_type",
+        help="also build a pacman package for Arch or CachyOS with makepkg",
     )
     args = parser.parse_args()
     if Path(git("rev-parse", "--show-toplevel")).resolve() != ROOT:
@@ -114,11 +138,11 @@ def main():
         print(git("log", "--oneline", "-5", f"{current}..{target}"), flush=True)
     else:
         print("Already up to date.", flush=True)
-    if args.check or (current == target and not args.deb):
+    if args.check or (current == target and not args.package_type):
         return
     with ExitStack() as stack:
         temp = stack.enter_context(TemporaryDirectory(prefix="linuxwinamp-update-"))
-        package = prepare(target, Path(temp), args.deb)
+        package = prepare(target, Path(temp), args.package_type)
         out = ROOT / ".build/release"
         files = stage_package(package, out, stack) if package else ()
         require_clean()
@@ -133,7 +157,8 @@ def main():
         for artifact in files:
             artifact.replace(out / artifact.name)
         if package:
-            print("Install with", shlex.join(["sudo", "apt", "install", str(out / package.name)]))
+            install = ["pacman", "-U"] if args.package_type == "arch" else ["apt", "install"]
+            print("Install with", shlex.join(["sudo", *install, str(out / package.name)]))
     print("Quit and reopen LinuxWinamp when ready. Launchers and playback were left unchanged.")
 
 

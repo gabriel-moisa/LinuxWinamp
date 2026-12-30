@@ -85,7 +85,16 @@ The installer reads the distribution ID and desktop session, loads the available
 * **--check** performs the probes and returns a nonzero exit status for missing capabilities, including optional codecs.
 * **--no-deps** registers the launcher when the core dependencies are available. It skips package installation and warns about missing extras. Use this for preconfigured systems or managed deployments.
 
-Package mappings cover APT on Ubuntu, Xubuntu and Debian, DNF on Fedora and Pacman on Arch Linux. Availability varies by release and enabled repositories, especially for codecs. Other distributions can use the checks and per-user launcher with preinstalled dependencies. If you change desktops, rerun the installer to check for additional platform plugins.
+**0.5.0 preview** · On CachyOS or Arch Linux you can use the checkout above or [build a local pacman package](packaging/arch/README.md). The preview also adds Zypper support for openSUSE Tumbleweed. These changes require a checkout containing 0.5.0.
+
+| Package tool | Distributions recognized by the checkout installer |
+| --- | --- |
+| Pacman | CachyOS, Arch Linux, EndeavourOS, Garuda, Manjaro |
+| Zypper | openSUSE Tumbleweed |
+| APT | Ubuntu, Xubuntu, Debian, Linux Mint, Pop!_OS, KDE neon, Zorin OS |
+| DNF | Fedora |
+
+Availability varies by release and enabled repositories, especially for codecs. The installer uses your configured repositories. It leaves system upgrades and repository configuration to you. On other distributions and immutable editions, use `./install.sh --check-core` to check a prepared runtime. Use `--no-deps` to register the launcher. If you change desktops, rerun the checks for additional Qt platform plugins.
 
 ### Xubuntu and other desktops
 
@@ -124,6 +133,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py --check` | Fetch the upstream branch and compare committed versions. Leave the working files and running player alone. |
 | `./update.py` | Check required runtime dependencies in a temporary copy, then advance the checkout by fast-forward. |
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
+| `./update.py --arch` | In the 0.5.0 preview, build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
 **Updating a per-user checkout to 0.4.5** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
 
@@ -133,7 +143,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status` to check the running version. Your explicit desktop choices remain in place. If you have never set a default for a format, the desktop may choose a different fallback. Select the formats you want in the first-launch dialog.
 
-The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
+For either package format the updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and repeat the same command.
 
 For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.5_all.deb` in its folder, substituting the actual file name.
 
@@ -147,7 +157,7 @@ Local edits to tracked files, divergent commits or a conflict with a local file 
 
 From version 0.1.2, press **F1** for the running version, Qt version and display backend. Hover over the version to see the script path. In a terminal, `linuxwinamp --version` identifies the copy the shell would start. Both `--version` and `--help` work without a display and leave the running player alone.
 
-From 0.1.3, `linuxwinamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the Debian package version. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
+`linuxwinamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the installed package version. The 0.5.0 preview checks available Debian, pacman and RPM databases. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
 
 After switching launchers, **Invoked** may show the package while **Running** still shows the checkout. Choose **Quit** when you are ready to stop playback, then reopen the player. Both copies share one profile.
 
@@ -155,7 +165,7 @@ If the menu still opens your checkout after an APT update, run the following fro
 
 | Command | Effect |
 | --- | --- |
-| `./install.sh --status` | Show the checkout, terminal target, menu entry and Debian package version without changing them. |
+| `./install.sh --status` | Show the checkout, terminal target, menu entry and system package version without changing them. |
 | `./install.sh --use-system` | Use the installed package in the menu and redirect this checkout’s existing command links to `/usr/bin/linuxwinamp`. |
 | `./install.sh --no-deps` | Register this checkout again without installing packages. |
 
