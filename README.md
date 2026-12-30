@@ -8,7 +8,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-**0.5.2 preview** · New profiles open in [Modern Silver](#modern-silver) with the **Good Ol' Winamp** color theme and automatic zoom. Upgrading keeps your saved skin, colors and zoom. For the regular single-window player, press **Ctrl+Alt+W** and choose **LinuxWinamp**.
+**New in [0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · New profiles open in [Modern Silver](#modern-silver) with the **Good Ol' Winamp** color theme and automatic zoom. Upgrading keeps your saved skin, colors and zoom. For the regular single-window player, press **Ctrl+Alt+W** and choose **LinuxWinamp**.
 
 Modern Silver keeps its original EQ layout with sharper controls and live gain readings. You can also [save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists).
 
@@ -52,11 +52,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the [LinuxWinamp 0.5.1 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
+Save the [LinuxWinamp 0.5.2 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.5.1_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.5.1_all.deb
+sha256sum -c linuxwinamp_0.5.2_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.5.2_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -77,11 +77,11 @@ From the project root, run `./test-install.sh --system` after installing the pac
 
 ## Install on Arch Linux or CachyOS
 
-Save the [pacman package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
+Save the [pacman package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
 
 ```sh
-sha256sum -c linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linuxwinamp-0.5.1-1-any.pkg.tar.zst
+sha256sum -c linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linuxwinamp-0.5.2-1-any.pkg.tar.zst
 ```
 
 For a local build and a list of dependencies, see the [Arch Linux and CachyOS guide](packaging/arch/README.md).
@@ -154,7 +154,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 | `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.5.1** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.5.2** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -164,7 +164,7 @@ Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status
 
 For either package format the updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and repeat the same command.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.5.1_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.5.2_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -510,7 +510,7 @@ Open **Requests** to move a choice up or down, remove it, or clear all pending c
 
 Pending requests normally last for the current session. Replacing the playlist clears them unless you enable **Keep matching requests when replacing the playlist**. A row is retained only when its path or URL occurs the same number of times in both lists. The second copy maps to the second copy.
 
-**0.5.2 preview**
+**0.5.2**
 
 * In **Requests**, choose **Save as…** to keep an independent copy. **Favorite** puts it at the top of the list. Choose **Load** to replace pending requests with matching rows from the current playlist. The player reports skipped entries. If nothing matches, it leaves your pending requests intact.
 * **Load on startup** is off by default. Choose a saved name to restore matching requests when the app opens. This leaves playback stopped. Deleting a saved copy also clears its startup preference.
@@ -519,7 +519,7 @@ Pending requests normally last for the current session. Replacing the playlist c
 
 ## Saved playlists
 
-**0.5.2 preview** · Choose **Import playlist folder** to scan a folder and its subfolders. The preview shows each playlist’s relative path, track count and a total of skipped files. Leave only the lists you want checked, then choose **Import playlists**. Cancel closes the preview without saving anything. The scan skips symbolic links and empty or unreadable lists. Playback and the queue stay intact.
+**0.5.2** · Choose **Import playlist folder** to scan a folder and its subfolders. The preview shows each playlist’s relative path, track count and a total of skipped files. Leave only the lists you want checked, then choose **Import playlists**. Cancel closes the preview without saving anything. The scan skips symbolic links and empty or unreadable lists. Playback and the queue stay intact.
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
 

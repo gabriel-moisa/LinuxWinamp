@@ -1,14 +1,14 @@
 # LinuxWinamp
 
-**În testare pentru 0.5.2** · Pe un profil nou, playerul pornește cu [Modern Silver](#ferestre-skinuri-și-culori), tema de culori **Good Ol' Winamp** și scara automată. La actualizare se păstrează skinul, culorile și scara pe care le-ai ales. Pentru interfața obișnuită, cu o singură fereastră, apasă **Ctrl+Alt+W** și alege **LinuxWinamp**.
-
-Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio).
-
 **Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Winamp feature inventory and implementation plan (English)](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md)
 
 LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
+
+**Noutăți în [0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · Pe un profil nou, playerul pornește cu [Modern Silver](#ferestre-skinuri-și-culori), tema de culori **Good Ol' Winamp** și scara automată. La actualizare se păstrează skinul, culorile și scara pe care le-ai ales. Pentru interfața obișnuită, cu o singură fereastră, apasă **Ctrl+Alt+W** și alege **LinuxWinamp**.
+
+Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio).
 
 **Noutăți în [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Reglează o bandă a [egalizatorului](#presetările-egalizatorului) cu rotița mouse-ului sau ține apăsat **Shift** pentru pași de 0,1 dB. Modern Silver afișează valoarea în dB și presetarea activă. Când lipești panourile unul deasupra altuia, ele se centrează automat în limita unei abateri de 10%.
 
@@ -36,11 +36,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Salvează [pachetul LinuxWinamp 0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp_0.5.1_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinuxWinamp 0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.5.1_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.5.1_all.deb
+sha256sum -c linuxwinamp_0.5.2_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.5.2_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -67,11 +67,11 @@ Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, f
 
 ## Instalare pe Arch Linux și CachyOS
 
-Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.1/linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
+Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
 
 ```sh
-sha256sum -c linuxwinamp-0.5.1-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linuxwinamp-0.5.1-1-any.pkg.tar.zst
+sha256sum -c linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linuxwinamp-0.5.2-1-any.pkg.tar.zst
 ```
 
 ## Instalare pentru utilizatorul curent
@@ -119,7 +119,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 | `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.5.1** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
+**Actualizarea instalării personale la 0.5.2** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -127,7 +127,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 
 Închide playerul cu **Ctrl+Q**, redeschide-l și verifică versiunea cu `linuxwinamp --status`. Alegerile explicite rămân valabile. Pentru formatele fără o alegere explicită, sistemul poate folosi altă aplicație. Bifează în fereastra de la prima pornire formatele pe care vrei să le deschizi cu LinuxWinamp.
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.5.1_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.5.2_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -254,7 +254,7 @@ Rezultatele din **J** se actualizează când apar piese noi sau se încarcă tit
 
 Pe Xfce, Alt+clic poate muta fereastra. Poți folosi butonul din căutare sau meniul contextual. Din **Cereri** poți activa clicul cu butonul din mijloc sau tasta **Q**. Implicit, **Q** mută selecția după piesa curentă. Cererile nesalvate se șterg la închidere. Dacă activezi păstrarea lor la înlocuirea listei, o piesă trebuie să apară de același număr de ori în ambele liste pentru ca playerul să regăsească exemplarul cerut.
 
-**În testare pentru 0.5.2**
+**0.5.2**
 
 * În **Cereri**, alege **Salvează ca…** pentru a păstra o copie independentă. Bifează **Favorită** ca să apară la începutul listei. **Încarcă** înlocuiește cererile curente cu cele regăsite în playlist și arată câte au fost omise. Dacă nu se potrivește nimic, cererile curente se păstrează.
 * **Încarcă la pornire** este dezactivată implicit. Dacă alegi o listă, playerul îi încarcă cererile compatibile fără să pornească redarea.
@@ -270,7 +270,7 @@ Deschide meniul unui rând cu clic dreapta sau **Shift+F10**. În modul clasic a
 
 ## Playlisturi și radio
 
-**În testare pentru 0.5.2** · Alege **Importă dosarul cu liste de redare** pentru a căuta și în subdosare. Verifică numărul de piese și calea fiecărui playlist, apoi lasă bifate doar listele dorite și apasă **Importă liste de redare**. Poți anula fără să salvezi nimic. Playerul omite legăturile simbolice și listele goale sau imposibil de citit. Coada și redarea rămân neschimbate.
+**0.5.2** · Alege **Importă dosarul cu liste de redare** pentru a căuta și în subdosare. Verifică numărul de piese și calea fiecărui playlist, apoi lasă bifate doar listele dorite și apasă **Importă liste de redare**. Poți anula fără să salvezi nimic. Playerul omite legăturile simbolice și listele goale sau imposibil de citit. Coada și redarea rămân neschimbate.
 
 Când creezi, imporți sau modifici o listă cu nume, profilul principal scrie o copie M3U8 în `~/Music`. Pentru listele vechi, copia apare la următoarea modificare. Dacă există deja un alt fișier cu acel nume sau ai modificat copia în alt program, playerul alege un nume liber, de exemplu `Seară (2).m3u8`. Redenumirea sau ștergerea listei în player păstrează fișierele anterioare pe disc. Copiile pot conține adrese radio private. Verifică-le înainte de a le distribui.
 

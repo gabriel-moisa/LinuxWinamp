@@ -60,7 +60,7 @@ Core Jump to File and the extended dialog varied by install. Keyboard difference
 
 ## One-off requests in Jump to File Extra
 
-The [0.5.2 preview](../../README.md#one-off-requests) adds named lists, opt-in startup loading, Library and Smart View actions, favorites and missing-file repair (REQ-07–10). The table records the 0.2.0 baseline.
+[LinuxWinamp 0.5.2](../../README.md#one-off-requests) adds named lists, opt-in startup loading, Library and Smart View actions, favorites and missing-file repair (REQ-07–10). The table records the 0.2.0 baseline.
 
 JTFE was a bundled extension in older distributions. Its removal was announced in the 5.8 beta. Treat the independent request queue as an optional feature with its own interaction design. See [General Preferences](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm) and [5.8 beta changes](https://www.neowin.net/software/winamp-58-build-3660-beta-official/).
 

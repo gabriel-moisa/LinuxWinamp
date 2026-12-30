@@ -2,7 +2,7 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
-**0.5.2 in development** · [Saved requests and playlist imports](#052--saved-requests-and-playlist-imports)
+**[0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · [Saved requests and playlist imports](#052--saved-requests-and-playlist-imports)
 
 **[0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · [Docking and equalizer controls](#051--docking-and-equalizer-controls)
 
