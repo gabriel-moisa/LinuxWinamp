@@ -804,3 +804,20 @@ extend(
         "hi": "प्रविष्टि संपादित करें|दिखाया जाने वाला शीर्षक|पथ या URL|इसके अनुसार क्रम लगाएँ|फ़ाइल का नाम|फ़ोल्डर और फ़ाइल का नाम|फ़रमाइश जोड़ें या हटाएँ|फ़ाइल के टैग इस्तेमाल करने के लिए शीर्षक खाली छोड़ें।|पथ या URL अमान्य है|मौजूदा ट्रैक का पथ बदलने पर प्लेबैक रुक जाएगा।",
     }
 )
+
+extend(
+    {
+        "en": "Main window|Manage skins|Skin folder|Default folder|Import copy|Managed copy|External file|Author|Description|Use skin|Remove this managed copy?|Name already in use|Invalid name",
+        "ro": "Fereastra principală|Gestionează skinurile|Dosar cu skinuri|Dosar implicit|Importă o copie|Copie gestionată|Fișier extern|Autor|Descriere|Aplică skinul|Elimini această copie gestionată de player?|Numele este deja folosit|Nume nevalid",
+        "de": "Hauptfenster|Skins verwalten|Skin-Ordner|Standardordner|Kopie importieren|Verwaltete Kopie|Externe Datei|Autor|Beschreibung|Skin verwenden|Diese verwaltete Kopie entfernen?|Name bereits vergeben|Ungültiger Name",
+        "es": "Ventana principal|Gestionar máscaras|Carpeta de máscaras|Carpeta predeterminada|Importar copia|Copia gestionada|Archivo externo|Autor|Descripción|Aplicar máscara|¿Eliminar esta copia gestionada?|Nombre en uso|Nombre no válido",
+        "fr": "Fenêtre principale|Gérer les habillages|Dossier des habillages|Dossier par défaut|Importer une copie|Copie gérée|Fichier externe|Auteur|Description|Appliquer|Supprimer cette copie gérée par le lecteur ?|Nom déjà utilisé|Nom incorrect",
+        "it": "Finestra principale|Gestisci skin|Cartella skin|Cartella predefinita|Importa copia|Copia gestita|File esterno|Autore|Descrizione|Usa skin|Rimuovere questa copia gestita?|Nome già in uso|Nome non valido",
+        "pt": "Janela principal|Gerir skins|Pasta de skins|Pasta predefinida|Importar cópia|Cópia gerida|Ficheiro externo|Autor|Descrição|Aplicar skin|Remover esta cópia gerida pelo leitor?|Nome já utilizado|Nome inválido",
+        "ru": "Главное окно|Управление обложками|Папка обложек|Папка по умолчанию|Импортировать копию|Копия в проигрывателе|Внешний файл|Автор|Описание|Применить обложку|Удалить эту копию из проигрывателя?|Имя уже используется|Недопустимое имя",
+        "zh": "主窗口|管理皮肤|皮肤文件夹|默认文件夹|导入副本|受管理的副本|外部文件|作者|说明|应用皮肤|要移除此受管理的副本吗？|名称已被使用|名称无效",
+        "ja": "メインウィンドウ|スキンの管理|スキンフォルダー|既定のフォルダー|コピーを取り込む|管理対象のコピー|外部ファイル|作者|説明|スキンを適用|管理対象のコピーを削除しますか？|この名前は既に使われています|無効な名前",
+        "ar": "النافذة الرئيسية|إدارة المظاهر|مجلد المظاهر|المجلد الافتراضي|استيراد نسخة|نسخة يديرها المشغل|ملف خارجي|المؤلف|الوصف|تطبيق المظهر|هل تريد إزالة هذه النسخة التي يديرها المشغل؟|الاسم مستخدم بالفعل|اسم غير صالح",
+        "hi": "मुख्य विंडो|स्किन प्रबंधित करें|स्किन फ़ोल्डर|डिफ़ॉल्ट फ़ोल्डर|कॉपी आयात करें|प्रबंधित कॉपी|बाहरी फ़ाइल|लेखक|विवरण|स्किन लागू करें|यह प्रबंधित कॉपी हटाएँ?|नाम पहले से उपयोग में है|अमान्य नाम",
+    }
+)

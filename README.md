@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.4.1** · [Preview Classic skins](#winamp-classic-skins-and-windows), manage copies and use **Alt+W** to hide just the player. Long titles, shaped controls and the Library and Thinger frames now follow the selected skin more closely. Apple Lossless tracks with a missing bitrate can display their average audio bitrate.
+
 **New in 0.4.0** · [Request tracks](#playlist-editing-and-requests) without rearranging the list. Edit the title or path of one copy, review duplicates and missing files, reread tags, and sort by title, filename or folder in either layout.
 
 **New in 0.3.2** · [Classic skins](#winamp-classic-skins-and-windows) can appear in your preferred order. The silver title buttons sit inside the rounded corners, and the Dock button leaves room for compact playlist titles. Older skins can use alternate clock digits, shorter sliders and more playlist color formats. If a radio station changes its name, reimporting its playlist updates the title in managed copies under `~/Music`.
@@ -34,11 +36,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.0 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.1 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.0_all.deb
+sha256sum -c linuxwinamp_0.4.1_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.1_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -117,7 +119,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.0_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.1_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -268,9 +270,13 @@ LinuxWinamp remembers the normal window size and maximized state on exit. The eq
 
 Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `linuxwinamp /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/linuxwinamp/skins/` (usually `~/.local/share/linuxwinamp/skins/`). Choose **LinuxWinamp** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, LinuxWinamp opens its regular interface.
 
+Choose **Ctrl+Alt+W → Manage skins** to change the folder, rescan, preview a skin or read its author and description when available. Choose **Use skin** to apply it. **Import copy** saves a separate archive in the selected folder. Rename and Remove apply only to unchanged copies created by the manager. Removing the active copy returns to the regular layout and keeps playback running. If a custom folder goes offline, the menu uses the default folder until the chosen one returns.
+
 To put favorite skins first, create an optional `order.txt` in the same skins folder. List one exact filename per line, including `.wsz`. Reopen the menu to see the change. The remaining skins appear alphabetically below a divider. Remove the list to restore alphabetical order.
 
 Classic skins can supply clock digits in `NUMS_EX.BMP`, short seek bars, or volume and balance controls with the handles already drawn. The player supplies a position marker when a seek handle is missing.
+
+On an M4A or MP4 track with no declared bitrate, the player can calculate average **kbps** from the encoded audio sample sizes. This excludes artwork, video and tags. Missing values in older caches are checked automatically. If the file supplies neither a usable sample table nor a bitrate, the display stays blank. **kHz** shows the sample rate separately.
 
 The following skins from the Winamp Skin Museum were tested locally. The artwork remains in the original archives and is distributed separately from this repository.
 
@@ -296,6 +302,7 @@ Right-click a title bar and choose **Layouts → Save layout** to name a window 
 | Ctrl+Shift+D or Dock all | Reattach the panels and keep their layout and sizes |
 | Double-click a detached title or choose Dock | Rejoin the group |
 | Double-click an attached title | Collapse that panel to a narrow strip or expand it |
+| Alt+W or Main window | Hide the main player and keep open tools in place. Press Alt+W in a tool, select Main window in its menu or click the tray icon to bring it back. With no open tools, use the usual minimize behavior |
 | Ctrl+W | Collapse or expand the main player |
 | Drag the right edge, lower edge or lower-right corner | Resize that module |
 | Double-click the lower-right corner | Restore that module’s default size |
@@ -501,7 +508,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.4.0_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.4.1_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

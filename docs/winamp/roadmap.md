@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
+
 **0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Later versions are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
@@ -44,15 +46,16 @@ These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.
 
 **Playback example** · With A, B and C in the playlist, request C while A plays. The listener hears A, C, B. The editor still shows A, B, C. Repeat with a duplicate C, Stop after current, a manual skip and an unavailable file. See the [request model](queue.md#proposed-queue-model).
 
-## 0.4.x · Windows, menus and skins
+## 0.4.1 · Windows, menus and skins
 
-- [ ] **SKIN-03, SKIN-05, SKIN-06** Choose a skin folder, preview a Classic skin and show its author when available. Support renaming and removing managed copies. Switch away from an active skin before removal and preserve the source archive.
-- [ ] **CLASSIC-03, CLASSIC-04** Improve the Library and Thinger frames. Match mouse targets to visible edges on shaped skins, including compact and detached panels.
-- [ ] **CLASSIC-07** Keep long titles and Unicode text legible. Test Romanian diacritics, missing glyphs and narrow panels.
-- [ ] **WIN-10** Allow the player to hide independently of its tools. Provide a way back from the tray, keyboard and a visible module.
-- [ ] Check menu labels, shortcut hints, selected states and button feedback across docked and detached panels at fractional scale.
+- [x] **SKIN-03, SKIN-05, SKIN-06** Choose a skin folder, preview a Classic skin and show its author when available. Support renaming and removing managed copies. Switch away from an active skin before removal and preserve the source archive.
+- [x] **CLASSIC-03, CLASSIC-04** Improve the Library and Thinger frames. Match mouse targets to visible edges on shaped skins, including compact and detached panels.
+- [x] **CLASSIC-07** Keep long titles and Unicode text legible. Test Romanian diacritics, missing glyphs and narrow panels.
+- [x] **WIN-10** Allow the player to hide independently of its tools. Provide a way back from the tray, keyboard and a visible module.
+- [x] Check menu labels, shortcut hints, selected states and button feedback across docked and detached panels at fractional scale.
+- [x] Recover missing audio bitrate from MP4 sample sizes, including Apple Lossless in M4A. Keep the final digit visible for high bitrates and sample rates.
 
-**Keep working** · The [existing window options](window-preview.md#menus-and-gestures) already include separate module scales and adjustable snapping. Retest a 125% player with a 167% EQ, docking from each edge, saving and reloading the layout, changing monitors and restoring all five windows from the Xfce tray after a panel restart. Check that the EQ stays visible and the docking marker disappears on release or cancellation.
+**Regression checks** · The [existing window options](window-preview.md#menus-and-gestures) already include separate module scales and adjustable snapping. Retest a 125% player with a 167% EQ, docking from each edge, saving and reloading the layout, changing monitors and restoring all five windows from the Xfce tray after a panel restart. Check that the EQ stays visible and the docking marker disappears on release or cancellation.
 
 ## 0.5.0 · Metadata and audio tools
 

@@ -1,10 +1,19 @@
-# LinuxWinamp 0.3.0 windows and controls
+# LinuxWinamp windows and controls
+
+## Classic controls in 0.4.1
+
+* Open **Ctrl+Alt+W → Manage skins**, choose a folder and select a skin. Previewing leaves the active skin in place. Import a copy, apply it, rename it and remove it. Verify the source is unchanged and playback continues.
+* With the EQ and playlist open, press **Alt+W**. Both tools stay where they were. Try it again with all tools detached. **Alt+W**, the **Main window** item on any panel and one tray click each restore the player. Closing the last visible tool brings the main player back automatically. Hiding only the main player lasts for the current session.
+* On a shaped skin, try a transparent cutout and the visible portion of a control at 125% and 167%. Check both compact and full size. The Library and Thinger use compatible generic frame artwork when available.
+* Try a long Romanian title, a track lasting over an hour and a lossless track above 999 kbps. Check that the clock, last digit and unit labels remain readable.
+
+## Earlier window features
 
 Version 0.3.0 includes the [Media Library](README.md#030-media-library), the early FLAC seek fix, keyboard range selection and new controls for Classic windows. The [inventory](windows.md) keeps the original 0.2.0 comparison.
 
 ## Try it alongside your player
 
-With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linuxwinamp.py --preview` from a 0.3.0 checkout or `linuxwinamp --preview` from an installed 0.3.0 package. Skip **--preview** to use your regular player and library.
+With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linuxwinamp.py --preview` from the checkout or `linuxwinamp --preview` from an installed package. Skip **--preview** to use your regular player and library.
 
 Open your own `.wsz` from **Skins**, or pass its path after **--preview**. Preview mode starts with a fresh profile unless you have already used it, including with 0.3.0~dev2. **F1** identifies the preview and its display backend. **Ctrl+Q** closes it. A second launch with **--preview** addresses the same preview on a desktop session bus.
 

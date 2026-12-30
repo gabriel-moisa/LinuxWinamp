@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în 0.4.1** · Poți previzualiza skinuri Classic și gestiona copiile importate. Cu **Alt+W** ascunzi doar playerul și lași celelalte ferestre deschise. Am îmbunătățit afișarea titlurilor lungi, a butoanelor și a ramelor pentru Bibliotecă și Thinger. Pentru piesele Apple Lossless fără bitrate declarat, playerul poate calcula media în kbps din datele audio.
+
 **Noutăți în 0.4.0** · Poți [solicita piese](#cereri-și-editarea-playlistului) fără să schimbi ordinea listei. Poți edita o singură intrare, verifica duplicatele și fișierele lipsă, reîncărca metadatele și sorta după titlu, fișier sau dosar.
 
 **Noutăți în 0.3.2** · Poți alege ordinea skinurilor Classic în meniu. Pe skinul argintiu, butoanele din bara de titlu au acum spațiu până la colțurile rotunjite. Butonul de alipire lasă titlul vizibil în playlistul compact. Playerul recunoaște mai multe variante de afișaj, glisoare și culori din skinurile vechi. Când reimporți un playlist radio, numele noi ale posturilor se actualizează și în copiile gestionate din `~/Music`.
@@ -18,11 +20,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.0. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.1. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.0_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.0_all.deb
+sha256sum -c linuxwinamp_0.4.1_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.1_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -79,7 +81,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.1_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -119,7 +121,11 @@ Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încar
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
 
-Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în `~/.local/share/linuxwinamp/skins/`. Scrie pe fiecare rând numele exact al unei arhive, inclusiv extensia `.wsz`. Când redeschizi meniul, celelalte skinuri apar în ordine alfabetică sub linia de separare.
+Cu **Ctrl+Alt+W → Gestionează skinurile** alegi dosarul, previzualizezi fiecare skin și vezi autorul și descrierea, dacă există. **Importă o copie** păstrează originalul. Poți redenumi și elimina doar copiile importate care au rămas neschimbate. Dacă elimini copia activă, playerul revine la interfața obișnuită și redarea continuă.
+
+Cu **Alt+W** readuci playerul din orice modul Classic deschis. Poți folosi și **Fereastra principală** din meniul modulului sau pictograma din bara de sistem. Dacă închizi ultimul modul, playerul reapare automat.
+
+Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în dosarul ales, implicit `~/.local/share/linuxwinamp/skins/`. Scrie pe fiecare rând numele exact al unei arhive, inclusiv extensia `.wsz`. Când redeschizi meniul, celelalte skinuri apar în ordine alfabetică sub linia de separare.
 
 | Acțiune | Comandă |
 | --- | --- |

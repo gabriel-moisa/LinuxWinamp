@@ -265,10 +265,11 @@ class Window(PlaylistEditor, Player):
             self.preview_colors(None)
 
     def skins_menu(self, *, keyboard=False):
-        menu = QMenu(self)
+        key = self.desk.menu_key() if self.desk else None
+        menu = QMenu(self.desk.panels[key].window() if self.desk else self)
         fill_skins(self, menu)
         if self.desk:
-            self.exec_menu(menu, self.desk.menu_point() if keyboard else None)
+            self.exec_menu(menu, self.desk.menu_point(key) if keyboard else None)
         else:
             self.exec_menu(menu, self.skins_btn)
 
@@ -750,12 +751,15 @@ class Window(PlaylistEditor, Player):
         return any(tool.windowHandle().isExposed() for tool in self.visible_tools())
 
     def update_show_action(self):
-        self.tray_show.setText(self.t("Hide" if self.group_visible() else "Show player"))
+        hidden = self.desk and self.desk.main_hidden
+        self.tray_show.setText(
+            self.t("Hide" if not hidden and self.group_visible() else "Show player")
+        )
 
     def update_visuals(self):
         visible = self.player_visible() and not self.compact
         if self.desk:
-            visible = visible and not self.desk.panels["main"].shaded
+            visible = visible and not self.desk.main_hidden and not self.desk.panels["main"].shaded
         mode = "waveform" if self.scope.waveform else "spectrum"
         self.engine.set_visual_mode(mode if visible else None)
         if visible and not self.scope.live and not self.desk:
@@ -2258,7 +2262,11 @@ class Window(PlaylistEditor, Player):
             "Ctrl+A": ("Select all", lambda: self.table.selectAll()),
             "Ctrl+N": ("New playlist", self.prompt_playlist),
             "Alt+P": ("Playlists", lambda: self.show_collection("Playlists")),
-            "Alt+M": ("Hide", self.showMinimized),
+            "Alt+M": ("Minimize", self.showMinimized),
+            "Alt+W": (
+                "Main window",
+                lambda: self.desk.toggle_main() if self.desk else self.minimize(),
+            ),
             "Ctrl+V": ("Stop after current", self.stop_later),
             "Shift+V": ("Fade out and stop", self.engine.fade_stop),
             "Q": (
@@ -2508,9 +2516,10 @@ class Window(PlaylistEditor, Player):
                 name = QKeySequence(event.keyCombination()).toString()
                 editing = isinstance(obj, (QComboBox, QLineEdit))
                 if name in self.keys and (
-                    not editing or name in ("Alt+L", "Alt+P", "Ctrl+H", "Ctrl+F")
+                    not editing or name in ("Alt+W", "Alt+L", "Alt+P", "Ctrl+H", "Ctrl+F")
                 ):
-                    self.run_key(name)
+                    if not event.isAutoRepeat() or name in ("Alt+Up", "Alt+Down"):
+                        self.run_key(name)
                     return True
         elif obj.window() not in (self, self.video):
             return False
@@ -2850,7 +2859,12 @@ class Window(PlaylistEditor, Player):
             self.toggle()
 
     def toggle_window(self):
-        self.minimize() if self.group_visible() else self.reveal()
+        if self.desk and self.desk.main_hidden:
+            self.reveal()
+        elif self.group_visible():
+            self.minimize()
+        else:
+            self.reveal()
 
     def has_tray(self):
         if isinstance(self.tray, Indicator):
@@ -2870,6 +2884,8 @@ class Window(PlaylistEditor, Player):
                 self.restore_video = True
                 self.video.hide()
             self.hide()
+            if self.desk and self.desk.host_hidden:
+                self.desk.visibility()
         else:
             self.showMinimized()
         self.sync()
@@ -2877,6 +2893,8 @@ class Window(PlaylistEditor, Player):
     def reveal(self):
         self.dialog_timer.stop()
         self.pending_frames.clear()
+        if self.desk and self.desk.main_hidden:
+            self.desk.toggle_main()
         self.in_tray = False
         if not self.player_exposed and self.isVisible():
             # Re-map a minimized Wayland surface on an explicit Show request.

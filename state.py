@@ -138,6 +138,8 @@ def defaults():
         "hide_empty_columns": True,
         "window_size": [],
         "skin": "",
+        "skin_folder": "",
+        "skin_copies": {},
         **layout_defaults(),
         "layouts": {},
         "eq_auto": False,
@@ -366,6 +368,24 @@ def validate(raw):
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
     if not valid_text(state["skin"]):
         state["skin"] = ""
+    folder = state["skin_folder"]
+    if not valid_text(folder) or not Path(folder).is_absolute():
+        state["skin_folder"] = ""
+    # Only import records can grant management of a local archive. Opening
+    # a file directly or finding it in the chosen folder never creates one.
+    state["skin_copies"] = {
+        path: record
+        for path, record in state["skin_copies"].items()
+        if valid_text(path)
+        and Path(path).is_absolute()
+        and Path(path).suffix.lower() == ".wsz"
+        and isinstance(record, list)
+        and len(record) == 6
+        and all(type(value) is int for value in record[:5])
+        and valid_text(record[5])
+        and Path(record[5]).name == record[5]
+        and Path(record[5]).suffix.lower() == ".wsz"
+    }
     state["custom_themes"] = {
         name: colors
         for name, colors in state["custom_themes"].items()

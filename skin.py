@@ -31,53 +31,96 @@ EXTRAS = {"balance", "nums_ex", "eq_ex", "eqmain_iso", "gen"}
 COLORS = {"normal": "#00ff00", "current": "#ffffff", "normalbg": "#000000", "selectedbg": "#0000c6"}
 
 
-def directory():
+def directory(settings=None):
+    if settings and (folder := settings.get("skin_folder")):
+        try:
+            path = Path(folder)
+            if path.is_absolute() and path.is_dir() and os.access(path, os.R_OK | os.X_OK):
+                return path
+        except (OSError, ValueError):
+            pass
     base = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
     current = base / "linuxwinamp/skins"
     legacy = base / "unda/skins"
     return legacy if not current.exists() and legacy.is_dir() else current
 
 
-def installed():
-    return sorted(
-        (p for p in directory().glob("*") if p.suffix.lower() == ".wsz" and p.is_file()),
-        key=lambda p: p.name.lower(),
-    )
-
-
-def installed_groups():
-    """List preferred filenames first, then the remaining installed skins."""
-    paths = installed()
-    order = directory() / "order.txt"
+def installed(settings=None):
     try:
-        if not order.is_file():
+        return sorted(
+            (
+                p
+                for p in directory(settings).glob("*")
+                if p.suffix.lower() == ".wsz" and p.is_file()
+            ),
+            key=lambda p: p.name.lower(),
+        )
+    except OSError:
+        return []
+
+
+def installed_groups(settings=None):
+    """List preferred filenames first, then the remaining installed skins."""
+    paths = installed(settings)
+    order = directory(settings) / "order.txt"
+    try:
+        if not order.is_file() or order.stat().st_size > 1_000_000:
             return [], paths
         names = order.read_text(encoding="utf-8-sig").splitlines()
     except (OSError, UnicodeError):
         return [], paths
     # Match installed names only. A stale preference cannot load an external path.
     remaining = {path.name: path for path in paths}
-    first = [remaining.pop(name) for name in names if name in remaining]
+    # Follow a renamed favorite without rewriting the user's order file.
+    copies = (settings or {}).get("skin_copies", {})
+    renamed = {}
+    for path in paths:
+        if record := copies.get(str(path)):
+            try:
+                details = path.lstat()
+            except OSError:
+                continue
+            if record[:2] == [details.st_dev, details.st_ino]:
+                renamed[record[-1]] = path.name
+    first = []
+    for name in names:
+        key = name if name in remaining else renamed.get(name)
+        if key in remaining:
+            first.append(remaining.pop(key))
     return first, list(remaining.values())
 
 
 def region(text, name):
-    """The polygons in REGION.TXT are combined by union."""
-    match = re.search(r"(?im)^\[" + name + r"\]([^\[]*)", text)
+    """Combine the visible polygons. A missing or malformed mode stays rectangular."""
+    text = re.sub(r";[^\r\n]*", "", text.removeprefix("\ufeff"))
+    match = re.search(r"(?im)^[ \t]*\[" + re.escape(name) + r"\]([^\[]*)", text)
     if not match:
         return None
-    entries = dict(re.findall(r"(?im)^(numpoints|pointlist)\s*=([^;\r\n]+)", match[1].lower()))
+    # A long point list can wrap after a comma.
+    section = re.sub(r",[ \t]*\r?\n[ \t]*(?=[+-]?\d)", ",", match[1].lower())
+    entries = dict(re.findall(r"(?m)^[ \t]*(numpoints|pointlist)[ \t]*=(.*)", section))
 
     def values(k):
-        return [int(n) for n in re.findall(r"\b\d{1,4}\b", entries.get(k, ""))]
+        fields = re.split(r"[,\s]+", entries.get(k, "").strip(" \t\r\n,"))
+        if not all(re.fullmatch(r"[+-]?[0-9]{1,4}", n) for n in fields):
+            return []
+        return [int(n) for n in fields]
 
     counts, coords = values("numpoints"), values("pointlist")
-    if len(counts) > 128 or len(coords) > 4096 or 2 * sum(counts) != len(coords):
+    if (
+        not counts
+        or len(counts) > 128
+        or min(counts) < 3
+        or len(coords) > 4096
+        or 2 * sum(counts) != len(coords)
+        or any(abs(v) > 1024 for v in coords)
+    ):
         return None
     points = [QPoint(x, y) for x, y in zip(coords[::2], coords[1::2])]
+    bounds = QRegion(0, 0, 275, 14 if name.lower() in ("windowshade", "equalizerws") else 116)
     result = QRegion()
     for count in counts:
-        result |= QRegion(QPolygon(points[:count]))
+        result |= QRegion(QPolygon(points[:count])) & bounds
         del points[:count]
     return result if not result.isEmpty() else None
 
@@ -116,6 +159,8 @@ class Skin:
                     data = archive.read(entry)
                     if bitmap:
                         if data[:2] != b"BM":
+                            if key == "gen":
+                                continue
                             raise ValueError(name)
                         buffer = QBuffer()
                         buffer.setData(data)
@@ -124,6 +169,10 @@ class Skin:
                         reader.setAutoDetectImageFormat(False)
                         size = reader.size()
                         width, height = SHEETS.get(key, (1, 1))
+                        if key == "gen" and (size.width() < 155 or size.height() < 86):
+                            # The title corners and the bottom tile must all fit.
+                            # The alphabet below the frame is optional.
+                            continue
                         # A single blank pixel asks the player to leave MAIN.BMP visible.
                         if key in ("posbar", "playpaus") and size.width() == size.height() == 1:
                             width = height = 1
@@ -131,6 +180,8 @@ class Skin:
                             raise ValueError(name)
                         image = reader.read()
                         if image.isNull():
+                            if key == "gen":
+                                continue
                             raise ValueError(name)
                         if key == "main":
                             self.artwork = entry.CRC
@@ -168,19 +219,35 @@ class Skin:
         if len(self.palette) < 23:
             self.palette = [self.colors["normal"]] * 23
         self.letters = {}
+        self.gen_close = False
         if "gen" in self.sheets:
             sheet = self.sheets["gen"].toImage()
-            if sheet.height() >= 96 and sheet.width() >= 155:
+            # Some sheets leave the close sprite blank. Supply a visible
+            # button for that case rather than an invisible click target.
+            self.gen_close = any(
+                sheet.pixel(x, y) != sheet.pixel(144, 3)
+                for x in range(144, 153)
+                for y in range(3, 12)
+            )
+            if sheet.height() >= 96:
                 # The separator colour at the start of the alphabet marks each glyph.
                 boundaries = [
                     x for x in range(sheet.width()) if sheet.pixel(x, 88) == sheet.pixel(0, 88)
                 ]
                 boundaries.append(sheet.width())
-                for i, (start, end) in enumerate(pairwise(boundaries)):
+                for i, (start, end) in enumerate(pairwise(boundaries[:27])):
+                    if not 1 <= end - start - 1 <= 25:
+                        self.letters.clear()
+                        break
                     self.letters[chr(65 + i)] = (start + 1, end - start - 1)
         self.regions = {
             key: region(texts.get("region.txt", ""), name)
-            for key, name in (("main", "Normal"), ("eq", "Equalizer"))
+            for key, name in (
+                ("main", "Normal"),
+                ("main_shade", "WindowShade"),
+                ("eq", "Equalizer"),
+                ("eq_shade", "EqualizerWS"),
+            )
         }
 
 
@@ -199,8 +266,8 @@ GLYPHS["−"] = GLYPHS["-"]
 
 @lru_cache(maxsize=256)
 def glyphs(text):
-    return [
-        GLYPHS.get(ch, (15, 12))
-        for ch in unicodedata.normalize("NFKD", text.lower())
-        if not unicodedata.combining(ch)
-    ]
+    """Only use the bitmap alphabet if it represents the whole string."""
+    try:
+        return tuple(GLYPHS[ch] for ch in unicodedata.normalize("NFC", text).lower())
+    except KeyError:
+        return None

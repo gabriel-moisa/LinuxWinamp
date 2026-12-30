@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import ClassVar
 
 from PyQt6.QtCore import QPoint, QRect, Qt, QTimer
-from PyQt6.QtGui import QColor, QRegion, QTransform
+from PyQt6.QtGui import QColor, QRegion
 from PyQt6.QtWidgets import (
     QApplication,
     QDialog,
@@ -33,7 +33,7 @@ from panel_layout import (
     tree,
 )
 from skin import directory, installed_groups
-from skin_render import BASE, CLASSIFIED, SILVER, STYLES
+from skin_render import BASE, CLASSIFIED, SILVER
 from state import layout_defaults, valid_layout
 from themes import blend, ink, palette
 from widgets import DARK, LIGHT, icon, stylesheet
@@ -70,7 +70,7 @@ def playlist_colors(colors):
 def fill_skins(w, menu):
     current = w.s["skin"]
     action(menu, "LinuxWinamp", partial(w.set_skin, ""), not current)
-    first, other = installed_groups()
+    first, other = installed_groups(w.s)
     if current and Path(current) not in first and Path(current) not in other:
         other.append(Path(current))
     for path in first + other:
@@ -83,17 +83,23 @@ def fill_skins(w, menu):
 
     def browse():
         path, _ = QFileDialog.getOpenFileName(
-            w, w.t("Skins"), str(directory()), "Winamp Classic (*.wsz *.WSZ)"
+            w, w.t("Skins"), str(directory(w.s)), "Winamp Classic (*.wsz *.WSZ)"
         )
         if path:
             w.set_skin(path)
 
+    def manage():
+        from skin_manager import show_manager
+
+        show_manager(w)
+
     action(menu, w.t("Open files") + "…", browse)
+    action(menu, w.t("Manage skins") + "…", manage)
 
 
 class Classic(QWidget):
     names: ClassVar = {
-        "main": "Play",
+        "main": "Main window",
         "eq": "Equalizer",
         "playlist": "Queue",
         "library": "Library",
@@ -106,6 +112,10 @@ class Classic(QWidget):
         self.s = w.s
         self.skin = skin
         self.styled = None
+        # Session-only. The main panel retains its slot so hiding it never
+        # shifts adjacent tools or changes a saved layout.
+        self.main_hidden = False
+        self.host_hidden = False
         self.drag_source = None
         self.moving = None
         self.row_height = w.table.verticalHeader().defaultSectionSize()
@@ -343,6 +353,8 @@ class Classic(QWidget):
         w.setMaximumSize(16777215, 16777215)
         w.setCentralWidget(self.root)
         self.root.show()
+        if self.host_hidden and not w.in_tray:
+            w.show()
         w.resize(self.normal_size)
         if self.maximized:
             w.setWindowState(w.windowState() | Qt.WindowState.WindowMaximized)
@@ -418,7 +430,30 @@ class Classic(QWidget):
             choices.append(key)
         self.change(setting, choices)
 
+    def toggle_main(self):
+        if not self.s["skin_panels"]:
+            self.w.minimize()
+            return
+        if self.moving:
+            self.finish_move(cancel=True)
+        self.s["skin_positions"] = self.positions()
+        # Revealing the player must not divert typing from a floating Library
+        # search field to playback shortcuts in the main window.
+        focus = QApplication.focusWidget()
+        self.main_hidden = not self.main_hidden
+        self.arrange()
+        self.sync()
+        if not self.main_hidden and self.visible():
+            target = self.w
+            if focus and focus.isVisible() and focus.window() in self.panels.values():
+                target = focus.window()
+            target.raise_()
+            target.activateWindow()
+
     def toggle(self, key):
+        if key == "main":
+            self.toggle_main()
+            return
         if key == "library" and key not in self.s["skin_panels"]:
             self.library()
             if self.w.view == "Queue":
@@ -486,7 +521,9 @@ class Classic(QWidget):
     def occupied(self, panel):
         # The host can still be waiting for its first map after applying
         # a skin. isVisible() is false for *all* its children at that point.
-        shown = set(self.s["skin_panels"]) | {"main"}
+        shown = set(self.s["skin_panels"])
+        if not self.main_hidden:
+            shown.add("main")
         occupied = [
             QRect(p.mapToGlobal(QPoint()), p.size())
             for key, p in self.panels.items()
@@ -816,6 +853,8 @@ class Classic(QWidget):
         s = self.s
         if self.moving and self.moving.key not in s["skin_floating"]:
             s = {**s, "skin_floating": [*s["skin_floating"], self.moving.key]}
+        if not s["skin_panels"]:
+            self.main_hidden = False
         shown = set(s["skin_panels"]) | {"main"}
         floating = set(s["skin_floating"])
         tool_screens = {
@@ -825,8 +864,6 @@ class Classic(QWidget):
         }
         self.scale, group, dimensions = fit(s, available, tool_screens=tool_screens)
         mask = QRegion()
-        for rect in group.values():
-            mask |= QRegion(rect)
         for key, panel in self.panels.items():
             if key not in shown:
                 panel.hide()
@@ -859,31 +896,42 @@ class Classic(QWidget):
             panel.scale = z
             panel.logical_width = pw = round(width / z)
             panel.logical_height = ph = round(height / z)
-            region = self.skin.regions.get(key)
-            if (
-                region
-                and not panel.shaded
-                and not (s["skin_smooth"] and self.skin.artwork in STYLES)
-            ):
-                panel.setMask(QTransform.fromScale(z, z).map(region))
-            else:
+            shape = panel.frame_region()
+            if shape is None:
                 panel.clearMask()
+                shape = QRegion(panel.rect())
+            else:
+                panel.setMask(shape)
             if key == "library":
                 self.style_library()
                 self.w.bottom.setGeometry(
                     round(11 * z), round(20 * z), round((pw - 19) * z), max(1, round((ph - 34) * z))
                 )
                 self.w.bottom.setVisible(not panel.shaded)
-            panel.setVisible(not detached or self.visible())
+            hidden = key == "main" and self.main_hidden
+            if not detached and not hidden:
+                mask |= shape.translated(panel.pos())
+            panel.setVisible(not hidden and (not detached or self.visible()))
             panel.update()
         self.fixed_size(self.w, *extent(group))
-        self.group_mask(mask)
+        # With only floating tools there is no docked surface to map. An
+        # empty Qt mask would make the whole transparent host intercept clicks.
+        if mask.isEmpty():
+            self.host_hidden = True
+            self.w.hide()
+        else:
+            self.group_mask(mask)
+            if self.host_hidden:
+                self.host_hidden = False
+                if not self.w.in_tray:
+                    self.w.show()
+        self.w.update_show_action()
         self.watch_windows()
         self.w.fit_tabs()
         self.w.update_visuals()
 
     def group_mask(self, mask):
-        shaped = mask.rectCount() > 1
+        shaped = mask != QRegion(self.w.rect())
         if QApplication.platformName() == "xcb":
             previous = self.w.mask()
             if shaped and self.w.isVisible():
@@ -901,7 +949,12 @@ class Classic(QWidget):
             self.w.clearMask()
 
     def visible(self):
-        return self.w.isVisible() and not self.w.isMinimized() and not self.w.shutting_down
+        return (
+            (self.w.isVisible() or self.host_hidden)
+            and not self.w.in_tray
+            and not self.w.isMinimized()
+            and not self.w.shutting_down
+        )
 
     def visibility(self):
         for key, panel in self.panels.items():
@@ -915,10 +968,11 @@ class Classic(QWidget):
     def ticker(self):
         running = (
             self.visible()
+            and self.panels["main"].isVisible()
             and self.w.player_exposed
             and self.w.engine.state == "Playing"
             and not self.panels["main"].shaded
-            and len(self.title) > 30
+            and self.panels["main"].ticker_text().scrolls
         )
         if running != self.timer.isActive():
             if running:
@@ -1039,14 +1093,21 @@ class Classic(QWidget):
         ):
             action(menu, self.w.t(label), partial(self.change, key, not self.s[key]), self.s[key])
 
+    def menu_key(self, key="main"):
+        if self.panels[key].isVisible():
+            return key
+        focused = self.focus_key()
+        if self.panels[focused].isVisible():
+            return focused
+        return next((k for k, p in self.panels.items() if p.isVisible()), "main")
+
     def menu_point(self, key="main"):
-        panel = self.panels[key]
-        if not panel.isVisible():
-            panel = self.panels["main"]
+        panel = self.panels[self.menu_key(key)]
         return panel.mapToGlobal(QPoint(9, 13) * panel.scale)
 
     def menu(self, key="main", *, keyboard=False):
         w = self.w
+        key = self.menu_key(key)
         panel = self.panels[key]
         menu = QMenu(panel.window() if panel.isVisible() else w)
         if self.s["skin_floating"]:
@@ -1058,14 +1119,17 @@ class Classic(QWidget):
                 w.t("Dock" if floating else "Detach"),
                 partial(self.dock if floating else self.detach, key),
             )
-        fill_skins(w, menu.addMenu(w.t("Skins")))
+        fill_skins(w, menu.addMenu(w.t("Skins") + "\tCtrl+Alt+W"))
         self.layout_menu(menu.addMenu(w.t("Layouts")))
         self.control_menu(menu.addMenu(w.t("Classic controls")))
         w.add_on_top(menu)
-        action(menu, w.t("Compact mode"), partial(self.shade, key), self.panels[key].shaded)
+        compact = w.t("Compact mode") + ("\tCtrl+W" if key == "main" else "")
+        action(menu, compact, partial(self.shade, key), self.panels[key].shaded)
+        shortcuts = {"main": "Alt+W", "eq": "Alt+G", "playlist": "Alt+E", "library": "Alt+L"}
         for k, name in self.names.items():
-            if k != "main":
-                action(menu, w.t(name), partial(self.toggle, k), k in self.s["skin_panels"])
+            label = w.t(name) + ("\t" + shortcuts[k] if k in shortcuts else "")
+            selected = not self.main_hidden if k == "main" else k in self.s["skin_panels"]
+            action(menu, label, partial(self.toggle, k), selected)
         menu.addSeparator()
         action(
             menu,
@@ -1086,7 +1150,7 @@ class Classic(QWidget):
                 w.add_video_menu,
                 ("Jump to track", w.jump, "J"),
                 *w.playback_commands(),
-                ("Settings", w.preferences),
+                ("Settings", w.preferences, "Ctrl+P"),
                 ("Shortcuts", w.help, "F1"),
                 ("Minimize to tray", w.minimize),
                 ("Quit", w.exit_app, "Ctrl+Q"),

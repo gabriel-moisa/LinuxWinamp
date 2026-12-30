@@ -2,7 +2,9 @@
 
 **529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
 
-**Start with** [the next release checklist](roadmap.md), [the 0.3.0 window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+**Start with** [the next release checklist](roadmap.md), [the window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+
+**Version 0.4.1** adds [skin management and Classic window controls](#041-classic-windows-and-skins). The [window guide](window-preview.md) describes the new controls and how to test them.
 
 **Version 0.4.0** adds [playlist editing and one-off requests](#040-playlist-editing-and-requests) in the regular and Classic layouts. The comparison tables retain the 0.2.0 baseline.
 
@@ -81,6 +83,15 @@ The counts above describe the released package. The checkout includes [the first
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
 | [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
 | [RADIO-11 and RADIO-12](online.md) | Loopback tests now press Stop while a dropped ICY connection or live HLS outage is waiting to retry. The server sees no further request. Buffer preferences remain open. |
+
+## 0.4.1 Classic windows and skins
+
+| Checks | Coverage |
+| --- | --- |
+| SKIN-03, SKIN-05, SKIN-06 | [Manager tests](../../test_skin_manager.py) cover folder selection, artwork preview, author details, file conflicts, replacements and safe handling of the active skin. |
+| CLASSIC-03, CLASSIC-04 | [Frame tests](../../test_classic_frames.py) cover optional artwork, transparent holes, compact controls and fractional zoom. |
+| CLASSIC-07 | [Display tests](../../test_classic_text.py) check scrolling by grapheme, fallback fonts, long durations and wider numeric fields. [Metadata tests](../../test_linuxwinamp.py) check ALAC audio bitrate against FFprobe and recover missing cached values. |
+| WIN-10 | [Visibility tests](../../test_main_window.py) and the [Xfce test](../../test-xfce.sh) exercise Alt+W, menu focus, restoring the player, tray clicks and panel restarts during playback. |
 
 ## 0.4.0 Playlist editing and requests
 

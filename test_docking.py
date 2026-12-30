@@ -57,7 +57,11 @@ class TestFixedPanels(WindowCase):
                     self.assertFalse(eq.isWindow())
                     self.assertEqual(eq.geometry(), slot)
                     self.assertEqual(w.rect(), outer)
-                    self.assertEqual(w.mask(), QRegion(outer))
+                    # The fixture excludes one column at the left of the
+                    # main player. Docking must restore the whole EQ slot
+                    # without making that transparent column intercept clicks.
+                    strip = QRect(0, 0, 1, desk.panels["main"].height())
+                    self.assertEqual(w.mask(), QRegion(outer) - QRegion(strip))
 
     def test_reopening_a_covered_floating_eq_places_it_in_free_space(self):
         desk = self.open(skin_sizes={"playlist": [455, 290]})

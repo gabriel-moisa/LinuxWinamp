@@ -1,6 +1,8 @@
 """Resolution-independent details for classic panels."""
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt
+import unicodedata
+
+from PyQt6.QtCore import QPointF, QRect, QRectF, Qt, QTextBoundaryFinder
 from PyQt6.QtGui import QColor, QFont, QLinearGradient, QPainter, QPen, QPolygonF, QRegion
 
 # Match the supplied Main.bmp artwork, not a particular archive filename.
@@ -75,13 +77,99 @@ def bitmap_bands(p, sheet, style, bands):
         label(p, box, band_text(hz), 6, PAPER)
 
 
+def graphemes(text):
+    """Qt boundaries count UTF-16 units, including both halves of a surrogate pair."""
+    text = unicodedata.normalize("NFC", text)
+    finder = QTextBoundaryFinder(QTextBoundaryFinder.BoundaryType.Grapheme, text)
+    raw = text.encode("utf-16-le", errors="replace")
+    start = 0
+    while (end := finder.toNextBoundary()) != -1:
+        yield raw[2 * start : 2 * end].decode("utf-16-le")
+        start = end
+
+
+class TickerText:
+    """Split once per title. A tick only visits the cells that can be displayed."""
+
+    def __init__(self, title, separator):
+        self.title = title
+        self.ascii = title.isascii()
+        if self.ascii:
+            self.units = title
+            self.scrolls = len(title) > 30
+        else:
+            self.units = list(graphemes(title))
+            self.scrolls = len(self.units) > 30 or sum(map(self.width, self.units)) > 30
+        if self.scrolls:
+            self.units += separator
+
+    @staticmethod
+    def width(unit):
+        wide = unicodedata.east_asian_width(unit[0]) in ("W", "F") or "\ufe0f" in unit
+        return 2 if wide else 1
+
+    def page(self, offset):
+        if not self.scrolls:
+            return self.units if self.ascii else "".join(self.units)
+        start = offset % len(self.units)
+        if self.ascii:
+            chunk = self.units[start : start + 30]
+            return chunk + self.units[: 30 - len(chunk)]
+        page = []
+        room = 30
+        for i in range(30):
+            unit = self.units[(start + i) % len(self.units)]
+            room -= self.width(unit)
+            if room < 0:
+                break
+            page.append(unit)
+        return "".join(page)
+
+
+def display_text(metrics, text):
+    """Let Qt shape each script and try installed fallback fonts before substituting."""
+    if text.isascii():
+        return text
+    return "".join(
+        ch
+        if ch.isascii() or unicodedata.category(ch) in ("Cf", "Mn") or metrics.inFontUcs4(ord(ch))
+        else "�"
+        for ch in text
+    )
+
+
+def bitmap_ink(skin):
+    """Use the skin's own LCD ink for a title outside its sprite alphabet."""
+    if hasattr(skin, "lcd_ink"):
+        return skin.lcd_ink
+    background = skin.sheets["main"].toImage().pixelColor(130, 30).lightness()
+    sheet = skin.sheets["text"].toImage()
+    ink = max(
+        (sheet.pixelColor(x, y) for x in range(130) for y in range(6)),
+        key=lambda c: abs(c.lightness() - background),
+    )
+    if abs(ink.lightness() - background) < 70:
+        ink = QColor("#ffffff" if background < 128 else "#000000")
+    skin.lcd_ink = ink
+    return ink
+
+
 def lcd(p, style, x, y, text, limit, custom=None):
     p.save()
     color = custom or ("#00f625" if style == BASE else "#ffffff")
-    p.setClipRect(QRectF(x, y - 2, limit * 5, 10))
-    # Render type at the actual device scale. The full string, including
-    # accented letters, occupies the same cells as the original 5x6 font.
-    label(p, QRectF(x, y - 2, len(text) * 5, 10), text.upper(), 8, color, True)
+    p.setClipRect(QRectF(x, y - 2, limit * 5, 10), Qt.ClipOperation.IntersectClip)
+    font = QFont("DejaVu Sans Mono")
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    font.setBold(True)
+    font.setPixelSize(8)
+    p.setFont(font)
+    p.setPen(QColor(color))
+    metrics = p.fontMetrics()
+    value = display_text(metrics, text.upper())
+    width = max(1, metrics.horizontalAdvance(value))
+    p.translate(x, y - 2)
+    p.scale(min(1, limit * 5 / width), 1)
+    p.drawText(QRectF(0, 0, width + 1, 10), Qt.AlignmentFlag.AlignVCenter, value)
     p.restore()
 
 

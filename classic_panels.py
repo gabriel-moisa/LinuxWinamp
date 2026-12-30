@@ -2,6 +2,7 @@
 
 import random
 from functools import partial
+from math import ceil
 from pathlib import Path
 
 from PyQt6.QtCore import QMimeData, QPoint, QRect, QRectF, Qt
@@ -16,6 +17,7 @@ from PyQt6.QtGui import (
     QPolygon,
     QRadialGradient,
     QRegion,
+    QTransform,
 )
 from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
@@ -26,7 +28,8 @@ from equalizer import frequencies
 from panel_layout import drop_edge, seam, snap_target
 from player import clock
 from playlists import web
-from skin import glyphs
+from skin import GLYPHS, glyphs
+from themes import ink as contrast_ink
 from widgets import icon
 
 PANEL_TYPE = "application/x-linuxwinamp-panel"
@@ -69,6 +72,40 @@ class Panel(QWidget):
     @property
     def shaded(self):
         return self.key in self.s["skin_shaded"]
+
+    def frame_region(self):
+        """Return the visible region in widget pixels for this specific mode."""
+        skin = self.desk.skin
+        if self.s["skin_smooth"] and skin.artwork in render.STYLES:
+            return None
+        shape = skin.regions.get(self.key + ("_shade" if self.shaded else ""))
+        if not shape:
+            return None
+        # Height is rounded independently, especially for a 14-pixel shade.
+        transform = QTransform.fromScale(
+            self.width() / 275, self.height() / (14 if self.shaded else 116)
+        )
+        pixels = transform.map(shape)
+        if pixels.isEmpty():
+            # At reduced zoom both edges of a one-pixel strip can round
+            # to the same coordinate. Preserve its visible footprint.
+            path = QPainterPath()
+            path.addRegion(shape)
+            for strip in path.toSubpathPolygons(transform):
+                pixels |= QRegion(strip.boundingRect().toAlignedRect().intersected(self.rect()))
+        return pixels if pixels and pixels != QRegion(self.rect()) else None
+
+    def inside(self, event):
+        point = event.position().toPoint()
+        mask = self.mask()
+        if not self.rect().contains(point) or (mask and not mask.contains(point)):
+            return False
+        if self.s["skin_smooth"] and self.desk.skin.artwork == render.SILVER:
+            r = min(render.SILVER_RADIUS * self.scale, self.height() / 2)
+            dx = max(0, r - min(point.x(), self.width() - 1 - point.x()) - 0.5)
+            dy = max(0, r - min(point.y(), self.height() - 1 - point.y()) - 0.5)
+            return dx * dx + dy * dy <= r * r
+        return True
 
     def begin(self, p):
         self.skin = self.desk.skin
@@ -114,6 +151,8 @@ class Panel(QWidget):
 
     def paintEvent(self, event):
         with QPainter(self) as p:
+            if not self.mask().isEmpty():
+                p.setClipRegion(self.mask())
             if self.s["skin_smooth"] and self.desk.skin.artwork == render.SILVER:
                 # The title strip, custom tint and feedback are separate passes.
                 # Clip the finished panel in widget pixels, including cached art.
@@ -411,15 +450,26 @@ class Panel(QWidget):
         else:
             self.p.drawPixmap(x, y, sheet, sx, sy, width, height)
 
-    def text(self, x, y, value, limit=30):
-        if self.vector or self.w.colors:
-            custom = self.w.colors[2] if self.w.colors else None
-            if custom and (self.key != "main" or self.shaded):
-                self.p.fillRect(x, y - 2, limit * 5, 10, QColor(self.w.colors[1]))
-            render.lcd(self.p, self.skin.artwork, x, y, value[:limit], limit, custom)
-            return
-        for i, (u, v) in enumerate(glyphs(value[:limit])):
-            self.blit("text", x + 5 * i, y, u, v, 5, 6)
+    def text(self, x, y, value, limit=30, *, unicode_title=False):
+        if not unicode_title:
+            value = value[:limit]
+        custom = self.w.colors[2] if self.w.colors else None
+        if not (self.vector or custom or unicode_title):
+            cells = glyphs(value)
+            sheet = self.skin.sheets["text"]
+            width, height = sheet.width(), sheet.height()
+            if cells is not None and all(
+                (u + 5 <= width and v + 6 <= height) or ch == " "
+                for ch, (u, v) in zip(value, cells)
+            ):
+                for i, (u, v) in enumerate(cells):
+                    self.blit("text", x + 5 * i, y, u, v, 5, 6)
+                return
+        if custom and (self.key != "main" or self.shaded):
+            self.p.fillRect(x, y - 2, limit * 5, 10, QColor(self.w.colors[1]))
+        elif not self.vector and not custom:
+            custom = render.bitmap_ink(self.skin)
+        render.lcd(self.p, self.skin.artwork, x, y, value, limit, custom)
 
     def control(self, name, x, y, width, height, click=None, drag=None, reset=None):
         self.controls[name] = (QRect(x, y, width, height), click, drag, reset)
@@ -440,18 +490,30 @@ class Panel(QWidget):
             self.control(name, *rect.getRect(), click)
 
     def local(self, event):
+        if not self.mask().isEmpty():
+            # Invert the mask's rounded edges at the centre of a widget pixel.
+            # Truncation alone can miss the first visible column at 125%.
+            pos = event.position().toPoint()
+            return QPoint(
+                ceil((pos.x() + 0.5) * 275 / self.width()) - 1,
+                ceil((pos.y() + 0.5) * (14 if self.shaded else 116) / self.height()) - 1,
+            )
         return QPoint(
             int(event.position().x() / self.scale), int(event.position().y() / self.scale)
         )
 
     def hit(self, point):
+        if not self.mask().isEmpty():
+            shape = self.desk.skin.regions.get(self.key + ("_shade" if self.shaded else ""))
+            if shape and not shape.contains(point):
+                return None
         return next(
             (name for name, (rect, *_) in reversed(self.controls.items()) if rect.contains(point)),
             None,
         )
 
     def resize_edges(self, event):
-        if self.shaded:
+        if self.shaded or not self.inside(event):
             return False, False
         dx = self.width() - event.position().x()
         dy = self.height() - event.position().y()
@@ -473,6 +535,9 @@ class Panel(QWidget):
         )
 
     def mousePressEvent(self, event):
+        if not self.inside(event):
+            event.ignore()
+            return
         pos = self.local(event)
         if event.button() == Qt.MouseButton.RightButton:
             self.desk.menu(self.key)
@@ -541,7 +606,7 @@ class Panel(QWidget):
                     handle.startSystemMove()
             return
         if self.armed:
-            down = self.armed if self.hit(pos) == self.armed else None
+            down = self.armed if self.inside(event) and self.hit(pos) == self.armed else None
             if self.down != down:
                 self.down = down
                 self.update()
@@ -550,6 +615,11 @@ class Panel(QWidget):
             drag = self.controls[self.down][2]
             if drag:
                 drag(pos)
+            return
+        if not self.inside(event):
+            self.hover_control(None)
+            self.setToolTip("")
+            self.unsetCursor()
             return
         right, bottom = self.resize_edges(event)
         if right or bottom:
@@ -585,17 +655,16 @@ class Panel(QWidget):
             return
         name = self.down
         self.down = None
-        self.hover_control(self.hit(self.local(event)))
+        hovered = self.hit(self.local(event)) if self.inside(event) else None
+        self.hover_control(hovered)
         self.update()
-        if name in self.controls and (
-            name == self.hit(self.local(event)) or self.controls[name][2]
-        ):
+        if name in self.controls and (name == hovered or self.controls[name][2]):
             click = self.controls[name][1]
             if click:
                 click()
 
     def mouseDoubleClickEvent(self, event):
-        if event.button() != Qt.MouseButton.LeftButton:
+        if event.button() != Qt.MouseButton.LeftButton or not self.inside(event):
             return
         self.armed = None
         if any(self.resize_edges(event)):
@@ -634,13 +703,19 @@ class Panel(QWidget):
         return drop_edge(pos, self.size())
 
     def dragEnterEvent(self, event):
-        if self.panel_source(event):
+        if not self.inside(event):
+            event.ignore()
+        elif self.panel_source(event):
             self.dragMoveEvent(event)
         else:
             self.w.dragEnterEvent(event)
 
     def dragMoveEvent(self, event):
-        if self.panel_source(event):
+        if not self.inside(event):
+            self.drop_target = self.contact = None
+            self.update()
+            event.ignore()
+        elif self.panel_source(event):
             edge = self.drop_edge(event.position())
             if edge != self.drop_target:
                 self.drop_target = edge
@@ -656,6 +731,9 @@ class Panel(QWidget):
     def dropEvent(self, event):
         self.drop_target = self.contact = None
         self.update()
+        if not self.inside(event):
+            event.ignore()
+            return
         if event.mimeData().hasFormat(PANEL_TYPE):
             source = self.panel_source(event)
             if source:
@@ -676,6 +754,9 @@ class Panel(QWidget):
         self.desk.toggle(self.key)
 
     def wheelEvent(self, event):
+        if not self.inside(event):
+            event.ignore()
+            return
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if event.angleDelta().y():
                 self.desk.zoom(1 if event.angleDelta().y() > 0 else -1, self.key)
@@ -708,6 +789,15 @@ class Panel(QWidget):
 class Main(Panel):
     backdrop = None
     separator = "  ***  "
+    _ticker = None
+
+    def ticker_text(self):
+        if self._ticker is None or self._ticker.title != self.desk.title:
+            self._ticker = render.TickerText(self.desk.title, self.separator)
+            # One font for the whole title, even when the unsupported
+            # character is temporarily outside the scrolling viewport.
+            self._native_title = set(self.desk.title.lower()) <= GLYPHS.keys()
+        return self._ticker
 
     def update_display(self, field):
         if self.shaded:
@@ -818,9 +908,9 @@ class Main(Panel):
         )
         self.control("Search", 110, 24, 155, 12, w.jump)
         if info.get("bitrate"):
-            self.text(111, 43, str(info["bitrate"]), 3)
+            self.audio_number(111, info["bitrate"], 3)
         if info.get("rate"):
-            self.text(156, 43, str(round(info["rate"] / 1000)), 2)
+            self.audio_number(156, round(info["rate"] / 1000), 2)
         channels = info.get("channels", 0)
         self.blit("monoster", 212, 41, 29, 0 if channels == 1 else 12, 27, 12)
         self.blit("monoster", 239, 41, 0, 0 if channels >= 2 else 12, 29, 12)
@@ -902,32 +992,63 @@ class Main(Panel):
                 sheet, 177 + round(24 * (100 + b) / 200), 58, 0 if pressed else 15, 422, 14, 11
             )
 
+    def audio_number(self, x, value, cells):
+        """Fit lossless bitrates and high sample rates inside the original LCD wells."""
+        text = str(value)
+        if len(text) <= cells:
+            self.text(x, 43, text, cells)
+            return
+        self.p.save()
+        self.p.translate(x - 1, 43)
+        self.p.scale((cells * 5 + 2) / (len(text) * 5), 1)
+        self.p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        self.text(0, 0, text, len(text))
+        self.p.restore()
+
     def draw_digits(self):
         e = self.w.engine
         remain = self.s["remaining_time"] and e.duration
         seconds = max(0, int(e.duration - e.position if remain else e.position))
-        minutes, secs = divmod(seconds, 60)
-        if minutes > 99:
-            minutes, secs = divmod(minutes, 60)
-        for x, digit in zip((48, 60, 78, 90), f"{minutes % 100:02}{secs:02}"):
-            if self.vector or self.w.colors:
-                render.digit(
-                    self.p,
-                    x,
-                    int(digit),
-                    self.skin.artwork,
-                    self.w.colors[3] if self.w.colors else None,
-                )
-            else:
-                self.blit("numbers", x, 26, 9 * int(digit), 0, 9, 13)
+        if seconds >= 3600:
+            # Keep hours, minutes, seconds and the remaining-time sign. The colon
+            # belongs to the cached skin background, so reuse it twice.
+            value = clock(seconds)
+            ratio = self.scale * self.backdrop.devicePixelRatio()
+            strip = QRectF(67 * ratio, 25 * ratio, ratio, 15 * ratio)
+            colon = QRectF(70 * ratio, 25 * ratio, 6 * ratio, 15 * ratio)
+            self.p.drawPixmap(QRectF(68, 25, 10, 15), self.backdrop, strip)
+            self.p.save()
+            self.p.translate(47, 0)
+            self.p.scale(53 / (11 * (len(value) - 2) + 10), 1)
+            x = 0
+            for ch in value:
+                if ch == ":":
+                    self.p.drawPixmap(QRectF(x, 25, 6, 15), self.backdrop, colon)
+                    x += 6
+                else:
+                    self.draw_digit(x, int(ch))
+                    x += 11
+            self.p.restore()
+        else:
+            minutes, secs = divmod(seconds, 60)
+            for x, digit in zip((48, 60, 78, 90), f"{minutes:02}{secs:02}"):
+                self.draw_digit(x, int(digit))
+
+    def draw_digit(self, x, digit):
+        if self.vector or self.w.colors:
+            render.digit(
+                self.p,
+                x,
+                digit,
+                self.skin.artwork,
+                self.w.colors[3] if self.w.colors else None,
+            )
+        else:
+            self.blit("numbers", x, 26, 9 * digit, 0, 9, 13)
 
     def draw_title(self):
-        title = self.desk.title
-        if len(title) > 30:
-            title += self.separator
-            offset = self.desk.offset % len(title)
-            title = title[offset:] + title[:offset]
-        self.text(111, 27, title)
+        ticker = self.ticker_text()
+        self.text(111, 27, ticker.page(self.desk.offset), unicode_title=not self._native_title)
 
     def draw_seek(self):
         e = self.w.engine
@@ -1244,9 +1365,7 @@ class Editor(Panel):
             if self.selection.get(i) == src:
                 self.p.fillRect(12, y, 243 + extra, 14, self.desk.playlist_colors["selectedbg"])
             current = i == self.w.index
-            self.line(15, y, extra + (205 if duration else 237), title, current)
-            if duration:
-                self.line(217 + extra, y, 36, duration, current, True)
+            self.line(15, y, extra + 238, title, current, duration)
         if not self.w.queue:
             self.line(15, 21, 236 + extra, self.w.t("Drop files here"))
         for key, x, fn in (
@@ -1276,20 +1395,28 @@ class Editor(Panel):
                 partial(self.shift, 1 if j else -1),
             )
 
-    def line(self, x, y, width, value, current=False, right=False):
+    def line(self, x, y, width, value, current=False, duration=""):
         font = QFont(self.skin.font)
         if self.art:
             font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
         self.p.setPen(self.desk.playlist_colors["current" if current else "normal"])
-        flags = Qt.AlignmentFlag.AlignVCenter | (
-            Qt.AlignmentFlag.AlignRight if right else Qt.AlignmentFlag.AlignLeft
-        )
+        metrics = self.p.fontMetrics()
+        flags = Qt.AlignmentFlag.AlignVCenter
+        if duration:
+            space = max(36, metrics.horizontalAdvance(duration) + 2)
+            self.p.drawText(
+                QRect(x + width - space, y, space, 14),
+                flags | Qt.AlignmentFlag.AlignRight,
+                duration,
+            )
+            width -= space + 4
+        visible = metrics.elidedText(value, Qt.TextElideMode.ElideRight, width)
         self.p.drawText(
             QRect(x, y, width, 14),
-            flags,
-            self.p.fontMetrics().elidedText(value, Qt.TextElideMode.ElideRight, width),
+            flags | Qt.AlignmentFlag.AlignLeft,
+            render.display_text(metrics, visible),
         )
 
     def scroll_to_pointer(self, pos):
@@ -1587,8 +1714,13 @@ class Editor(Panel):
 class Extension(Panel):
     """Generic Winamp frame for the LinuxWinamp media library and module shortcuts."""
 
+    def foreground(self, role="text", background="card"):
+        ui = self.desk.ui
+        contrast = contrast_ink(ui[background])
+        return contrast if contrast_ink(ui[role]) == contrast else ui[role]
+
     def draw(self):
-        width = round(self.width() / self.scale)
+        width = self.logical_width
         height = self.logical_height
         if not self.art:
             self.p.fillRect(0, 0, width, height, self.desk.colors["normalbg"])
@@ -1601,16 +1733,13 @@ class Extension(Panel):
         elif "gen" in self.skin.sheets:
             self.frame(width, height, title)
         else:
-            self.text(width // 2 - len(title) * 2, 4, title)
-            self.text(width - 10, 4, "X")
+            self.p.setPen(QColor(self.desk.ui["border"]))
+            self.p.drawRect(0, 0, width - 1, height - 1)
+            self.p.fillRect(1, 1, width - 2, 13, QColor(self.desk.ui["card"]))
+            self.caption(width, title)
         self.title_buttons()
         if not self.art:
-            # Generic skin sheets only supply a close button.
-            self.p.fillRect(width - 20, 3, 9, 9, QColor(self.desk.ui["card"]))
-            self.p.setPen(QPen(QColor(self.desk.ui["text"]), 1.3))
-            self.p.drawLine(width - 18, 6, width - 14, 6)
-            if self.shaded:
-                self.p.drawLine(width - 18, 9, width - 14, 9)
+            self.frame_buttons()
         if self.shaded or self.key == "library":
             return
         for i, (name, image, fn) in enumerate(
@@ -1635,32 +1764,63 @@ class Extension(Panel):
             )
             if pressed or visible:
                 self.p.fillRect(x, 20, 31, 27, QColor(self.desk.ui["selected"]))
+            color = self.foreground(
+                "accent" if visible else "text", "selected" if pressed or visible else "bg"
+            )
             self.p.drawPixmap(
                 QRect(x + 4, 21 + pressed, 24, 24),
-                icon(image, self.desk.ui["accent" if visible else "text"]).pixmap(size, size),
+                icon(image, color).pixmap(size, size),
             )
 
+    def caption(self, width, title):
+        area = QRectF(width / 2 - 49, 1, 98, 12)
+        self.p.fillRect(area, QColor(self.desk.ui["card"]))
+        render.label(self.p, area, title, 9, self.foreground())
+
+    def frame_buttons(self):
+        # GEN supplies the close button, but no shade/restore button.
+        for name in ("Restore" if self.shaded else "Compact mode", "Hide"):
+            rect = self.controls[name][0]
+            if name == "Hide" and self.skin.gen_close:
+                if self.down == name and self.skin.sheets["gen"].width() >= 157:
+                    self.blit("gen", rect.left(), 3, 148, 42, 9, 9)
+                continue
+            x, y = rect.center().x(), rect.center().y()
+            self.p.fillRect(x - 4, y - 4, 9, 9, QColor(self.desk.ui["card"]))
+            self.p.setPen(QPen(QColor(self.foreground()), 1.3))
+            if name == "Hide":
+                self.p.drawLine(x - 2, y - 2, x + 2, y + 2)
+                self.p.drawLine(x - 2, y + 2, x + 2, y - 2)
+            else:
+                self.p.drawLine(x - 2, y - 1, x + 2, y - 1)
+                if self.shaded:
+                    self.p.drawLine(x - 2, y + 2, x + 2, y + 2)
+
     def frame(self, width, height, title):
-        glyphs = [self.skin.letters.get(c, (0, 4)) for c in title]
-        start = (width - sum(w for x, w in glyphs)) // 2
-        for x in range(0, width, 25):
-            self.blit("gen", x, 0, 104, 0, 25, 20)
+        for x in range(25, width - 25, 25):
+            self.blit("gen", x, 0, 104, 0, min(25, width - 25 - x), 20)
         self.blit("gen", 0, 0, 0, 0, 25, 20)
         self.blit("gen", width - 25, 0, 130, 0, 25, 20)
-        self.blit("gen", start - 25, 0, 26, 0, 25, 20)
-        pos = start
-        for x, w in glyphs:
-            self.blit("gen", pos, 0, 52, 0, w, 20)
-            if x:
-                self.blit("gen", pos, 3, x, 88, w, 8)
-            pos += w
-        self.blit("gen", pos, 0, 78, 0, 25, 20)
+        glyphs = [self.skin.letters.get(c, (0, 4)) for c in title]
+        start = (width - sum(w for _, w in glyphs)) // 2
+        if start >= 50 and all(c == " " or c in self.skin.letters for c in title):
+            self.blit("gen", start - 25, 0, 26, 0, 25, 20)
+            pos = start
+            for x, w in glyphs:
+                self.blit("gen", pos, 0, 52, 0, w, 20)
+                if x:
+                    self.blit("gen", pos, 3, x, 88, w, 8)
+                pos += w
+            self.blit("gen", pos, 0, 78, 0, 25, 20)
+        else:
+            self.caption(width, title)
         if self.shaded:
             return
         for y in range(20, height - 14, 29):
-            self.blit("gen", 0, y, 127, 42, 11, 29)
-            self.blit("gen", width - 8, y, 139, 42, 8, 29)
+            tile = min(29, height - 14 - y)
+            self.blit("gen", 0, y, 127, 42, 11, tile)
+            self.blit("gen", width - 8, y, 139, 42, 8, tile)
         for x in range(125, width - 125, 25):
-            self.blit("gen", x, height - 14, 127, 72, 25, 14)
+            self.blit("gen", x, height - 14, 127, 72, min(25, width - 125 - x), 14)
         self.blit("gen", 0, height - 14, 0, 42, 125, 14)
         self.blit("gen", width - 125, height - 14, 0, 57, 125, 14)

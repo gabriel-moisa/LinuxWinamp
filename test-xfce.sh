@@ -125,7 +125,8 @@ def modal(open_dialog, exercise):
 def check_library():
     if w.desk:
         w.desk.library()
-        w.desk.detach("library")
+        if not w.desk.panels["library"].isWindow():
+            w.desk.detach("library")
     w.switch("Library")
     picker = w.library_bar.picker
     wait_for(picker.isVisible, "Library did not open")
@@ -204,11 +205,24 @@ try:
         from check_x11 import check_classic
 
         check_classic(w, os.environ["TEST_SKIN"])
-        for key in ("eq", "playlist"):
-            w.desk.detach(key)
+        w.desk.toggle("thinger")
+        w.desk.library()
+        for key in ("eq", "playlist", "thinger", "library"):
+            if not w.desk.panels[key].isWindow():
+                w.desk.detach(key)
             windows.append(w.desk.panels[key])
         wait_for(lambda: w.group_visible() and all(v.isVisible() for v in windows),
                  "Classic panels did not open")
+        w.activateWindow()
+        wait_for(w.isActiveWindow, "Player did not take focus")
+        keys("alt+w")
+        wait_for(lambda: w.desk.main_hidden and not w.isVisible(), "Alt+W did not hide player")
+        assert not w.in_tray and all(v.isVisible() for v in windows[1:])
+        click_tray()
+        wait_for(lambda: w.group_visible() and all(v.isVisible() for v in windows),
+                 "Tray did not bring back the hidden player")
+        assert not w.desk.main_hidden and w.engine.current is deck
+        print("Alt+W and recovery from four floating Classic modules passed")
     from check_x11 import check_on_top
 
     check_on_top(w, windows[1:])
