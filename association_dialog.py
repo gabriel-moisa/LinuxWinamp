@@ -12,6 +12,45 @@ CHECKED = Qt.CheckState.Checked
 UNCHECKED = Qt.CheckState.Unchecked
 
 
+class TypeTree(QTreeWidget):
+    """Make the file-type cell a checkbox target while keeping the tree arrows separate."""
+
+    pressed_type = None
+
+    def type_at(self, event):
+        pos = event.position().toPoint()
+        index = self.indexAt(pos)
+        if not index.isValid() or index.column() != 0:
+            return None
+        item = self.itemFromIndex(index)
+        rect = self.visualRect(index)
+        if not item.childCount():
+            rect.adjust(-5, 0, 5, 0)
+        return item if rect.contains(pos) else None
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton:
+            self.pressed_type = self.type_at(event)
+            if self.pressed_type is not None:
+                self.setCurrentItem(self.pressed_type, 0)
+                return
+        super().mousePressEvent(event)
+
+    def mouseReleaseEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.pressed_type is not None:
+            item, self.pressed_type = self.pressed_type, None
+            if item is self.type_at(event):
+                item.setCheckState(0, UNCHECKED if item.checkState(0) == CHECKED else CHECKED)
+            return
+        super().mouseReleaseEvent(event)
+
+    def mouseDoubleClickEvent(self, event):
+        if event.button() == Qt.MouseButton.LeftButton and self.type_at(event) is not None:
+            # The first click already toggled the row.
+            return
+        super().mouseDoubleClickEvent(event)
+
+
 class AssociationDialog(PlayerDialog):
     def __init__(self, window, parent, *, first):
         super().__init__(parent)
@@ -38,17 +77,22 @@ class AssociationDialog(PlayerDialog):
             layout.addWidget(line)
 
         tools = box()
-        for caption, state in (("Select all", CHECKED), ("Select none", UNCHECKED)):
+        for caption, action in (
+            ("Common audio", self.select_common_audio),
+            ("Select all", lambda: self.select_types(CHECKED)),
+            ("Select none", lambda: self.select_types(UNCHECKED)),
+        ):
             button = QPushButton(self.t(caption))
             button.setObjectName("formAction")
             button.setAutoDefault(False)
-            button.clicked.connect(lambda _, state=state: self.select_types(state))
+            button.clicked.connect(action)
             tools.addWidget(button)
         tools.addStretch()
         self.count = label("", "accent")
         tools.addWidget(self.count)
         layout.addLayout(tools)
-        tree = self.tree = QTreeWidget()
+        tree = self.tree = TypeTree()
+        tree.setObjectName("associationTypes")
         tree.setAccessibleName(self.windowTitle())
         tree.setHeaderLabels([self.t("File type"), self.t("Current app")])
         tree.setUniformRowHeights(True)
@@ -57,15 +101,6 @@ class AssociationDialog(PlayerDialog):
         tree.setColumnWidth(0, 282)
         tree.header().setSectionsMovable(False)
         tree.setMinimumHeight(90)
-        c = window.c
-        tree.setStyleSheet(f"""
-            QTreeWidget {{background:{c["card"]};border:1px solid {c["border"]};border-radius:8px;}}
-            QTreeWidget::item {{min-height:27px; padding:2px;}}
-            QTreeWidget::item:hover {{background:{c["hover"]};}}
-            QTreeWidget::item:selected {{background:{c["selected"]}; color:{c["text"]};}}
-            QTreeWidget::indicator:unchecked {{border:1px solid {c["muted"]}; border-radius:2px;}}
-            QHeaderView::section {{background:{c["card"]};}}
-        """)
         layout.addWidget(tree, 1)
         for group, formats in files.GROUPS.items():
             section = QTreeWidgetItem(tree, [self.t(group)])
@@ -79,6 +114,8 @@ class AssociationDialog(PlayerDialog):
                 row.setToolTip(0, "\n".join(types))
                 self.rows.append((row, types))
             section.setExpanded(True)
+        if first:
+            self.select_common_audio()
         self.refresh_apps()
 
         buttons = QDialogButtonBox(self)
@@ -111,6 +148,11 @@ class AssociationDialog(PlayerDialog):
     def select_types(self, state):
         for i in range(self.tree.topLevelItemCount()):
             self.tree.topLevelItem(i).setCheckState(0, state)
+
+    def select_common_audio(self):
+        # Replace the entire selection, including any previously checked videos.
+        for row, types in self.rows:
+            row.setCheckState(0, CHECKED if files.COMMON_AUDIO.issuperset(types) else UNCHECKED)
 
     def update_count(self):
         count = sum(row.checkState(0) == CHECKED for row, _ in self.rows)

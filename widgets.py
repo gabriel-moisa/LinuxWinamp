@@ -201,6 +201,12 @@ def stylesheet(c, *, classic=False):
     QHeaderView::section {{background:transparent; color:{muted};
       border:none; font-size:12px; font-weight:600; padding:6px; }}
     QHeaderView::section {{border-bottom:1px solid rgba(140,140,158,66);}}
+    QTreeWidget#associationTypes {{background:{card};color:{nav};border:1px solid {border};border-radius:8px;}}
+    QTreeWidget#associationTypes::item {{min-height:27px; padding:2px;}}
+    QTreeWidget#associationTypes::item:hover {{background:{hover};}}
+    QTreeWidget#associationTypes::item:selected {{background:{selected}; color:{text};}}
+    QTreeWidget#associationTypes::indicator:unchecked {{border:1px solid {muted}; border-radius:2px;}}
+    QTreeWidget#associationTypes QHeaderView::section {{background:{card}; color:{nav};}}
     QScrollBar:vertical {{ width:9px; background:transparent;}}
     QScrollBar::handle:vertical {{background:{rail}; border-radius:4px; min-height:24px;}}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{height:0;}}

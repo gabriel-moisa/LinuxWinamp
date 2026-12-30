@@ -11,6 +11,30 @@ import launcher
 
 DESKTOP_ID = "linuxwinamp.desktop"
 
+# Preserve the first-run suggestion if the rows move or new formats are added.
+# Limit it to music, even for containers such as MPEG-4 and Ogg.
+COMMON_AUDIO = frozenset(
+    {
+        "audio/mpeg",
+        "audio/flac",
+        "audio/x-wav",
+        "audio/vnd.wave",
+        "audio/mp4",
+        "audio/aac",
+        "audio/ogg",
+        "audio/x-vorbis+ogg",
+        "audio/opus",
+        "audio/x-opus+ogg",
+        "audio/x-flac+ogg",
+        "audio/x-speex+ogg",
+        "audio/x-ms-wma",
+        "audio/mp2",
+        "audio/x-aiff",
+        "audio/x-wavpack",
+        "audio/x-ape",
+    }
+)
+
 # File managers choose by content type. Group extensions that the desktop
 # cannot reliably tell apart and include both legacy and modern MIME names.
 GROUPS = {

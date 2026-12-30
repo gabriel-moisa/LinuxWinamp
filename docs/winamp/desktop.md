@@ -8,7 +8,15 @@ Check the Linux side in [`desktop.py`](../../desktop.py), [`tray.py`](../../tray
 
 ## Launching and file associations
 
-**0.4.4** adds an optional [first-launch and Settings chooser](../../README.md#commands-and-file-associations). The [desktop launcher](../../launcher.py) omits a blanket MIME list because file managers can use registered applications as [fallback defaults](https://specifications.freedesktop.org/mime-apps/latest/default.html). Only **Set as default** calls [GIO](https://docs.gtk.org/gio/method.AppInfo.set_as_default_for_type.html) for the checked groups. [The handler](../../file_associations.py) reads back the result and reports failures. The player remembers that it offered the choice, and never replays an earlier selection on startup. The table retains the 0.2.0 baseline.
+**0.4.4** introduced the optional [file association chooser](../../README.md#commands-and-file-associations) with every box initially empty. The [desktop launcher](../../launcher.py) omits a blanket MIME list because file managers can use registered applications as [fallback defaults](https://specifications.freedesktop.org/mime-apps/latest/default.html). The player remembers that it offered the choice, so upgrades leave a dismissed prompt closed.
+
+**0.4.5 in development** suggests the first 11 audio rows, from MP3 through APE, on first launch. Playlists and video start unchecked. **Settings → File associations → Choose file types…** opens with an empty selection. **Common audio** replaces any selection with those same 11 rows. Click a checkbox, format name or group name to toggle it. The arrow controls expansion independently.
+
+Only **Set as default** asks [GIO](https://docs.gtk.org/gio/method.AppInfo.set_as_default_for_type.html) to register the checked formats for the current user. [The handler](../../file_associations.py) verifies the result and reports failures. The 11 suggestions cover 17 MIME records including aliases. **Skip**, **Esc** and closing the window preserve existing defaults. The player never reapplies selections on startup.
+
+On desktops where `audio/x-m4b` is a subtype of `audio/mp4`, GIO can use the M4A handler for M4B audiobooks that have no explicit default. An explicit M4B choice takes precedence. The suggested selection writes no M4B entry.
+
+The [Windows setup guide, screen 9](https://support.winamp.com/winamp-desktop-player-for-windows) separates audio, playlist and video formats. LinuxWinamp suggests its own set of 11 audio rows. The table retains the 0.2.0 baseline.
 
 Use a temporary profile, a private session bus and a disposable desktop-entry directory. Keep the system’s default player under user control. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [General Preferences](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm).
 

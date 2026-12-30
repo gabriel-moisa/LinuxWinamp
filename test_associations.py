@@ -5,7 +5,8 @@ import unittest
 from pathlib import Path
 from unittest.mock import Mock, call, patch
 
-from PyQt6.QtCore import Qt, QTimer
+from PyQt6.QtCore import QPoint, Qt, QTimer
+from PyQt6.QtGui import QPalette
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QPushButton
 
@@ -88,11 +89,31 @@ class AssociationChoices(WindowCase):
             setattr(self, name, mock.start())
             self.addCleanup(mock.stop)
 
-    def test_no_choices_on_start_and_escape_means_skip_across_restarts(self):
+    def test_common_music_suggested_on_first_launch_and_escape_skips_across_restarts(self):
         d = show_associations(self.w)
         self.assertTrue(d.isVisible())
-        self.assertFalse(d.apply.isEnabled())
-        self.assertTrue(all(row.checkState(0) == UNCHECKED for row, _ in d.rows))
+        self.assertTrue(d.apply.isEnabled())
+        self.assertEqual(d.count.text(), "11 / 37")
+        selected = {row.text(0) for row, _ in d.rows if row.checkState(0) == CHECKED}
+        self.assertEqual(
+            selected,
+            {
+                "MP3",
+                "FLAC",
+                "WAV",
+                "M4A · ALAC",
+                "AAC",
+                "Ogg · OGA · Opus · Speex",
+                "WMA",
+                "MP2",
+                "AIFF · AIF",
+                "WavPack · WV",
+                "Monkey’s Audio · APE",
+            },
+        )
+        self.assertEqual(d.tree.topLevelItem(0).checkState(0), Qt.CheckState.PartiallyChecked)
+        for group in (1, 2):
+            self.assertEqual(d.tree.topLevelItem(group).checkState(0), UNCHECKED)
         self.assertEqual(d.rows[0][0].text(1), "Another player")
         self.assertIsNone(show_associations(self.w))
         d.select_types(CHECKED)
@@ -103,11 +124,103 @@ class AssociationChoices(WindowCase):
         self.assertIsNone(show_associations(self.w))
         self.apply_defaults.assert_not_called()
 
+    def test_common_audio_replaces_video_and_playlists_and_honors_exclusions(self):
+        d = show_associations(self.w)
+        d.select_types(CHECKED)
+        button = next(
+            b for b in d.findChildren(QPushButton) if b.text() == self.w.t("Common audio")
+        )
+        button.click()
+        self.assertEqual(d.count.text(), "11 / 37")
+        self.assertEqual(d.tree.topLevelItem(1).checkState(0), UNCHECKED)
+        self.assertEqual(d.tree.topLevelItem(2).checkState(0), UNCHECKED)
+        wav = next(row for row, _ in d.rows if row.text(0) == "WAV")
+        wav.setCheckState(0, UNCHECKED)
+        self.assertEqual(d.count.text(), "10 / 37")
+        self.apply_defaults.assert_not_called()
+        written = []
+        self.apply_defaults.side_effect = lambda values: written.extend(values)
+        d.apply.click()
+        self.assertCountEqual(written, files.COMMON_AUDIO - {"audio/vnd.wave", "audio/x-wav"})
+        self.assertIn("audio/mp4", written)
+        self.assertIn("audio/ogg", written)
+        for category in ("Video", "Playlists"):
+            for _, types in files.GROUPS[category]:
+                self.assertTrue(files.COMMON_AUDIO.isdisjoint(types))
+
+    def test_click_target_covers_box_gap_name_and_cell_but_not_current_app(self):
+        d = show_associations(self.w)
+        tree = d.tree
+        mp3 = tree.topLevelItem(0).child(0)
+        flac = tree.topLevelItem(0).child(1)
+        left = Qt.MouseButton.LeftButton
+        for direction in (Qt.LayoutDirection.LeftToRight, Qt.LayoutDirection.RightToLeft):
+            tree.setLayoutDirection(direction)
+            QTest.qWait(20)
+            rect = tree.visualRect(tree.indexFromItem(mp3))
+            y = rect.center().y()
+            sign = -1 if tree.isRightToLeft() else 1
+            start = rect.right() if tree.isRightToLeft() else rect.left()
+            for dx in (-3, 8, 21, 40, 100, rect.width() - 5):
+                point = QPoint(start + sign * dx, y)
+                previous = mp3.checkState(0)
+                QTest.mouseClick(tree.viewport(), left, pos=point)
+                self.assertNotEqual(mp3.checkState(0), previous, (direction, dx))
+            self.assertEqual(mp3.checkState(0), CHECKED)
+            app = tree.visualRect(tree.indexFromItem(mp3, 1)).center()
+            QTest.mouseClick(tree.viewport(), left, pos=app)
+            QTest.mouseClick(tree.viewport(), Qt.MouseButton.RightButton, pos=rect.center())
+            QTest.mousePress(tree.viewport(), left, pos=rect.center())
+            QTest.mouseRelease(
+                tree.viewport(), left, pos=tree.visualRect(tree.indexFromItem(flac)).center()
+            )
+            self.assertEqual(mp3.checkState(0), CHECKED)
+            self.assertEqual(flac.checkState(0), CHECKED)
+        self.apply_defaults.assert_not_called()
+        d.reject()
+
+    def test_click_group_name_checks_children_arrow_only_collapses(self):
+        d = show_associations(self.w)
+        tree = d.tree
+        audio = tree.topLevelItem(0)
+        QTest.qWait(20)
+        rect = tree.visualRect(tree.indexFromItem(audio))
+        name = QPoint(rect.left() + 36, rect.center().y())
+        arrow = QPoint(rect.left() - tree.indentation() // 2, rect.center().y())
+        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=name)
+        self.assertEqual(audio.checkState(0), CHECKED)
+        self.assertEqual(d.count.text(), "21 / 37")
+        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=arrow)
+        self.assertFalse(audio.isExpanded())
+        self.assertEqual(d.count.text(), "21 / 37")
+        QTest.mouseClick(tree.viewport(), Qt.MouseButton.LeftButton, pos=name)
+        self.assertEqual(audio.checkState(0), UNCHECKED)
+        self.assertFalse(d.apply.isEnabled())
+        self.apply_defaults.assert_not_called()
+        d.reject()
+
+    def test_tree_follows_live_theme_changes_without_changing_selection(self):
+        d = show_associations(self.w)
+        colors = []
+        for theme in ("Light", "Dark", "Light"):
+            self.w.s["theme"] = theme
+            self.w.apply_theme()
+            QTest.qWait(20)
+            palette = d.tree.palette()
+            background = palette.color(QPalette.ColorRole.Base)
+            foreground = palette.color(QPalette.ColorRole.Text)
+            colors.append(background.name())
+            self.assertGreater(abs(foreground.lightness() - background.lightness()), 100)
+            self.assertEqual(d.count.text(), "11 / 37")
+        self.assertNotEqual(colors[0], colors[1])
+        self.assertEqual(colors[0], colors[2])
+        self.apply_defaults.assert_not_called()
+        d.reject()
+
     def test_close_skip_and_enter_do_not_change_any_defaults(self):
         for action in ("close", "skip", "enter"):
             self.w.s["association_prompt_seen"] = False
             d = show_associations(self.w)
-            d.rows[0][0].setCheckState(0, CHECKED)
             self.assertTrue(d.apply.isEnabled())
             if action == "close":
                 d.close()
@@ -154,6 +267,7 @@ class AssociationChoices(WindowCase):
 
     def test_failed_rows_can_be_reviewed_and_retried(self):
         d = show_associations(self.w)
+        d.select_types(UNCHECKED)
         for row, _ in d.rows[:2]:
             row.setCheckState(0, CHECKED)
         self.apply_defaults.return_value = ("audio/flac",)
@@ -181,14 +295,19 @@ class AssociationChoices(WindowCase):
                 button.click()
                 child = settings.findChild(AssociationDialog)
                 seen.append(child.isVisible() and not child.apply.isEnabled())
-                child.select_types(CHECKED)
+                next(
+                    b
+                    for b in child.findChildren(QPushButton)
+                    if b.text() == window.t("Common audio")
+                ).click()
+                seen.append(child.count.text() == "11 / 37" and child.apply.isEnabled())
                 child.reject()
             finally:
                 settings.reject()
 
         QTimer.singleShot(30, inspect)
         window.preferences()
-        self.assertEqual(seen, [True])
+        self.assertEqual(seen, [True, True])
         self.apply_defaults.assert_not_called()
 
     def test_preview_and_uninstalled_launch_do_not_consume_first_offer(self):
