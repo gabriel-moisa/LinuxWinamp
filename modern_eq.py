@@ -11,7 +11,7 @@ import themes
 from equalizer import frequencies
 from modern import panel_box, sprite
 from modern_art import color, contrast
-from modern_controls import eq_fader, pill, slider_handle
+from modern_controls import balance_handle, eq_fader, eq_lamp, pill
 from skin import MODERN_WIDTH
 from skin_render import band_text
 from ui_graphics import display_text, draw_caption, ui_font
@@ -103,7 +103,7 @@ def bands(panel, surface, ink):
             name,
             x - 8,
             3,
-            18,
+            18 if hz else 17,  # Keep the drag strip beside PREAMP clear at fractional zoom.
             78,
             drag=partial(slide, panel, i),
             reset=partial(panel.set_gain, i, 0),
@@ -181,42 +181,40 @@ def balance(panel, ink):
     if down or panel.hover == "Balance":
         draw_caption(p, QRect(31, 2, 50, 9), f"{value:+d}%", ink, size=8.5)
     else:
-        for i in range(-4, 5):
-            h = 6 if i == 0 else 2 if i % 2 else 4
-            p.fillRect(QRectF(55.5 + i * 5.4, 9 - h, 1, h), QColor(ink))
+        tick = QColor(ink)
+        tick.setAlpha(165)
+        for i in range(-5, 6):
+            h = 6 if i == 0 else 1 + abs(i)
+            p.fillRect(QRectF(55 + i * 4.5, 6.5 - h / 2, 2, h), tick)
     x = 56 + value * 0.27
     panel_box(p, QRectF(24, 14, 64, 4), "#101220", "#656c80", 2)
     if value:
         p.fillRect(QRectF(min(x, 56), 15, abs(x - 56), 2), QColor("#ffb430"))
-    slider_handle(p, QRectF(x - 10, 10, 20, 12), pressed=down, hovered=panel.hover == "Balance")
+    balance_handle(p, x, pressed=down, hovered=panel.hover == "Balance")
 
 
 def crossfade(panel, paper, ink):
     p = panel.p
-    down = panel.control("Crossfade", 20, 24, 32, 18, partial(change_fade, panel))
+    seconds = panel.s["fade"]
+    down = panel.control("Crossfade", 20, 23, 35, 18, partial(change_fade, panel))
     pill(
         p,
-        QRect(20, 24, 32, 18),
+        QRect(23, 25, 21, 14),
         glyph="crossfade",
         pressed=down,
         hovered=panel.hover == "Crossfade",
-        indicator=bool(panel.s["fade"]),
     )
-    panel_box(p, QRectF(54, 25, 38, 16), paper, "#101321", 7)
-    for x, delta, glyph in ((53, -1, "chevron-left"), (81, 1, "chevron-right")):
+    eq_lamp(p, 49, 32, bool(seconds))
+    panel_box(p, QRectF(55, 25, 37, 14), paper, "#101321", 7)
+    for x, delta, glyph in ((55, -1, "chevron-left"), (81, 1, "chevron-right")):
         name = f"{delta:+d} s"
-        down = panel.control(name, x, 24, 12, 18, partial(change_fade, panel, delta))
-        pill(p, QRectF(x, 25, 12, 16), glyph=glyph, pressed=down, hovered=panel.hover == name)
-    padding = 2 if panel.s["fade"] < 10 else 0
-    draw_caption(
-        p,
-        QRect(65 + padding, 27, 11 - padding, 12),
-        str(panel.s["fade"]),
-        ink,
-        size=9.5,
-        stretch=98,
-    )
-    draw_caption(p, QRect(76, 28, 5, 11), "s", ink, size=8)
+        down = panel.control(name, x, 23, 11, 18, partial(change_fade, panel, delta))
+        pill(p, QRectF(x, 25, 11, 14), glyph=glyph, pressed=down, hovered=panel.hover == name)
+    digits = QRect(66, 26, 11, 12)
+    if seconds < 10:
+        digits.adjust(2, 0, 0, 0)
+    draw_caption(p, digits, str(seconds), ink, size=9)
+    draw_caption(p, QRect(77, 27, 4, 10), "s", ink, size=8)
 
 
 def equalizer(panel):
@@ -229,23 +227,28 @@ def equalizer(panel):
     lit = contrast(paper, color(groups, "DisplayElements", "#f0fbff"))
     reading = bands(panel, surface, ink)
     balance(panel, ink)
+    inset = themes.blend(surface, "#0b0e1b", 0.35)
+    rim = themes.blend(surface, "#ffffff", 0.19)
+    panel_box(p, QRectF(20, 23, 73, 18), inset, rim, 9)
     crossfade(panel, paper, lit)
-    for label, key, x, width, title in (
-        ("EQ on/off", "enabled", 20, 32, "ON" if panel.s["enabled"] else "OFF"),
-        ("Auto EQ", "eq_auto", 52, 41, "AUTO"),
+    panel_box(p, QRectF(20, 42, 73, 51), inset, rim, 8)
+    for label, key, y, title in (
+        ("EQ on/off", "enabled", 42, "ON" if panel.s["enabled"] else "OFF"),
+        ("Auto EQ", "eq_auto", 55, "AUTO"),
     ):
+        # The entire row including the lamp toggles the switch.
         down = panel.control(
-            label, x, 48, width, 20, lambda key=key: panel.w.option(key, not panel.s[key])
+            label, 20, y, 73, 13, lambda key=key: panel.w.option(key, not panel.s[key])
         )
         pill(
             p,
-            QRect(x, 49, width, 18),
+            QRect(31, y + 1, 37, 12),
             title,
-            indicator=panel.s[key],
             pressed=down,
             hovered=panel.hover == label,
-            size=8.5 if title == "OFF" else 9,
+            size=8.5,
         )
+        eq_lamp(p, 75, y + 6.5, panel.s[key])
     presets(panel, reading, paper, lit)
 
 
@@ -258,7 +261,9 @@ def presets(panel, reading, paper, lit):
         name = panel.w.eq_preset_name() or panel.w.t("Custom")
         z = p.deviceTransform().m11()
         font = ui_font(9 * z, True)
-        font.setStretch(80)
+        # Measure at the narrowest acceptable width. draw_caption keeps
+        # shorter names at their regular width.
+        font.setStretch(70)
         metrics = QFontMetrics(font)
         reading = metrics.elidedText(
             display_text(metrics, name), Qt.TextElideMode.ElideRight, round(66 * z)
@@ -266,9 +271,8 @@ def presets(panel, reading, paper, lit):
     draw_caption(p, QRect(23, 69, 67, 11), reading, lit, size=9, stretch=96)
     pill(
         p,
-        QRect(20, 81, 73, 14),
+        QRect(28, 81, 57, 13),
         "PRESETS",
-        glyph="chevron-down",
         pressed=down,
         hovered=panel.hover == "Presets",
         size=9,

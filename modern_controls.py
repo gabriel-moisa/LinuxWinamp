@@ -2,8 +2,8 @@
 
 from functools import lru_cache
 
-from PyQt6.QtCore import QRectF, Qt
-from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QPen
+from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QRadialGradient
 from PyQt6.QtSvg import QSvgRenderer
 
 from media import ROOT
@@ -78,7 +78,6 @@ def pill(
     active=False,
     size=9,
     role="Buttons",
-    indicator=None,
 ):
     p.save()
     box = QRectF(rect)
@@ -86,26 +85,6 @@ def pill(
     groups = getattr(p, "modern_groups", {})
     ink = contrast(mid, color(groups, "ButtonsActive", "#193f84") if active else "#090e18")
     inner = box.adjusted(2, 1, -2, -1).translated(0, 0.4 if pressed else -0.4)
-    if indicator is not None:
-        # A recessed lamp stays legible even with very light button colors.
-        center = inner.center()
-        center.setX(inner.left() + 5)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#111827"))
-        p.drawEllipse(center, 3.25, 3.25)
-        hue = color(groups, "DisplayElements", "#65d6ff")
-        light = contrast("#111827", hue) if indicator else "#535a67"
-        p.setBrush(
-            gradient(
-                center.y() - 2,
-                4,
-                blend(light, "#ffffff", 0.48 if indicator else 0.1),
-                light,
-                blend(light, "#000000", 0.32),
-            )
-        )
-        p.drawEllipse(center, 2.25, 2.25)
-        inner.adjust(10, 0, -1.5, 0)
     if glyph:
         side = min(inner.width(), inner.height() - 3)
         if glyph.startswith("chevron-"):
@@ -154,6 +133,52 @@ def slider_handle(p, rect, *, pressed, hovered, rail_start=None):
     for dx in (-3, 0, 3) if body.width() >= 16 else (-1.5, 1.5):
         half = body.height() * 0.23
         p.drawRoundedRect(QRectF(x + dx - 0.6, y - half, 1.2, 2 * half), 0.5, 0.5)
+    p.restore()
+
+
+def eq_lamp(p, x, y, on):
+    """A small recessed lamp next to the button, in the skin's display color."""
+    p.save()
+    p.setPen(Qt.PenStyle.NoPen)
+    center = QPointF(x, y)
+    hue = color(p.modern_groups, "DisplayElements", "#4082ff")
+    if on:
+        halo = QRadialGradient(center, 6)
+        glow = QColor(hue)
+        glow.setAlpha(138)
+        halo.setColorAt(0.35, glow)
+        glow.setAlpha(0)
+        halo.setColorAt(1, glow)
+        p.setBrush(halo)
+        p.drawEllipse(center, 6, 6)
+    p.setBrush(gradient(y - 4, 8, "#0b1020", "#6a7388"))
+    p.drawEllipse(center, 3.9, 3.9)
+    light = contrast("#0b1020", hue) if on else "#333949"
+    p.setBrush(
+        gradient(
+            y - 3,
+            6,
+            blend(light, "#ffffff", 0.6 if on else 0.18),
+            light,
+            blend(light, "#090d18", 0.56),
+        )
+    )
+    p.drawEllipse(center, 2.85, 2.85)
+    if on:
+        p.setBrush(QColor(255, 255, 255, 205))
+        p.drawEllipse(center - QPointF(0.55, 0.75), 1.15, 0.9)
+    p.restore()
+
+
+def balance_handle(p, x, *, pressed, hovered):
+    p.save()
+    _face(p, QRectF(x - 9, 10.5, 18, 11), "Buttons", pressed, hovered)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#804308" if pressed or hovered else "#495469"))
+    p.drawRoundedRect(QRectF(x - 1.2, 12.3, 2.4, 6.4), 1, 1)
+    if pressed or hovered:
+        p.setBrush(QColor("#ffb430"))
+        p.drawRoundedRect(QRectF(x - 0.65, 12.8, 1.3, 5.4), 0.6, 0.6)
     p.restore()
 
 

@@ -1,5 +1,6 @@
 """Integration checks for the native CONFIG drawer, including its detached origin."""
 
+from itertools import pairwise
 from unittest.mock import patch
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, QRectF, QSizeF, Qt
@@ -114,6 +115,60 @@ class TestModernEqualizer(WindowCase):
         w.option("enabled", True)
         w.option("balance", 100)
         self.assertTrue({"+100%", "ON"} <= set(self.captions().values()))
+
+    def test_drag_strip_beside_preamp_does_not_change_gain_at_fractional_zoom(self):
+        for zoom in (100, 125, 130, 175, 200):
+            with self.subTest(zoom=zoom):
+                self.w.desk.change("skin_scale", zoom)
+                self.eq.grab()
+                before = self.w.s["eq"].copy()
+                point = QPoint(115, 5) * self.eq.scale
+                QTest.mousePress(self.eq, LEFT, pos=point)
+                try:
+                    self.assertEqual(self.eq.down, "title")
+                    self.assertEqual(self.w.s["eq"], before)
+                finally:
+                    QTest.mouseRelease(self.eq, LEFT, pos=point)
+
+    def test_stacked_switches_and_their_lamps_share_click_targets(self):
+        self.w.set_colors("Good Ol' Winamp")
+        for zoom in (100, 125, 175):
+            if zoom == 175:
+                self.w.desk.detach("eq")
+            self.w.desk.change("skin_scale", zoom)
+            self.eq.grab()
+            rows = [
+                self.eq.controls[name][0]
+                for name in ("Crossfade", "EQ on/off", "Auto EQ", "Presets")
+            ]
+            for above, below in pairwise(rows):
+                self.assertLess(above.bottom(), below.top())
+            for key, x, y, lamp_x in (
+                ("fade", 32, 32, 49),
+                ("enabled", 48, 48, 75),
+                ("eq_auto", 48, 61, 75),
+            ):
+                with self.subTest(zoom=zoom, key=key):
+                    self.w.option(key, 0 if key == "fade" else False)
+                    original = self.eq.grab().toImage()
+                    self.click(lamp_x, y)
+                    self.assertTrue(self.w.s[key])
+                    illuminated = self.eq.grab().toImage()
+                    lamp = self.point(lamp_x, y) * original.devicePixelRatio()
+                    self.assertNotEqual(original.pixelColor(lamp), illuminated.pixelColor(lamp))
+                    self.click(x, y)
+                    self.assertFalse(self.w.s[key])
+
+    def test_full_bass_and_treble_fits_before_and_after_a_gain_reading(self):
+        name = "Full Bass & Treble"
+        self.w.apply_eq_preset(name)
+        for zoom in (100, 125, 128, 130, 150, 200):
+            with self.subTest(zoom=zoom):
+                self.w.desk.change("skin_scale", zoom)
+                self.eq.hover_control("320 Hz")
+                self.assertIn("320  +0.0 dB", self.captions().values())
+                self.eq.hover_control(None)
+                self.assertIn(name, self.captions().values())
 
     def test_translated_menu_options_fit_the_drawer_at_fractional_zoom(self):
         class Captions(QPainter):
