@@ -160,7 +160,7 @@ Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru 
 
 Deschide egalizatorul cu **Alt+G**. În fereastra obișnuită, apasă butonul cu filtru de lângă lista de presetări. În modul Classic, apasă **PRESETS** pe egalizator. Cele 50 de presetări includ **Flat** și șapte grupe. Presetarea activă apare bifată. Sunetul se schimbă la alegerea unei presetări.
 
-Încearcă **Deep House** pentru bas, **Clear Vocals** pentru voci sau **Late Night** pentru mai puțin bas și mai puține înalte. **Flat** readuce toate glisoarele la 0 dB. Cele 42 de curbe noi țin cont de suprapunerea benzilor, așa că unele pot suna mai încet. La schimbarea între Classic și ISO, glisoarele își păstrează pozițiile, iar frecvențele se schimbă.
+Încearcă **Deep House** pentru bas, **Clear Vocals** pentru voci sau **Late Night** pentru mai puțin bas și mai puține înalte. **Flat** readuce toate glisoarele la 0 dB. Toate cele 50 de presetări incluse setează **Preamp** la **0,0 dB**. Presetările salvate și cele importate păstrează valoarea aleasă la salvare. La schimbarea între Classic și ISO, glisoarele își păstrează pozițiile, iar frecvențele se schimbă.
 
 În **Presetările mele** găsești curbele salvate sau importate. Dacă o presetare proprie are același nume ca una nouă, primește primul număr disponibil, de exemplu **Deep House (2)**. Cu **Auto EQ** activ, alegerea se salvează și pentru piesa sau postul curent.
 

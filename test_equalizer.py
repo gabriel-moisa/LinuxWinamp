@@ -33,7 +33,7 @@ class TestPresetLibrary(unittest.TestCase):
             with self.subTest(preset=name):
                 self.assertTrue(valid_gains(gains))
                 self.assertTrue(all(g == round(g, 1) for g in gains))
-                self.assertLessEqual(gains[0], 0)
+                self.assertEqual(gains[0], 0.0)
         self.assertEqual(PRESETS["Flat"], [0] * 11)
         for locale, (_, text) in LANGS.items():
             with self.subTest(locale=locale):
@@ -112,13 +112,15 @@ class TestPresetControls(WindowCase):
             self.assertEqual([band.props.freq for band in deck.bands], frequencies(layout))
             for name, gains in PRESETS.items():
                 with self.subTest(layout=layout, preset=name):
+                    dlg.values[0].setValue(-6.5)
                     w.option("enabled", False)
                     dlg.preset.activated.emit(dlg.preset.findData(name))
                     self.assertTrue(dlg.enabled.isChecked())
                     self.assertEqual(dlg.preset.currentData(), name)
                     self.assertEqual([slider.value() / 10 for slider in dlg.sliders], gains)
                     self.assertEqual([editor.value() for editor in dlg.values], gains)
-                    self.assertAlmostEqual(deck.pre.props.amplification, 10 ** (gains[0] / 20), 5)
+                    self.assertEqual(dlg.values[0].value(), 0.0)
+                    self.assertEqual(deck.pre.props.amplification, 1.0)
                     self.assertEqual([band.props.gain for band in deck.bands], gains[1:])
                     self.assertEqual(w.s["track_eq"][w.src], gains)
                     self.assertIsNot(w.s["eq"], gains)

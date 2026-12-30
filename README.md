@@ -377,7 +377,7 @@ Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies
 | Voice and film | Podcast, Clear Vocals, Audiobook, Dialogue, Cinema |
 | Speakers and headphones | Headphones, Laptop Speakers, Small Speakers, Car, Late Night, Low Volume |
 
-Try **Deep House** for stronger bass, **Clear Vocals** for voice or **Late Night** for gentler lows and highs. The names describe tonal choices. **Large Hall** only adjusts EQ. It adds no reverb. The 42 new curves include preamp settings that account for overlap between bands. This can make them quieter at the same volume. Changing Classic to ISO moves the center frequencies while keeping the slider positions. Use **Enabled** to compare with the original sound.
+Try **Deep House** for stronger bass, **Clear Vocals** for voice or **Late Night** for gentler lows and highs. The names describe tonal choices. **Large Hall** only adjusts EQ. It adds no reverb. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported presets keep their own preamp settings. Changing Classic to ISO moves the center frequencies while keeping the slider positions. Use **Enabled** to compare with the original sound.
 
 If a new built-in shares a name with one of your saved curves, LinuxWinamp keeps your curve under the next available numbered name, for example **Deep House (2)**. When **Auto EQ** is on, selecting a preset also saves those gains for the current file or station.
 
