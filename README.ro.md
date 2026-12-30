@@ -218,6 +218,10 @@ Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru 
 
 ### Presetările egalizatorului
 
+**În versiunea de dezvoltare 0.5.1** · În Classic și Modern Silver, treci cu mouse-ul peste un glisor, peste frecvența lui sau peste **PREAMP** ca să vezi valoarea în dB. Rotița reglează câte **0,5 dB** la fiecare pas. Cu **Shift** apăsat, pasul scade la **0,1 dB**. **Ctrl + rotița** schimbă în continuare scara panoului. Un dublu clic pe glisor îl readuce la zero.
+
+În Modern Silver, marcajul portocaliu indică poziția fiecărui glisor. Afișajul de deasupra butonului **PRESETS** arată valoarea în dB în timp ce reglezi o bandă, apoi revine la numele presetării active sau la **Personalizat**. Treci cu mouse-ul peste **PRESETS** ca să vezi numele complet. Dacă două presetări au aceleași valori, playerul ține minte ce nume ai ales și după repornire.
+
 Deschide egalizatorul cu **Alt+G**. În fereastra obișnuită, apasă butonul cu filtru de lângă lista de presetări. În modul Classic, apasă **PRESETS** pe egalizator. Cele 50 de presetări includ **Flat** și șapte grupe. Presetarea activă apare bifată. Sunetul se schimbă la alegerea unei presetări.
 
 Încearcă **Deep House** pentru bas, **Clear Vocals** pentru voci sau **Late Night** pentru mai puțin bas și mai puține înalte. **Flat** readuce toate glisoarele la 0 dB. Toate cele 50 de presetări incluse setează **Preamp** la **0,0 dB**. Presetările salvate și cele importate păstrează valoarea aleasă la salvare. La schimbarea între Classic și ISO, glisoarele își păstrează pozițiile, iar frecvențele se schimbă.

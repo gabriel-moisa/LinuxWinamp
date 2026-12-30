@@ -8,8 +8,10 @@ from pathlib import Path
 from PyQt6.QtCore import QMimeData, QPoint, QRect, QRectF, Qt
 from PyQt6.QtGui import (
     QColor,
+    QCursor,
     QDrag,
     QFont,
+    QFontMetrics,
     QPainter,
     QPainterPath,
     QPen,
@@ -591,6 +593,9 @@ class Panel(QWidget):
             None,
         )
 
+    def hover_target(self, point):
+        return self.hit(point)
+
     def resize_edges(self, event):
         if not self.inside(event):
             return False, False
@@ -727,7 +732,7 @@ class Panel(QWidget):
                 else Qt.CursorShape.SizeVerCursor
             )
             return
-        name = self.hit(pos)
+        name = self.hover_target(pos)
         self.hover_control(name)
         if not name and self.docking_zone(pos):
             self.setToolTip(self.w.t("Drag onto player to dock"))
@@ -1285,6 +1290,132 @@ class Main(Panel):
 
 
 class Equalizer(Panel):
+    wheel_remainder = 0
+    wheel_unit = None
+    showing_gain = False
+
+    def gain_index(self, name):
+        if name == "Preamp":
+            return 0
+        if name and name.endswith(" Hz"):
+            for i, hz in enumerate(frequencies(self.s["eq_layout"]), 1):
+                if name == f"{hz:g} Hz":
+                    return i
+        return None
+
+    def gain_name(self, i):
+        return f"{frequencies(self.s['eq_layout'])[i - 1]:g} Hz" if i else "Preamp"
+
+    def gain_text(self, i):
+        return f"{self.w.t(self.gain_name(i))} · {self.s['eq'][i]:+.1f} dB"
+
+    def hover_target(self, point):
+        name = self.hit(point)
+        if name or "Preamp" not in self.controls:
+            return name
+        # Both skins put the labels immediately below the tracks. A wheel
+        # should adjust the gain there, but clicking must not set it to -12.
+        preamp = self.controls["Preamp"][0]
+        if preamp.bottom() < point.y() <= preamp.bottom() + 12:
+            if self.modern:
+                # The wider PREAMP label also spans the dB scale.
+                first = self.controls.get(self.gain_name(1))
+                if first and preamp.left() <= point.x() < first[0].left():
+                    return "Preamp"
+            above = self.hit(QPoint(point.x(), preamp.bottom()))
+            if self.gain_index(above) is not None:
+                return above
+        return None
+
+    def describe_control(self, name):
+        i = self.gain_index(name)
+        if i is not None:
+            return self.gain_text(i) if self.s["skin_show_tips"] else ""
+        return super().describe_control(name)
+
+    def gain_tip(self, i, point, *, classic_drag=False):
+        # Classic's explicit drag readout is retained even with hover hints off.
+        tips = self.s["skin_show_tips"]
+        text = self.gain_text(i)
+        self.setToolTip(text if tips else "")
+        if tips or classic_drag:
+            if self.modern and (control := self.controls.get(self.gain_name(i))):
+                # Keep the whole scale, frequency row and CONFIG tabs readable
+                # while dragging. Near the screen edge use the space above.
+                metrics = QFontMetrics(QToolTip.font())
+                x = round(control[0].center().x() * self.scale)
+                point = self.mapToGlobal(
+                    QPoint(x - metrics.horizontalAdvance(text) // 2, self.height())
+                )
+                space = metrics.height() + 32
+                if point.y() + space > self.screen().availableGeometry().bottom():
+                    point.setY(self.mapToGlobal(QPoint()).y() - space)
+            QToolTip.showText(point, text, self)
+            self.showing_gain = True
+
+    def hover_control(self, name):
+        if self.hover != name or name is None:
+            self.wheel_remainder = 0
+            if self.showing_gain:
+                self.showing_gain = False
+                self.setToolTip("")
+                QToolTip.hideText()
+        super().hover_control(name)
+
+    def mouseMoveEvent(self, event):
+        previous = self.hover
+        super().mouseMoveEvent(event)
+        if not self.down and self.hover != previous:
+            i = self.gain_index(self.hover)
+            if i is not None:
+                self.gain_tip(i, event.globalPosition().toPoint())
+
+    def wheelEvent(self, event):
+        mods = event.modifiers()
+        if (
+            mods & Qt.KeyboardModifier.ControlModifier
+            or not self.inside(event)
+            or self.shaded
+            or (self.modern and getattr(self, "config_tab", "eq") != "eq")
+        ):
+            self.wheel_remainder = 0
+            return super().wheelEvent(event)
+        name = (
+            self.down
+            if self.gain_index(self.down) is not None
+            else self.hover_target(self.local(event))
+        )
+        i = self.gain_index(name)
+        self.hover_control(name)
+        if i is None:
+            return super().wheelEvent(event)
+
+        # A partial wheel turn belongs to one slider, unit and step size only.
+        # Prefer eighth-degrees when a trackpad supplies both kinds of delta.
+        event.accept()
+        fine = bool(mods & Qt.KeyboardModifier.ShiftModifier)
+        delta = event.angleDelta()
+        tick = 120
+        if delta.isNull():
+            delta = event.pixelDelta()
+            tick = 40
+        # Some platforms redirect Shift+wheel to the horizontal axis.
+        amount = delta.y() or (delta.x() if fine else 0)
+        unit = (tick, fine)
+        if unit != self.wheel_unit or event.phase() == Qt.ScrollPhase.ScrollBegin:
+            self.wheel_remainder = 0
+            self.wheel_unit = unit
+        total = self.wheel_remainder + amount
+        steps = int(total / tick)
+        self.wheel_remainder = total - steps * tick
+        if event.phase() == Qt.ScrollPhase.ScrollEnd:
+            self.wheel_remainder = 0
+        if steps:
+            gain = self.s["eq"][i] + steps * (0.1 if fine else 0.5)
+            self.set_gain(i, clamp(round(gain, 10), 12, -12), event.globalPosition().toPoint())
+        elif amount:
+            self.gain_tip(i, event.globalPosition().toPoint())
+
     def draw(self):
         self.title_buttons()
         sheet = (
@@ -1382,14 +1513,17 @@ class Equalizer(Panel):
 
     def slide(self, i, pos):
         gain = clamp(round((69 - pos.y()) * 24 / 52, 1), 12, -12)
-        self.set_gain(i, gain)
-        QToolTip.showText(self.mapToGlobal(pos * self.scale), f"{gain:+.1f} dB", self)
+        self.set_gain(i, gain, self.mapToGlobal(pos * self.scale), classic_drag=True)
 
-    def set_gain(self, i, value):
+    def set_gain(self, i, value, point=None, *, classic_drag=False):
         gains = self.s["eq"].copy()
         gains[i] = value
         if gains != self.s["eq"]:
             self.w.option("eq", gains)
+        if not self.down or self.hover:
+            self.gain_tip(
+                i, point if point is not None else QCursor.pos(), classic_drag=classic_drag
+            )
 
     def presets(self):
         dialog = self.w.equalizer

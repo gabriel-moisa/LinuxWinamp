@@ -209,7 +209,6 @@ class Player(QMainWindow):
         self.config = config_path()
         store = StateStore(self.config)
         self.s = store.load()
-        self.eq_choice = None
         self.state_writer = StateWriter(store, self)
         self.staged_job = None
         self.import_replies = []
@@ -418,11 +417,11 @@ class Player(QMainWindow):
                 deck.configure(self.s)
 
     def eq_preset_name(self):
-        return current_preset(self.s, self.eq_choice)
+        return current_preset(self.s, self.s["eq_choice"])
 
     def apply_eq_preset(self, name):
         gains = PRESETS[name] if name in PRESETS else self.s["presets"][name]
-        self.eq_choice = name
+        self.s["eq_choice"] = name
         self.option("eq", gains.copy())
         if not self.s["enabled"]:
             self.option("enabled", True)

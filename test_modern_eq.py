@@ -63,6 +63,58 @@ class TestModernEqualizer(WindowCase):
                 rect = QRectF(QPointF(slot.topLeft()) * scale, QSizeF(slot.size()) * scale).toRect()
                 self.assertNotEqual(face.copy(rect), bare.copy(rect), title)
 
+    def captions(self):
+        with (
+            patch.object(modern_eq, "draw_caption", wraps=modern_eq.draw_caption) as draw,
+            patch("modern_controls.draw_caption", draw),
+        ):
+            self.eq.grab()
+        return {tuple(call.args[1].getRect()): call.args[2] for call in draw.call_args_list}
+
+    def test_gain_display_fits_signed_extremes_and_returns_to_preset(self):
+        w = self.w
+        w.option("eq_layout", "ISO")
+        w.desk.change("skin_show_tips", False)
+        readout = (23, 69, 67, 11)
+        for zoom in (100, 130, 175):
+            if zoom == 130:
+                w.set_colors("Good Ol' Winamp")
+            if zoom == 175:
+                w.desk.detach("eq")
+            w.desk.change("skin_scale", zoom)
+            w.apply_eq_preset("Rock")
+            self.eq.hover_control(None)
+            self.assertEqual(self.captions()[readout], "Rock")
+            self.eq.hover_control("Preamp")
+            self.assertEqual(self.captions()[readout], "PRE  +0.0 dB")
+            for value in (12, -12, -0.1):
+                w.option("eq", [value] * 11)
+                for control, label in (("Preamp", "PRE"), ("31.5 Hz", "31.5"), ("16000 Hz", "16K")):
+                    with self.subTest(zoom=zoom, value=value, control=control):
+                        self.eq.hover_control(control)
+                        self.assertEqual(self.captions()[readout], f"{label}  {value:+.1f} dB")
+            self.eq.hover_control(None)
+            self.assertEqual(self.captions()[readout], w.t("Custom"))
+
+    def test_active_preset_name_balance_and_switches(self):
+        w = self.w
+        long_name = "My favourite preset for open headphones"
+        w.s["presets"][long_name] = PRESETS["Rock"].copy()
+        w.apply_eq_preset(long_name)
+        self.eq.hover_control("Presets")
+        w.apply_eq_preset("Flat")
+        self.assertIn("Flat", self.eq.toolTip())
+        w.apply_eq_preset(long_name)
+        self.assertIn(long_name, self.eq.toolTip())
+        self.assertTrue(self.captions()[(23, 69, 67, 11)].endswith("…"))
+        self.eq.hover_control("Balance")
+        w.option("balance", -53)
+        w.option("enabled", False)
+        self.assertTrue({"-53%", "OFF", "AUTO", "PRESETS"} <= set(self.captions().values()))
+        w.option("enabled", True)
+        w.option("balance", 100)
+        self.assertTrue({"+100%", "ON"} <= set(self.captions().values()))
+
     def test_translated_menu_options_fit_the_drawer_at_fractional_zoom(self):
         class Captions(QPainter):
             def drawText(self, rect, flags, text):

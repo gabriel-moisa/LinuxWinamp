@@ -166,14 +166,7 @@ class PresetDialog(PlayerDialog):
         names.setVerticalScrollBar(_ScrollBar(Qt.Orientation.Vertical, names))
         names.setVerticalScrollMode(QListWidget.ScrollMode.ScrollPerPixel)
         names.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
-        current = w.eq_preset_name()
-        extras = sorted(PRESETS.keys() - set(_FIRST), key=str.casefold)
-        for key in (*_FIRST, *extras, *sorted(w.s["presets"], key=str.casefold)):
-            item = QListWidgetItem(_LABEL.get(key, key), names)
-            item.setData(Qt.ItemDataRole.UserRole, key)
-            item.setToolTip("Flat (0 dB)" if key == "Flat" else key)
-            if key == current:
-                names.setCurrentItem(item)
+        self.refresh_presets()
 
         self.load = QPushButton(_LOAD.get(w.s["lang"], "Load"), self)
         self.cancel = QPushButton(w.t("Cancel"), self)
@@ -185,6 +178,21 @@ class PresetDialog(PlayerDialog):
         names.itemActivated.connect(self.apply)
         self.load.clicked.connect(self.apply)
         self.cancel.clicked.connect(self.reject)
+
+    def refresh_presets(self):
+        """Keep the browsing position when the EQ editor changes the preset bank."""
+        names = self.names
+        selected = names.currentItem()
+        role = Qt.ItemDataRole.UserRole
+        current = selected.data(role) if selected else self.w.eq_preset_name()
+        names.clear()
+        extras = sorted(PRESETS.keys() - set(_FIRST), key=str.casefold)
+        for key in (*_FIRST, *extras, *sorted(self.w.s["presets"], key=str.casefold)):
+            item = QListWidgetItem(_LABEL.get(key, key), names)
+            item.setData(role, key)
+            item.setToolTip("Flat (0 dB)" if key == "Flat" else key)
+            if key == current:
+                names.setCurrentItem(item)
 
     def apply(self):
         item = self.names.currentItem()

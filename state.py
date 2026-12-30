@@ -169,6 +169,7 @@ def defaults():
         "mute": False,
         "enabled": True,
         "eq": [0] * 11,
+        "eq_choice": "",
         "eq_layout": "Classic",
         "replaygain": "Off",
         "rg_preamp": 0.0,
@@ -498,6 +499,9 @@ def validate(raw):
     if not valid_gains(state["eq"]):
         state["eq"] = [0] * 11
     state["presets"] = saved_presets(state["presets"])
+    choice = state["eq_choice"]
+    if PRESETS.get(choice, state["presets"].get(choice)) != state["eq"]:
+        state["eq_choice"] = ""
     # Keep duplicate queue positions and named playlist entries. The other
     # collections contain each source at most once.
     state["queue"] = list(filter(valid_text, state["queue"]))

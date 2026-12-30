@@ -1212,6 +1212,9 @@ class Classic(QWidget):
         self.ticker()
         if self.skin.artwork == MODERN:
             modern_library.sync(self.panels["library"])
+        eq = self.panels["eq"]
+        if eq.hover == "Presets":
+            eq.setToolTip(eq.describe_control("Presets"))
         for panel in self.panels.values():
             panel.update()
 

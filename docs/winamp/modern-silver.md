@@ -20,6 +20,9 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 
 ## Other checks
 
+- **0.5.1** · Open **CONFIG → Equalizer** and load **Rock**. Check the amber marks, the frequency labels and the preset name. Hover over **PREAMP** and turn the wheel one step up. The display should read **PRE +0.5 dB**. Hold **Shift** and turn one step down for **+0.4 dB**. Double-click the slider, then move away to see **Rock** again. Repeat over a band in the detached EQ at 100% and 130%. Check both ends of the scale and confirm the tooltip leaves the frequency labels visible. [Wheel and tooltip tests](../../test_eq_input.py)
+- Toggle **ON** and **AUTO** independently. Turn on crossfade and use the arrows to reach **12 s**. Drag balance left and right to see the percentage, then double-click to center it. Check the indicators in both **Good Ol' Winamp** and the default silver theme. [Drawer tests](../../test_modern_eq.py)
+
 - **0.5.0** · Compare the amber volume grip in the main window and WindowShade. Hover over the LCD's EQ, Repeat and Shuffle buttons. Only the target should light up. Detach the visualizer, then drag off **Reattach Visualizer** before releasing. The window stays detached until you click the button. Check that the Library, Album Art and Station Info side rails are continuous. [Detached control tests](../../test_detached_controls.py)
 
 - **0.5.0** · Select **Good Ol' Winamp** at 130% and compare the standard playback controls with the compact bar. Press Play, drag off the button and release. The rim should change without covering the symbol or triggering playback. Repeat at 100%, 125%, 150% and 200%. Check that the [clock and controls](../../test_modern_controls.py) stay inside their bounds. Widen WindowShade to expose the extra controls and check the background behind **ON TOP** and **COLORS**.

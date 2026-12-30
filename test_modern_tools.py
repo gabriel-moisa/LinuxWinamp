@@ -75,6 +75,27 @@ class TestModernPresets(WindowCase):
         self.app.processEvents()
         return w.preset_window
 
+    def test_editing_preset_bank_preserves_browsing_until_selection_is_removed(self):
+        w = self.w
+        w.apply_eq_preset("Rock")
+        dialog = self.open(130)
+        w.eq_dialog()
+        names = dialog.names
+        names.setCurrentRow(0)
+        self.assertEqual(names.currentItem().text(), "Classical")
+        with patch("eq_dialog.QInputDialog.getText", return_value=("My rock", True)):
+            w.equalizer.save_preset()
+        self.assertEqual(names.currentItem().text(), "Classical")
+        self.assertEqual(w.eq_preset_name(), "My rock")
+        names.setCurrentItem(names.findItems("My rock", Qt.MatchFlag.MatchExactly)[0])
+        with patch.object(w.equalizer, "confirm", return_value=True):
+            w.equalizer.delete_preset()
+        self.assertFalse(names.findItems("My rock", Qt.MatchFlag.MatchExactly))
+        self.assertIsNone(names.currentItem())
+        self.assertFalse(dialog.load.isEnabled())
+        self.assertEqual(w.eq_preset_name(), "Rock")
+        self.assertEqual(w.s["eq"], PRESETS["Rock"])
+
     def test_reference_order_and_load_actual_large_hall_once(self):
         w = self.w
         w.option("eq", [-6] + [0] * 10)

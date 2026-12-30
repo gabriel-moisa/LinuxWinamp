@@ -200,15 +200,14 @@ class EqualizerDialog(PlayerDialog):
                 else:
                     control.setValue(self.settings[key])
                     self.balance_value.setText(str(self.settings[key]))
-        changed = False
         for i, gain in enumerate(self.settings["eq"]):
             if self.sliders[i].value() != round(10 * gain):
                 with QSignalBlocker(self.sliders[i]), QSignalBlocker(self.values[i]):
                     self.sliders[i].setValue(round(10 * gain))
                     self.values[i].setValue(gain)
                 self.update_gain_text(i)
-                changed = True
-        if changed:
+        # Two names can share a curve, and distinct gains can round to the same slider value.
+        if self.last_choice != self.settings["eq_choice"] or self.last_eq != self.settings["eq"]:
             self.identify()
 
     def choose_layout(self, index):
@@ -242,18 +241,27 @@ class EqualizerDialog(PlayerDialog):
         self.balance_value.setText(str(value))
         self.player.option("balance", value)
 
-    def refresh_presets(self, preferred=None):
+    def refresh_presets(self):
         self.preset.clear()
         for name in sorted(PRESETS, key=lambda n: (n != "Flat", n.casefold())):
             self.preset.addItem(name, name)
         for name in self.settings["presets"]:
             self.preset.addItem(name, name)
         self.preset.addItem(self.t("Custom"), None)
-        self.identify(preferred)
+        self.identify()
 
-    def identify(self, preferred=None):
-        if preferred is not None:
-            self.player.eq_choice = preferred
+    def presets_changed(self, preferred):
+        self.settings["eq_choice"] = preferred or ""
+        self.refresh_presets()
+        self.player.dirty()
+        if picker := getattr(self.player, "preset_window", None):
+            picker.refresh_presets()
+        if self.player.desk:
+            self.player.desk.sync()
+
+    def identify(self):
+        self.last_choice = self.settings["eq_choice"]
+        self.last_eq = self.settings["eq"].copy()
         name = self.player.eq_preset_name()
         index = self.preset.findData(name) if name else self.preset.count() - 1
         self.preset.setCurrentIndex(index)
@@ -269,7 +277,6 @@ class EqualizerDialog(PlayerDialog):
     def apply(self, name):
         self.player.apply_eq_preset(name)
         self.sync_controls()
-        self.identify(name)
 
     def browse_presets(self):
         menu = preset_menu(self, self.player, self.apply, self.preset.currentData())
@@ -312,15 +319,13 @@ class EqualizerDialog(PlayerDialog):
                 return
             name = existing
         saved[name] = self.settings["eq"].copy()
-        self.refresh_presets(name)
-        self.player.dirty()
+        self.presets_changed(name)
 
     def delete_preset(self):
         name = self.preset.currentData()
         if name in self.settings["presets"] and self.confirm("Delete preset"):
             del self.settings["presets"][name]
-            self.refresh_presets()
-            self.player.dirty()
+            self.presets_changed(None)
 
     def load_presets(self):
         paths, _ = QFileDialog.getOpenFileNames(
@@ -334,8 +339,7 @@ class EqualizerDialog(PlayerDialog):
             self.player.error(self.t(str(exc)))
             return
         imported = import_presets(self.settings["presets"], entries, self.t("Custom"))
-        self.refresh_presets(self.preset.currentData())
-        self.player.dirty()
+        self.presets_changed(self.preset.currentData())
         # Importing a library must not unexpectedly change the active sound.
         self.preset.showPopup()
         self.preset.view().scrollTo(self.preset.model().index(self.preset.findData(imported[0]), 0))

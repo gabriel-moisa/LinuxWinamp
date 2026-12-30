@@ -117,9 +117,12 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 
 See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 
-## 0.5.1 · Docking
+## 0.5.1 · Docking and equalizer controls
 
 - [x] Center a panel dropped above or below a target when the horizontal distance between centers is at most 10% of the target width. Keep Ctrl available for manual placement and preserve independent zoom. [Docking tests](../../test_docking.py)
+- [x] Draw Modern Silver EQ sliders with amber position marks and larger, separated frequency labels. Give ON, AUTO and PRESETS the same button style as the player. Show balance as a percentage and crossfade in seconds. [Control rendering](../../test_modern_controls.py) · [Drawer checks](../../test_modern_eq.py)
+- [x] Show live gain on hover and drag. Adjust a single band or the preamp with the wheel in 0.5 dB steps, or 0.1 dB with Shift, in Classic and Modern Silver. [Input tests](../../test_eq_input.py)
+- [x] Show the active preset above PRESETS, preserve the selected name across restarts and refresh the browser when the editor changes saved presets. [Preset tests](../../test_equalizer.py) · [Browser tests](../../test_modern_tools.py)
 
 ## After 0.5.1 · Proposed priorities
 

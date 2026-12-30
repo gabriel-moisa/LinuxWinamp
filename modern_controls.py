@@ -78,6 +78,7 @@ def pill(
     active=False,
     size=9,
     role="Buttons",
+    indicator=None,
 ):
     p.save()
     box = QRectF(rect)
@@ -85,6 +86,26 @@ def pill(
     groups = getattr(p, "modern_groups", {})
     ink = contrast(mid, color(groups, "ButtonsActive", "#193f84") if active else "#090e18")
     inner = box.adjusted(2, 1, -2, -1).translated(0, 0.4 if pressed else -0.4)
+    if indicator is not None:
+        # A recessed lamp stays legible even with very light button colors.
+        center = inner.center()
+        center.setX(inner.left() + 5)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor("#111827"))
+        p.drawEllipse(center, 3.25, 3.25)
+        hue = color(groups, "DisplayElements", "#65d6ff")
+        light = contrast("#111827", hue) if indicator else "#535a67"
+        p.setBrush(
+            gradient(
+                center.y() - 2,
+                4,
+                blend(light, "#ffffff", 0.48 if indicator else 0.1),
+                light,
+                blend(light, "#000000", 0.32),
+            )
+        )
+        p.drawEllipse(center, 2.25, 2.25)
+        inner.adjust(10, 0, -1.5, 0)
     if glyph:
         side = min(inner.width(), inner.height() - 3)
         if glyph.startswith("chevron-"):
@@ -133,6 +154,24 @@ def slider_handle(p, rect, *, pressed, hovered, rail_start=None):
     for dx in (-3, 0, 3) if body.width() >= 16 else (-1.5, 1.5):
         half = body.height() * 0.23
         p.drawRoundedRect(QRectF(x + dx - 0.6, y - half, 1.2, 2 * half), 0.5, 0.5)
+    p.restore()
+
+
+def eq_fader(p, x, y, *, pressed, hovered, enabled):
+    """Draw the gain grip on the rail, centered at its actual dB position."""
+    p.save()
+    box = QRectF(x - 5.75, y - 8, 11.5, 16)
+    if pressed or hovered:
+        p.translate(x, y)
+        p.rotate(90)
+        slider_handle(p, QRectF(-9.5, -6.75, 19, 13.5), pressed=pressed, hovered=hovered)
+    else:
+        mid = _face(p, box, "Buttons", False, False, radius=3.5)
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(blend(mid, "#090d1c", 0.87)))
+        p.drawRoundedRect(QRectF(x - 4.4, y - 1.65, 8.8, 3.3), 1.4, 1.4)
+        p.setBrush(gradient(y - 1, 2, "#ffeb92", "#ff980e") if enabled else QColor("#9097a9"))
+        p.drawRoundedRect(QRectF(x - 3.65, y - 0.95, 7.3, 1.9), 0.85, 0.85)
     p.restore()
 
 

@@ -5,6 +5,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
 from equalizer import (
@@ -18,6 +19,8 @@ from equalizer import (
     valid_gains,
 )
 from languages import LANGS
+from modern_tools import choose_preset
+from skin import MODERN
 from state import validate
 from test_linuxwinamp import WindowCase, wait_for
 
@@ -75,6 +78,19 @@ class TestPresetLibrary(unittest.TestCase):
                     for value, decoded in zip(gains, saved[name + " (2)"], strict=True):
                         self.assertAlmostEqual(value, decoded, delta=0.21)
             self.assertEqual(validate({"presets": saved})["presets"], saved)
+
+    def test_choice_is_only_a_hint_for_an_existing_matching_curve(self):
+        rock = PRESETS["Rock"].copy()
+        raw = {"eq": rock, "presets": {"My rock": rock.copy()}}
+        self.assertEqual(validate(raw)["eq_choice"], "")
+        for choice in ("Rock", "My rock", "Missing", "Flat", [], None):
+            with self.subTest(choice=choice):
+                settings = validate(dict(raw, eq_choice=choice))
+                expected = choice if choice in ("Rock", "My rock") else ""
+                self.assertEqual(settings["eq_choice"], expected)
+                self.assertEqual(settings["eq"], rock)
+        raw.update(eq_choice="My rock", presets={})
+        self.assertEqual(validate(raw)["eq_choice"], "")
 
 
 class TestPresetControls(WindowCase):
@@ -198,6 +214,73 @@ class TestPresetControls(WindowCase):
         actions["Rock"].trigger()
         self.assertEqual(w.equalizer.preset.currentData(), "Rock")
         self.assertIn("Rock", eq.describe_control("Presets"))
+
+    def test_modern_browse_updates_open_editor_and_reloads_the_chosen_copy(self):
+        w = self.w
+        w.s.update(skin_panels=["eq"], skin_scale=130)
+        w.s["presets"]["My copy"] = PRESETS["Rock"].copy()
+        w.set_skin(MODERN)
+        w.eq_dialog()
+        w.apply_eq_preset("Rock")
+        for choice in ("My copy", "Rock", "My copy"):
+            choose_preset(w)
+            picker = w.preset_window
+            item = picker.names.findItems(choice, Qt.MatchFlag.MatchExactly)[0]
+            picker.names.setCurrentItem(item)
+            picker.apply()
+            self.assertEqual(w.equalizer.preset.currentData(), choice)
+            self.assertEqual(w.equalizer.preset.toolTip(), choice)
+            self.assertEqual(w.s["eq"], PRESETS["Rock"])
+        w = self.reopen()
+        self.assertEqual(w.eq_preset_name(), "My copy")
+        w.eq_dialog()
+        self.assertEqual(w.equalizer.preset.currentData(), "My copy")
+        self.assertIn("My copy", w.desk.panels["eq"].describe_control("Presets"))
+        with patch.object(w.equalizer, "confirm", return_value=True):
+            w.equalizer.delete_preset()
+        self.assertEqual(w.equalizer.preset.currentData(), "Rock")
+        self.assertEqual(self.reopen().eq_preset_name(), "Rock")
+
+    def test_bank_changes_refresh_the_drawer_without_reapplying_gains(self):
+        w = self.w
+        w.s["skin_panels"] = ["eq"]
+        w.set_skin(MODERN)
+        w.eq_dialog()
+        dlg = w.equalizer
+        panel = w.desk.panels["eq"]
+        panel.hover_control("Presets")
+        with tempfile.TemporaryDirectory() as temp:
+            path = Path(temp) / "curve.eqf"
+            export_preset(path, "Imported", [1.5] * 11)
+            gains = read_presets(path)[0][1]
+            w.option("eq", gains.copy())
+            self.assertIsNone(dlg.preset.currentData())
+            with (
+                patch.object(w, "configure_decks") as configure,
+                patch.object(w, "preset_window", create=True) as picker,
+                patch.object(panel, "update", wraps=panel.update) as update,
+                patch("eq_dialog.QInputDialog.getText", return_value=("My copy", True)),
+                patch("eq_dialog.QFileDialog.getOpenFileNames", return_value=([str(path)], "")),
+                patch.object(dlg.preset, "showPopup"),
+                patch.object(dlg, "confirm", return_value=True),
+            ):
+                for action, expected in (
+                    (dlg.save_preset, "My copy"),
+                    (dlg.load_presets, "My copy"),
+                    (dlg.delete_preset, "Imported"),
+                    (dlg.delete_preset, None),
+                    (dlg.load_presets, "Imported"),
+                ):
+                    update.reset_mock()
+                    picker.refresh_presets.reset_mock()
+                    action()
+                    update.assert_called()
+                    picker.refresh_presets.assert_called_once_with()
+                    self.assertEqual(w.s["eq"], gains)
+                    self.assertEqual(dlg.preset.currentData(), expected)
+                    self.assertIn(expected or w.t("Custom"), panel.toolTip())
+                configure.assert_not_called()
+        self.assertEqual(self.reopen().eq_preset_name(), "Imported")
 
     def test_localized_menu_and_user_name_collisions(self):
         w = self.w
