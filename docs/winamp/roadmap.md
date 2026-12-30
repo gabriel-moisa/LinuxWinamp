@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**0.4.2 includes [Modern Silver](../../README.md#modern-silver).** Choose the built-in skin from Ctrl+Alt+W.
+
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
 
 **0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Later versions are tentative. A checked box means the change is implemented in the project.
@@ -57,6 +59,15 @@ These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.
 
 **Regression checks** · The [existing window options](window-preview.md#menus-and-gestures) already include separate module scales and adjustable snapping. Retest a 125% player with a 167% EQ, docking from each edge, saving and reloading the layout, changing monitors and restoring all five windows from the Xfce tray after a panel restart. Check that the EQ stays visible and the docking marker disappears on release or cancellation.
 
+## 0.4.2 · Modern Silver
+
+- [x] Add a built-in scalable player with a persistent preview and three opt-in window arrangements. Reuse playback, saved scales and docking. [Player tests](../../test_modern_silver.py)
+- [x] Connect the player, playlist and Library menu bars to existing actions. Test keyboard and mouse navigation with translated labels. [Menu tests](../../test_modern_menus.py)
+- [x] Keep the blue playlist scroll thumb aligned with its rows through zoom and resizing. [Playlist tests](../../test_modern_playlist.py)
+- [x] Connect eleven EQ sliders, balance, presets, crossfade and color controls. [EQ tests](../../test_modern_eq.py)
+- [x] Add a responsive navigation tree for media filters, Smart Views and collections. [Library tests](../../test_modern_library.py)
+- [x] Expand the analyzer, embed video and detach or rejoin the picture during playback. Preserve the active decoder.
+
 ## 0.5.0 · Metadata and audio tools
 
 - [ ] **TAG-07–08, ART-03** Preview batch tag edits and cover changes before writing. Report individual failures and preserve originals on error.
@@ -64,7 +75,7 @@ These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.
 - [ ] **GAIN-07–09** Analyze ReplayGain by track or album and review the results before writing.
 - [ ] **OUT-02** Choose an audio output and recover when a device disconnects.
 
-See the [tag and conversion checks](tags.md) and [audio checks](sound.md). Later candidates include saved requests and Library integration (REQ-07–10), podcasts and video controls. [Modern and Bento skins](windows.md) still need a feasibility study. Classic `.wsz` support does not imply `.wal` support.
+See the [tag and conversion checks](tags.md) and [audio checks](sound.md). Later candidates include saved requests and Library integration (REQ-07–10), podcasts and video controls. Loading external [Modern and Bento skins](windows.md) still needs a feasibility study. Classic `.wsz` support does not imply `.wal` support.
 
 ## Before each release
 

@@ -21,6 +21,8 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
+import modern
+import modern_playlist
 import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
 from eq_dialog import preset_menu
@@ -28,7 +30,7 @@ from equalizer import frequencies
 from panel_layout import drop_edge, seam, snap_target
 from player import clock
 from playlists import web
-from skin import GLYPHS, glyphs
+from skin import GLYPHS, MODERN, glyphs
 from themes import ink as contrast_ink
 from widgets import icon
 
@@ -73,6 +75,18 @@ class Panel(QWidget):
     def shaded(self):
         return self.key in self.s["skin_shaded"]
 
+    @property
+    def modern(self):
+        return self.desk.skin.artwork == MODERN
+
+    @property
+    def corner_radius(self):
+        if self.modern:
+            return 5
+        if self.s["skin_smooth"] and self.desk.skin.artwork == render.SILVER:
+            return render.SILVER_RADIUS
+        return 0
+
     def frame_region(self):
         """Return the visible region in widget pixels for this specific mode."""
         skin = self.desk.skin
@@ -100,8 +114,8 @@ class Panel(QWidget):
         mask = self.mask()
         if not self.rect().contains(point) or (mask and not mask.contains(point)):
             return False
-        if self.s["skin_smooth"] and self.desk.skin.artwork == render.SILVER:
-            r = min(render.SILVER_RADIUS * self.scale, self.height() / 2)
+        if self.corner_radius:
+            r = min(self.corner_radius * self.scale, self.height() / 2)
             dx = max(0, r - min(point.x(), self.width() - 1 - point.x()) - 0.5)
             dy = max(0, r - min(point.y(), self.height() - 1 - point.y()) - 0.5)
             return dx * dx + dy * dy <= r * r
@@ -111,7 +125,7 @@ class Panel(QWidget):
         self.skin = self.desk.skin
         self.smooth = self.s["skin_smooth"]
         self.vector = self.smooth and self.skin.artwork in render.STYLES
-        self.silver = self.vector and self.skin.artwork == render.SILVER
+        self.silver = bool(self.corner_radius)
         self.art = (
             render.VectorSkin(p, self.skin.artwork, self.down, self.w.colors)
             if self.vector
@@ -137,6 +151,9 @@ class Panel(QWidget):
     def paint_surface(self, p, event):
         self.controls.clear()
         self.begin(p)
+        if self.modern:
+            modern.draw(self)
+            return
         if self.art:
             self.art.frame(
                 self.key,
@@ -153,16 +170,16 @@ class Panel(QWidget):
         with QPainter(self) as p:
             if not self.mask().isEmpty():
                 p.setClipRegion(self.mask())
-            if self.s["skin_smooth"] and self.desk.skin.artwork == render.SILVER:
+            if self.corner_radius:
                 # The title strip, custom tint and feedback are separate passes.
                 # Clip the finished panel in widget pixels, including cached art.
-                radius = min(render.SILVER_RADIUS * self.scale, self.height() / 2)
+                radius = min(self.corner_radius * self.scale, self.height() / 2)
                 outline = QPainterPath()
                 outline.addRoundedRect(QRectF(self.rect()), radius, radius)
                 p.setRenderHint(QPainter.RenderHint.Antialiasing)
                 p.setClipPath(outline)
             self.paint_surface(p, event)
-            if self.w.colors:
+            if self.w.colors and not self.modern:
                 render.frame_tint(
                     p,
                     self.key,
@@ -294,6 +311,16 @@ class Panel(QWidget):
         super().leaveEvent(event)
 
     def describe_control(self, name):
+        if name and name.startswith("Drawer:"):
+            return self.w.t(name[7:])
+        if name and name.startswith("Menu:"):
+            from modern_menus import title
+
+            return title(self.w, name[5:])
+        if name == "Visualizations":
+            from modern_menus import title
+
+            return title(self.w, name)
         if name == "visual-shortcut":
             name = "Spectrum" if self.s["waveform"] else "Waveform"
         if name == "Hide":
@@ -791,9 +818,26 @@ class Main(Panel):
     separator = "  ***  "
     _ticker = None
 
+    @property
+    def expanded(self):
+        return self.modern and self.s["modern_visual"] and not self.shaded
+
+    def toggle_drawer(self):
+        if self.shaded:
+            self.desk.shade("main")
+        opening = not self.expanded
+        self.desk.change("modern_visual", opening)
+        if opening and self.w.video_seen:
+            self.w.embed_video()
+
     def ticker_text(self):
-        if self._ticker is None or self._ticker.title != self.desk.title:
-            self._ticker = render.TickerText(self.desk.title, self.separator)
+        cells = 40 if self.modern else 30
+        if (
+            self._ticker is None
+            or self._ticker.title != self.desk.title
+            or self._ticker.cells != cells
+        ):
+            self._ticker = render.TickerText(self.desk.title, self.separator, cells)
             # One font for the whole title, even when the unsupported
             # character is temporarily outside the scrolling viewport.
             self._native_title = set(self.desk.title.lower()) <= GLYPHS.keys()
@@ -803,10 +847,12 @@ class Main(Panel):
         if self.shaded:
             if field == "clock":
                 self.update()
-        elif self.backdrop is None:
+        elif self.backdrop is None or field not in self.fields:
             self.update()
         else:
             self.update(self.fields[field])
+            if field == "spectrum" and "drawer" in self.fields and not self.w.inline_video:
+                self.update(self.fields["drawer"])
 
     def paint_surface(self, p, event):
         if self.shaded:
@@ -814,7 +860,7 @@ class Main(Panel):
             return super().paint_surface(p, event)
         dirty = event.region()
         ratio = self.devicePixelRatioF()
-        geometry = (self.size(), self.scale, ratio)
+        geometry = (self.size(), self.scale, ratio, self.modern, self.expanded)
         # Rebuild on every ordinary control repaint. Only the four rapidly
         # changing display regions can use the previous high-DPI background.
         resized = self.backdrop is None or self.backdrop_geometry != geometry
@@ -824,12 +870,17 @@ class Main(Panel):
             self.backdrop.setDevicePixelRatio(ratio)
             self.display_region = QRegion()
             self.fields = {}
-            for key, x, y, width, height in (
-                ("clock", 47, 25, 53, 16),
-                ("spectrum", 23, 42, 78, 19),
-                ("title", 110, 24, 153, 12),
-                ("seek", 15, 71, 250, 12),
-            ):
+            fields = (
+                modern.fields(self.expanded)
+                if self.modern
+                else (
+                    ("clock", 47, 25, 53, 16),
+                    ("spectrum", 23, 42, 78, 19),
+                    ("title", 110, 24, 153, 12),
+                    ("seek", 15, 71, 250, 12),
+                )
+            )
+            for key, x, y, width, height in fields:
                 rect = QRectF(
                     x * self.scale, y * self.scale, width * self.scale, height * self.scale
                 )
@@ -846,7 +897,10 @@ class Main(Panel):
             ("spectrum", self.spectrum),
             ("title", self.draw_title),
             ("seek", self.draw_seek),
+            ("drawer", None),
         ):
+            if field not in self.fields:
+                continue
             rect = self.fields[field]
             if not dirty.intersects(rect):
                 continue
@@ -856,7 +910,10 @@ class Main(Panel):
             p.resetTransform()
             p.setClipRect(rect)
             p.scale(self.scale, self.scale)
-            draw()
+            if self.modern:
+                modern.live_field(self, field)
+            else:
+                draw()
             p.restore()
 
     def draw(self):
@@ -1075,7 +1132,8 @@ class Main(Panel):
     preview = 0
 
     def seek(self, pos):
-        self.preview = clamp((pos.x() - 30) / 219, 1)
+        start, travel = (16, 172) if self.modern else (30, 219)
+        self.preview = clamp((pos.x() - start) / travel, 1)
         self.update()
 
     def seek_end(self):
@@ -1230,6 +1288,7 @@ class Editor(Panel):
     def __init__(self, desk, key):
         super().__init__(desk, key)
         self.top = 0
+        self.scroll_grab = modern_playlist.THUMB / 2
         self.selection = {}
         self.anchor = self.lead = None
         self.active = None
@@ -1261,6 +1320,9 @@ class Editor(Panel):
         return prefix + self.row_title(i, src, info), duration
 
     def sync(self):
+        if self.modern and self.key in self.s["skin_panels"] and not self.shaded:
+            # A jump may bring a resized or hidden playlist back before its first paint.
+            self.rows = self.rows_rect().height() // self.row_height
         current = (self.w.index, self.w.src)
         if current != self.active:
             self.active = current
@@ -1270,6 +1332,12 @@ class Editor(Panel):
 
     def clock_rect(self):
         z = self.scale
+        if self.modern:
+            # Only invalidate the opaque interior of the rounded LCD.
+            area = modern_playlist.clock_rect(self).adjusted(4, 2, -4, -2)
+            return QRectF(
+                area.x() * z, area.y() * z, area.width() * z, area.height() * z
+            ).toAlignedRect()
         return QRectF(
             (self.logical_width - 82) * z, (self.logical_height - 18) * z, 32 * z, 12 * z
         ).toAlignedRect()
@@ -1283,6 +1351,8 @@ class Editor(Panel):
             return super().paint_surface(p, event)
         # A clock tick should never lay out visible rows or move the scroll thumb.
         self.begin(p)
+        if self.modern:
+            return modern_playlist.draw_clock(self)
         w, h = self.logical_width, self.logical_height
         if self.art:
             self.art.frame(self.key, w, h, False)
@@ -1357,17 +1427,7 @@ class Editor(Panel):
             8,
             18,
         )
-        for i in range(self.top, min(len(self.w.queue), self.top + self.rows)):
-            src = self.w.queue[i]
-            info = self.w.lookup.get(src, {})
-            title, duration = self.row_text(i, src, info)
-            y = 21 + (i - self.top) * 14
-            if self.selection.get(i) == src:
-                self.p.fillRect(12, y, 243 + extra, 14, self.desk.playlist_colors["selectedbg"])
-            current = i == self.w.index
-            self.line(15, y, extra + 238, title, current, duration)
-        if not self.w.queue:
-            self.line(15, 21, 236 + extra, self.w.t("Drop files here"))
+        self.draw_rows()
         for key, x, fn in (
             ("Add", 14, self.w.add_menu),
             ("Remove", 43, self.remove_menu),
@@ -1395,11 +1455,39 @@ class Editor(Panel):
                 partial(self.shift, 1 if j else -1),
             )
 
+    def rows_rect(self):
+        if self.modern:
+            return modern_playlist.rows_rect(self)
+        return QRect(12, 21, self.logical_width - 32, self.logical_height - 58)
+
+    @property
+    def row_height(self):
+        return modern_playlist.ROW_HEIGHT if self.modern else 14
+
+    def draw_rows(self):
+        area = self.rows_rect()
+        height = self.row_height
+        for i in range(self.top, min(len(self.w.queue), self.top + self.rows)):
+            src = self.w.queue[i]
+            title, duration = self.row_text(i, src, self.w.lookup.get(src, {}))
+            y = area.y() + (i - self.top) * height
+            if self.selection.get(i) == src:
+                self.p.fillRect(
+                    area.x(), y, area.width(), height, self.desk.playlist_colors["selectedbg"]
+                )
+            self.line(area.x() + 3, y, area.width() - 5, title, i == self.w.index, duration)
+        if not self.w.queue:
+            self.line(area.x() + 3, area.y(), area.width() - 7, self.w.t("Drop files here"))
+
     def line(self, x, y, width, value, current=False, duration=""):
         font = QFont(self.skin.font)
-        if self.art:
+        if self.art or self.modern:
             font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-        font.setPixelSize(8 if self.shaded else 10)
+        if self.modern:
+            font.setBold(current)
+            font.setPixelSize(9)
+        else:
+            font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
         self.p.setPen(self.desk.playlist_colors["current" if current else "normal"])
         metrics = self.p.fontMetrics()
@@ -1407,23 +1495,25 @@ class Editor(Panel):
         if duration:
             space = max(36, metrics.horizontalAdvance(duration) + 2)
             self.p.drawText(
-                QRect(x + width - space, y, space, 14),
+                QRect(x + width - space, y, space, self.row_height),
                 flags | Qt.AlignmentFlag.AlignRight,
                 duration,
             )
             width -= space + 4
         visible = metrics.elidedText(value, Qt.TextElideMode.ElideRight, width)
         self.p.drawText(
-            QRect(x, y, width, 14),
+            QRect(x, y, width, self.row_height),
             flags | Qt.AlignmentFlag.AlignLeft,
             render.display_text(metrics, visible),
         )
 
     def scroll_to_pointer(self, pos):
-        self.top = round(
-            clamp((pos.y() - 29) / (self.logical_height - 76), 1)
-            * max(0, len(self.w.queue) - self.rows)
+        fraction = (
+            modern_playlist.scroll_fraction(self, pos)
+            if self.modern
+            else (pos.y() - 29) / (self.logical_height - 76)
         )
+        self.top = round(clamp(fraction, 1) * max(0, len(self.w.queue) - self.rows))
         self.update()
 
     def shift(self, n):
@@ -1437,15 +1527,19 @@ class Editor(Panel):
             self.shift(-round(event.angleDelta().y() / 40))
 
     def row(self, pos):
-        if not self.shaded and 12 <= pos.x() < self.logical_width - 20 and pos.y() >= 21:
-            i = (pos.y() - 21) // 14
+        area = self.rows_rect()
+        if not self.shaded and area.contains(pos):
+            i = (pos.y() - area.y()) // self.row_height
             if i < self.rows and self.top + i < len(self.w.queue):
                 return self.top + i
         return None
 
     def mousePressEvent(self, event):
-        i = self.row(self.local(event))
+        pos = self.local(event)
+        i = self.row(pos)
         if i is None:
+            if self.modern and self.hit(pos) == "Queue":
+                self.scroll_grab = modern_playlist.grab_offset(self, pos)
             super().mousePressEvent(event)
             if (
                 event.button() == Qt.MouseButton.LeftButton
@@ -1526,7 +1620,9 @@ class Editor(Panel):
                 self.sync()
                 if not self.top <= i < self.top + self.rows:
                     self.shift(i - self.top - self.rows // 2)
-                anchor = self.mapToGlobal(QPoint(16, 28 + (i - self.top) * 14) * self.scale)
+                area = self.rows_rect()
+                y = area.y() + (i - self.top) * self.row_height + self.row_height // 2
+                anchor = self.mapToGlobal(QPoint(area.x() + 4, y) * self.scale)
             else:
                 anchor = self.desk.menu_point(self.key)
         self.w.menu(items, anchor, panel=self)
@@ -1742,6 +1838,9 @@ class Extension(Panel):
             self.frame_buttons()
         if self.shaded or self.key == "library":
             return
+        self.shortcuts()
+
+    def shortcuts(self):
         for i, (name, image, fn) in enumerate(
             (
                 ("Add", "folder-plus", self.w.add_menu),

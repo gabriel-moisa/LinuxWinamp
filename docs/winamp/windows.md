@@ -4,6 +4,8 @@
 
 Winamp Classic is a set of fixed bitmap surfaces. Modern and Bento use a separate freeform skin system. LinuxWinamp has a regular Qt interface and a Classic renderer. A similar layout alone says nothing about whether a particular skin package can run.
 
+**0.4.2 update** · [Modern Silver](../../README.md#modern-silver) is a native, scalable interpretation of the supplied screenshots. It uses the Classic docking engine with its own artwork, menus, analyzer, video display and Library navigation. The external Modern and Bento package formats remain unsupported.
+
 **0.4.1 update** · [Manage skins](../../skin_manager.py) handles folder selection, previews, authors and managed copies. The [window guide](window-preview.md) covers Alt+W, clickable regions and compact panels. The comparison tables below describe the 0.2.0 baseline.
 
 Check the Linux side in [`skin.py`](../../skin.py), [`skin_render.py`](../../skin_render.py), [`classic.py`](../../classic.py), [`classic_panels.py`](../../classic_panels.py), [`panel_layout.py`](../../panel_layout.py), [`linux_session.py`](../../linux_session.py), [`themes.py`](../../themes.py).

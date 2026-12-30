@@ -56,7 +56,8 @@ class TestClassicSkins(WindowCase):
                 items = menu.actions()
                 self.assertEqual([a.text() for a in items if a.isChecked()], ["Beta"])
                 self.assertEqual(items[-1].text(), self.w.t("Manage skins") + "…")
-                return [a.text() for a in items[1:-3]]
+                self.assertEqual(items[1].text(), "Modern Silver")
+                return [a.text() for a in items[2:-3]]
 
             default = ["A&&B", "Beta", "Delta", "Zulu"]
             self.assertEqual(entries(), default)

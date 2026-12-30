@@ -12,6 +12,11 @@ from pathlib import Path
 from PyQt6.QtCore import QBuffer, QIODevice, QPoint
 from PyQt6.QtGui import QColor, QImageReader, QPixmap, QPolygon, QRegion
 
+# A stable profile identifier. It is never resolved as a filesystem path.
+MODERN = ":modern-silver"
+MODERN_NAME = "Modern Silver"
+VIS_HEIGHT = 144
+
 SHEETS = {
     "main": (275, 116),
     "titlebar": (302, 56),
@@ -137,6 +142,18 @@ class Skin:
         self.path = str(path)
         self.sheets = {}
         self.parts = {}
+        if self.path == MODERN:
+            self.artwork = MODERN
+            self.font = "Liberation Sans"
+            self.colors = {
+                "normal": QColor("#eff5ff"),
+                "current": QColor("#ffffff"),
+                "normalbg": QColor("#1d3d78"),
+                "selectedbg": QColor("#5276ae"),
+            }
+            self.palette = [QColor.fromRgb(162 + i * 4, 195 + i * 2, 255) for i in range(23)]
+            self.regions = {}
+            return
         texts = {}
         try:
             if Path(path).stat().st_size > 8_000_000 or not Path(path).is_file():

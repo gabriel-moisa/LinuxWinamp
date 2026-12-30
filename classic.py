@@ -19,6 +19,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+import modern_library
 from classic_panels import Editor, Equalizer, Extension, Main, caption
 from panel_layout import (
     alongside,
@@ -32,7 +33,7 @@ from panel_layout import (
     tool_position,
     tree,
 )
-from skin import directory, installed_groups
+from skin import MODERN, MODERN_NAME, directory, installed_groups
 from skin_render import BASE, CLASSIFIED, SILVER
 from state import layout_defaults, valid_layout
 from themes import blend, ink, palette
@@ -70,8 +71,9 @@ def playlist_colors(colors):
 def fill_skins(w, menu):
     current = w.s["skin"]
     action(menu, "LinuxWinamp", partial(w.set_skin, ""), not current)
+    action(menu, MODERN_NAME, partial(w.set_skin, MODERN), current == MODERN)
     first, other = installed_groups(w.s)
-    if current and Path(current) not in first and Path(current) not in other:
+    if current and current != MODERN and Path(current) not in first and Path(current) not in other:
         other.append(Path(current))
     for path in first + other:
         if first and other and path == other[0]:
@@ -292,8 +294,36 @@ class Classic(QWidget):
         self.sync()
         self.w.dirty()
 
+    def modern_layout(self, mode):
+        """Apply an explicit arrangement without replacing the user's zoom settings."""
+        self.main_hidden = False
+        panels = ["playlist"]
+        if mode != "library":
+            panels.append("eq")
+        if mode != "eq":
+            panels.append("library")
+        self.s.update(
+            skin_panels=panels, skin_shaded=[], skin_floating=[], modern_visual=mode == "visual"
+        )
+        self.align_panels(True)
+        if "library" in panels:
+            self.w.switch("Library")
+        if mode == "visual" and self.w.video_seen:
+            self.w.embed_video()
+
     def layout_menu(self, menu):
         layouts = self.s["layouts"]
+        if self.skin.artwork == MODERN:
+            from modern_menus import title
+
+            presets = menu.addMenu(MODERN_NAME)
+            for mode, name in (
+                ("library", "Media Library"),
+                ("eq", "Equalizer"),
+                ("visual", "Visualizations"),
+            ):
+                action(presets, title(self.w, name), partial(self.modern_layout, mode))
+            menu.addSeparator()
         action(menu, self.w.t("Align panels"), self.align_panels, self.s["skin_aligned"])
         for key, label in (
             ("skin_keep_size", "Keep size when docking"),
@@ -332,6 +362,7 @@ class Classic(QWidget):
             # Hit-test callbacks can reference their own panel. Release them
             # with the old window instead of retaining the high-DPI pixmaps.
             panel.controls.clear()
+        modern_library.restore(self.panels["library"])
         w.takeCentralWidget()
         self.hide()
         w.bottom.setStyleSheet("")
@@ -835,6 +866,7 @@ class Classic(QWidget):
             QLineEdit {{background:{bg}; selection-color:{ink}; selection-background-color:{accent};}}
             QScrollBar::handle:vertical {{background:{rail}; border-radius:2px;}}
         """.format(font=font, **c)
+            + (modern_library.style() if self.skin.artwork == MODERN else "")
         )
         w.table.model().set_colors(c)
         w.table.viewport().update()
@@ -862,6 +894,10 @@ class Classic(QWidget):
             for key in floating & shown
             if self.panels[key].isWindow()
         }
+        if self.w.inline_video and not s["modern_visual"]:
+            self.w.show_video()
+        if self.skin.artwork != MODERN:
+            modern_library.restore(self.panels["library"])
         self.scale, group, dimensions = fit(s, available, tool_screens=tool_screens)
         mask = QRegion()
         for key, panel in self.panels.items():
@@ -904,10 +940,16 @@ class Classic(QWidget):
                 panel.setMask(shape)
             if key == "library":
                 self.style_library()
-                self.w.bottom.setGeometry(
-                    round(11 * z), round(20 * z), round((pw - 19) * z), max(1, round((ph - 34) * z))
-                )
-                self.w.bottom.setVisible(not panel.shaded)
+                if panel.modern:
+                    modern_library.arrange(panel)
+                else:
+                    self.w.bottom.setGeometry(
+                        round(11 * z),
+                        round(20 * z),
+                        round((pw - 19) * z),
+                        max(1, round((ph - 34) * z)),
+                    )
+                    self.w.bottom.setVisible(not panel.shaded)
             hidden = key == "main" and self.main_hidden
             if not detached and not hidden:
                 mask |= shape.translated(panel.pos())
@@ -1009,6 +1051,8 @@ class Classic(QWidget):
             self.offset = 0
             self.title = title
         self.ticker()
+        if self.skin.artwork == MODERN:
+            modern_library.sync(self.panels["library"])
         for panel in self.panels.values():
             panel.update()
 
@@ -1069,12 +1113,13 @@ class Classic(QWidget):
 
     def scale_menu(self, menu):
         w = self.w
-        action(
-            menu,
-            w.t("Smooth graphics"),
-            partial(self.change, "skin_smooth", not self.s["skin_smooth"]),
-            self.s["skin_smooth"],
-        )
+        if self.skin.artwork != MODERN:
+            action(
+                menu,
+                w.t("Smooth graphics"),
+                partial(self.change, "skin_smooth", not self.s["skin_smooth"]),
+                self.s["skin_smooth"],
+            )
         modules = menu.addMenu(w.t("Module scale"))
         for key, name in self.names.items():
             if key != "main":

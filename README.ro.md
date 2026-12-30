@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în 0.4.2** · Apasă **Ctrl+Alt+W** și alege **Modern Silver**. Skinul are afișaj albastru, meniuri, egalizator și bibliotecă cu navigare laterală. Este inclus în LinuxWinamp și nu necesită o arhivă.
+
 **Noutăți în 0.4.1** · Poți previzualiza skinuri Classic și gestiona copiile importate. Cu **Alt+W** ascunzi doar playerul și lași celelalte ferestre deschise. Am îmbunătățit afișarea titlurilor lungi, a butoanelor și a ramelor pentru Bibliotecă și Thinger. Pentru piesele Apple Lossless fără bitrate declarat, playerul poate calcula media în kbps din datele audio.
 
 **Noutăți în 0.4.0** · Poți [solicita piese](#cereri-și-editarea-playlistului) fără să schimbi ordinea listei. Poți edita o singură intrare, verifica duplicatele și fișierele lipsă, reîncărca metadatele și sorta după titlu, fișier sau dosar.
@@ -20,11 +22,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.1. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
+Descarcă pachetul și suma de control din [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) în același folder. Exemplul folosește un pachet local 0.4.2. Adaptează numele la versiunea descărcată. Pe Ubuntu sau Xubuntu 24.04 și 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.1_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.1_all.deb
+sha256sum -c linuxwinamp_0.4.2_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.2_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -81,7 +83,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.1_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.2_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -118,6 +120,10 @@ Pe Ubuntu cu GNOME, [AppIndicators](https://github.com/ubuntu/gnome-shell-extens
 Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încarcă printr-o legătură către folderul `gnome` din instalarea aleasă. Actualizările ei se încarcă la următoarea autentificare. Pentru a reveni la comportamentul inițial sau înainte să muți ori să dezinstalezi acea copie, debifează opțiunea și salvează sau rulează `linuxwinamp --disable-tray-click` din aceeași instalare.
 
 ## Ferestre, skinuri și culori
+
+În **Modern Silver**, deschide meniul **Opțiuni**, apoi submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea mare. Aceste aranjamente alipesc modulele și păstrează procentele de scalare alese. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
+
+Apasă **VIS** pentru afișajul mare sau apasă pe analizorul mic pentru a comuta între spectru și forma de undă. La redarea unui videoclip, **VIDEO** aduce imaginea deasupra playerului. Poți desprinde fereastra video și o poți alipi din nou. **EQ**, **PL** și **ML** deschid egalizatorul, playlistul și biblioteca. Modern Silver este desenat de LinuxWinamp. Importul pachetelor externe `.wal` rămâne indisponibil.
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
 

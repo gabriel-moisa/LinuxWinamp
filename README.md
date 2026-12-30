@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in 0.4.2** · Press **Ctrl+Alt+W → Modern Silver** for a built-in silver player, blue displays, a playlist editor and a media library with a navigation tree. [Three layouts](#modern-silver) arrange these windows for music, EQ adjustments or video and visualizations.
+
 **New in 0.4.1** · [Preview Classic skins](#winamp-classic-skins-and-windows), manage copies and use **Alt+W** to hide just the player. Long titles, shaped controls and the Library and Thinger frames now follow the selected skin more closely. Apple Lossless tracks with a missing bitrate can display their average audio bitrate.
 
 **New in 0.4.0** · [Request tracks](#playlist-editing-and-requests) without rearranging the list. Edit the title or path of one copy, review duplicates and missing files, reread tags, and sort by title, filename or folder in either layout.
@@ -36,11 +38,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.1 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
+Save the package and matching checksum from [GitHub Releases](https://github.com/gabriel-moisa/LinuxWinamp/releases) in the same folder. The example uses a local 0.4.2 build. Use the version you downloaded. On Ubuntu or Xubuntu 24.04 and 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.1_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.1_all.deb
+sha256sum -c linuxwinamp_0.4.2_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.4.2_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -119,7 +121,7 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 
 The updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and run `./update.py --deb` again.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.1_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.2_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -265,6 +267,17 @@ Choose **Transparency** in the main menu or right-click a classic panel. Presets
 The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the LinuxWinamp icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
 
 LinuxWinamp remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
+
+### Modern Silver
+
+Press **Ctrl+Alt+W** and choose **Modern Silver**. You can also preview it in **Manage skins**. No archive is required. Switching skins keeps playback, the queue and your chosen zoom levels. This is a native LinuxWinamp design inspired by Winamp Modern. It does not import or run `.wal` packages, XML skins or scripts.
+
+Choose **Options → Layouts → Modern Silver** to try one of three arrangements. **Media Library** puts the playlist beside the player and the Library below. **Equalizer** puts the EQ below the transport. **Visualizations** opens the larger display above the player and includes the EQ, playlist and Library. Choosing an arrangement docks the included panels. To keep a custom arrangement for later, choose **Layouts → Save layout** first.
+
+* **VIS** opens or closes the large display. Click the small analyzer to switch between spectrum and waveform. For video playback, **VIDEO** brings the picture into the player. **Detach** opens a separate video window, **Dock** brings it back, and clicking the picture enters full screen.
+* **EQ**, **PL** and **ML** toggle the equalizer, playlist and Library. The EQ offers presets, balance, crossfade and color settings. **Alt+F** starts at File and the arrow keys move through the menus.
+* The Library sidebar offers Audio, Video, Streams, Smart Views, Playlists, Favorites, History and Queue. Narrow windows switch back to tabs. The search field filters the active collection.
+* Use **Ctrl+Alt+W → LinuxWinamp** to restore the regular player. The existing Classic archives remain available in the same menu.
 
 ### Winamp Classic skins and windows
 
@@ -508,7 +521,7 @@ After building the package, `./packaging/test-deb.sh` can verify installation or
 To exercise the 0.2.0 upgrade, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies all old fields, adds a rating and a Smart View, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.4.1_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.4.2_all.deb ~/Downloads/linuxwinamp_0.2.0_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

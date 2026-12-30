@@ -4,6 +4,8 @@ import re
 
 from PyQt6.QtCore import QPoint, QRect
 
+from skin import MODERN, VIS_HEIGHT
+
 PANELS = ("main", "eq", "thinger", "playlist", "library")
 STACK = "v v v v main eq thinger playlist library"
 WIDE = "v h v v main eq thinger playlist library"
@@ -213,6 +215,8 @@ def fit(settings, screen=None, *, tool_screens=None):
         if bounds and key in floating
     }
     heights = {"main": 116, "eq": 116, "thinger": 60, "playlist": 116 + 29 * settings["skin_rows"]}
+    if settings.get("skin") == MODERN and settings.get("modern_visual"):
+        heights["main"] += VIS_HEIGHT
     if not layout and wide and "playlist" in attached and "playlist" not in independent:
         heights["playlist"] = max(
             heights["playlist"],

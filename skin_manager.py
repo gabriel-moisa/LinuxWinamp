@@ -26,7 +26,7 @@ from PyQt6.QtWidgets import (
 from classic_panels import Main
 from dialogs import PlayerDialog
 from playlists import publish_copy
-from skin import Skin, directory, installed_groups
+from skin import MODERN, MODERN_NAME, Skin, directory, installed_groups
 from widgets import Elided, box, label
 
 
@@ -177,10 +177,10 @@ class Preview(QLabel):
 
     def display(self, skin):
         self.skin = skin
-        self.title = Path(skin.path).stem
+        self.title = MODERN_NAME if skin.path == MODERN else Path(skin.path).stem
         self.spectrum_colors = skin.palette
         self.ui = self.w.c
-        self.panel.s = dict(self.w.s, skin_shaded=[], skin_dim_titles=False)
+        self.panel.s = dict(self.w.s, skin_shaded=[], skin_dim_titles=False, modern_visual=False)
         self.panel.backdrop = None
         image = self.panel.grab()
         # QWidget.grab includes the pixels outside a widget's shape mask.
@@ -273,6 +273,8 @@ class SkinManager(PlayerDialog):
 
     def current(self):
         index = self.list.currentRow()
+        if index == len(self.paths):
+            return Path(MODERN)
         return self.paths[index] if 0 <= index < len(self.paths) else None
 
     def choose(self):
@@ -305,7 +307,7 @@ class SkinManager(PlayerDialog):
         self.paths = first + rest
         active = Path(self.s["skin"]) if self.s["skin"] else None
         selected = preferred if preferred in self.paths else active
-        if active and active not in self.paths and active.is_file():
+        if active and str(active) != MODERN and active not in self.paths and active.is_file():
             if self.paths and preferred != active:
                 selected = self.paths[0]
             self.paths.append(active)
@@ -314,7 +316,9 @@ class SkinManager(PlayerDialog):
         for i, path in enumerate(self.paths):
             self.list.addItem(("★ " if i < len(first) else "") + path.stem)
             self.list.item(i).setToolTip(str(path))
-        self.list.setCurrentRow(self.paths.index(selected) if selected in self.paths else 0)
+        self.list.addItem(MODERN_NAME + " · LinuxWinamp")
+        default = len(self.paths) if str(selected) == MODERN else 0
+        self.list.setCurrentRow(self.paths.index(selected) if selected in self.paths else default)
         self.list.blockSignals(False)
         self.selected()
 
@@ -328,6 +332,12 @@ class SkinManager(PlayerDialog):
         self.info.clear()
         if path is None:
             self.status.setText(self.t("No results"))
+            return
+        if str(path) == MODERN:
+            self.status.setText("LinuxWinamp")
+            self.preview.display(Skin(MODERN))
+            self.info.setPlainText(MODERN_NAME + "\n" + self.t("Author") + " · LinuxWinamp")
+            self.use.setEnabled(True)
             return
         self.status.setText(self.t("Managed copy" if owned else "External file"))
         try:

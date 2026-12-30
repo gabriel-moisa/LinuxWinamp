@@ -91,15 +91,16 @@ def graphemes(text):
 class TickerText:
     """Split once per title. A tick only visits the cells that can be displayed."""
 
-    def __init__(self, title, separator):
+    def __init__(self, title, separator, cells=30):
+        self.cells = cells
         self.title = title
         self.ascii = title.isascii()
         if self.ascii:
             self.units = title
-            self.scrolls = len(title) > 30
+            self.scrolls = len(title) > cells
         else:
             self.units = list(graphemes(title))
-            self.scrolls = len(self.units) > 30 or sum(map(self.width, self.units)) > 30
+            self.scrolls = len(self.units) > cells or sum(map(self.width, self.units)) > cells
         if self.scrolls:
             self.units += separator
 
@@ -113,11 +114,11 @@ class TickerText:
             return self.units if self.ascii else "".join(self.units)
         start = offset % len(self.units)
         if self.ascii:
-            chunk = self.units[start : start + 30]
-            return chunk + self.units[: 30 - len(chunk)]
+            chunk = self.units[start : start + self.cells]
+            return chunk + self.units[: self.cells - len(chunk)]
         page = []
-        room = 30
-        for i in range(30):
+        room = self.cells
+        for i in range(self.cells):
             unit = self.units[(start + i) % len(self.units)]
             room -= self.width(unit)
             if room < 0:

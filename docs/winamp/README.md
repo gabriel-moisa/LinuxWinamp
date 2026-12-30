@@ -4,6 +4,8 @@
 
 **Start with** [the next release checklist](roadmap.md), [the window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
+**Version 0.4.2** adds [Modern Silver](../../README.md#modern-silver), a built-in design with separate menus, Library navigation and a combined analyzer and video display. See the [implementation checklist](roadmap.md#042--modern-silver).
+
 **Version 0.4.1** adds [skin management and Classic window controls](#041-classic-windows-and-skins). The [window guide](window-preview.md) describes the new controls and how to test them.
 
 **Version 0.4.0** adds [playlist editing and one-off requests](#040-playlist-editing-and-requests) in the regular and Classic layouts. The comparison tables retain the 0.2.0 baseline.

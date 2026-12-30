@@ -1,0 +1,194 @@
+"""Modern Silver bar placement, popup navigation and command routing."""
+
+from unittest.mock import patch
+
+from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtGui import QMouseEvent, QPixmap
+from PyQt6.QtTest import QTest
+
+from languages import LANGS
+from media import DEMO
+from modern_menus import BARS, open_menu, title
+from skin import MODERN
+from test_linuxwinamp import WindowCase, wait_for
+
+
+def actions(menu):
+    return {item.text(): item for item in menu.actions() if not item.isSeparator()}
+
+
+class TestModernMenus(WindowCase):
+    def open(self, shown=(), floating=()):
+        w = self.w
+        w.s.update(skin_scale=125, skin_panels=list(shown), skin_floating=list(floating))
+        w.set_skin(MODERN)
+        self.app.processEvents()
+        return w.desk
+
+    def click(self, panel, name):
+        panel.grab()
+        rect = panel.controls["Menu:" + name][0]
+        with patch.object(self.w, "exec_menu") as show:
+            QTest.mouseClick(panel, Qt.MouseButton.LeftButton, pos=rect.center() * panel.scale)
+        show.assert_called_once()
+        menu, anchor = show.call_args.args
+        self.assertIs(menu.parent(), panel.window())
+        self.assertEqual(menu.title(), title(self.w, name))
+        self.assertEqual(anchor, panel.mapToGlobal(QPoint(rect.left(), 25) * panel.scale))
+        self.assertTrue(actions(menu))
+        return actions(menu)
+
+    def test_all_headings_own_their_popup_without_selecting_a_track(self):
+        desk = self.open(["playlist", "library"], ["playlist", "library"])
+        editor = desk.panels["playlist"]
+        self.w.queue[:] = [DEMO] * 5
+        editor.select([2, 3])
+        for key, names in BARS.items():
+            panel = desk.panels[key]
+            for name in names:
+                self.click(panel, name)
+            desk.shade(key)
+            panel.grab()
+            self.assertFalse(any(name.startswith("Menu:") for name in panel.controls))
+        self.assertEqual(list(editor.selection), [2, 3])
+
+    def test_translated_headings_fit_at_natural_width(self):
+        panel = self.open().panels["main"]
+        for code in LANGS:
+            self.w.s["lang"] = code
+            panel.grab()
+            right = 1
+            for name in BARS["main"]:
+                key = "Menu:" + name
+                rect = panel.controls[key][0]
+                self.assertEqual(panel.describe_control(key), title(self.w, name))
+                self.assertEqual(panel.hit(rect.center()), key)
+                self.assertGreater(rect.left(), right)
+                right = rect.right()
+            self.assertLess(right, panel.logical_width - 2)
+
+    def test_keyboard_reaches_all_headings_on_focused_detached_editor(self):
+        desk = self.open(["playlist"], ["playlist"])
+        desk.toggle_main()
+        editor = desk.panels["playlist"]
+        editor.activateWindow()
+        editor.setFocus()
+        wait_for(lambda: desk.focus_key() == "playlist")
+        titles = []
+
+        def keys(menu, point):
+            self.assertIs(menu.parent(), editor)
+            titles.append(menu.title())
+            if len(titles) < 4:
+                QTest.keyClick(menu, Qt.Key.Key_Right)
+            elif len(titles) == 4:
+                QTest.keyClick(menu, Qt.Key.Key_Left)
+
+        with patch.object(self.w, "exec_menu", keys):
+            QTest.keyClick(editor, Qt.Key.Key_F, Qt.KeyboardModifier.AltModifier)
+        self.assertEqual(titles, ["File", "Playlist", "Sort", "Help", "Sort"])
+        self.assertTrue(desk.main_hidden)
+
+    def test_view_toggles_modules_and_selects_visual_mode(self):
+        w = self.w
+        desk = self.open(["playlist"])
+        panel = desk.panels["main"]
+        items = self.click(panel, "View")
+        self.assertTrue(items["Playlist Editor\tAlt+E"].isChecked())
+        self.assertFalse(items["Equalizer\tAlt+G"].isChecked())
+        self.assertNotIn("Video\tAlt+V", items)
+        items["Equalizer\tAlt+G"].trigger()
+        self.assertTrue(desk.panels["eq"].isVisible())
+        items = self.click(panel, "View")
+        self.assertTrue(items["Equalizer\tAlt+G"].isChecked())
+        modes = actions(items["Visualizations"].menu())
+        active = "Waveform" if w.scope.waveform else "Spectrum"
+        other = "Spectrum" if w.scope.waveform else "Waveform"
+        self.assertTrue(modes[active].isChecked())
+        self.assertFalse(modes[other].isChecked())
+        modes[active].trigger()
+        self.assertEqual(w.scope.waveform, active == "Waveform")
+        modes[other].trigger()
+        self.assertEqual(w.scope.waveform, other == "Waveform")
+
+    def test_moving_from_options_to_the_visualizer_does_not_open_a_menu(self):
+        desk = self.open()
+        main = desk.panels["main"]
+        main.toggle_drawer()
+        main.grab()
+        self.assertIn("Drawer:Previous", main.controls)
+
+        # Drawer controls below the headings must never reach the popup factory.
+        def hover(menu, anchor):
+            point = main.controls["Drawer:Previous"][0].center()
+            event = QMouseEvent(
+                QEvent.Type.MouseMove,
+                QPointF(-50, 5),
+                QPointF(main.mapToGlobal(point * main.scale)),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            menu.mouseMoveEvent(event)
+            self.assertIsNone(menu.next_label)
+
+        with patch.object(self.w, "exec_menu", side_effect=hover) as show:
+            open_menu(main, "Options")
+            show.assert_called_once()
+            open_menu(main, "Previous")
+            show.assert_called_once()
+
+    def test_video_and_artwork_commands_follow_the_current_source(self):
+        w = self.w
+        panel = self.open().panels["main"]
+        w.queue[:] = [DEMO]
+        with (
+            patch.object(w, "video_seen", True),
+            patch.object(w, "video_visible", return_value=True),
+            patch.object(w, "toggle_video") as toggle,
+            patch.object(w.art, "art", QPixmap(32, 32)),
+            patch.object(w, "edit_tags") as info,
+        ):
+            items = self.click(panel, "View")
+            self.assertTrue(items["Video\tAlt+V"].isChecked())
+            items["Video\tAlt+V"].trigger()
+            toggle.assert_called_once()
+            items["Album Art · File info…"].trigger()
+            info.assert_called_once_with(DEMO)
+            w.queue[:] = ["https://example.test/stream"]
+            self.assertFalse(any("File info" in key for key in self.click(panel, "View")))
+
+    def test_editor_sorts_and_exports_queue_while_browsing_a_named_playlist(self):
+        w = self.w
+        editor = self.open(["playlist", "library"]).panels["playlist"]
+        w.queue[:] = ["/tmp/c.mp3", "/tmp/b.mp3", "/tmp/a.mp3"]
+        w.name_playlist("Friends & family", [DEMO])
+        editor.select([0])
+        self.click(editor, "Sort")["Filename"].trigger()
+        self.assertEqual(w.queue, ["/tmp/a.mp3", "/tmp/b.mp3", "/tmp/c.mp3"])
+        self.assertEqual(list(editor.selection), [2])
+        self.click(editor, "Playlist")["Invert selection\tCtrl+I"].trigger()
+        self.assertEqual(sorted(editor.selection), [0, 1])
+        with patch.object(w, "export") as export:
+            items = self.click(editor, "File")
+            items["Save playlist\tCtrl+S"].trigger()
+            export.assert_called_once_with(queue=True)
+        self.assertEqual(w.collection(), [DEMO])
+        self.assertIn("Friends && family", actions(items["Playlists"].menu()))
+
+    def test_file_play_options_and_help_dispatch_existing_commands(self):
+        w = self.w
+        panel = self.open().panels["main"]
+        with patch.object(w, "files") as files:
+            self.click(panel, "File")["Open files\tCtrl+O"].trigger()
+            files.assert_called_once_with(True)
+        prev = w.s["shuffle"]
+        self.click(panel, "Play")["Shuffle\tS"].trigger()
+        self.assertNotEqual(w.s["shuffle"], prev)
+        self.assertEqual(self.click(panel, "Play")["Shuffle\tS"].isChecked(), not prev)
+        with patch.object(w, "preferences") as settings:
+            self.click(panel, "Options")["Settings\tCtrl+P"].trigger()
+            settings.assert_called_once()
+        with patch.object(w, "help") as help_dialog:
+            self.click(panel, "Help")["Shortcuts\tF1"].trigger()
+            help_dialog.assert_called_once()

@@ -186,6 +186,7 @@ class Window(PlaylistEditor, Player):
         self.video.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         self.video.customContextMenuRequested.connect(self.video_menu)
         self.video_seen = False
+        self.inline_video = False
         self.settings = desktop.DesktopTheme(self.system_changed)
         hints = QApplication.styleHints()
         if self.settings.dark is None and hasattr(hints, "colorSchemeChanged"):
@@ -293,6 +294,9 @@ class Window(PlaylistEditor, Player):
                 return
             if self.compact:
                 self.toggle_compact()
+            if self.inline_video and path != self.s["skin"]:
+                self.show_video()
+            self.s["skin"] = path
             with self.changing_size():
                 opening = self.desk is None
                 if self.desk:
@@ -305,6 +309,8 @@ class Window(PlaylistEditor, Player):
                 if opening:
                     self.desk.restore_positions()
         elif self.desk:
+            if self.inline_video:
+                self.show_video()
             desk, self.desk = self.desk, None
             desk.restore()
             self.preview_colors(self.colors)
@@ -683,6 +689,7 @@ class Window(PlaylistEditor, Player):
 
     def track_changed(self):
         self.serial += 1
+        self.inline_video = False
         self.video_seen = False
         self.video.reset()
         self.scope.clear()
@@ -762,6 +769,8 @@ class Window(PlaylistEditor, Player):
             visible = visible and not self.desk.main_hidden and not self.desk.panels["main"].shaded
         mode = "waveform" if self.scope.waveform else "spectrum"
         self.engine.set_visual_mode(mode if visible else None)
+        if self.inline_video:
+            self.engine.set_video_visible(visible)
         if visible and not self.scope.live and not self.desk:
             self.scope.idle_preview(self.src, self.info())
         else:
@@ -785,7 +794,9 @@ class Window(PlaylistEditor, Player):
         if not self.video_seen:
             self.video_seen = True
             self.video.setWindowTitle(self.info()["title"] + " — " + launcher.APP_TITLE)
-            if self.in_tray:
+            if self.desk and self.desk.panels["main"].expanded:
+                self.embed_video()
+            elif self.in_tray:
                 # First frame of a new source while the player is hidden.
                 self.restore_video = True
                 self.engine.set_video_visible(False)
@@ -793,6 +804,8 @@ class Window(PlaylistEditor, Player):
                 self.video.show()
             self.video_button.show()
         self.video.display(image)
+        if self.inline_video:
+            self.desk.panels["main"].update_display("drawer")
 
     def show_position(self, pos, duration):
         self.elapsed.setText(
@@ -871,6 +884,7 @@ class Window(PlaylistEditor, Player):
         self.update_visuals()
         if state == "Stopped":
             self.scope.clear()
+            self.inline_video = False
             self.video.reset()
             self.video_seen = False
             self.restore_video = False
@@ -1442,6 +1456,12 @@ class Window(PlaylistEditor, Player):
 
     def main_menu(self):
         if self.desk:
+            panel = self.desk.panels[self.desk.menu_key(self.desk.focus_key())]
+            if panel.modern and "Menu:File" in panel.controls and not panel.shaded:
+                from modern_menus import open_menu
+
+                open_menu(panel, keyboard=True)
+                return
             self.desk.menu(keyboard=True)
             return
         self.menu(
@@ -2537,6 +2557,8 @@ class Window(PlaylistEditor, Player):
             Qt.KeyboardModifier.KeypadModifier,
         ):
             return False
+        if self.desk and obj is getattr(self.desk.panels["library"], "navigation", None):
+            return False
         if isinstance(obj, QComboBox):
             return False
         if isinstance(obj, QLineEdit):
@@ -2669,7 +2691,20 @@ class Window(PlaylistEditor, Player):
         elif self.engine.network:
             self.engine.stop()
 
+    def embed_video(self):
+        self.inline_video = True
+        self.restore_video = False
+        self.video.hide()
+        self.update_visuals()
+        self.desk.panels["main"].update()
+
     def show_video(self):
+        if self.inline_video:
+            self.inline_video = False
+            self.desk.panels["main"].update()
+            if self.in_tray:
+                self.restore_video = True
+                return
         if not self.video_exposed and self.video.isVisible():
             self.video.hide()
         if self.video.isMinimized():
@@ -2690,12 +2725,22 @@ class Window(PlaylistEditor, Player):
     def video_menu(self, point=None):
         if not self.video_seen:
             return
+        if self.inline_video:
+            panel = self.desk.panels["main"]
+            menu = QMenu(panel.window())
+            self.fill_video_menu(menu)
+            return self.exec_menu(menu, panel.mapToGlobal(QPoint(94, 39) * panel.scale))
         menu = QMenu(self.video)
         self.fill_video_menu(menu)
         if point is None:
             point = self.video.rect().center()
         menu.exec(self.video.mapToGlobal(point))
         menu.deleteLater()
+
+    def fullscreen_video(self):
+        if self.inline_video:
+            self.show_video()
+        self.video.toggle_fullscreen()
 
     def fill_video_menu(self, menu):
         deck = self.engine.current
@@ -2706,7 +2751,7 @@ class Window(PlaylistEditor, Player):
         fullscreen = menu.addAction(self.t("Full screen") + "\tF")
         fullscreen.setCheckable(True)
         fullscreen.setChecked(self.video.isFullScreen())
-        fullscreen.triggered.connect(self.video.toggle_fullscreen)
+        fullscreen.triggered.connect(self.fullscreen_video)
         for kind, title, key in (("audio", "Audio track", "A"), ("text", "Subtitles", "T")):
             names = deck.stream_names(kind)
             submenu = menu.addMenu(self.t(title) + "\t" + key)
