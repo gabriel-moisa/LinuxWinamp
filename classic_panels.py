@@ -92,10 +92,8 @@ class Panel(QWidget):
     def frame_region(self):
         """Return the visible region in widget pixels for this specific mode."""
         skin = self.desk.skin
-        if self.modern and self.key == "eq":
-            margin = round(modern.drawer_inset(self) * self.scale)
-            if margin:
-                return QRegion(self.rect().adjusted(margin, 0, -margin, 0))
+        if self.modern and self.key in ("main", "eq") and not self.shaded:
+            return modern.frame_region(self)
         if self.s["skin_smooth"] and skin.artwork in render.STYLES:
             return None
         shape = skin.regions.get(self.key + ("_shade" if self.shaded else ""))
@@ -185,7 +183,7 @@ class Panel(QWidget):
                 outline = QPainterPath()
                 outline.addRoundedRect(QRectF(self.rect()), radius, radius)
                 p.setRenderHint(QPainter.RenderHint.Antialiasing)
-                p.setClipPath(outline)
+                p.setClipPath(outline, Qt.ClipOperation.IntersectClip)
             self.paint_surface(p, event)
             if self.w.colors and not self.modern:
                 render.frame_tint(

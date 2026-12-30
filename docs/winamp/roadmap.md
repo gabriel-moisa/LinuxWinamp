@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**0.4.5 in development** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)
+
 **0.4.3 adds [visualizations and album art](#043--visualizations-and-album-art).** Try the nine built-in presets from View → Visualizations.
 
 **0.4.2 includes [Modern Silver](../../README.md#modern-silver).** Choose the built-in skin from Ctrl+Alt+W.
@@ -90,6 +92,13 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 
 - [x] **SHELL-02, INSTALL-05** Offer [file associations](../../README.md#commands-and-file-associations) once per desktop profile and from Settings. Show current apps. Start with empty boxes and require explicit confirmation for the selected formats.
 - [x] **SHELL-03** Leave defaults alone on install, dismissal and subsequent launches. Respect a later choice of another player. [Dialog tests](../../test_associations.py) · [File manager launch tests](../../test-install.sh)
+
+## 0.4.5 · Audio associations and Modern Silver details
+
+- [x] Suggest 11 common audio rows on first launch, leaving video and playlists unchecked. Apply only after **Set as default**. Keep the existing desktop choices on upgrade or dismissal. [Desktop guide](desktop.md#launching-and-file-associations)
+- [x] Let users click format and group names. Keep the expand arrow separate. Add **Common audio** in Settings and on first launch. [Chooser tests](../../test_associations.py)
+- [x] Match the bottom edge of the player to the selected color theme. Place CONFIG behind the curved opening. Shape the lower corners of both the attached and detached EQ. [Player tests](../../test_modern_silver.py)
+- [x] Sharpen menu headings, CONFIG, VIDEO/VIS, the bitrate and sample rate badges and the dot-matrix title at fractional zoom. Preserve the controls’ hit areas. [Menu tests](../../test_modern_menus.py)
 
 ## 0.5.0 · Metadata and audio tools
 

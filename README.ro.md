@@ -6,7 +6,7 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
-**Noutăți în 0.4.4** · Alege [ce fișiere deschizi cu LinuxWinamp](#asocieri-de-fișiere) la prima pornire sau din **Ctrl+P → Asocieri de fișiere**. Toate căsuțele sunt inițial nebifate.
+**0.4.5 în dezvoltare** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**.
 
 **Noutăți în 0.4.3** · Modern Silver include nouă [vizualizări MilkDrop și AVS](docs/winamp/visuals.md#modern-silver-in-043). Dă clic pe coperta din bibliotecă pentru a o mări sau clic dreapta pe analizor pentru a regla indicatoarele.
 
@@ -49,9 +49,13 @@ Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxw
 
 ### Asocieri de fișiere
 
-Din versiunea 0.4.4, instalarea lasă aplicațiile implicite la alegerea ta. La prima pornire după instalare sau actualizare, fereastra **Asocieri de fișiere** arată aplicația curentă pentru fiecare format. Toate căsuțele sunt inițial nebifate. Alege formatele sau grupele dorite și apasă **Setează ca implicită**. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, nu se schimbă nimic.
+După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentru fiecare profil și arată aplicația curentă pentru fiecare format. În **0.4.4**, toate căsuțele sunt inițial nebifate. În **versiunea de dezvoltare 0.4.5**, primele 11 rânduri audio, de la MP3 la APE, sunt bifate. Playlisturile și fișierele video rămân nebifate. Dacă ai văzut deja fereastra în 0.4.4, ea nu mai apare automat după actualizare.
 
-Poți reveni oricând din **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere…**. Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinuxWinamp îți respectă alegerea la următoarele porniri.
+* În 0.4.5, dă clic pe căsuță sau pe numele unui format ori al unei grupe pentru a schimba selecția. Săgeata extinde sau restrânge grupa.
+* Apasă **Setează ca implicită** pentru a folosi LinuxWinamp la deschiderea formatelor bifate. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, aplicațiile implicite rămân neschimbate.
+* Când revii din **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere…**, toate căsuțele sunt nebifate. În 0.4.5, butonul **Audio uzual** înlocuiește selecția cu cele 11 propuneri inițiale. Debifarea unei căsuțe păstrează asocierea existentă.
+
+Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinuxWinamp îți respectă alegerea la următoarele porniri.
 
 ### Instalare pentru utilizatorul curent
 

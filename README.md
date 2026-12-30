@@ -8,7 +8,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-**New in 0.4.4** · Choose [which files open in LinuxWinamp](#commands-and-file-associations) on first launch or from **Ctrl+P → File associations**. Every box starts unchecked. Only **Set as default** changes your choices.
+**0.4.5 in development** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, [File associations](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults.
 
 **New in 0.4.3** · Try nine original [MilkDrop and AVS visualizations](docs/winamp/visuals.md#modern-silver-in-043) in Modern Silver. Click a Library cover to follow the selected track in a resizable Album Art window. Right-click the LCD to adjust the meters.
 
@@ -167,9 +167,13 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add the checkout to your application menu. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
-**From 0.4.4**, installing the launcher leaves desktop defaults alone. On the first normal launch after installation or upgrade, **File associations** shows the current app for each format. All boxes start empty. Check individual formats or a whole group under **Audio**, **Playlists** or **Video**. Click **Set as default** to apply just those choices for your desktop account. **Skip**, **Esc** and closing the window leave your defaults untouched. Preview profiles and command-line imports never set associations.
+The installed player offers **File associations** once per profile and shows the current app for each format. In **0.4.4** all boxes start empty. In the **0.4.5 development build** the first 11 audio rows, from MP3 through APE, start checked. Playlists and video stay unchecked. If you saw the prompt in 0.4.4, it won’t appear again after upgrading.
 
-Use **Ctrl+P → File associations → Choose file types…** to reopen the chooser. Linux file managers use content types, so some extensions share one choice, such as M3U and M3U8. Double-clicking an associated file plays it unless you enabled **Enqueue on double-click**. To switch back, choose another default in your file manager. LinuxWinamp respects that choice on future launches. An empty box never removes an existing default.
+* In 0.4.5, click a checkbox, format name or group name to toggle it. The arrow expands or collapses a group.
+* Click **Set as default** to apply the checked formats to your account. To keep your defaults, click **Skip**, press **Esc** or close the window. Preview profiles and command-line imports never set associations.
+* In **Ctrl+P → File associations → Choose file types…**, all boxes start empty. In 0.4.5, **Common audio** replaces the selection with the same 11 suggestions. Clearing a box never removes an existing default.
+
+Linux file managers use content types, so some extensions share one choice, such as M3U and M3U8. Double-clicking an associated file plays it unless you enabled **Enqueue on double-click**. To switch back, choose another default in your file manager. LinuxWinamp respects that choice on future launches.
 
 LinuxWinamp 0.3.0 also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
 

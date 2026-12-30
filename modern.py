@@ -1,12 +1,13 @@
 """Modern Silver. Scalable artwork for the built-in dockable player."""
 
-from functools import partial
+from functools import lru_cache, partial
 
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QFont, QPainter, QPen
+from PyQt6.QtGui import QColor, QFont, QPainter, QPen, QRegion
 
 import modern_lcd
-from modern_art import blit, color
+from modern_art import blit, color, contrast, pix
+from modern_menus import draw_caption
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import display_text, gradient
 
@@ -217,6 +218,27 @@ def drawer_inset(panel):
     return 8 if not panel.isWindow() and not panel.shaded else 0
 
 
+def frame_region(panel):
+    """Follow the curved bottom of the artwork for painting and mouse input."""
+    drawer = panel.key == "eq"
+    inset = drawer_inset(panel) if drawer else 0
+    margin = round(inset * panel.scale)
+    region = QRegion(panel.rect().adjusted(margin, 0, -margin, 0))
+    # Both rails have six curved rows. The player also exposes three rows
+    # of the inset drawer below them. Round shared edges just once at zoom.
+    corners = (6, 4, 3, 2, 1, 1)
+    if not drawer:
+        corners = (14, 12, 11) + corners
+    bottom = panel.height()
+    for row, offset in enumerate(corners, 1):
+        y = round((panel.logical_height - row) * panel.scale)
+        edge = round((inset + offset) * panel.scale)
+        region -= QRegion(0, y, edge, bottom - y)
+        region -= QRegion(panel.width() - edge, y, edge, bottom - y)
+        bottom = y
+    return region
+
+
 def sprite(p, name, *args, **kwargs):
     blit(p, "player/" + name + ".png", *args, **kwargs)
 
@@ -282,6 +304,51 @@ def pattern(p, sheet, x, y, sx, sy, width, height, span):
         sprite(p, sheet, x + offset, y, sx, sy, min(width, span - offset), height)
 
 
+def readouts(p, info, enabled):
+    rate = info.get("rate")
+    fractional = not p.deviceTransform().m11().is_integer()
+    if fractional:
+        ink = color(p.modern_groups, "DisplayElements", "#ffffff")
+        digits_ink = contrast(ink, color(p.modern_groups, "Display", "#1c3d7d"))
+        draw_caption(p, QRect(100, 56, 22, 5), "KBPS:", ink)
+        draw_caption(p, QRect(152, 56, 19, 5), "~KHZ:", ink)
+    else:
+        sprite(p, "songinfo", 101, 55, 0, 0, 20, 7)
+        sprite(p, "songinfo", 151, 55, 47, 0, 22, 7)
+    if fractional and enabled:
+        draw_caption(p, QRect(193, 56, 10, 5), "EQ", ink)
+    else:
+        sprite(p, "songinfo", 193, 55, 94, 0 if enabled else 30, 10, 7)
+    # Keep the original variable-width slots for lossless rates and 192 kHz.
+    for x, value, digits in [
+        (123, info.get("bitrate"), 3),
+        (174, round(rate / 1000) if rate else 0, 2),
+    ]:
+        if not value:
+            continue
+        text = str(value).rjust(digits)
+        if digits == 2 and len(text) > 2:
+            x -= 2
+        span = min(len(text) * 4, 20 if digits == 3 else 12)
+        if fractional:
+            p.save()
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            panel_box(p, QRectF(x, 54.5, span + 8, 8), ink, None, 1.2)
+            draw_caption(p, QRect(x + 1, 56, span + 6, 5), str(value), digits_ink)
+            p.restore()
+            continue
+        # The two brackets in the bitmap font form the ends of the badge.
+        sprite(p, "songinfofont", x, 55, 88, 8, 4, 7)
+        sprite(p, "songinfofont", x + span + 4, 55, 92, 8, 4, 7)
+        p.save()
+        p.translate(x + 4, 55)
+        p.scale(span / (4 * len(text)), 1)
+        for i, char in enumerate(text):
+            sx = int(char) * 4 if char.isdecimal() else 0
+            sprite(p, "songinfofont", i * 4, 0, sx, 8 if char.isdecimal() else 0, 4, 7)
+        p.restore()
+
+
 def screen(panel):
     w, p, s = panel.w, panel.p, panel.s
     width = panel.logical_width - 49
@@ -296,35 +363,12 @@ def screen(panel):
     sprite(p, "displayoverlay", 5, 38, 0, 0, 21, 63)
     sprite(p, "displayoverlay", width - 16, 38, 56, 0, 17, 63)
     info = w.now_info()
-    rate = info.get("rate")
-    sprite(p, "songinfo", 101, 55, 0, 0, 20, 7)
-    sprite(p, "songinfo", 151, 55, 47, 0, 22, 7)
-    # The brackets in the song-info bitmap font form the rounded white
-    # ends of each readout. Leave room for lossless rates and 192 kHz.
-    for x, value, digits in [
-        (123, info.get("bitrate"), 3),
-        (174, round(rate / 1000) if rate else 0, 2),
-    ]:
-        if value:
-            text = str(value).rjust(digits)
-            if digits == 2 and len(text) > 2:
-                x -= 2
-            span = max(4, min(len(text) * 4, 20 if digits == 3 else 12))
-            sprite(p, "songinfofont", x, 55, 88, 8, 4, 7)
-            sprite(p, "songinfofont", x + span + 4, 55, 92, 8, 4, 7)
-            p.save()
-            p.translate(x + 4, 55)
-            p.scale(span / (4 * len(text)), 1)
-            for i, char in enumerate(text):
-                sx = int(char) * 4 if char.isdecimal() else 0
-                sprite(p, "songinfofont", i * 4, 0, sx, 8 if char.isdecimal() else 0, 4, 7)
-            p.restore()
+    readouts(p, info, s["enabled"])
     channels = info.get("channels")
     row = 33 if not channels else 13 if channels == 2 else 23 if channels == 1 else 43
     sprite(p, "songinfo", 101, 64, 0, row, 74, 9)
     panel.control("Settings", 98, 51, 78, 25, w.preferences)
     panel.control("Equalizer", 190, 51, 17, 12, lambda: w.option("enabled", not s["enabled"]))
-    sprite(p, "songinfo", 193, 55, 94, 0 if s["enabled"] else 30, 10, 7)
     panel.control("Display repeat", 176, 63, 15, 12, w.cycle)
     panel.control("Display shuffle", 191, 63, 16, 12, w.shuffle_click)
     sprite(p, "songinfo", 177, 64, 76, {"Playlist": 13, "Track": 27}.get(s["repeat"], 43), 14, 10)
@@ -342,18 +386,43 @@ def screen(panel):
     modern_lcd.controls(panel)
 
 
-def main_face(panel):
-    w, p, s = panel.w, panel.p, panel.s
+def player_frame(panel):
+    p = panel.p
     width = panel.logical_width
+    # Only the last three rows of the drawer show below the rail. The CONFIG
+    # button sits behind the rail's transparent notch, just like the drawer.
+    sprite(p, "drawer_bg", 10, 148, 10, 117, 10, 16)
+    sprite(p, "drawer_bg", 20, 148, 20, 117, 20, 16, dw=width - 40)
+    sprite(p, "drawer_bg", width - 20, 148, 50, 117, 10, 16)
+    pressed = panel.control("Config", width - 78, 138, 37, 25, partial(panel.desk.toggle, "eq"))
+    opened = "eq" in panel.s["skin_panels"]
+    sprite(p, "config_tabs", width - 80, 148, 139, 117, 41, 15)
+    sprite(
+        p, "button_config_drawer", width - 72, 153, 50 if pressed else 0, 20 if opened else 0, 25, 7
+    )
     # The upper and lower rails have separate fixed ends. Only their middles stretch.
-    p.fillRect(0, 35, width, 129, QColor("#202536"))
-    p.fillRect(2, 35, width - 4, 127, gradient(35, 127, *METAL))
     blit(p, "window/main.png", 0, 35, 0, 0, 180, 126)
     blit(p, "window/main.png", 180, 35, 200, 0, 20, 126, dw=width - 270)
     blit(p, "window/main.png", width - 90, 35, 264, 0, 90, 126)
     blit(p, "window/main2.png", 138, 130, 0, 0, 60, 31)
     blit(p, "window/main2.png", 198, 130, 60, 0, 20, 31, dw=width - 288)
     blit(p, "window/main2.png", width - 90, 130, 126, 0, 90, 31)
+    bg = color(p.modern_groups, "Backgrounds2", "#dadbe1")
+    original = color(p.modern_groups, "BG2Textoverlay", "#000000")
+    ink = contrast(bg, original)
+    if p.deviceTransform().m11() == 1 and ink == original:
+        sprite(p, "txt_config", width - 72, 142, 0, 0, 25, 5)
+    else:
+        # Cover the lettering baked into both sheets with a blank sample of
+        # the same gradient, leaving the curve of the recess intact.
+        blit(p, "window/main2.png", width - 74, 141, 139, 11, 3, 7, dw=29)
+        draw_caption(p, QRect(width - 76, 142, 33, 5), "CONFIG", ink)
+
+
+def main_face(panel):
+    w, p, s = panel.w, panel.p, panel.s
+    width = panel.logical_width
+    player_frame(panel)
     screen(panel)
     playback(panel)
     volume(panel)
@@ -385,13 +454,6 @@ def main_face(panel):
         sprite(p, "buttons_mlpl", x, 110, 26 * i, 40 if pressed else 0, 22 if i else 19, 13)
         if key in s["skin_panels"] and not pressed:
             sprite(p, "buttons_mlpl", x, 110, 26 * i, 20, 22, 13)
-    sprite(p, "txt_config", width - 72, 142, 0, 0, 25, 5)
-    pressed = panel.control("Config", width - 78, 138, 37, 25, partial(panel.desk.toggle, "eq"))
-    opened = "eq" in s["skin_panels"]
-    sprite(p, "config_tabs", width - 80, 148, 139, 117, 41, 15)
-    sprite(
-        p, "button_config_drawer", width - 72, 153, 50 if pressed else 0, 20 if opened else 0, 25, 7
-    )
     pressed = panel.control("About", width - 33, 135, 21, 22, partial(about, panel))
     sprite(p, "bolt", width - 31, 136, 3, 1, 18, 20)
     sprite(
@@ -459,19 +521,41 @@ GLYPHS = {
 }
 
 
+@lru_cache(maxsize=len(GLYPHS))
+def ticker_dots(char):
+    """Keep the original LCD pattern without interpolating the faint glow twice."""
+    sheet = pix("player/songtickerfont.png").toImage()
+    sx, sy = GLYPHS[char]
+    return [
+        QRectF(x - 0.25, y - 0.25, 1.5, 1.5)
+        for y in range(22)
+        for x in range(10)
+        if sheet.pixelColor(sx + x, sy + y).alpha() == 255
+    ]
+
+
 def ticker(panel):
     p = panel.p
     text = panel.ticker_text().page(panel.desk.offset).upper()
     box = QRect(12, 82, panel.logical_width - 62, 17)
     if panel._bitmap_title and (not panel.w.colors or p.modern_groups):
         x = box.x() if panel._ticker.scrolls else box.x() + (box.width() - len(text) * 9) // 2
+        fractional = not p.deviceTransform().m11().is_integer()
+        if fractional:
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            p.setBrush(QColor(color(p.modern_groups, "DisplaySongticker", "#ffffff")))
+            p.setPen(Qt.PenStyle.NoPen)
+        p.translate(x, 80)
         for char in text:
             if char in GLYPHS:
-                sprite(p, "songtickerfont", x, 80, *GLYPHS[char], 10, 22)
-            x += 9
+                if fractional:
+                    p.drawRects(ticker_dots(char))
+                else:
+                    sprite(p, "songtickerfont", 0, 0, *GLYPHS[char], 10, 22)
+            p.translate(9, 0)
         return
     font = QFont("DejaVu Sans Mono")
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
     font.setPixelSize(15)
     p.setFont(font)
     p.setPen(QColor(panel.w.colors[2] if panel.w.colors else LIGHT))

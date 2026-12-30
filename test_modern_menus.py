@@ -3,13 +3,14 @@
 from unittest.mock import patch
 
 from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
-from PyQt6.QtGui import QMouseEvent, QPixmap
+from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QPixmap
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from languages import LANGS
 from media import DEMO
-from modern_menus import BARS, open_menu, title
+from modern_art import luminance, prepare
+from modern_menus import BARS, draw_bar, open_menu, title
 from skin import MODERN
 from test_linuxwinamp import WindowCase, wait_for
 
@@ -101,6 +102,52 @@ class TestModernMenus(WindowCase):
                 self.assertGreater(rect.left(), right)
                 right = rect.right()
             self.assertLess(right, panel.logical_width - 2)
+
+    def test_fractional_menu_contrast_and_click_targets_in_the_dark_skin(self):
+        desk = self.open(["playlist", "library"], ["playlist", "library"])
+        desk.change("skin_scale", 130)
+        self.w.s["skin_smooth"] = True
+        self.w.set_colors("Good Ol' Winamp")
+        for key, names in BARS.items():
+            panel = desk.panels[key]
+            panel.hover = "Menu:File"
+            image = panel.grab().toImage()
+            zoom = panel.scale * image.devicePixelRatio()
+            areas = [panel.controls["Menu:" + name][0] for name in names]
+            if key == "main":
+                self.assertEqual([box.width() for box in areas], [31, 35, 51, 38, 37])
+                areas.append(QRect(panel.logical_width - 45, 18, 45, 16))
+            for box in areas:
+                # A stroke should remain clearly distinct from the tinted rail
+                # even on a narrow label or the highlighted first heading.
+                left = round((box.x() + 2) * zoom)
+                right = round((box.x() + box.width() - 2) * zoom)
+                bg = luminance(image.pixelColor(left, round(26 * zoom)))
+                peak = max(
+                    luminance(image.pixelColor(x, y))
+                    for y in range(round(20 * zoom), round(33 * zoom))
+                    for x in range(left, right)
+                )
+                self.assertGreater((peak + 0.05) / (bg + 0.05), 7, (key, box))
+        self.click(desk.panels["main"], "View")
+
+    def test_menu_renders_at_physical_resolution_for_desktop_and_skin_zoom(self):
+        main = self.open().panels["main"]
+
+        def bar(dpr, zoom):
+            image = QImage(531, 54, QImage.Format.Format_ARGB32_Premultiplied)
+            image.setDevicePixelRatio(dpr)
+            image.fill(Qt.GlobalColor.transparent)
+            with QPainter(image) as p, patch.object(main, "p", p, create=True):
+                p.scale(zoom, zoom)
+                prepare(p, None)
+                draw_bar(main)
+            image.setDevicePixelRatio(1)
+            return image
+
+        for code in ("en", "ro"):
+            self.w.s["lang"] = code
+            self.assertEqual(bar(1, 1.5), bar(1.5, 1))
 
     def test_only_floating_library_keeps_search_focus_when_host_toggles(self):
         w = self.w

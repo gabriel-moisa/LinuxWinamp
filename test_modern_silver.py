@@ -83,6 +83,59 @@ class TestModernSilver(WindowCase):
         self.assertEqual(eq.size(), size)
         self.assertEqual(self.w.s["skin_module_scales"]["eq"], 167)
 
+    def test_dark_player_uses_drawer_edge_and_inset_corners_at_each_zoom(self):
+        main = self.open()
+        w = self.w
+        w.desk.change("skin_panels", [])
+        w.set_transparency(0)
+        w.set_colors("Good Ol' Winamp")
+        for zoom in (100, 125, 130, 150, 200):
+            with self.subTest(zoom=zoom):
+                w.desk.set_scale("main", zoom)
+                self.app.processEvents()
+                image = main.grab().toImage()
+                z = main.scale * image.devicePixelRatio()
+                # The last three rows run under both the transport and CONFIG.
+                for x in (45, 205, main.logical_width - 60, main.logical_width - 25):
+                    edge = [
+                        image.pixelColor(round(x * z), y)
+                        for y in range(round(161 * z), image.height())
+                    ]
+                    self.assertTrue(edge)
+                    self.assertTrue(all(c.red() < 115 for c in edge))
+                    self.assertTrue(any(c.blue() > c.red() for c in edge))
+                for x in (6, main.logical_width - 6):
+                    corner = QPoint(round(x * main.scale), main.height() - 1)
+                    self.assertFalse(main.mask().contains(corner))
+                    self.assertFalse(image.pixelColor(round(x * z), image.height() - 1).alpha())
+                self.assertEqual(main.hit(QPoint(main.logical_width - 60, 156)), "Config")
+        w.desk.shade("main")
+        self.assertTrue(main.mask().isEmpty())
+        w.desk.shade("main")
+        self.assertFalse(main.mask().isEmpty())
+
+    def test_fractional_zoom_keeps_lit_dots_and_config_text_legible(self):
+        def bright_pixels(image, z, x, y, width, height):
+            return sum(
+                image.pixelColor(i, j).green() > 225
+                for i in range(round(x * z), round((x + width) * z))
+                for j in range(round(y * z), round((y + height) * z))
+            )
+
+        main = self.open()
+        self.w.set_transparency(0)
+        self.w.set_colors("Good Ol' Winamp")
+        for zoom in (125, 130, 150):
+            self.w.desk.set_scale("main", zoom)
+            self.app.processEvents()
+            main.desk.title = "112. ECHO AVENUE - SALINA (3:51)"
+            image = main.grab().toImage()
+            z = main.scale * image.devicePixelRatio()
+
+            # Interpolating the original one-pixel matrix dims almost every dot.
+            self.assertGreater(bright_pixels(image, z, 12, 82, 292, 17), 100)
+            self.assertGreater(bright_pixels(image, z, main.logical_width - 76, 141, 33, 7), 5)
+
     def test_select_preview_restart_and_switch_without_an_archive(self):
         w = self.w
         w.s["skin_scale"] = 130
@@ -249,6 +302,7 @@ class TestModernSilver(WindowCase):
             desk.set_scale("main", 125)
             self.assertEqual(library.height(), round(349 * 1.25))
             self.assertEqual(eq.mask().boundingRect().x(), 10)
+            self.assertFalse(eq.mask().contains(QPoint(12, eq.height() - 1)))
             desk.modern_layout("library")
             self.assertEqual(library.height(), 500)
             desk.resize_panel("library", 881, 468)
@@ -256,7 +310,9 @@ class TestModernSilver(WindowCase):
             self.assertEqual(library.height(), 468)
             self.assertEqual(w.s["skin_scale"], 125)
             desk.detach("eq")
-            self.assertTrue(eq.mask().isEmpty())
+            self.assertEqual(eq.mask().boundingRect(), eq.rect())
+            self.assertTrue(eq.mask().contains(QPoint(1, eq.height() // 2)))
+            self.assertFalse(eq.mask().contains(QPoint(1, eq.height() - 1)))
 
     def sample_video(self):
         path = self.root / "sample.mp4"
