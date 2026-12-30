@@ -531,8 +531,16 @@ class Scope(QWidget):
 
     def clear(self):
         self.data = [0] * 48
+        self.held_bands = [0] * 48
+        self.levels = self.held_levels = (0, 0)
         self.wave = []
         self.update()
+
+    def stereo(self, left, right):
+        self.levels = left, right
+        self.held_levels = tuple(
+            max(level, peak - 0.035) for level, peak in zip(self.levels, self.held_levels)
+        )
 
     def receive(self, bins, wave):
         if len(wave):
@@ -542,6 +550,7 @@ class Scope(QWidget):
         for i, (start, stop) in enumerate(spectrum_ranges(len(bins), len(self.data))):
             db = max(bins[start:stop], default=-80)
             self.data[i] = min(1, max(self.data[i] - 0.07, (80 + db) / 72, 0))
+            self.held_bands[i] = max(self.data[i], self.held_bands[i] - 0.025)
         self.update()
 
     def mousePressEvent(self, event):

@@ -640,7 +640,7 @@ class Deck:
             Gst.PadProbeType.EVENT_DOWNSTREAM, self.gain_event
         )
 
-    def visuals(self, mode):
+    def visuals(self, mode, stereo=False):
         # GStreamer's spectrum still runs FFTs with messages disabled. At
         # 48 kHz, each 20 ms window fits one 512-sample FFT, versus three
         # per 40 ms. Reset the window between modes so a partial reading
@@ -654,9 +654,10 @@ class Deck:
             analyzer.post_messages = False
             analyzer.interval = 20 * Gst.MSECOND
             analyzer.message_magnitude = False
-        if mode == "waveform" and not self.wave_probe:
+        needs_buffer = mode == "waveform" or stereo
+        if needs_buffer and not self.wave_probe:
             self.wave_probe = self.wave_pad.add_probe(Gst.PadProbeType.BUFFER, self.capture_wave)
-        elif mode != "waveform" and self.wave_probe:
+        elif not needs_buffer and self.wave_probe:
             self.wave_pad.remove_probe(self.wave_probe)
             self.wave_probe = None
         self.clear_visuals()
@@ -683,7 +684,7 @@ class Deck:
         self.wave.append(info.get_buffer())
         return Gst.PadProbeReturn.OK
 
-    def waveform(self):
+    def visual_samples(self):
         if self.wave:
             buf, offset = self.wave.pop(), 0
         elif self.wave_tail:
@@ -697,9 +698,19 @@ class Deck:
         self.wave_tail = (buf, offset + size) if remaining > size else None
         if not size:
             return []
-        values = memoryview(buf.extract_dup(offset, size)).cast("f")
+        return memoryview(buf.extract_dup(offset, size)).cast("f")
+
+    def waveform(self, values=None):
+        if values is None:
+            values = self.visual_samples()
         step = 2 * max(1, len(values) // 1024)
         return [(values[i] + values[i + 1]) * 16384 for i in range(0, len(values), step)]
+
+    @staticmethod
+    def stereo_peaks(values):
+        # Measure the two post-fader channels before the oscilloscope mixes
+        # them to mono. A phase-inverted pair must still drive both meters.
+        return tuple(min(1.0, max(map(abs, values[i::2]), default=0.0)) for i in (0, 1))
 
     def stream_count(self, kind):
         return 0 if self.adaptive else self.pipe.get_property("n-" + kind)
@@ -850,6 +861,7 @@ class Engine(QObject):
     counted = pyqtSignal(str)
     seeked = pyqtSignal(float)
     visual = pyqtSignal(list, object)
+    levels = pyqtSignal(float, float)
     frame = pyqtSignal(QImage)
     stream = pyqtSignal()
     hls_error = pyqtSignal(object)
@@ -861,6 +873,7 @@ class Engine(QObject):
         self.listening = self.outgoing_listening = None
         self.fade_paused_at = None
         self.visual_mode = None
+        self.stereo_meter = False
         self.next_wave = 0
         self.video_visible = True
         self.network = None
@@ -876,12 +889,13 @@ class Engine(QObject):
         if self.current and self.current.bus == bus:
             self.tick()
 
-    def set_visual_mode(self, mode):
-        if self.visual_mode != mode:
+    def set_visual_mode(self, mode, stereo=False):
+        if (self.visual_mode, self.stereo_meter) != (mode, stereo):
             self.visual_mode = mode
+            self.stereo_meter = stereo
             if self.current:
-                self.current.visuals(mode)
-                if mode and self.state == "Playing":
+                self.current.visuals(mode, stereo)
+                if (mode or stereo) and self.state == "Playing":
                     self.poll_every(self.ACTIVE_MS)
 
     def set_video_visible(self, visible):
@@ -911,7 +925,7 @@ class Engine(QObject):
         ):
             # Audio keeps its own GStreamer clock. Follow the analyzer's
             # 40 ms frames when visible, and poll more slowly in the background.
-            interval = VISUAL_MS if self.visual_mode else self.BACKGROUND_MS
+            interval = VISUAL_MS if self.visual_mode or self.stereo_meter else self.BACKGROUND_MS
         else:
             interval = self.ACTIVE_MS
         self.poll_every(interval)
@@ -952,7 +966,7 @@ class Engine(QObject):
             self.listening.restart(None if self.network else time.monotonic())
         if self.adaptive and self.network:
             self.current.watch_errors(self.hls_error)
-        self.current.visuals(self.visual_mode)
+        self.current.visuals(self.visual_mode, self.stereo_meter)
         self.video_visible = True  # Always discover the first frame of a new source.
         self.has_video = False
         self.next_duration = 0
@@ -1154,7 +1168,7 @@ class Engine(QObject):
         timed = self.timer.interval() == VISUAL_MS
         if self.visual_mode == "spectrum" and deck.spectra:
             self.visual.emit(deck.spectrum(timed), [])
-        elif self.visual_mode == "waveform":
+        if self.visual_mode == "waveform" or self.stereo_meter:
             now = time.monotonic()
             if not timed and now < self.next_wave:
                 return
@@ -1163,8 +1177,11 @@ class Engine(QObject):
             if timed or now - self.next_wave > period:
                 self.next_wave = now
             self.next_wave += period
-            if wave := deck.waveform():
-                self.visual.emit([], wave)
+            if samples := deck.visual_samples():
+                if self.stereo_meter:
+                    self.levels.emit(*deck.stereo_peaks(samples))
+                if self.visual_mode == "waveform":
+                    self.visual.emit([], deck.waveform(samples))
 
     def tick(self):
         d = self.current

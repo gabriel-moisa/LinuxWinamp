@@ -212,6 +212,117 @@ class TestModernLibrary(WindowCase):
         self.assertFalse(controls.panes.isVisible())
         self.assertEqual(list(w.visible), [0, 1, 2])
 
+    def test_audio_counts_follow_search_genre_tags_and_selected_artist(self):
+        w = self.w
+        rows = self.songs()
+        for src, year, genre in zip(
+            rows, ("1998-02-01", "2002", "2005"), ("Pop", "Jazz", "Pop"), strict=True
+        ):
+            w.lookup[src] = dict(w.lookup[src], genre=genre, date=year)
+        self.click(("kind", "audio"))
+        artist, album = self.panel.contents.browsers.values()
+
+        def values(pane, row):
+            return [pane.model().index(row, col).data() for col in range(3)]
+
+        self.assertEqual(values(artist, 0), ["All (2 artists)", "3", "3"])
+        self.assertEqual(values(artist, 1), ["Acorn", "2", "2"])
+        self.assertEqual(values(album, 1), ["One", "1", "1998"])
+        artist.setCurrentIndex(artist.model().index(1, 0))
+        self.assertEqual(values(album, 0), ["All (2 albums)", "2", ""])
+        self.assertEqual(values(artist, 2), ["Leaf", "1", "1"])
+        w.search.setText("Track 1")
+        self.assertEqual(values(artist, 0), ["All (1 artist)", "1", "1"])
+        self.assertEqual(values(album, 0), ["All (1 album)", "1", ""])
+        self.assertEqual(w.visible, [1])
+        w.search.setText("no match")
+        self.assertEqual(values(artist, 0)[2], "0")
+        self.assertEqual(values(album, 0)[1], "0")
+        w.search.clear()
+        w.library_bar.combos["genre"].setCurrentText("Pop")
+        self.assertEqual(values(artist, 0), ["All (2 artists)", "2", "2"])
+        w.lookup[rows[2]] = dict(w.lookup[rows[2]], artist="Acorn", album="One")
+        w.refresh()
+        self.assertEqual(values(artist, 1), ["Acorn", "1", "2"])
+        self.assertEqual(values(album, 1), ["One", "2", "—"])
+
+    def test_audio_sort_keeps_source_selection_and_does_not_reorder_library(self):
+        rows = self.songs()
+        self.click(("kind", "audio"))
+        artist = self.panel.contents.browsers["artist"]
+        header = artist.header()
+        self.app.processEvents()
+        order = rows.copy()
+        artist.setCurrentIndex(artist.model().index(1, 0))
+        for first in ("Leaf", "Acorn"):
+            point = QPoint(header.sectionViewportPosition(2) + 10, header.height() // 2)
+            QTest.mouseClick(header.viewport(), Qt.MouseButton.LeftButton, pos=point)
+            self.assertEqual(artist.model().index(1, 0).data(), first)
+            self.assertEqual(artist.currentIndex().data(), "Acorn")
+            self.assertEqual(self.w.visible, [0, 1])
+            self.assertEqual(artist.model().index(0, 0).data(), "All (2 artists)")
+        self.assertEqual(self.w.s["library"], order)
+        artist.setCurrentIndex(artist.model().index(2, 1))
+        self.assertEqual(self.w.visible, [2])
+
+    def test_audio_tools_and_local_media_details_use_selected_track(self):
+        w = self.w
+        with patch.object(w, "choose_columns") as columns:
+            rows = self.songs()
+            w.lookup[rows[2]] = dict(w.lookup[rows[2]], length=91, bitrate=192, fmt="AAC")
+            w.refresh()
+            w.focus_list(2)
+            c = self.panel.contents
+            self.assertEqual(c.artist.full, "Leaf")
+            self.assertEqual(c.duration.full, "1:31")
+            self.assertEqual(c.format.full, "AAC")
+            self.assertEqual(c.bitrate.full, "192 kbps")
+            self.click(("kind", "audio"))
+            self.assertTrue(all(tool.isVisible() and tool.accessibleName() for tool in c.tools))
+            c.tools[0].click()
+            self.assertFalse(c.details.isVisible())
+            c.tools[0].click()
+            self.assertTrue(c.details.isVisible())
+            c.tools[1].click()
+            self.assertTrue(w.library_bar.isVisible())
+            c.tools[2].click()
+            columns.assert_called_once()
+            self.click("Queue")
+            self.assertTrue(all(tool.isHidden() for tool in c.tools))
+
+    def test_default_sidebar_fits_and_long_saved_names_can_scroll(self):
+        self.open()
+        self.panel.desk.set_scale("library", 100)
+        self.panel.desk.resize_panel("library", 708, 400)
+        self.app.processEvents()
+        self.assertLessEqual(self.nav.sizeHintForColumn(0), self.nav.viewport().width())
+        name = "A long saved filter " * 7
+        self.w.s["smart_views"][name] = smart.view(smart.group(smart.rule()))
+        self.w.refresh()
+        self.app.processEvents()
+        self.assertGreater(self.nav.horizontalScrollBar().maximum(), 0)
+        self.assertEqual(self.nav.links[("saved", name)].toolTip(0), name)
+
+    def test_large_audio_browser_does_not_recount_during_playback_sync(self):
+        w = self.w
+        rows = w.s["library"] = [f"/test/{i}.mp3" for i in range(17000)]
+        info = w.info()
+        for i, src in enumerate(rows):
+            w.lookup[src] = dict(info, artist=f"Artist {i % 100}", album=f"Album {i % 500}")
+        self.open()
+        self.click(("kind", "audio"))
+        artist, album = self.panel.contents.browsers.values()
+        self.assertEqual(artist.model().index(1, 1).data(), "5")
+        self.assertEqual(artist.model().index(1, 2).data(), "170")
+        with (
+            patch.object(artist.model(), "rebuild") as artists,
+            patch.object(album.model(), "rebuild") as albums,
+        ):
+            for _ in range(5):
+                w.sync()
+            artists.assert_not_called()
+            albums.assert_not_called()
+
     def test_search_details_play_and_enqueue_use_visible_or_selected_rows(self):
         w = self.w
         rows = self.songs()

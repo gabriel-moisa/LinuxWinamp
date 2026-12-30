@@ -23,6 +23,7 @@ from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
 import modern
 import modern_art
+import modern_lcd
 import modern_playlist
 import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
@@ -191,8 +192,10 @@ class Panel(QWidget):
                     self.shaded,
                     self.w.colors[0],
                 )
-            if self.s["skin_dim_titles"] and (
-                not self.isActiveWindow() or self.desk.focus_key() != self.key
+            if (
+                not self.modern
+                and self.s["skin_dim_titles"]
+                and (not self.isActiveWindow() or self.desk.focus_key() != self.key)
             ):
                 self.dim_title(p)
             if self.isWindow():
@@ -318,6 +321,10 @@ class Panel(QWidget):
         super().leaveEvent(event)
 
     def describe_control(self, name):
+        if name == "Menu" and self.modern and self.key == "main":
+            return "LinuxWinamp · " + self.w.t("Menu")
+        if name in ("LCD", "Beat"):
+            return modern_lcd.description(self, name)
         if name == "Equalizer" and self.modern and self.key == "main":
             return self.w.t("Equalizer") + " · " + ("ON" if self.s["enabled"] else self.w.t("Off"))
         if name in ("Display repeat", "Display shuffle"):
@@ -592,6 +599,8 @@ class Panel(QWidget):
             return
         pos = self.local(event)
         if event.button() == Qt.MouseButton.RightButton:
+            if self.modern and self.key == "main" and self.hit(pos) in ("LCD", "Beat"):
+                return modern_lcd.menu(self)
             self.desk.menu(self.key)
             return
         if event.button() != Qt.MouseButton.LeftButton:
@@ -890,6 +899,13 @@ class Main(Panel):
         return self._ticker
 
     def update_display(self, field):
+        if field == "meters":
+            if not self.shaded and self.backdrop is not None:
+                if "beat" in self.fields and self.s["modern_beat"]:
+                    self.update(self.fields["beat"])
+                if "spectrum" in self.fields and self.s["modern_lcd"] == "vu":
+                    self.update(self.fields["spectrum"])
+            return
         if field == "spectrum" and self.visual_window:
             self.visual_window.update()
         if self.shaded:
@@ -949,6 +965,7 @@ class Main(Panel):
         self.begin(p)
         for field, draw in (
             ("clock", self.draw_digits),
+            ("beat", None),
             ("spectrum", self.spectrum),
             ("title", self.draw_title),
             ("seek", self.draw_seek),

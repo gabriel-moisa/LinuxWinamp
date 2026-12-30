@@ -1,14 +1,16 @@
 """Winamp Modern's video and visualization drawer, sharing the live audio deck."""
 
-from functools import partial
+from functools import cache, lru_cache, partial
 from math import sin
 from random import choice
+from time import monotonic
 
-from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt, QTimer
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen
+from PyQt6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
+from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPen, QTransform
 from PyQt6.QtWidgets import QMenu
 
 from dialogs import PlayerDialog
+from media import VISUAL_MS
 from modern import label, sprite
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import gradient, polygon
@@ -44,7 +46,18 @@ def randomize(panel):
     else:
 
         def change():
-            if panel.desk.visible() and (panel.expanded or panel.visual_window):
+            if (
+                panel.w.engine.state == "Playing"
+                and panel.desk.visible()
+                and (
+                    (panel.isVisible() and panel.expanded and not panel.video_page)
+                    or (
+                        panel.visual_window
+                        and panel.visual_window.isVisible()
+                        and not panel.visual_window.isMinimized()
+                    )
+                )
+            ):
                 select(panel, choice([name for name in MODES if name != mode(panel)]))
 
         panel.random_vis = QTimer(panel)
@@ -55,6 +68,7 @@ def randomize(panel):
 
 
 def cleanup(panel):
+    panel.aurora = None
     if panel.visual_window:
         panel.visual_window.close()
     if panel.random_vis:
@@ -75,6 +89,172 @@ def settings(panel):
     menu.deleteLater()
 
 
+@cache
+def _palette():
+    """Map a continuous field to hot amber, deep shadows and an icy core."""
+    stops = (
+        (0, "#8e1001"),
+        (22, "#db3200"),
+        (44, "#ffbc17"),
+        (51, "#c14c03"),
+        (57, "#e87a04"),
+        (73, "#602704"),
+        (84, "#230801"),
+        (104, "#160201"),
+        (117, "#281805"),
+        (126, "#261403"),
+        (136, "#632b0d"),
+        (146, "#462404"),
+        (156, "#55816f"),
+        (163, "#5ebdf4"),
+        (180, "#61d7ff"),
+        (198, "#b2ffff"),
+        (217, "#92effe"),
+        (231, "#5cbbff"),
+        (255, "#71c6ff"),
+    )
+    tones = QLinearGradient(0, 0, 256, 0)
+    for value, rgb in stops:
+        tones.setColorAt(value / 255, QColor(rgb))
+    ramp = QImage(256, 1, QImage.Format.Format_RGB32)
+    with QPainter(ramp) as p:
+        p.fillRect(ramp.rect(), tones)
+    return [ramp.pixel(i, 0) for i in range(256)]
+
+
+def _ripple(source, margin, shift):
+    """Shift whole rows. Crop the overscan so there are no seams at the edges."""
+    width, height = source.width() - 2 * margin, source.height()
+    out = QImage(width, height, QImage.Format.Format_Grayscale8)
+    pixels = source.constBits().asstring(source.sizeInBytes())
+    dst = out.bits()
+    dst.setsize(out.sizeInBytes())
+    rows = memoryview(dst)
+    stride, dest_stride = source.bytesPerLine(), out.bytesPerLine()
+    for i in range(height):
+        offset = i * stride + margin + round(shift(i / height))
+        start = i * dest_stride
+        rows[start : start + width] = pixels[offset : offset + width]
+    return out
+
+
+@lru_cache(maxsize=2)
+def _field(step):
+    """Slowly drifting current. Cache only the two adjacent keyframes."""
+    t = step / 8
+    width, height = 52, 24
+    table = bytearray(width * height)
+    for j in range(height):
+        y = j / height
+        axis = 0.466 + 0.032 * sin(t + 7 * y) + 0.035 * sin(3 * y - 0.84 * t)
+        peak = 177 + 22 * sin(4 * y - 0.8 * t)
+        for i in range(width):
+            x = i / width
+            u = x + 0.024 * sin(7 * x + 8 * y + t) + 0.017 * sin(17 * x + 12 * y - 1.6 * t)
+            v = y + 0.064 * sin(15 * x - 3 * y + t) + 0.033 * sin(27 * x + 7 * y - 0.85 * t)
+            core = (
+                peak
+                - 670 * abs(u - axis)
+                + 18 * sin(107 * u + 3 * v + t)
+                + 10 * sin(132 * u - 12 * v - t)
+            )
+            fire = (
+                41
+                + 14 * sin(14 * u + 9 * v - 0.54 * t)
+                + 9 * sin(23 * v - 12 * u + t)
+                + 7 * sin(40 * u - 21 * v + 1.6 * t)
+            )
+            fire += 69 * max(0, 1 - abs((u - 0.29) * 5)) + 18 * max(0, 1 - abs((u - 0.55) * 10))
+            table[j * width + i] = int(max(fire, core))
+    return QImage(table, width, height, width, QImage.Format.Format_Grayscale8).copy()
+
+
+def _flow(t, bass, mid, treble):
+    # Interpolate the slow current before adding fast, audio-driven ripples.
+    # Only the final blit depends on the display resolution.
+    step = int(t * 8)
+    current = _field(step).copy()
+    with QPainter(current) as painter:
+        painter.setOpacity(t * 8 - step)
+        painter.drawImage(0, 0, _field(step + 1))
+    field = QImage(768, 240, QImage.Format.Format_Grayscale8)
+    with QPainter(field) as painter:
+        painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.drawImage(field.rect(), current)
+    field = _ripple(
+        field,
+        60,
+        lambda y: (
+            (8 + 16 * bass) * sin(23 * y + t)
+            + (7 + 7 * mid) * sin(37 * y - 2 * t)
+            + 4.5 * sin(58 * y + t)
+            + 2 * sin(98 * y - 1.5 * t)
+            + 1.5 * sin(172 * y + 2 * t)
+        ),
+    )
+    field = _ripple(
+        field.transformed(QTransform().rotate(90)),
+        18,
+        lambda x: (
+            7.5 * sin(27 * x + t)
+            + 3 * sin(39 * x - 1.4 * t)
+            + 1.5 * sin(92 * x + t)
+            + (0.5 + treble) * sin(187 * x - 1.5 * t)
+        ),
+    )
+    field = _ripple(
+        field.transformed(QTransform().rotate(-90)),
+        24,
+        lambda y: (
+            (6 + 8 * bass) * sin(17 * y - 1.6 * t)
+            + 4.5 * sin(32 * y + 1.54 * t)
+            + 1.5 * sin(64 * y - t)
+            + (1 + 3 * treble) * sin(113 * y + 2 * t)
+        ),
+    )
+    field.reinterpretAsFormat(QImage.Format.Format_Indexed8)
+    field.setColorTable(_palette())
+    return field.convertToFormat(QImage.Format.Format_RGB32)
+
+
+class Aurora:
+    """One cached frame shared by inline, detached and full-screen views."""
+
+    def __init__(self):
+        self.frame = QImage()
+        self.levels = (0, 0, 0)
+        self.phase = 0
+        self.last = None
+
+    def image(self, panel):
+        scope, engine = panel.w.scope, panel.w.engine
+        active = scope.live and engine.state == "Playing" and engine.visual_mode
+        now = monotonic()
+        elapsed = now - self.last if self.last is not None else 0
+        # Allow a small margin for jitter in the existing analyzer timer.
+        if not self.frame.isNull() and (not active or elapsed * 1000 < 0.75 * VISUAL_MS):
+            return self.frame
+        if active:
+            # Radio streams need not expose a position. Only advance on existing
+            # analyzer repaints, freezing the phase during long gaps.
+            dt = min(elapsed, 0.08)
+            bands = scope.data
+            levels = tuple(
+                sum(group) / len(group) for group in (bands[:10], bands[10:30], bands[30:])
+            )
+            if self.last is None:
+                self.levels = levels
+            else:
+                self.levels = tuple(
+                    prev + (current - prev) * dt * 8
+                    for prev, current in zip(self.levels, levels, strict=True)
+                )
+            self.phase += dt * (0.52 + 0.28 * self.levels[0])
+        self.last = now
+        self.frame = _flow(self.phase, *self.levels)
+        return self.frame
+
+
 def visual(p, panel, box):
     """Use actual analyzer bins or decoded samples, including on the pop-out."""
     p.save()
@@ -84,6 +264,13 @@ def visual(p, panel, box):
     scope = panel.w.scope
     bands = scope.data
     selected = mode(panel)
+    if selected == "Aurora":
+        if getattr(panel, "aurora", None) is None:
+            panel.aurora = Aurora()
+        p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        p.drawImage(QRect(0, 0, width, height), panel.aurora.image(panel))
+        p.restore()
+        return
     p.fillRect(0, 0, width, height, gradient(0, height, "#071427", "#112b54", "#030a1c"))
     if selected == "Waveform":
         p.setPen(QPen(QColor("#9befff"), 1.4))
@@ -97,39 +284,6 @@ def visual(p, panel, box):
             )
         else:
             p.drawLine(0, height // 2, width, height // 2)
-    elif selected == "Aurora":
-        # Layer smooth waves over the same frequency bins as the small LCD.
-        p.setRenderHint(QPainter.RenderHint.Antialiasing)
-        t = panel.w.engine.position
-        p.setPen(Qt.PenStyle.NoPen)
-        for layer in range(18):
-            previous = 0.0
-            surface = QPainterPath(QPointF(0, height))
-            for i in range(len(bands) + 1):
-                u = i / len(bands)
-                level = bands[i % len(bands)] if scope.live else 0
-                y = height * (
-                    0.17
-                    + layer / 23
-                    + 0.12 * sin(10 * u + layer * 0.34 + t)
-                    + (0.1 + 0.25 * level) * sin(20 * u - 2 * t + layer * 0.26)
-                )
-                x = u * width
-                if i == 0:
-                    surface.lineTo(0, y)
-                else:
-                    surface.cubicTo(x - width / 96, previous, x - width / 96, y, x, y)
-                previous = y
-            surface.lineTo(width, height)
-            brush = QLinearGradient(0, 0, width, 0)
-            for pos, hue in [(0, 27), (0.3, 10), (0.45, 185), (0.6, 206), (0.75, 16), (1, 39)]:
-                brush.setColorAt(
-                    pos,
-                    QColor.fromHsv(
-                        hue, 235 - layer * 4, max(50, round(155 + 90 * sin(layer * 0.94 + t))), 196
-                    ),
-                )
-            p.fillPath(surface, brush)
     else:
         dx = width / len(bands)
         fill = gradient(0, height, "#fff8c7", "#54ddff", "#508aff", "#314dce")
@@ -144,6 +298,7 @@ def visual(p, panel, box):
 class Visualizer(PlayerDialog):
     def __init__(self, panel):
         super().__init__(panel.w)
+        self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.panel = panel
         self.setWindowTitle("LinuxWinamp · " + panel.describe_control("Visualizations"))
         self.setMinimumSize(250, 126)
@@ -194,8 +349,12 @@ def detach(panel):
 
 def fullscreen(panel):
     if not panel.visual_window:
-        detach(panel)
+        # Map the window in its final state. A preceding normal show can
+        # race the fullscreen request under an asynchronous window manager.
+        panel.visual_window = Visualizer(panel)
     panel.visual_window.showFullScreen()
+    panel.w.update_visuals()
+    panel.update()
 
 
 def video_size(panel, zoom):
@@ -227,12 +386,13 @@ def show_video(panel, show):
     if show:
         panel.video_page = True
         if w.video_seen:
-            w.embed_video()
+            return w.embed_video()
     else:
         panel.video_page = False
         if w.inline_video:
             w.inline_video = False
             w.engine.set_video_visible(False)
+    w.update_visuals()
     panel.update()
 
 
@@ -293,39 +453,46 @@ def draw(panel):
     sprite(p, "button_videoavs", width - 37, 37, 50 if down else 0, 10, 27, 9)
     y = bottom + 5
 
-    def control(name, x, sx, sw, callback, vis=False):
-        pressed = panel.control(name, x, y, sw, 16, callback)
-        sprite(p, "buttons_vis" if vis else "buttons_video", x, y + 2, sx, 19 * pressed, sw, 13)
+    def control(name, x, sx, sw, callback, vis=False, *, enabled=True):
+        pressed = enabled and panel.control(name, x, y, sw, 16, callback)
+        if not enabled:
+            p.save()
+            p.setOpacity(0.35)
+        sprite(p, "buttons_vis" if vis else "buttons_video", x, y + 2, sx, 20 * pressed, sw, 13)
+        if not enabled:
+            p.restore()
 
     if video:
         sprite(p, "buttons_video", 10, y, 0, 38, 97, 18)
-        sprite(p, "buttons_video", 107, y, 97, 38, 10, 18, dw=width - 149)
-        sprite(p, "buttons_video", width - 42, y, 111, 38, 52, 18)
+        # Both ends have a ten-pixel inset. Keep the two buttons at the
+        # right out of the stretchable video status field.
+        sprite(p, "buttons_video", 107, y, 97, 38, 10, 18, dw=width - 169)
+        sprite(p, "buttons_video", width - 62, y, 111, 38, 52, 18)
+        control("Full screen", 13, 3, 17, w.fullscreen_video, enabled=w.video_seen)
+        control("1×", 36, 26, 17, partial(video_size, panel, 1), enabled=w.video_seen)
+        control("2×", 59, 49, 18, partial(video_size, panel, 2), enabled=w.video_seen)
+        control(
+            "Restore" if panel.before_maximize else "Maximize",
+            83,
+            173 if panel.before_maximize else 73,
+            17,
+            partial(maximize, panel),
+        )
+        control("Open URL", width - 55, 118, 19, w.url)
+        control("Drawer:Video", width - 30, 143, 17, w.video_menu, enabled=w.video_seen)
         if w.video_seen:
-            control("Full screen", 13, 3, 17, w.fullscreen_video)
-            control("1×", 36, 26, 17, partial(video_size, panel, 1))
-            control("2×", 59, 49, 18, partial(video_size, panel, 2))
-            control(
-                "Restore" if panel.before_maximize else "Maximize",
-                83,
-                173 if panel.before_maximize else 73,
-                17,
-                partial(maximize, panel),
-            )
-            control("Drawer:Video", width - 30, 143, 17, w.video_menu)
             if w.inline_video:
                 panel.control("Video", *box.getRect(), w.fullscreen_video)
+            else:
+                panel.control("Drawer:Dock", *box.getRect(), w.embed_video)
             size = w.video.frame.size()
-            label(
-                p,
-                QRect(110, y, width - 164, 16),
-                f"{size.width()} × {size.height()}",
-                10,
-                bold=False,
-            )
+            fmt = w.now_info().get("fmt")
+            source = fmt if fmt and fmt != "RADIO" else w.t("Video")
+            status = f"{source} · {size.width()} × {size.height()}"
         else:
             panel.control("Open video", *box.getRect(), partial(w.files, True))
-            label(p, QRect(110, y, width - 164, 16), w.t("Open files"), 10, bold=False)
+            status = w.t("Open files")
+        label(p, QRect(110, y, width - 174, 16), status, 11, bold=False)
     else:
         sprite(p, "buttons_vis", 10, y, 0, 38, 213, 18)
         sprite(p, "buttons_vis", width - 33, y, 216, 38, 23, 18)
@@ -354,7 +521,7 @@ def live(panel):
             target.moveCenter(box.center())
             p.drawImage(target, image)
     elif panel.video_page or panel.visual_window:
-        name = "Dock" if panel.visual_window or w.video_seen else "Open files"
+        name = "Open files" if panel.video_page and not w.video_seen else "Dock"
         label(p, box, w.t(name), 12, "#d4e6ff")
     else:
         visual(p, panel, box)

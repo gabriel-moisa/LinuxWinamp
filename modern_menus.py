@@ -4,10 +4,10 @@ from functools import partial
 from math import ceil
 
 from PyQt6.QtCore import QPoint, QRect, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PyQt6.QtWidgets import QMenu
 
-from modern_art import blit, color, pix
+from modern_art import blit, color, contrast, pix
 from playlists import web
 
 BARS = {
@@ -38,6 +38,26 @@ _TITLES = {
 
 def title(w, label):
     return _TITLES[w.s["lang"]].get(label, w.t(label))
+
+
+def style_popup(menu, panel):
+    """Keep the original compact popup spacing, including nested menus."""
+    bg, selected, text = (panel.w.colors or ("#7f8795", "#1c3d7d", "#ffffff"))[:3]
+    ink = contrast(bg, text) if panel.w.colors else text
+    active = contrast(selected, text)
+    z = panel.scale
+    right = 60 if isinstance(menu, _Popup) and menu.label == "View" else 17
+    menu.setStyleSheet(f"""
+        QMenu {{
+            background: {bg}; color: {ink}; padding: 1px; border-radius: 0;
+            border: 1px solid #e3e5e9; border-bottom-color: #3c4656; border-right-color: #3c4656;
+            font: {round(12 * z)}px "Liberation Sans";
+        }}
+        QMenu::item {{ padding: {round(3 * z)}px {round(right * z)}px {round(3 * z)}px {round(15 * z)}px; border-radius: 0; }}
+        QMenu::item:selected {{ background: {selected}; color: {active}; }}
+        QMenu::item:disabled {{ color: {QColor(ink).darker(125).name()}; }}
+        QMenu::separator {{ background: #d7dce5; height: 1px; margin: {round(2 * z)}px 2px; }}
+    """)
 
 
 def _highlight(p, rect, down):
@@ -115,6 +135,11 @@ def _file(panel, menu):
     if panel.key != "playlist":
         w.library_import_menu(menu)
         w.fill(menu, [("Watched folders", w.watch_folders)])
+    if w.src and not web(w.src):
+        label = w.t("File info")
+        if not w.art.art.isNull():
+            label = title(w, "Album Art") + " · " + label
+        menu.addAction(label + "…", lambda: w.edit_tags(w.src))
     w.fill(
         menu,
         [
@@ -193,21 +218,23 @@ def _view(panel, menu):
             checked,
         )
 
+    main = desk.panels["main"]
+    video = w.inline_video or (main.expanded and main.video_page)
     module("playlist", "Playlist Editor", "Alt+E")
-    if w.video_seen:
-        action(menu, w.t("Video") + "\tAlt+V", w.toggle_video, w.inline_video or w.video_visible())
+    action(menu, w.t("Video") + "\tAlt+V", w.toggle_video, video or w.video_visible())
     module("library", "Media Library", "Alt+L")
     import modern_vis
     from modern_tools import album
 
-    modes = menu.addMenu(title(w, "Visualizations"))
-    main = desk.panels["main"]
-    action(modes, title(w, "Visualizations") + "\tCtrl+Shift+K", main.toggle_drawer, main.expanded)
+    label = title(w, "Visualizations") + "\tCtrl+Shift+K"
+    modes = menu.addMenu(label)
+    showing = bool((main.expanded and not video) or main.visual_window)
+    modes.menuAction().setCheckable(True)
+    modes.menuAction().setChecked(showing)
+    action(modes, label, partial(toggle_visuals, main), showing)
     modes.addSeparator()
     for name in modern_vis.MODES:
-        action(
-            modes, w.t(name), partial(modern_vis.select, main, name), modern_vis.mode(main) == name
-        )
+        action(modes, w.t(name), partial(show_visuals, main, name), modern_vis.mode(main) == name)
     module("eq", "Equalizer", "Alt+G")
     action(
         menu,
@@ -224,15 +251,10 @@ def _view(panel, menu):
             partial(modern_station.toggle, w),
             bool(getattr(w, "station_info", None)),
         )
-    if w.src and not web(w.src):
-        label = w.t("File info")
-        if not w.art.art.isNull():
-            label = title(w, "Album Art") + " · " + label
-        action(menu, label + "…", lambda: w.edit_tags(w.src))
-    menu.addSeparator()
-    module("main", "Main window", "Alt+W")
-    module("thinger", "Thinger")
     if panel.key == "library":
+        menu.addSeparator()
+        module("main", "Main window", "Alt+W")
+        module("thinger", "Thinger")
         w.fill(
             menu,
             [
@@ -242,6 +264,31 @@ def _view(panel, menu):
                 ("Columns", w.choose_columns),
             ],
         )
+
+
+def show_visuals(main, name=None):
+    import modern_vis
+
+    if main.desk.main_hidden:
+        main.desk.toggle_main()
+    if not main.expanded and not main.visual_window:
+        if main.shaded:
+            main.desk.shade("main")
+        if not main.expanded:
+            main.toggle_drawer()
+    if main.video_page or main.w.inline_video:
+        modern_vis.show_video(main, False)
+    if name:
+        modern_vis.select(main, name)
+
+
+def toggle_visuals(main):
+    if main.visual_window:
+        main.visual_window.close()
+    elif main.expanded and not main.video_page and not main.desk.main_hidden:
+        main.toggle_drawer()
+    else:
+        show_visuals(main)
 
 
 def _playlist(panel, menu):
@@ -308,6 +355,16 @@ class _Popup(QMenu):
         self.next_label = None
         self.keyboard = False
 
+    def paintEvent(self, event):
+        super().paintEvent(event)
+        if self.label == "View":
+            # Keep the checkmarks in their own column on both reading directions.
+            x = round(23 * self.panel.scale)
+            if self.isRightToLeft():
+                x = self.width() - 1 - x
+            with QPainter(self) as p:
+                p.fillRect(x, 2, 1, self.height() - 4, QColor(255, 255, 255, 115))
+
     def keyPressEvent(self, event):
         key = event.key()
         active = self.activeAction()
@@ -366,7 +423,7 @@ def open_menu(panel, label="File", *, keyboard=False):
 def accelerator(desk, key):
     """Native menu mnemonics on the focused Modern window."""
     if key == "Ctrl+Shift+K":
-        desk.panels["main"].toggle_drawer()
+        toggle_visuals(desk.panels["main"])
         return True
     if key == "Alt+A":
         from modern_tools import album

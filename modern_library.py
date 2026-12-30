@@ -1,11 +1,21 @@
 """Navigation for the Modern Silver media library."""
 
-from PyQt6.QtCore import QEvent, QIdentityProxyModel, QObject, QRect, QSignalBlocker, QSize, Qt
+from PyQt6.QtCore import (
+    QAbstractTableModel,
+    QEvent,
+    QObject,
+    QRect,
+    QSignalBlocker,
+    QSize,
+    Qt,
+)
 from PyQt6.QtGui import QColor, QLinearGradient, QPainter
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QFrame,
+    QGridLayout,
     QHBoxLayout,
+    QHeaderView,
     QLabel,
     QPushButton,
     QStyle,
@@ -20,6 +30,7 @@ from PyQt6.QtWidgets import (
 from columns import FIELDS
 from media import basic_info
 from modern_art import PALETTES, blit, color, contrast, prepare
+from player import clock
 from themes import blend
 from widgets import Elided, icon
 
@@ -63,6 +74,7 @@ def _palette(colors):
         "text": text,
         "accent": contrast(bg, accent),
         "alternate": blend(bg, text, 0.06),
+        "rule": blend(bg, text, 0.09),
         "header": header,
         "header_text": contrast(header, "#000000"),
         "selected": selected,
@@ -117,17 +129,23 @@ def style(colors=None):
             border-bottom-color:#ccd0d9; border-right-color:#ccd0d9;
             selection-color:%(selected_text)s; selection-background-color:%(selected)s; border-radius:0;
         }
-        QFrame#card QTableView::item {padding:0 3px;}
+        QFrame#card QTableView::item, QFrame#card QTreeView::item {
+            padding:0 2px; border-bottom:1px solid %(rule)s;
+        }
         QFrame#card QTreeView {alternate-background-color:%(alternate)s; outline:0;}
-        QFrame#card QTreeView::item {padding:0 3px;}
         QFrame#card #modernInfo {background:%(bg)s; border:1px solid #ccd0d9;}
-        QFrame#card QLabel#modernTitle {background:%(selected)s; color:%(selected_text)s; padding:1px 5px;}
+        QFrame#card QLabel#modernTitle {
+            background:%(selected)s; color:%(selected_text)s; padding:1px 5px; font-weight:bold;
+        }
         QFrame#card QLabel#modernLine {color:%(text)s; padding:0 4px;}
+        QFrame#card QLabel#modernTag {color:%(text)s; padding-left:3px; font-weight:bold;}
+        QFrame#card #modernTechnical {border-left:1px solid %(selected)s;}
         QFrame#card QPushButton#silverAction {
             background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #f6f7fb,stop:1 #c0c6d3);
             color:#000000; border:1px solid #1b2030; border-radius:0; padding:0 5px;
         }
         QFrame#card QPushButton#silverAction:disabled {color:#707887;}
+        QFrame#card QPushButton#silverAction:checked {background:#aeb8cb;}
         QFrame#card QPushButton#silverAction:hover {background:#ffffff;}
         QFrame#card QPushButton#silverAction:pressed {background:#aeb8cb;}
         QFrame#card QPushButton#silverAction:focus {border:1px dotted #131c2c;}
@@ -148,7 +166,9 @@ class _Navigation(QTreeWidget):
         self.setObjectName("modernNavigation")
         self.setHeaderHidden(True)
         self.setUniformRowHeights(True)
-        self.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.header().setStretchLastSection(False)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
         self.setExpandsOnDoubleClick(False)
@@ -157,7 +177,7 @@ class _Navigation(QTreeWidget):
 
     def rebuild(self, panel):
         w = self.w
-        font = max(10, min(17, round(11 * panel.scale)))
+        font = max(11, min(17, round(10.5 * panel.scale)))
         signature = (font, w.s["lang"], tuple(w.s["smart_views"]), tuple(w.colors or ()))
         if self.signature == signature:
             return
@@ -165,7 +185,7 @@ class _Navigation(QTreeWidget):
         ui = _palette(w.colors)
         self.setAccessibleName(w.t("Library"))
         self.setIconSize(QSize(font + 2, font + 2))
-        self.setIndentation(max(8, font - 2))
+        self.setIndentation(max(8, font - 3))
         self.setStyleSheet(
             _HEADER % ui
             + f"""
@@ -210,6 +230,11 @@ class _Navigation(QTreeWidget):
         library.setExpanded(True)
         for key, image in _TABS:
             add(key, w.t(key), image)
+        # Fit built-in labels without trimming. Long user-defined names can
+        # still be read with horizontal scrolling or their plain-text tooltip.
+        self.ensurePolished()
+        self.setColumnWidth(0, self.sizeHintForColumn(0) + 2)
+        self.preferred_width = self.columnWidth(0) + self.verticalScrollBar().sizeHint().width() + 2
 
     def clicked_item(self, item):
         if item is self.links["Library"]:
@@ -274,41 +299,178 @@ _LABELS = {
 }
 
 
-class _Choices(QIdentityProxyModel):
-    """Reuse the library's live, sorted choices without copying their contents."""
+_ALBUMS = {
+    "en": "Albums",
+    "ro": "Albume",
+    "de": "Alben",
+    "es": "Álbumes",
+    "fr": "Albums",
+    "it": "Album",
+    "pt": "Álbuns",
+    "ru": "Альбомы",
+    "zh": "专辑",
+    "ja": "アルバム",
+    "ar": "الألبومات",
+    "hi": "एल्बम",
+}
 
-    def __init__(self, combo, view):
+
+class _Choices(QAbstractTableModel):
+    """Show counts against the same source choices as the shared filter bar."""
+
+    def __init__(self, field, bar, view):
         super().__init__(view)
-        self.combo = combo
-        self.setSourceModel(combo.model())
+        self.field = field
+        self.combo = bar.combos[field]
+        self.bar = bar
+        self.choices = None
+        self.headers = ()
+        self.order = []
+        self.sort_column = 0
+        self.reverse = False
+
+    def rowCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else len(self.order)
+
+    def columnCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else 3
 
     def headerData(self, section, orientation, role):
-        if role == Qt.ItemDataRole.DisplayRole:
-            return QObject.parent(self).accessibleName()
+        if (
+            orientation == Qt.Orientation.Horizontal
+            and role in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.ToolTipRole)
+            and section < len(self.headers)
+        ):
+            return self.headers[section]
+
+    def data(self, index, role):
+        if index.isValid() and role in (
+            Qt.ItemDataRole.DisplayRole,
+            Qt.ItemDataRole.AccessibleTextRole,
+            Qt.ItemDataRole.ToolTipRole,
+        ):
+            return str(self.rows[self.order[index.row()]][index.column()])
+
+    def stale(self, query):
+        # LibraryBar replaces this list only when the parent filter, locale,
+        # source order or indexed metadata change. Playback sync is frequent.
+        return self.choices is not self.bar.choices[self.field] or self.query != query
+
+    def rebuild(self, hits, query):
+        bar, field = self.bar, self.field
+        w = bar.player
+        artists = field == "artist"
+        self.headers = (
+            (w.t("Artist"), _ALBUMS[w.s["lang"]], w.t("Tracks"))
+            if artists
+            else (w.t("Album"), w.t("Tracks"), "Year" if w.s["lang"] == "en" else w.t("Date"))
+        )
+        self.choices = bar.choices[field]
+        self.query = query
+        # The parent level already includes media, genre and Smart View
+        # constraints. Keeping it independent of the current selection makes
+        # sibling counts useful when browsing from one artist to the next.
+        indices = bar.levels["genre" if artists else "artist"][1]
+        data = w.lookup.data
+        totals, groups = {}, {}
+        albums = set()
+        tracks = 0
+        for i in indices:
+            if hits is not None and i not in hits:
+                continue
+            entry = data.get(bar.rows[i]) or {}
+            key = (entry.get(field) or "").strip()
+            totals[key] = totals.get(key, 0) + 1
+            tracks += 1
+            if artists:
+                album = (entry.get("album") or "").strip()
+                if album:
+                    albums.add(album)
+                    groups.setdefault(key, set()).add(album)
+            else:
+                year = (entry.get("date") or "")[:4]
+                if year.isdigit():
+                    groups[key] = year if groups.get(key, year) == year else "—"
+        count = len(totals) - int("" in totals)
+        if w.s["lang"] == "en":
+            noun = field if count == 1 else field + "s"
+            label = f"All ({count} {noun})"
+        else:
+            label = f"{self.combo.itemText(0)} ({count})"
+        self.rows = [(label, len(albums), tracks) if artists else (label, tracks, "")]
+        for key in self.choices[1:]:
+            label = key or w.t("Unknown")
+            n = totals.get(key, 0)
+            self.rows.append(
+                (label, len(groups.get(key, ())), n) if artists else (label, n, groups.get(key, ""))
+            )
+
+    def reorder(self):
+        # The first row always clears the filter. All other source indices
+        # stay tied to the combo, including after a numeric sort.
+        self.order = list(range(1, len(self.rows)))
+        if self.sort_column:
+            self.order.sort(key=lambda i: self.rows[i][self.sort_column], reverse=self.reverse)
+        elif self.reverse:
+            self.order.reverse()
+        self.order.insert(0, 0)
+        self.positions = {source: row for row, source in enumerate(self.order)}
 
 
 class _Browser(QTreeView):
-    def __init__(self, combo, parent):
+    def __init__(self, field, bar, parent):
         super().__init__(parent)
         self.setObjectName("modernBrowser")
         self.setRootIsDecorated(False)
         self.setUniformRowHeights(True)
         self.setAlternatingRowColors(True)
-        self.setModel(_Choices(combo, self))
+        self.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.setHorizontalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.setModel(_Choices(field, bar, self))
         self.selectionModel().currentChanged.connect(self.choose)
+        header = self.header()
+        header.setSectionsClickable(True)
+        header.setStretchLastSection(False)
+        header.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        header.setDefaultAlignment(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter)
+        header.setSortIndicator(0, Qt.SortOrder.AscendingOrder)
+        header.setSortIndicatorShown(True)
+        header.sortIndicatorChanged.connect(self.sort_changed)
 
     def choose(self, index):
         if index.isValid():
-            self.model().combo.setCurrentIndex(index.row())
+            model = self.model()
+            model.combo.setCurrentIndex(model.order[index.row()])
 
-    def sync(self, label):
-        combo = self.model().combo
-        if self.accessibleName() != label:
-            self.setAccessibleName(label)
-            self.header().viewport().update()
-        if self.currentIndex().row() != combo.currentIndex():
-            with QSignalBlocker(self.selectionModel()):
-                self.setCurrentIndex(self.model().index(combo.currentIndex(), 0))
+    def sort_changed(self, section, order):
+        model = self.model()
+        model.sort_column = section
+        model.reverse = order == Qt.SortOrder.DescendingOrder
+        if model.choices is not None:
+            self.sync(resort=True)
+
+    def sync(self, hits=None, query="", *, resort=False):
+        model = self.model()
+        with QSignalBlocker(self.selectionModel()):
+            if resort or model.stale(query):
+                model.beginResetModel()
+                if not resort:
+                    model.rebuild(hits, query)
+                model.reorder()
+                model.endResetModel()
+                self.setAccessibleName(model.headers[0])
+            row = model.positions.get(model.combo.currentIndex(), 0)
+            if self.currentIndex().row() != row:
+                self.setCurrentIndex(model.index(row, 0))
+        metrics = self.header().fontMetrics()
+        for col in (1, 2):
+            pad = 26 if col == model.sort_column else 14
+            width = max(
+                metrics.horizontalAdvance(model.headers[col]) + pad,
+                metrics.horizontalAdvance("88888") + 12,
+            )
+            if self.columnWidth(col) != width:
+                self.setColumnWidth(col, width)
 
 
 class _Contents(QObject):
@@ -345,15 +507,28 @@ class _Contents(QObject):
         self.enqueue = button(self.enqueue_tracks)
         self.info = button(self.toggle_info)
         self.library = button(self.menu)
+        self.tools = []
+        for image, action in (
+            ("panels-top-left", self.toggle_info),
+            ("list-filter", self.toggle_filters),
+            ("columns", w.choose_columns),
+        ):
+            tool = button(action)
+            tool.setIcon(icon(image, "#171b25"))
+            tool.setCheckable(image != "columns")
+            self.tools.append(tool)
         self.panes = QWidget(panel)
         row = QHBoxLayout(self.panes)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(5)
-        self.browsers = {}
-        for field in ("artist", "album"):
-            browser = _Browser(w.library_bar.combos[field], self.panes)
-            row.addWidget(browser, 4 if field == "artist" else 3)
-            self.browsers[field] = browser
+        self.browsers = {
+            field: _Browser(field, w.library_bar, self.panes) for field in ("artist", "album")
+        }
+        row.addWidget(self.browsers["artist"], 1)
+        self.albums = QVBoxLayout()
+        self.albums.setSpacing(1)
+        self.albums.addWidget(self.browsers["album"], 1)
+        row.addLayout(self.albums, 1)
 
         self.scrollbars = [
             bar
@@ -377,11 +552,32 @@ class _Contents(QObject):
         self.cover.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.cover_key = None
         body.addWidget(self.cover)
-        metadata = QVBoxLayout()
-        metadata.setSpacing(0)
-        body.addLayout(metadata, 1)
-        for field in (self.artist, self.album, self.track):
-            metadata.addWidget(field)
+        self.technical = QFrame()
+        self.technical.setObjectName("modernTechnical")
+        self.tags = {}
+        self.duration = Elided("modernLine")
+        self.format = Elided("modernLine")
+        self.bitrate = Elided("modernLine")
+        for parent, items in (
+            (None, (("Artist", self.artist), ("Album", self.album), ("Genre", self.track))),
+            (
+                self.technical,
+                (("Time", self.duration), ("Format", self.format), ("Bitrate", self.bitrate)),
+            ),
+        ):
+            grid = QGridLayout(parent)
+            grid.setContentsMargins(2, 1, 2, 1)
+            grid.setSpacing(1)
+            grid.setColumnStretch(1, 1)
+            for row, (name, value) in enumerate(items):
+                tag = self.tags[name] = QLabel()
+                tag.setObjectName("modernTag")
+                grid.addWidget(tag, row, 0)
+                grid.addWidget(value, row, 1)
+            if parent is None:
+                body.addLayout(grid, 3)
+            else:
+                body.addWidget(parent, 2)
         w.table.selectionModel().currentChanged.connect(self.update_info)
         w.table.selectionModel().selectionChanged.connect(self.update_actions)
 
@@ -470,6 +666,8 @@ class _Contents(QObject):
         self.minimum = w.table.verticalHeader().minimumSectionSize()
         header = w.table.horizontalHeader()
         self.original_order = [header.logicalIndex(i) for i in range(header.count())]
+        for tool in self.tools:
+            self.top.insertWidget(self.top.indexOf(w.search), tool)
         self.top.insertWidget(self.top.indexOf(w.search), self.search_label)
         self.top.addWidget(self.clear)
         self.foot.insertWidget(0, self.play)
@@ -504,6 +702,7 @@ class _Contents(QObject):
         self.beside_albums = False
         self.library.hide()
         for widget in (
+            *self.tools,
             self.play,
             self.enqueue,
             self.info,
@@ -598,10 +797,12 @@ class _Contents(QObject):
         # Never inspect a file or contact a station while scrolling.
         info = w.lookup.get(src) or basic_info(src)
         self.title.show_text(w.entry_override(i) or info["title"])
-        self.artist.show_text(w.t("Artist") + "   " + (info.get("artist") or "—"))
-        self.album.show_text(w.t("Album") + "   " + (info.get("album") or "—"))
-        attrs = (info.get("genre"), info.get("date"), info.get("fmt"))
-        self.track.show_text("   ·   ".join(str(item) for item in attrs if item))
+        self.artist.show_text(info.get("artist") or "—")
+        self.album.show_text(info.get("album") or "—")
+        self.track.show_text(info.get("genre") or "—")
+        self.duration.show_text(clock(info["length"]) if info.get("length") else "—")
+        self.format.show_text(info.get("fmt") or "—")
+        self.bitrate.show_text(f"{info['bitrate']} kbps" if info.get("bitrate") else "—")
         cover = w.art.art if src == w.src else None
         size = self.cover.width() - 6
         key = (cover.cacheKey() if cover else 0, size)
@@ -632,6 +833,9 @@ class _Contents(QObject):
         w.search.setFixedHeight(height)
         for button in (self.clear, self.play, self.enqueue, self.info):
             button.setFixedHeight(height)
+        for button in self.tools:
+            button.setFixedSize(height + 6, height)
+            button.setIconSize(QSize(height - 4, height - 4))
         self.play.setMinimumWidth(round(52 * z))
         self.enqueue.setMinimumWidth(round(52 * z))
         self.library.setStyleSheet(
@@ -653,10 +857,10 @@ class _Contents(QObject):
         w.empty.setStyleSheet(
             "background:{bg};color:{text};border:1px solid {header};".format(**ui)
         )
-        self.panes.setFixedHeight(min(round(120 * z), round(bounds.height() * 0.37)))
-        self.detail_height = max(78, 6 * font + 12)
-        self.cover.setFixedWidth(self.detail_height - font - 7)
-        self.wide = bounds.width() >= round(570 * z)
+        self.panes.setFixedHeight(min(round(137 * z), round(bounds.height() * 0.4)))
+        self.detail_height = min(8 * font + 6, round(bounds.height() * 0.33))
+        self.compact_height = 4 * font + 6
+        self.wide = bounds.width() >= 44 * font and self.panes.height() >= 10 * font + 6
         self.room = bounds.height() >= 15 * font + 60
         self.short = bounds.height() < 180
         if self.short:
@@ -666,8 +870,13 @@ class _Contents(QObject):
     def sync(self):
         w = self.w
         library = w.view == "Library"
-        browser = library and self.room and w.library_bar.values["kind"] == "audio"
-        clear, enqueue, show, hide, _ = _LABELS[w.s["lang"]]
+        browser = (
+            library
+            and self.room
+            and w.library_bar.values["kind"] == "audio"
+            and not w.waiting_search
+        )
+        clear, enqueue, show, hide, filters = _LABELS[w.s["lang"]]
         self.search_label.setText(w.t("Search"))
         w.search.setPlaceholderText("")
         self.library.setText(w.t("Library"))
@@ -675,6 +884,8 @@ class _Contents(QObject):
         self.play.setText(w.t("Play"))
         self.enqueue.setText(enqueue)
         self.info.setText(hide if self.show_info else show)
+        for name, tag in self.tags.items():
+            tag.setText(w.t(name))
         self.update_actions()
         w.library_bar.setVisible(library and self.filters)
         w.library_bar.picker.setVisible(library and self.filters and not self.short)
@@ -689,20 +900,45 @@ class _Contents(QObject):
         else:
             self.order_columns(self.original_order)
         if browser:
-            for field, pane in self.browsers.items():
-                pane.sync(w.t(field.capitalize()))
-        # On the wide Audio layout the cover and metadata live beside the
-        # linked album list. Reuse the same view to follow keyboard selection.
+            query = w.search.text().strip()
+            hits = None
+            for pane in self.browsers.values():
+                model = pane.model()
+                if query and hits is None and model.stale(query):
+                    bar = w.library_bar
+                    if bar.values["artist"] is None and bar.values["album"] is None:
+                        hits = set(w.visible)
+                    else:
+                        hits = set(w.lookup.filter_rows(bar.rows, query)[0])
+                pane.sync(hits, query)
+        # On Audio the album list shares its column with compact details.
+        # Keep the same metadata view when moving back to Local Media.
         beside = browser and self.wide
-        self.details.setFixedHeight(self.panes.height() if beside else self.detail_height)
+        self.details.setFixedHeight(self.compact_height if beside else self.detail_height)
+        self.cover.setFixedWidth(
+            self.compact_height - 2
+            if beside
+            else self.detail_height - self.title.sizeHint().height() - 3
+        )
+        self.title.setVisible(not beside)
+        self.technical.setVisible(not beside)
         if beside != self.beside_albums:
             self.beside_albums = beside
             if beside:
-                self.panes.layout().addWidget(self.details, 5)
+                self.albums.addWidget(self.details)
             else:
                 self.layout.addWidget(self.details)
         detail = self.room and (not browser or beside) and bool(w.visible)
-        self.info.setVisible(detail)
+        for tool, label in zip(
+            self.tools, (self.info.text(), filters, w.t("Columns")), strict=True
+        ):
+            tool.setAccessibleName(label)
+            tool.setToolTip(label)
+            tool.setVisible(browser)
+        self.tools[0].setEnabled(detail)
+        self.tools[0].setChecked(self.show_info and detail)
+        self.tools[1].setChecked(self.filters)
+        self.info.setVisible(detail and not browser)
         self.details.setVisible(detail and self.show_info)
         self.update_info()
 
@@ -735,6 +971,12 @@ def arrange(panel):
         if not hasattr(panel, "navigation"):
             panel.navigation = _Navigation(panel)
             panel.contents = _Contents(panel)
+        panel.navigation.rebuild(panel)
+        width = min(
+            max(width, panel.navigation.preferred_width),
+            bounds.width() - round(17 * z) - 480,
+            round(bounds.width() * 0.24),
+        )
         panel.contents.resize(bounds, width)
         panel.navigation.show()
         sync(panel)

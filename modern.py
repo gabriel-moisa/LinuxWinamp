@@ -5,9 +5,10 @@ from functools import partial
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
+import modern_lcd
 from modern_art import blit, color
 from skin import MODERN_HEIGHT, MODERN_WIDTH
-from skin_render import display_text, gradient, polygon
+from skin_render import display_text, gradient
 
 INK = "#16263e"
 LIGHT = "#e7f3ff"
@@ -67,7 +68,7 @@ def titlebar(panel):
     blit(p, sheet, width - 10, 0, 43, 0, 10, 18)
     main = panel.key == "main"
     name = {
-        "main": "WINAMP",
+        "main": "LinuxWinamp",
         "playlist": "PLAYLIST EDITOR",
         "library": "MEDIA LIBRARY",
         "eq": "EQUALIZER",
@@ -75,6 +76,9 @@ def titlebar(panel):
     }[panel.key]
     end = width - (47 if main else 35)
     center = width // 2
+    dim = panel.s["skin_dim_titles"] and (
+        not panel.isActiveWindow() or panel.desk.focus_key() != panel.key
+    )
     if panel.shaded and panel.key == "playlist":
         label(
             p,
@@ -84,21 +88,36 @@ def titlebar(panel):
             LIGHT,
         )
     else:
-        half = len(name) * 4 + 3
-        for start, stop in [(21, center - half), (center + half, end)]:
+        p.save()
+        font = QFont("Liberation Sans")
+        font.setPixelSize(12)
+        font.setBold(True)
+        font.setHintingPreference(QFont.HintingPreference.PreferFullHinting)
+        font.setLetterSpacing(QFont.SpacingType.AbsoluteSpacing, 0.3)
+        p.setFont(font)
+        half = (p.fontMetrics().horizontalAdvance(name) + 1) // 2
+        left = 21 if main or panel.isWindow() else 5
+        sy = 110 if dim else 100
+        for start, stop in [(left, center - half - 5), (center + half + 5, end)]:
             if stop - start < 21:
                 continue
-            blit(p, sheet, start, 4, 0, 100, 10, 9)
-            blit(p, sheet, start + 10, 4, 10, 100, 10, 9, dw=stop - start - 20)
-            blit(p, sheet, stop - 10, 4, 43, 100, 10, 9)
+            blit(p, sheet, start, 4, 0, sy, 10, 9)
+            blit(p, sheet, start + 10, 4, 10, sy, 10, 9, dw=stop - start - 20)
+            blit(p, sheet, stop - 10, 4, 43, sy, 10, 9)
+        if dim:
+            p.setOpacity(0.5)
         box = QRect(center - half, 0, half * 2, 17)
-        label(p, box.translated(1, 1), name, 12, "#101a2d")
-        label(p, box, name, 12, color(p.modern_groups, "TitlebarText", "#e1e9fa"))
+        p.setPen(Qt.GlobalColor.black)
+        p.drawText(box.translated(1, 1), Qt.AlignmentFlag.AlignCenter, name)
+        p.setPen(QColor(color(p.modern_groups, "TitlebarText", "#ffffff")))
+        p.drawText(box, Qt.AlignmentFlag.AlignCenter, name)
+        blit(p, "window/titlebar_overlay.png", box.x(), 4, dw=box.width())
+        p.restore()
     buttons = [
         (
             "Restore" if panel.shaded else "Compact mode",
             width - 29,
-            60,
+            140 if panel.shaded else 60,
             partial(panel.desk.shade, panel.key),
         ),
         ("Hide", width - 17, 80, panel.w.close if main else partial(panel.desk.toggle, panel.key)),
@@ -110,7 +129,7 @@ def titlebar(panel):
     for name, x, sy, action in buttons:
         down = panel.control(name, x, 3, 12, 12, action)
         blit(p, sheet, x - 1, 4, 60, 100, 13, 11)
-        blit(p, sheet, x, 4, 40 if down else 0, sy, 11, 10)
+        blit(p, sheet, x, 4, 40 if down else 60 if dim else 0, sy, 11, 10)
     if panel.w.colors and not p.modern_groups:
         tint = QColor(panel.w.colors[0])
         tint.setAlpha(78)
@@ -313,9 +332,7 @@ def screen(panel):
         w.jump,
         reset=lambda: w.edit_tags(w.src) if w.src else None,
     )
-    panel.control(
-        "Waveform" if not s["waveform"] else "Spectrum", width - 94, 50, 85, 31, w.toggle_visual
-    )
+    modern_lcd.controls(panel)
 
 
 def main_face(panel):
@@ -392,11 +409,13 @@ def fields(panel):
     width = panel.logical_width
     shift = panel.logical_height - MODERN_HEIGHT if expanded else 0
     values = [
-        ("clock", 18, 54 + shift, 81, 23),
-        ("spectrum", width - 144, 50 + shift, 87, 32),
+        ("clock", 18, 54 + shift, 81, 24),
+        ("spectrum", width - 144, 50 + shift, 90, 33),
         ("title", 11, 81 + shift, width - 59, 19),
         ("seek", 6, 110 + shift, width - 100, 13),
     ]
+    if modern_lcd.has_beat(panel):
+        values.append(("beat", modern_lcd.beat_x(panel), 49 + shift, 167, 31))
     if expanded:
         values.append(("drawer", 4, 56, width - 8, shift - 47))
     return values
@@ -459,32 +478,6 @@ def ticker(panel):
     )
 
 
-def spectrum(panel):
-    p = panel.p
-    scope = panel.w.scope
-    x = panel.logical_width - 144
-    sprite(p, "visualization_background", x + 4, 50)
-    ink = QColor(panel.w.colors[2] if panel.w.colors else "#eff8ff")
-    if scope.waveform:
-        samples = scope.wave
-        if scope.live and len(samples):
-            p.setPen(QPen(ink, 1))
-            p.drawPolyline(
-                polygon(
-                    (x + 10 + i, 64 - 12 * samples[i * len(samples) // 72] / 32768)
-                    for i in range(72)
-                )
-            )
-        else:
-            p.fillRect(x + 10, 64, 72, 1, ink)
-    else:
-        for i in range(24):
-            level = max(scope.data[2 * i : 2 * i + 2], default=0) if scope.live else 0
-            h = 1 + 2 * round(12 * level)
-            p.fillRect(x + 10 + i * 3, 76 - h, 2, h, ink)
-    sprite(p, "visualization_overlay", x, 50)
-
-
 def live_field(panel, field):
     p = panel.p
     p.setRenderHint(
@@ -503,7 +496,9 @@ def live_field(panel, field):
     elif field == "title":
         ticker(panel)
     elif field == "spectrum":
-        spectrum(panel)
+        modern_lcd.draw(panel)
+    elif field == "beat":
+        modern_lcd.beat(panel)
     elif field == "seek":
         size = panel.logical_width - 100
         sprite(p, "seekbar", 6, 110, 0, 0, 10, 13)

@@ -20,11 +20,14 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 
 ## Other checks
 
-- [Menus](../../test_modern_menus.py) follow the focused window. Use **Alt+F**, Left and Right on the main player, a detached playlist and the Library. **Alt+A** opens the current album cover.
+- [Menus](../../test_modern_menus.py) follow the focused window. Use **Alt+F**, Left and Right on the main player, a detached playlist and the Library. **View** has the six module shortcuts and adds Station Info for streams. Open **File** for local file details. **Alt+A** opens the current album cover.
+- [LCD meters](../../test_modern_lcd.py) follow the [four-mode sequence](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/scripts/visualizer.m). Click the analyzer to cycle through spectrum, scope, stereo VU and off. Right-click to change peaks, line width and the [wide BEAT display](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/scripts/beatvisualization.m). At 100% the BEAT strip appears at 530 pixels. With audio playing, move balance fully right to silence the left meter. Turning off the small analyzer leaves an open visualizer running.
+- [Video and Aurora](../../test_modern_vis.py) share playback with the player. Open the empty video page with **Alt+V** and return to visuals with **Ctrl+Shift+K**. The TV control uses Open URL. The native Aurora effect responds to bass, midrange and treble. It stops drawing when paused or hidden.
+- [Load EQ preset](../../test_modern_tools.py) follows the EQ panel’s scale. Try arrow keys, Enter, Escape, double-click and the scrollbar. Laptop Speakers and Headphones keep their distinct curves.
 - [WindowShade](../../test_modern_shade.py) has separate 25-pixel strips for player and playlist. Double-click the title bar to return. Check seek, long titles, hour-long tracks and progressive controls as the strip widens.
 - [Playlist](../../test_modern_playlist.py) preserves selection and track position through resize. Check a large queue, repeated items, scroll thumb drag and the footer buttons.
 - [Themes](../../test_modern_eq.py) include Default and 66 additional Winamp Modern variants. Check the text on highlighted rows as well as the main player and drawer. Try **Good Ol' Winamp** and **BubbleGum**, then return to Default.
 
 ## Remaining visual differences
 
-Qt draws localized text, some title labels, menus and dialogs. Font availability, fractional zoom and desktop scaling can change the pixels. The Library uses LinuxWinamp's media types, metadata and Smart Views. Its navigation icons and the fallback cover differ from the Windows player. Only the bundled skin is supported here. The renderer does not execute MAKI scripts or import arbitrary Modern or Bento packages.
+The main title reads **LinuxWinamp**. Qt draws localized text, title labels, menus and dialogs. Font availability, fractional zoom and desktop scaling can change the pixels. The Library uses LinuxWinamp's media types, metadata and Smart Views. Its navigation icons and the fallback cover differ from the Windows player. Only the bundled skin is supported here. The renderer does not execute MAKI scripts or import arbitrary Modern or Bento packages.

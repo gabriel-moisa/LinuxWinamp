@@ -117,6 +117,10 @@ def layout_defaults():
         "skin_shaded": [],
         "skin_wide": False,
         "modern_visual": False,
+        "modern_lcd": "sync",
+        "modern_beat": True,
+        "modern_peaks": True,
+        "modern_thin": False,
         "modern_width": MODERN_WIDTH,
         "modern_vis_height": VIS_HEIGHT,
         "skin_aligned": False,
@@ -247,6 +251,8 @@ def valid_layout(raw):
     }
     if not MODERN_WIDTH <= state["modern_width"] <= 4096:
         state["modern_width"] = MODERN_WIDTH
+    if state["modern_lcd"] not in ("sync", "vu", "off"):
+        state["modern_lcd"] = "sync"
     if not 120 <= state["modern_vis_height"] <= 2160:
         state["modern_vis_height"] = VIS_HEIGHT
     if not 100 <= state["skin_scale"] <= 400:

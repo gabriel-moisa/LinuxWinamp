@@ -155,12 +155,12 @@ class TestModernMenus(WindowCase):
         items = self.click(panel, "View")
         self.assertTrue(items["Playlist Editor\tAlt+E"].isChecked())
         self.assertFalse(items["Equalizer\tAlt+G"].isChecked())
-        self.assertNotIn("Video\tAlt+V", items)
+        self.assertFalse(items["Video\tAlt+V"].isChecked())
         items["Equalizer\tAlt+G"].trigger()
         self.assertTrue(desk.panels["eq"].isVisible())
         items = self.click(panel, "View")
         self.assertTrue(items["Equalizer\tAlt+G"].isChecked())
-        modes = actions(items["Visualizations"].menu())
+        modes = actions(items["Visualizations\tCtrl+Shift+K"].menu())
         active = "Waveform" if w.scope.waveform else "Spectrum"
         other = "Spectrum" if w.scope.waveform else "Waveform"
         self.assertTrue(modes[active].isChecked())
@@ -169,6 +169,37 @@ class TestModernMenus(WindowCase):
         self.assertEqual(w.scope.waveform, active == "Waveform")
         modes[other].trigger()
         self.assertEqual(w.scope.waveform, other == "Waveform")
+
+    def test_video_shortcut_before_opening_a_movie_and_visualizer_switch(self):
+        w = self.w
+        main = self.open().panels["main"]
+        items = self.click(main, "View")
+        self.assertEqual(
+            list(items),
+            [
+                "Playlist Editor\tAlt+E",
+                "Video\tAlt+V",
+                "Media Library\tAlt+L",
+                "Visualizations\tCtrl+Shift+K",
+                "Equalizer\tAlt+G",
+                "Album Art\tAlt+A",
+            ],
+        )
+        items["Video\tAlt+V"].trigger()
+        self.assertTrue(main.expanded and main.video_page)
+        self.assertTrue(self.click(main, "View")["Video\tAlt+V"].isChecked())
+        self.assertIn("Open video", main.controls)
+        QTest.keyClick(main, Qt.Key.Key_V, Qt.KeyboardModifier.AltModifier)
+        self.assertFalse(main.expanded)
+        QTest.keyClick(main, Qt.Key.Key_V, Qt.KeyboardModifier.AltModifier)
+        self.assertTrue(main.expanded and main.video_page)
+        keys = Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier
+        QTest.keyClick(main, Qt.Key.Key_K, keys)
+        self.assertTrue(main.expanded)
+        self.assertFalse(main.video_page)
+        QTest.keyClick(main, Qt.Key.Key_K, keys)
+        self.assertFalse(main.expanded)
+        self.assertFalse(w.video_seen)
 
     def test_moving_from_options_to_the_visualizer_does_not_open_a_menu(self):
         desk = self.open()
@@ -212,10 +243,10 @@ class TestModernMenus(WindowCase):
             self.assertTrue(items["Video\tAlt+V"].isChecked())
             items["Video\tAlt+V"].trigger()
             toggle.assert_called_once()
-            items["Album Art · File info…"].trigger()
+            self.click(panel, "File")["Album Art · File info…"].trigger()
             info.assert_called_once_with(DEMO)
             w.queue[:] = ["https://example.test/stream"]
-            self.assertFalse(any("File info" in key for key in self.click(panel, "View")))
+            self.assertFalse(any("File info" in key for key in self.click(panel, "File")))
 
     def test_editor_sorts_and_exports_queue_while_browsing_a_named_playlist(self):
         w = self.w

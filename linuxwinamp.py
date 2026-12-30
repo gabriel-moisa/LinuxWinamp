@@ -207,6 +207,7 @@ class Window(PlaylistEditor, Player):
             self.setWindowState(Qt.WindowState.WindowMaximized)
         self.shortcuts()
         self.engine.visual.connect(self.visual)
+        self.engine.levels.connect(self.stereo_levels)
         self.engine.frame.connect(self.show_frame)
         self.engine.stopped.connect(self.reset_video)
         self.watcher = WatchController(self)
@@ -772,6 +773,8 @@ class Window(PlaylistEditor, Player):
 
     def update_visuals(self):
         visible = self.player_visible() and not self.compact
+        stereo = False
+        mode = "waveform" if self.scope.waveform else "spectrum"
         if self.desk:
             main = self.desk.panels["main"]
             from modern_shade import has_visual
@@ -779,16 +782,29 @@ class Window(PlaylistEditor, Player):
             visible = (
                 visible and not self.desk.main_hidden and (not main.shaded or has_visual(main))
             )
-            if main.visual_window and main.visual_window.isVisible():
+            detached = main.visual_window and main.visual_window.isVisible()
+            if main.modern and not main.shaded:
+                from modern_lcd import has_beat
+
+                lcd = self.s["modern_lcd"]
+                stereo = visible and (lcd == "vu" or (has_beat(main) and self.s["modern_beat"]))
+                drawer = main.expanded and not (self.inline_video or main.video_page)
+                if lcd != "sync" and not drawer and not detached:
+                    mode = None
+            if detached:
                 visible = True
-        mode = "waveform" if self.scope.waveform else "spectrum"
-        self.engine.set_visual_mode(mode if visible else None)
+        self.engine.set_visual_mode(mode if visible else None, stereo)
         if self.inline_video:
             self.engine.set_video_visible(visible)
         if visible and not self.scope.live and not self.desk:
             self.scope.idle_preview(self.src, self.info())
         else:
             self.scope.cancel()
+
+    def stereo_levels(self, left, right):
+        if self.desk:
+            self.scope.stereo(left, right)
+            self.desk.panels["main"].update_display("meters")
 
     def visual(self, bins, wave):
         self.record_playback()
@@ -1373,6 +1389,13 @@ class Window(PlaylistEditor, Player):
         self.exec_menu(menu, anchor)
 
     def exec_menu(self, menu, anchor=None):
+        if self.desk and self.desk.panels["main"].modern:
+            from modern_menus import style_popup
+
+            parent = menu.parentWidget()
+            if parent is self or parent in self.desk.panels.values():
+                key = self.desk.focus_key() if parent is self else parent.key
+                style_popup(menu, self.desk.panels[key])
         if isinstance(anchor, QWidget):
             anchor = anchor.mapToGlobal(anchor.rect().bottomLeft())
         menu.exec(anchor if isinstance(anchor, QPoint) else QCursor.pos())
@@ -2761,6 +2784,21 @@ class Window(PlaylistEditor, Player):
                 self.video.hide()
             else:
                 self.show_video()
+        elif self.desk and self.desk.panels["main"].modern:
+            import modern_vis
+
+            main = self.desk.panels["main"]
+            if self.desk.main_hidden:
+                self.desk.toggle_main()
+            if main.expanded and main.video_page:
+                modern_vis.show_video(main, False)
+                main.toggle_drawer()
+            else:
+                if main.shaded:
+                    self.desk.shade("main")
+                if not main.expanded:
+                    main.toggle_drawer()
+                modern_vis.show_video(main, True)
 
     def add_video_menu(self, parent):
         if self.video_seen:
