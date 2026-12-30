@@ -1,5 +1,7 @@
 # LinuxWinamp
 
+**În testare pentru 0.5.2** · Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio). La prima pornire apare interfața **LinuxWinamp**. Alege **Ctrl+Alt+W → Modern Silver** pentru a schimba skinul. Playerul reține alegerea.
+
 **Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Winamp feature inventory and implementation plan (English)](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md)
 
 LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.
@@ -244,7 +246,14 @@ Rezultatele din **J** se actualizează când apar piese noi sau se încarcă tit
 
 În coadă sau în rezultatele căutării, alege **Solicită piesa** sau folosește **Alt+clic**. Dacă asculți A din lista A, B, C și soliciți C, vei auzi A, C, B. Lista rămâne în ordinea inițială. Numărul din paranteze drepte arată poziția cererii. În **Cereri** poți schimba ordinea, elimina o cerere sau goli lista de cereri. În modul aleatoriu, după cereri se reia ordinea stabilită anterior.
 
-Pe Xfce, Alt+clic poate muta fereastra. Poți folosi butonul din căutare sau meniul contextual. Din **Cereri** poți activa clicul cu butonul din mijloc sau tasta **Q**. Implicit, **Q** mută selecția după piesa curentă. Cererile se șterg la închidere. Dacă activezi păstrarea lor la înlocuirea listei, o piesă trebuie să apară de același număr de ori în ambele liste pentru ca playerul să regăsească exemplarul cerut.
+Pe Xfce, Alt+clic poate muta fereastra. Poți folosi butonul din căutare sau meniul contextual. Din **Cereri** poți activa clicul cu butonul din mijloc sau tasta **Q**. Implicit, **Q** mută selecția după piesa curentă. Cererile nesalvate se șterg la închidere. Dacă activezi păstrarea lor la înlocuirea listei, o piesă trebuie să apară de același număr de ori în ambele liste pentru ca playerul să regăsească exemplarul cerut.
+
+**În testare pentru 0.5.2**
+
+* În **Cereri**, alege **Salvează ca…** pentru a păstra o copie independentă. Bifează **Favorită** ca să apară la începutul listei. **Încarcă** înlocuiește cererile curente cu cele regăsite în playlist și arată câte au fost omise. Dacă nu se potrivește nimic, cererile curente se păstrează.
+* **Încarcă la pornire** este dezactivată implicit. Dacă alegi o listă, playerul îi încarcă cererile compatibile fără să pornească redarea.
+* În bibliotecă sau într-un playlist, apasă clic dreapta pe selecție și deschide **Cereri**. Poți pune piesele la început sau la final ori le poți reda imediat. Pentru toate rezultatele unei vizualizări inteligente, alege **Solicită piesele găsite**. Playerul adaugă în coadă doar exemplarele care lipsesc și păstrează vizualizarea deschisă.
+* Cât timp fereastra **Cereri** este deschisă, playerul verifică în fundal fișierele locale. Pentru un rând marcat **Lipsă**, alege **Localizează fișierul**. Noua cale se aplică și cererilor salvate. Posturile radio și unitățile indisponibile rămân nemarcate.
 
 Deschide meniul unui rând cu clic dreapta sau **Shift+F10**. În modul clasic ai și meniul **Misc**. Editorul clasic lucrează pe coada curentă, inclusiv când biblioteca afișează alt playlist.
 
@@ -254,6 +263,8 @@ Deschide meniul unui rând cu clic dreapta sau **Shift+F10**. În modul clasic a
 * **Sortează după** permite sortarea după titlul afișat, numele fișierului sau dosar și nume. Într-un tabel filtrat se reordonează doar pozițiile vizibile.
 
 ## Playlisturi și radio
+
+**În testare pentru 0.5.2** · Alege **Importă dosarul cu liste de redare** pentru a căuta și în subdosare. Verifică numărul de piese și calea fiecărui playlist, apoi lasă bifate doar listele dorite și apasă **Importă liste de redare**. Poți anula fără să salvezi nimic. Playerul omite legăturile simbolice și listele goale sau imposibil de citit. Coada și redarea rămân neschimbate.
 
 Când creezi, imporți sau modifici o listă cu nume, profilul principal scrie o copie M3U8 în `~/Music`. Pentru listele vechi, copia apare la următoarea modificare. Dacă există deja un alt fișier cu acel nume sau ai modificat copia în alt program, playerul alege un nume liber, de exemplu `Seară (2).m3u8`. Redenumirea sau ștergerea listei în player păstrează fișierele anterioare pe disc. Copiile pot conține adrese radio private. Verifică-le înainte de a le distribui.
 

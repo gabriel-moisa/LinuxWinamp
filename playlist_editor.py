@@ -8,6 +8,7 @@ from PyQt6.QtWidgets import QLineEdit
 
 from columns import COUNTRY_TAG, search_key
 from media import basic_info, metadata
+from playback_order import match_selection, request_entries
 from playlist_review import refresh_selected, review
 from playlists import CONTROL, SCHEME, clean_title, normalize, web
 from request_dialog import show_requests
@@ -32,6 +33,69 @@ class PlaylistEditor:
     def toggle_requests(self, indices):
         if self.requests.toggle(indices):
             self.requests_changed()
+
+    def request_tracks(self, entries, titles, placement):
+        """Reuse matching queue occurrences in order, appending only the shortfall."""
+        if not entries:
+            return
+        size = len(self.queue)
+        picked = []
+        added_titles = {}
+        for row, index in enumerate(match_selection(self.queue, entries)):
+            if index is None:
+                index = len(self.queue)
+                if str(row) in titles:
+                    added_titles[str(index)] = titles[str(row)]
+                self.queue.append(entries[row][0])
+            picked.append(index)
+        if len(self.queue) > size:
+            if added_titles:
+                self.set_entry_titles("", self.entry_titles(queue=True) | added_titles)
+            if not size:
+                self.shuffle_order.reset()
+                self.track_changed()
+            self.shuffle_order.appended(size, len(self.queue) - size)
+            self.refresh_background()
+            self.dirty()
+        selected = set(picked)
+        others = [i for i in self.requests.pending if i not in selected]
+        if self.requests.set_pending(others + picked if placement == "last" else picked + others):
+            self.requests_changed()
+        if placement == "now":
+            position = self.table_position()
+            self.step(1)
+            self.restore_table_position(*position)
+        else:
+            self.show_notice(f"{self.t('Requests')} · {len(self.requests.pending)}")
+
+    def request_menu(self, menu, indices=None):
+        # Snapshot the visible order before the menu opens. A Library scan or
+        # Smart View refresh may change the result positions before the click.
+        title = "Request results" if indices is None else "Requests"
+        submenu = menu.addMenu(self.t(title))
+        if indices is None:
+            indices = self.visible
+        if indices:
+            source = self.collection()
+            entries = (
+                request_entries(source, indices)
+                if self.entry_key() is not None
+                else [[source[i], 0, 1] for i in indices]
+            )
+            titles = self.copy_titles(indices)
+            self.fill(
+                submenu,
+                [
+                    (key, partial(self.request_tracks, entries, titles, placement))
+                    for key, placement in (
+                        ("Request first", "first"),
+                        ("Request last", "last"),
+                        ("Play requests now", "now"),
+                    )
+                ],
+            )
+            submenu.addSeparator()
+        self.fill(submenu, [("Manage requests", partial(show_requests, self))])
 
     def request_click(self, event):
         return (
@@ -93,9 +157,9 @@ class PlaylistEditor:
 
     def playlist_tools(self, indices, index=None, *, queue=False):
         key = self.entry_key(queue)
+        items = [] if key == "" else [partial(self.request_menu, indices=indices)]
         if key is None:
-            return []
-        items = []
+            return items
         if index is None and len(indices) == 1:
             index = indices[0]
         if key == "":

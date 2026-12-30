@@ -381,6 +381,8 @@ class SmartPicker(QWidget):
 
     def menu_entries(self):
         entries = [("New Smart View", self.edit)]
+        if self.player.view == "Library" and self.player.visible:
+            entries.append(self.player.request_menu)
         if self.key:
             entries.append(("Save a copy", lambda: self.edit(copy=True)))
         if self.key and self.key[0] == "saved":

@@ -1,6 +1,6 @@
 # Local checkout recipe. packaging/arch/build.sh builds in a temporary directory.
 pkgname=linuxwinamp
-pkgver=0.5.1
+pkgver=0.5.2
 pkgrel=1
 pkgdesc='Desktop media player with dockable panels and internet radio'
 arch=('any')

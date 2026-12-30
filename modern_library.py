@@ -812,6 +812,7 @@ class _Contents(QObject):
                 [
                     (_LABELS[w.s["lang"]][4], self.toggle_filters, "", self.filters),
                     w.library_bar.picker.submenu,
+                    lambda menu: w.request_menu(menu, w.selected()),
                 ]
             )
         w.menu(items, self.library)

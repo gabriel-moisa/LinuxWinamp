@@ -2061,6 +2061,8 @@ class Editor(Panel):
         self.w.menu(
             [
                 ("Open playlist", self.w.open_list),
+                ("Import playlists", self.w.choose_playlists),
+                ("Import playlist folder", self.w.choose_playlist_folder),
                 ("Save playlist", lambda: self.w.export(queue=True)),
                 ("New playlist", lambda: self.w.prompt_playlist(self.w.queue)),
                 None,

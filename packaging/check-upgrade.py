@@ -35,7 +35,7 @@ def main():
     store = StateStore(config_path())
     previous = root / "expected.json"
     if action == "seed":
-        assert VERSION in ("0.2.0", "0.3.1", "0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0")
+        assert VERSION in ("0.2.0", "0.3.1", "0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0", "0.5.1")
         shutil.copyfile(DEMO, song)
         stations = {f"https://radio.invalid/{i}": f"Station {i}" for i in range(5000)}
         first = next(iter(stations))
@@ -69,11 +69,11 @@ def main():
                 skin_scale=125,
                 skin_module_scales={"eq": 167},
             )
-        if VERSION in ("0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0"):
+        if VERSION in ("0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0", "0.5.1"):
             state.update(modern_lcd="vu", modern_width=807, modern_visual=True)
-        if VERSION in ("0.4.4", "0.4.5", "0.5.0"):
+        if VERSION in ("0.4.4", "0.4.5", "0.5.0", "0.5.1"):
             state["association_prompt_seen"] = True
-        if VERSION == "0.5.0":
+        if VERSION in ("0.5.0", "0.5.1"):
             state.update(
                 skin_layout="v-55 main v eq v playlist v library thinger", skin_keep_size=True
             )
@@ -90,6 +90,7 @@ def main():
     from PyQt6.QtTest import QTest
 
     from linuxwinamp import Window, application
+    from playlist_folder import scan
     from smart import PRESETS
 
     expected = json.loads(previous.read_bytes())
@@ -104,6 +105,12 @@ def main():
     assert not loaded["watch_startup"] and loaded["watch_minutes"] == 0
     assert loaded["entry_titles"] == {}
     assert not any(loaded[k] for k in ("request_q", "request_keep", "request_middle"))
+    assert loaded["request_lists"] == {} and loaded["request_favorites"] == []
+    assert loaded["startup_requests"] == ""
+    fixture = root / "Playlists"
+    fixture.mkdir()
+    (fixture / "Encore.m3u8").write_text(source + "\n")
+    assert scan(fixture, lambda: False) == ([(Path("Encore.m3u8"), [source], {})], 0)
     assert store.catalog_path.is_file()
     app = application()
     assert b"svg" in [bytes(name) for name in QImageReader.supportedImageFormats()]
@@ -128,6 +135,9 @@ def main():
         window.toggle_requests([2])
         window.s["request_q"] = True
         assert window.requests.pending == [2]
+        window.s["request_lists"]["Evening"] = window.requests.snapshot()
+        window.s["request_favorites"] = ["Evening"]
+        window.s["startup_requests"] = "Evening"
         assert window.entry_override(0, queue=True) == ""
         assert window.entry_override(2, queue=True) == "Reprise"
     finally:
@@ -148,6 +158,15 @@ def main():
     assert saved["ratings"] == {source: 4}
     assert saved["entry_titles"] == {"": {"2": [source, "Reprise"]}}
     assert saved["request_q"] and "requests" not in saved
+    assert saved["request_lists"] == {"Evening": [[source, 1, 2]]}
+    assert saved["request_favorites"] == ["Evening"]
+    assert saved["startup_requests"] == "Evening"
+    reopened = Window()
+    try:
+        assert reopened.requests.pending == [2]
+        assert reopened.engine.current is None and reopened.index == 1
+    finally:
+        reopened.shutdown()
     assert song.read_bytes() == Path(DEMO).read_bytes()
     print(f"Installed upgrade {baseline} to {VERSION} preserved settings and collections.")
 

@@ -8,6 +8,8 @@ Check the Linux side in [`playlists.py`](../../playlists.py), [`state.py`](../..
 
 ## Playlist management
 
+The [0.5.2 preview](../../README.md#saved-playlists) adds a cancellable folder import with a choice of playlists and a skipped-file count (LIST-05). The table records the 0.2.0 baseline.
+
 Use a queue that is playing while opening or editing a different saved list. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Library Preferences](https://www.meggamusic.co.uk/winamp/docs/help/Library_Preferences.htm).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |

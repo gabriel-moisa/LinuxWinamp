@@ -234,6 +234,9 @@ class Player(QMainWindow):
         self.import_played = None
         self.shuffle_order = ShuffleOrder()
         self.requests = PlaybackRequests(self.queue)
+        startup = self.s["request_lists"].get(self.s["startup_requests"])
+        if startup:
+            self.requests.set_pending(self.requests.resolve(startup))
         self.mpris = None
         self.engine = Engine(self.s, self)
         self.engine.stopped.connect(self.requests.reset)
@@ -799,6 +802,13 @@ class Player(QMainWindow):
         current = src == self.src
         if current and self.engine.current:
             self.engine.stop()
+        saved = self.requests.relink(self.s["request_lists"], src, replacement)
+        self.s["request_lists"] = saved
+        self.s["request_favorites"] = [
+            name for name in self.s["request_favorites"] if name in saved
+        ]
+        if self.s["startup_requests"] not in saved:
+            self.s["startup_requests"] = ""
         for rows in (self.queue, *self.s["playlists"].values()):
             rows[:] = [replacement if item == src else item for item in rows]
         for entries in self.s["entry_titles"].values():

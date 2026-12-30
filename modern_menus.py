@@ -194,6 +194,7 @@ def _file(panel, menu):
             ("New playlist", w.prompt_playlist, "Ctrl+N"),
             ("Open playlist", w.open_list),
             ("Import playlists", w.choose_playlists),
+            ("Import playlist folder", w.choose_playlist_folder),
         ],
     )
     if panel.key == "playlist":

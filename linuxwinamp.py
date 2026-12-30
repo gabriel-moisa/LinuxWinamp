@@ -1504,6 +1504,7 @@ class Window(PlaylistEditor, Player):
                 ("Open URL", self.url, "Ctrl+L"),
                 ("Open playlist", self.open_list),
                 ("Import playlists", self.choose_playlists),
+                ("Import playlist folder", self.choose_playlist_folder),
                 ("Demo", lambda: self.add([DEMO])),
             ],
             self.sender(),
@@ -1594,6 +1595,7 @@ class Window(PlaylistEditor, Player):
                 ),
                 ("Open playlist", self.open_list),
                 ("Import playlists", self.choose_playlists),
+                ("Import playlist folder", self.choose_playlist_folder),
                 ("Save playlist", self.export, "Ctrl+S"),
                 ("Columns", self.choose_columns),
                 ("Jump to track", self.jump_dialog_open, "Ctrl+Shift+J"),
@@ -1757,6 +1759,20 @@ class Window(PlaylistEditor, Player):
         if path:
             self.relocate(src, path)
 
+    def choose_playlist_folder(self):
+        from playlist_folder import FolderPreview
+
+        if self.import_job:
+            self.show_notice(self.t("Importing playlists"))
+            return
+        folder = QFileDialog.getExistingDirectory(
+            self, self.t("Import playlist folder"), music_location()
+        )
+        if folder:
+            dialog = FolderPreview(self, Path(folder))
+            dialog.open()
+            return dialog
+
     def choose_playlists(self):
         if self.import_job:
             self.show_notice(self.t("Importing playlists"))
@@ -1768,9 +1784,12 @@ class Window(PlaylistEditor, Player):
             music_location(),
             f"{self.t('Playlists')} ({formats});;* (*)",
         )
-        if not paths:
+        if paths:
+            self.start_playlist_import(PlaylistImport(paths))
+
+    def start_playlist_import(self, job):
+        if self.import_job or self.shutting_down:
             return
-        job = PlaylistImport(paths)
         self.import_job = job
         self.show_notice(self.t("Importing playlists"))
         start = (self.view, self.s["playlist"], self.search.text())
@@ -3239,7 +3258,7 @@ class Window(PlaylistEditor, Player):
         self.settings.close()
         if self.equalizer:
             self.equalizer.close()
-        for key in ("station_info", "album_window", "preset_window"):
+        for key in ("station_info", "album_window", "preset_window", "request_dialog"):
             dialog = getattr(self, key, None)
             if dialog:
                 dialog.close()

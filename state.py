@@ -21,6 +21,7 @@ from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, import_presets, valid_gains
 from languages import LANGS
 from panel_layout import PANELS, encode, tree
+from playback_order import saved_requests
 from playlists import LISTS, ext, music_input, read_playlist, web, write_playlist_copy
 from skin import MODERN_WIDTH, VIS_HEIGHT
 from smart import saved_views
@@ -72,6 +73,10 @@ def stage_playlists(files):
         add_named_list(incoming["playlists"], name, rows)
     if not incoming["playlists"]:
         raise ValueError("Usage: linuxwinamp --import-playlist FILE ...")
+    return stage_incoming(incoming)
+
+
+def stage_incoming(incoming):
     parent = config_path().parent
     parent.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=parent, prefix=".importing-") as directory:
@@ -186,6 +191,9 @@ def defaults():
         "request_q": False,
         "request_middle": False,
         "request_keep": False,
+        "request_lists": {},
+        "request_favorites": [],
+        "startup_requests": "",
         "entry_titles": {},
         "reconnect": True,
         "waveform": False,
@@ -234,20 +242,27 @@ def collections(state):
     )
 
 
+def saved_sources(state):
+    for rows in collections(state):
+        yield from rows
+    for entries in state.get("request_lists", {}).values():
+        for src, _, _ in entries:
+            yield src
+
+
 def saved_stations(state):
     names = state["station_names"]
     if not names:
         return {}
     kept = {}
-    for rows in collections(state):
-        for src in rows:
-            if src in kept:
-                continue
-            name = names.get(src)
-            if name and web(src) and valid_text(name) and len(name) <= 512:
-                kept[src] = name
-        if len(kept) == len(names):
-            break
+    for src in saved_sources(state):
+        if src in kept:
+            continue
+        name = names.get(src)
+        if name and web(src) and valid_text(name) and len(name) <= 512:
+            kept[src] = name
+            if len(kept) == len(names):
+                break
     return kept
 
 
@@ -539,6 +554,21 @@ def validate(raw):
     }
     if state["playlist"] not in state["playlists"]:
         state["playlist"] = next(iter(state["playlists"]), "")
+    # Saved requests may refer to a playlist the user will load later.
+    lists = {}
+    for name, entries in state["request_lists"].items():
+        if not (valid_text(name) and name.strip() and name.isprintable()):
+            continue
+        if saved := saved_requests(entries):
+            lists[name] = saved
+    state["request_lists"] = lists
+    state["request_favorites"] = list(
+        dict.fromkeys(
+            name for name in state["request_favorites"] if isinstance(name, str) and name in lists
+        )
+    )
+    if state["startup_requests"] not in lists:
+        state["startup_requests"] = ""
     # Sparse overrides belong to occurrences, never to the media metadata.
     titles = {}
     for name, entries in state["entry_titles"].items():
@@ -571,6 +601,8 @@ def snapshot(state):
     for key, value in state.items():
         if key in ("smart_views", "entry_titles"):
             result[key] = deepcopy(value)
+        elif key == "request_lists":
+            result[key] = {name: [entry.copy() for entry in rows] for name, rows in value.items()}
         elif isinstance(value, list) or key in ("station_names", "ratings", "skin_module_scales"):
             result[key] = value.copy()
         elif isinstance(value, dict):
@@ -698,10 +730,7 @@ class StateStore:
                 catalog["playlists"][name] = rows
                 state["playlists"][name] = []
         changed = self.catalog != catalog
-        if changed or (
-            self.extra_names
-            and not self.extra_names.issubset(src for rows in collections(state) for src in rows)
-        ):
+        if changed or (self.extra_names and not self.extra_names.issubset(saved_sources(state))):
             names = saved_stations(original)
             if len(names) < CATALOG_MIN:
                 return {**original, "station_names": names}, None

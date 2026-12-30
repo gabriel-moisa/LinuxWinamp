@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**0.5.2 in development** · [Saved requests and playlist imports](#052--saved-requests-and-playlist-imports)
+
 **[0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · [Docking and equalizer controls](#051--docking-and-equalizer-controls)
 
 **[0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · [Interface clarity, metadata and audio tools](#050--interface-clarity-metadata-and-audio-tools)
@@ -14,7 +16,7 @@
 
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
 
-**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.5.1 are tentative. A checked box means the change is implemented in the project.
+**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.5.2 are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 
@@ -126,19 +128,27 @@ See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 - [x] Show live gain on hover and drag. Adjust a single band or the preamp with the wheel in 0.5 dB steps, or 0.1 dB with Shift, in Classic and Modern Silver. [Input tests](../../test_eq_input.py)
 - [x] Show the active preset above PRESETS, preserve the selected name across restarts and refresh the browser when the editor changes saved presets. [Preset tests](../../test_equalizer.py) · [Browser tests](../../test_modern_tools.py)
 
-## After 0.5.1 · Proposed priorities
+## 0.5.2 · Saved requests and playlist imports
+
+- [x] Keep the original Modern Silver EQ layout with sharper controls, live readings, wheel adjustments and the active preset. [Drawer checks](../../test_modern_eq.py)
+- [x] REQ-07 · Save named copies of pending requests. Restore matching occurrences on demand or optionally at startup without starting playback. [State and playback tests](../../test_request_lists.py)
+- [x] REQ-08 · Send selected tracks or visible Smart View results to the front or end of the pending list, or play them now. Keep the source view and selection. [Library tests](../../test_saved_requests.py)
+- [x] REQ-09 · Access the same manager from Jump to track, the queue and Library. Mark a saved copy as a favorite without tying it to future edits. [Manager tests](../../test_saved_requests.py)
+- [x] REQ-10 · Check pending local files in the background while the dialog is open. Locate a missing track and update its saved references. [File checks](../../test_request_files.py)
+- [x] LIST-05 · Preview a folder of playlists, including subfolders. Show skipped files, support cancellation and import only checked lists. [Import tests](../../test_playlist_folder.py)
+
+## After 0.5.2 · Proposed priorities
 
 The [inventory](README.md) compares Windows Winamp with LinuxWinamp **0.2.0**. Its counts describe that baseline. The checklists above track later work. The order below is a proposal, with no assigned versions or dates.
 
 | Priority | Proposed milestone | How to verify it |
 | --- | --- | --- |
-| 1 | **Saved requests and playlists** · Extend the [temporary request list](queue.md) with named lists, Library and Smart View actions, and missing-file repair (REQ-07–10). Add [folder import](playlists.md) for saved playlists (LIST-05). | Save two requests for different copies of the same track. Restart, reload and repair a missing path without reordering the playing queue. |
-| 2 | **Album playback** · Add [gapless playback, mono output and buffer controls](sound.md) (MIX-03, OUT-05, OUT-08). | With crossfade off, measure the join between two halves of a continuous recording. Check for missing or repeated samples and verify that Stop and Skip cancel the pending handoff. |
-| 3 | **Library and titles** · Add [cover browsing, per-view searches and technical filters](library.md) (LIB-09, LIB-13–14, SMART-07), [title templates](tags.md) with previews (ATF-01–02, ATF-06) and [history expiry](history.md) (HIST-10). | Find an album by codec, preview a title with missing tags and reopen the saved view. Expiring old history entries must preserve ratings and play counts. |
-| 4 | **Keyboard and desktop controls** · Add [configurable global shortcuts, focus cycling and accessible control names](desktop.md) (KEY-05–08), plus one-time play, enqueue and insert actions from the file manager (SHELL-06, SHELL-08). | Cycle through visible detached windows, resolve a shortcut conflict and enqueue a folder without changing the saved double-click action. Test X11 and Wayland separately. |
-| 5 | **Podcasts** · Start with [RSS subscriptions, episode playback and refresh](online.md#podcasts-and-downloads) (POD-01–04). Add optional downloads (POD-05–08) and [per-episode resume](history.md) (HIST-12). | Refresh a feed twice without duplicates, cancel a transfer and resume an unfinished episode after restart. |
-| 6 | **Video** · Add [window preferences, fullscreen controls and external subtitles](video.md) (VIDEO-01–03, VIDEO-11, FULL-04, TRACK-03). | Open a subtitle file, seek in fullscreen and keep captions visible. Release the screensaver lock on pause, hide or stop. |
-| 7 | **Portable music** · Start with [USB folder transfers](devices.md#safe-first-sync) and a playlist sync preview (DEVICE-01, SYNC-01–03). | Preview additions and conflicts, unplug during a copy and retry. A second sync should leave matching files untouched. |
+| 1 | **Album playback** · Add [gapless playback, mono output and buffer controls](sound.md) (MIX-03, OUT-05, OUT-08). | With crossfade off, measure the join between two halves of a continuous recording. Check for missing or repeated samples and verify that Stop and Skip cancel the pending handoff. |
+| 2 | **Library and titles** · Add [cover browsing, per-view searches and technical filters](library.md) (LIB-09, LIB-13–14, SMART-07), [title templates](tags.md) with previews (ATF-01–02, ATF-06) and [history expiry](history.md) (HIST-10). | Find an album by codec, preview a title with missing tags and reopen the saved view. Expiring old history entries must preserve ratings and play counts. |
+| 3 | **Keyboard and desktop controls** · Add [configurable global shortcuts, focus cycling and accessible control names](desktop.md) (KEY-05–08), plus one-time play, enqueue and insert actions from the file manager (SHELL-06, SHELL-08). | Cycle through visible detached windows, resolve a shortcut conflict and enqueue a folder without changing the saved double-click action. Test X11 and Wayland separately. |
+| 4 | **Podcasts** · Start with [RSS subscriptions, episode playback and refresh](online.md#podcasts-and-downloads) (POD-01–04). Add optional downloads (POD-05–08) and [per-episode resume](history.md) (HIST-12). | Refresh a feed twice without duplicates, cancel a transfer and resume an unfinished episode after restart. |
+| 5 | **Video** · Add [window preferences, fullscreen controls and external subtitles](video.md) (VIDEO-01–03, VIDEO-11, FULL-04, TRACK-03). | Open a subtitle file, seek in fullscreen and keep captions visible. Release the screensaver lock on pause, hide or stop. |
+| 6 | **Portable music** · Start with [USB folder transfers](devices.md#safe-first-sync) and a playlist sync preview (DEVICE-01, SYNC-01–03). | Preview additions and conflicts, unplug during a copy and retry. A second sync should leave matching files untouched. |
 
 ### Compatibility studies and historical scope
 

@@ -1,7 +1,80 @@
 """Playback navigation by queue position, independent of file identity or audio state."""
 
 import random
-from collections import Counter, defaultdict, deque
+from collections import Counter, deque
+
+
+def saved_requests(entries):
+    """Keep distinct, well-formed references without needing the original playlist."""
+    if not isinstance(entries, list):
+        return []
+    seen = set()
+    result = []
+    for entry in entries:
+        if not isinstance(entry, list) or len(entry) != 3:
+            continue
+        src, ordinal, count = entry
+        if (
+            not isinstance(src, str)
+            or not src.strip()
+            or "\0" in src
+            or type(ordinal) is not int
+            or type(count) is not int
+            or not 0 <= ordinal < count
+        ):
+            continue
+        try:
+            src.encode("utf-8")
+        except UnicodeError:
+            continue
+        key = (src, ordinal, count)
+        if key not in seen:
+            seen.add(key)
+            result.append(entry.copy())
+    return result
+
+
+def request_entries(rows, indices):
+    """Capture a selection in display order, identifying copies in source order."""
+    selected = {i for i in indices if 0 <= i < len(rows)}
+    if not selected:
+        return []
+    wanted = {rows[i] for i in selected}
+    counts = Counter()
+    ordinals = {}
+    for i, src in enumerate(rows):
+        if src in wanted:
+            if i in selected:
+                ordinals[i] = counts[src]
+            counts[src] += 1
+    return [[rows[i], ordinals[i], counts[rows[i]]] for i in indices if i in ordinals]
+
+
+def _matches(rows, entries):
+    if not entries:
+        return {}
+    matches = {src: [] for src, _, _ in entries}
+    for i, src in enumerate(rows):
+        if src in matches:
+            matches[src].append(i)
+    return matches
+
+
+def _resolve(rows, entries):
+    matches = _matches(rows, entries)
+    return [matches[src][ordinal] for src, ordinal, count in entries if len(matches[src]) == count]
+
+
+def match_selection(rows, entries):
+    """For new requests, reuse available copies and mark extra rows for insertion."""
+    matches = _matches(rows, entries)
+    used = Counter()
+    for src, ordinal, count in entries:
+        copies = matches[src]
+        if len(copies) != count:
+            ordinal = used[src]
+            used[src] += 1
+        yield copies[ordinal] if ordinal < len(copies) else None
 
 
 class PlaybackRequests:
@@ -28,8 +101,16 @@ class PlaybackRequests:
         self._numbers = {index: n for n, index in enumerate(pending, 1)}
         return True
 
+    def _indices(self, indices):
+        size = len(self.queue)
+        return dict.fromkeys(i for i in indices if type(i) is int and 0 <= i < size)
+
+    def set_pending(self, indices):
+        """Replace only the waiting choices, leaving the current return point intact."""
+        return self._set(list(self._indices(indices)))
+
     def toggle(self, indices):
-        selected = dict.fromkeys(i for i in indices if 0 <= i < len(self.queue))
+        selected = self._indices(indices)
         keep = [i for i in self.pending if i not in selected]
         keep.extend(i for i in selected if i not in self._numbers)
         return self._set(keep)
@@ -61,30 +142,50 @@ class PlaybackRequests:
         self._played = {positions[i] for i in self._played if i in positions}
         return self._set([positions[i] for i in self.pending if i in positions])
 
+    def snapshot(self):
+        """Save pending order as [source, zero-based occurrence, total occurrences]."""
+        return request_entries(self.queue, self.pending)
+
+    def resolve(self, entries):
+        """Preview live positions without guessing when a duplicate was added or removed."""
+        return _resolve(self.queue, saved_requests(entries))
+
     def replace(self, old_rows, new_rows, keep):
-        """Only match an occurrence by ordinal if its path has unchanged multiplicity."""
+        """Replace the live playlist and cancel any previous playback handoff."""
         self.reset()
-        if not keep or not self.pending:
-            return self.clear()
-        wanted = {old_rows[i] for i in self.pending if i < len(old_rows)}
-        counts = Counter()
-        ordinals = {}
-        for i, src in enumerate(old_rows):
-            if src in wanted:
-                if i in self._numbers:
-                    ordinals[i] = counts[src]
-                counts[src] += 1
-        matches = defaultdict(list)
-        for i, src in enumerate(new_rows):
-            if src in wanted:
-                matches[src].append(i)
-        return self.remap(
-            {
-                i: matches[old_rows[i]][ordinal]
-                for i, ordinal in ordinals.items()
-                if len(matches[old_rows[i]]) == counts[old_rows[i]]
-            }
+        return self._set(
+            _resolve(new_rows, request_entries(old_rows, self.pending)) if keep else []
         )
+
+    def relink(self, saved_lists, old, new):
+        """Readdress saved requests before the player replaces every old path in place."""
+        if not saved_lists:
+            return {}
+        # A merge changes occurrence numbers for both sources, including in
+        # lists which requested only the destination. Count them in live order.
+        positions = {old: [], new: []}
+        total = 0
+        for src in self.queue:
+            if src in positions:
+                positions[src].append(total)
+                total += 1
+        result = {}
+        for name, raw in saved_lists.items():
+            entries = saved_requests(raw)
+            saved = []
+            merge = old != new and all(
+                positions[path] or any(row[0] == path for row in entries) for path in positions
+            )
+            for src, ordinal, count in entries:
+                if merge and src in positions:
+                    if len(positions[src]) != count:
+                        continue
+                    saved.append([new, positions[src][ordinal], total])
+                else:
+                    saved.append([new if src == old else src, ordinal, count])
+            if saved:
+                result[name] = saved
+        return result
 
     def interrupts(self, current):
         """Crossfade is only safe if advancing still means the adjacent track."""

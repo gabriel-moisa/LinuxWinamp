@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**0.5.2 preview** · Modern Silver uses its original EQ layout with sharper controls and live gain readings. [Save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists). The first launch uses the **LinuxWinamp** layout. Choose **Ctrl+Alt+W → Modern Silver** to switch skins. Later launches remember your choice.
+
 **New in [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Adjust one [EQ band](#equalizer-and-windows-presets) with the wheel or hold **Shift** for 0.1 dB steps. Modern Silver shows the live gain and active preset. When you [dock panels](#winamp-classic-skins-and-windows) above or below each other, they center automatically within a 10% margin.
 
 **New in [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Select several tracks to [edit tags and covers](#editing-tags-and-artwork), [convert files or scan ReplayGain](#audio-tools). Switch audio outputs during playback. Modern Silver has sharper buttons and an amber seek handle. There’s now a [pacman package for Arch Linux and CachyOS](#install-on-arch-linux-or-cachyos).
@@ -500,9 +502,18 @@ Choose **Request** in the queue or Jump to track. You can also use **Alt+click**
 
 Open **Requests** to move a choice up or down, remove it, or clear all pending choices. The dialog also lets you enable middle-click and assign **Q** to requests in the queue and search results. By default **Q** runs **Play next**, which moves the selection after the current track. On Xfce the window manager may use Alt+click to move windows. Use the menu, the Request button or either optional binding.
 
-Requests last for the current session. Replacing the list clears them unless you enable **Keep matching requests when replacing the playlist**. A row is retained only when its path or URL occurs the same number of times in both lists. The second copy maps to the second copy.
+Pending requests normally last for the current session. Replacing the playlist clears them unless you enable **Keep matching requests when replacing the playlist**. A row is retained only when its path or URL occurs the same number of times in both lists. The second copy maps to the second copy.
+
+**0.5.2 preview**
+
+* In **Requests**, choose **Save as…** to keep an independent copy. **Favorite** puts it at the top of the list. Choose **Load** to replace pending requests with matching rows from the current playlist. The player reports skipped entries. If nothing matches, it leaves your pending requests intact.
+* **Load on startup** is off by default. Choose a saved name to restore matching requests when the app opens. This leaves playback stopped. Deleting a saved copy also clears its startup preference.
+* Right-click a Library or playlist selection and open **Requests** to put it first, put it last or play it now. Use **Request results** in the Smart View menu for all visible results. LinuxWinamp reuses matching rows and appends any additional copies to the queue. The source view stays open.
+* While **Requests** is open, it checks local files in the background. Select a row marked **Missing** and choose **Locate file** to update references, including saved requests. Unavailable drives and streams stay unmarked.
 
 ## Saved playlists
+
+**0.5.2 preview** · Choose **Import playlist folder** to scan a folder and its subfolders. The preview shows each playlist’s relative path, track count and a total of skipped files. Leave only the lists you want checked, then choose **Import playlists**. Cancel closes the preview without saving anything. The scan skips symbolic links and empty or unreadable lists. Playback and the queue stay intact.
 
 Use **Ctrl+N** to create a named playlist or the three-dot list menu to save the current queue. Right-click a selection in any collection and choose **Add to playlist**. The Playlists tab accepts file drops, including existing M3U and PLS files. Select a saved name to browse or edit it without interrupting playback. Play starts a copy of that playlist, so reordering or deleting the saved copy leaves the current queue and original files intact. Use the playlist menu to rename, delete, or export. Names may contain Unicode and are unique regardless of case.
 
@@ -592,10 +603,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from 0.5.0 to 0.5.1, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from 0.5.1 to 0.5.2, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.5.1_all.deb ~/Downloads/linuxwinamp_0.5.0_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.5.2_all.deb ~/Downloads/linuxwinamp_0.5.1_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
