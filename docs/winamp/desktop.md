@@ -8,6 +8,8 @@ Check the Linux side in [`desktop.py`](../../desktop.py), [`tray.py`](../../tray
 
 ## Launching and file associations
 
+**0.4.4** adds an optional [first-launch and Settings chooser](../../README.md#commands-and-file-associations). The [desktop launcher](../../launcher.py) omits a blanket MIME list because file managers can use registered applications as [fallback defaults](https://specifications.freedesktop.org/mime-apps/latest/default.html). Only **Set as default** calls [GIO](https://docs.gtk.org/gio/method.AppInfo.set_as_default_for_type.html) for the checked groups. [The handler](../../file_associations.py) reads back the result and reports failures. The player remembers that it offered the choice, and never replays an earlier selection on startup. The table retains the 0.2.0 baseline.
+
 Use a temporary profile, a private session bus and a disposable desktop-entry directory. Keep the system’s default player under user control. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [General Preferences](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |

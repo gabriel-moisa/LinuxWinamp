@@ -35,7 +35,7 @@ def main():
     store = StateStore(config_path())
     previous = root / "expected.json"
     if action == "seed":
-        assert VERSION in ("0.2.0", "0.3.1", "0.4.2")
+        assert VERSION in ("0.2.0", "0.3.1", "0.4.2", "0.4.3")
         shutil.copyfile(DEMO, song)
         stations = {f"https://radio.invalid/{i}": f"Station {i}" for i in range(5000)}
         first = next(iter(stations))
@@ -69,7 +69,7 @@ def main():
                 skin_scale=125,
                 skin_module_scales={"eq": 167},
             )
-        if VERSION == "0.4.2":
+        if VERSION in ("0.4.2", "0.4.3"):
             state.update(modern_lcd="vu", modern_width=807, modern_visual=True)
         store.load()
         store.write(state)
@@ -90,6 +90,7 @@ def main():
     baseline = (root / "version").read_text()
     loaded = store.load()
     assert not store.damaged and not store.recovered
+    assert not loaded["association_prompt_seen"]
     for key, value in expected.items():
         assert loaded[key] == value, key
     for key in ("ratings", "statistics", "smart_views", "watched_folders"):

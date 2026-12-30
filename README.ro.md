@@ -45,6 +45,12 @@ cd .build/release
 
 Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
 
+### Asocieri de fișiere
+
+Din versiunea 0.4.4, instalarea lasă aplicațiile implicite la alegerea ta. La prima pornire după instalare sau actualizare, fereastra **Asocieri de fișiere** arată aplicația curentă pentru fiecare format. Toate căsuțele sunt inițial nebifate. Alege formatele sau grupele dorite și apasă **Setează ca implicită**. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, nu se schimbă nimic.
+
+Poți reveni oricând din **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere…**. Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinuxWinamp îți respectă alegerea la următoarele porniri.
+
 ### Instalare pentru utilizatorul curent
 
 Ca alternativă la pachetul Debian, poți rula aplicația din surse. Ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4 sau mai nou. Scriptul poate identifica dependențele prin APT, DNF și Pacman. Disponibilitatea codecurilor depinde de distribuție.

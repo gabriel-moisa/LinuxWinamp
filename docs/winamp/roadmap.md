@@ -86,6 +86,11 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 - [x] Adjust analyzer and VU speeds, scope styles and mirroring in the [player](../../test_modern_lcd.py) and [wide WindowShade](../../test_modern_shade.py). Connect the [Options drawer](../../test_modern_eq.py) scroll arrows and VIS BUTTON.
 - [x] Refresh the [Library icons and selected-track thumbnail](../../test_modern_library.py). Open [resizable Album Art](../../test_modern_tools.py) without starting playback or fetching remote images.
 
+## 0.4.4 · Desktop integration
+
+- [x] **SHELL-02, INSTALL-05** Offer [file associations](../../README.md#commands-and-file-associations) once per desktop profile and from Settings. Show current apps. Start with empty boxes and require explicit confirmation for the selected formats.
+- [x] **SHELL-03** Leave defaults alone on install, dismissal and subsequent launches. Respect a later choice of another player. [Dialog tests](../../test_associations.py) · [File manager launch tests](../../test-install.sh)
+
 ## 0.5.0 · Metadata and audio tools
 
 - [ ] **TAG-07–08, ART-03** Preview batch tag edits and cover changes before writing. Report individual failures and preserve originals on error.

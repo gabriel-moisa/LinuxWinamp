@@ -82,6 +82,7 @@ from PyQt6.QtWidgets import (
 )
 
 import themes
+from association_dialog import show_associations
 from classic import Classic, fill_skins
 from columns import COLUMNS, COUNTRY_TAG, DEFAULT_COLUMNS, STATISTICS, field_value, visible_fields
 from columns import FIELDS as COLUMN_KEYS
@@ -2020,6 +2021,12 @@ class Window(PlaylistEditor, Player):
         theme.setCurrentIndex(theme.findData(self.s["theme"]))
         form.addRow(self.t("Language"), lang)
         form.addRow(self.t("Theme"), theme)
+        if not launcher.PREVIEW:
+            associations = QPushButton(self.t("Choose file types…"))
+            associations.setObjectName("formAction")
+            associations.setAutoDefault(False)
+            associations.clicked.connect(lambda: show_associations(self, dlg))
+            form.addRow(self.t("File associations"), associations)
         adjustment = box()
         opacity = Slider(0, 70, self.s["transparency"])
         opacity.setObjectName("transparency")
@@ -3216,6 +3223,7 @@ def main(name, items):
     window.sync()
     if items:
         window.open_items(items)
+    show_associations(window)
     return run_player(app, window)
 
 

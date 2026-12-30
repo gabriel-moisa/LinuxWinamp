@@ -59,7 +59,7 @@ cd LinuxWinamp
 cd .build/release
 ```
 
-Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, media associations and the demo. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linuxwinamp`.
+Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, the desktop launcher and the demo. Choose [file associations](#commands-and-file-associations) on first launch. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linuxwinamp`.
 
 If you also ran `./install.sh` from a checkout, the per-user menu entry and `~/.local/bin/linuxwinamp` can still point to that checkout. Quit the running player first and use `/usr/bin/linuxwinamp` to test the packaged copy. Both installations share one profile and one running instance.
 
@@ -155,7 +155,11 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 ### Commands and file associations
 
-The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add LinuxWinamp to the current user's application menu and register supported media types for Open With. The launcher points to this checkout. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
+The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add the checkout to your application menu. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
+
+**From 0.4.4**, installing the launcher leaves desktop defaults alone. On the first normal launch after installation or upgrade, **File associations** shows the current app for each format. All boxes start empty. Check individual formats or a whole group under **Audio**, **Playlists** or **Video**. Click **Set as default** to apply just those choices for your desktop account. **Skip**, **Esc** and closing the window leave your defaults untouched. Preview profiles and command-line imports never set associations.
+
+Use **Ctrl+P → File associations → Choose file types…** to reopen the chooser. Linux file managers use content types, so some extensions share one choice, such as M3U and M3U8. Double-clicking an associated file plays it unless you enabled **Enqueue on double-click**. To switch back, choose another default in your file manager. LinuxWinamp respects that choice on future launches. An empty box never removes an existing default.
 
 LinuxWinamp 0.3.0 also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
 

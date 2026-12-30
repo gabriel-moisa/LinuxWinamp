@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.4.3"
+VERSION = "0.4.4"
 APP_TITLE = "LinuxWinamp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp"
@@ -132,9 +132,9 @@ def installation_status(source, data):
         if folder.is_absolute() and entry.is_file():
             print("Menu      ", entry)
             content = entry.read_bytes()
-            if content == desktop_entry("/usr/bin/linuxwinamp").encode():
+            if matches_desktop_entry(content, "/usr/bin/linuxwinamp"):
                 print("Menu uses the system package.")
-            elif content == desktop_entry(str(source)).encode():
+            elif matches_desktop_entry(content, str(source)):
                 print("Menu uses this checkout, even when a Debian package is installed.")
             elif folder == data:
                 print("A different local menu entry takes precedence over the system package.")
@@ -182,13 +182,23 @@ Press F1 in the running player for its version and keyboard shortcuts.
 """)
 
 
+def matches_desktop_entry(content, executable):
+    """Recognize our exact current and pre-0.4.4 entries during upgrades."""
+    entry = desktop_entry(executable)
+    if content == entry.encode():
+        return True
+    old_types = "MimeType=" + ";".join(MIME_TYPES) + ";\n"
+    return content == entry.replace("\nKeywords=", "\n" + old_types + "Keywords=").encode()
+
+
 def desktop_entry(executable):
+    # A MimeType line can make even an unselected launcher the automatic
+    # fallback. Register types per user only from the opt-in dialog.
     if any(c in executable for c in "\n\r"):
         raise ValueError("Invalid launcher path")
     # Desktop files decode string escapes before splitting Exec into arguments.
     executable = "".join(("\\" if c in '\\"$`' else "") + c for c in executable)
     executable = executable.replace("\\", "\\\\").replace("%", "%%")
-    mime_types = ";".join(MIME_TYPES)
     return f"""[Desktop Entry]
 Type=Application
 Name=LinuxWinamp
@@ -201,7 +211,6 @@ Icon=linuxwinamp-bolt
 Terminal=false
 StartupWMClass=linuxwinamp
 Categories=AudioVideo;Audio;Player;
-MimeType={mime_types};
 Keywords=LinuxWinamp;Music;Video;Radio;Playlist;Equalizer;
 """
 

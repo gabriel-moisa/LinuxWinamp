@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from launcher import desktop_entry, installation_status, menu_entry
+from launcher import installation_status, matches_desktop_entry, menu_entry
 from linux_session import desktop_name, platforms
 
 # Capability -> package(s). Use distro repositories, never mix Qt major
@@ -217,7 +217,7 @@ def check_menu(entry, source, previous=None):
     if not entry.exists():
         return
     content = entry.read_bytes()
-    if content == desktop_entry(str(source)).encode():
+    if matches_desktop_entry(content, str(source)):
         return
     # Moving a checkout leaves both the old command link and its exact menu
     # entry. Allow relocation only when the two agree and the old path is gone.
@@ -226,7 +226,7 @@ def check_menu(entry, source, previous=None):
         and previous.is_absolute()
         and previous.name == "linuxwinamp.py"
         and not previous.exists()
-        and content == desktop_entry(str(previous)).encode()
+        and matches_desktop_entry(content, str(previous))
     ):
         return
     raise SystemExit(f"Preserving a custom desktop entry or another checkout at {entry}")

@@ -179,6 +179,7 @@ def defaults():
         "fade": 0,
         "remaining_time": False,
         "enqueue": False,
+        "association_prompt_seen": False,
         "request_q": False,
         "request_middle": False,
         "request_keep": False,
