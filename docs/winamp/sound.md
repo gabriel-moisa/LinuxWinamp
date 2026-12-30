@@ -6,7 +6,7 @@ LinuxWinamp mixes through GStreamer. The current processing path converts to ste
 
 Check the Linux side in [`equalizer.py`](../../equalizer.py), [`eq_dialog.py`](../../eq_dialog.py), [`replaygain.py`](../../replaygain.py), [`media.py`](../../media.py), [`player.py`](../../player.py), [`classic_panels.py`](../../classic_panels.py).
 
-## 0.5.0 preview
+## 0.5.0
 
 **Scan ReplayGain** measures the selected local files with FFmpeg. Use **Track gain** for individual tracks. For **Album gain**, select the complete album first. The scanner groups the selection by album artist and album across discs, falling back to the track artist when needed. Files without an album use their parent folder. It only measures files in the selection.
 

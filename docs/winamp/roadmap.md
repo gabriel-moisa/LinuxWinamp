@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**[0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · [Interface clarity, metadata and audio tools](#050--interface-clarity-metadata-and-audio-tools)
+
 **[0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)
 
 **0.4.3 adds [visualizations and album art](#043--visualizations-and-album-art).** Try the nine built-in presets from View → Visualizations.
@@ -10,7 +12,7 @@
 
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
 
-**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.4.5 are tentative. A checked box means the change is implemented in the project.
+**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.5.0 are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 
@@ -108,7 +110,7 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 - [x] Match the volume grip in the main and compact players, give the LCD toggles hover and press feedback and keep CONFIG above the frame. Let users drag off [Reattach Visualizer](../../test_detached_controls.py) to cancel. Keep the Library sidebar legible with wider fallback fonts.
 - [x] Build local [Arch and CachyOS packages](../../packaging/arch/README.md) and support openSUSE Tumbleweed with Zypper. [Distribution checks](../../test_distribution_install.py) · [Updater](../../test_update.py)
 - [x] Give the Modern Silver seek handle and elapsed line a contrasting amber finish. Keep the same drag range in the main window and compact bars. Hide the handle for streams without a known duration. [Seek tests](../../test_modern_controls.py)
-- [x] **TAG-07–08, ART-03** Preview [batch tag edits and cover changes](tags.md#050-preview). Preserve unchecked tags, report each file’s result and offer a fresh review of failed files. [Dialog](../../test_tag_dialog.py) · [Transactions](../../test_batch_tags.py) · [Artwork](../../test_tag_artwork.py)
+- [x] **TAG-07–08, ART-03** Preview [batch tag edits and cover changes](tags.md#050). Preserve unchecked tags, report each file’s result and offer a fresh review of failed files. [Dialog](../../test_tag_dialog.py) · [Transactions](../../test_batch_tags.py) · [Artwork](../../test_tag_artwork.py)
 - [x] **CONV-05–08** Convert a selection with saved encoder settings, filename rules and metadata retention. Default to `~/Music` and avoid overwriting existing files. [Conversion checks](../../test_batch_conversion.py) · [Menu and preview tests](../../test_audio_tools.py)
 - [x] **GAIN-07–09** Analyze ReplayGain by track or album and review the results before writing. [Analysis and tag checks](../../test_gain_scan.py) · [Review dialog](../../test_gain_dialog.py)
 - [x] **OUT-02** Choose an audio output and recover when a device disconnects. [Output tests](../../test_audio_output.py) · [Private PipeWire checks](../../test-pipewire.sh)

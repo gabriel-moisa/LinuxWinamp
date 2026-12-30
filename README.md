@@ -8,6 +8,8 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
+**New in [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Select several tracks to [edit tags and covers](#editing-tags-and-artwork), [convert files or scan ReplayGain](#audio-tools). Switch audio outputs during playback. Modern Silver has sharper buttons and an amber seek handle. There’s now a [pacman package for Arch Linux and CachyOS](#install-on-arch-linux-or-cachyos).
+
 **New in [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, the [file association chooser](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults. If you saw the prompt in 0.4.4, use **Ctrl+P → File associations → Choose file types… → Common audio**.
 
 **New in 0.4.3** · Try nine original [MilkDrop and AVS visualizations](docs/winamp/visuals.md#modern-silver-in-043) in Modern Silver. Click a Library cover to follow the selected track in a resizable Album Art window. Right-click the LCD to adjust the meters.
@@ -26,9 +28,9 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 **New in 0.3.0** · Rate songs, browse your library by genre, artist and album, and save [Smart Views](#smart-views). [Watched folders](#watched-folders) can scan at startup or on a schedule. Hold **Shift+↑** or **Shift+↓** to select tracks. Each [Classic panel](#winamp-classic-skins-and-windows) can keep its own zoom.
 
-To try a separate profile alongside your regular player, use `linuxwinamp --preview` after installation or `./linuxwinamp.py --preview` from this checkout. See the [window and tray guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md). Use **Ctrl+Q** to close the old player before upgrading. Keep a [profile backup](#settings-and-backups) if you might return to 0.2.0. Older versions can discard new settings.
+To try a separate profile alongside your regular player, use `linuxwinamp --preview` after installation or `./linuxwinamp.py --preview` from this checkout. See the [window and tray guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md). Use **Ctrl+Q** to close the old player before upgrading. Keep a [profile backup](#settings-and-backups) if you might return to an older version. Older versions can discard new settings.
 
-Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
+Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). On Arch Linux or CachyOS, [install the pacman package](#install-on-arch-linux-or-cachyos). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
 On first launch, press **Play** to hear the included 36-second demo. Drag in a music folder or press **Ctrl+L** to open a radio stream. Press **Ctrl+P** to choose one of 12 interface languages. The default is English. The regular interface follows your desktop’s light or dark preference until you choose a theme.
 
@@ -44,11 +46,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the [LinuxWinamp 0.4.5 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
+Save the [LinuxWinamp 0.5.0 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.5_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.5_all.deb
+sha256sum -c linuxwinamp_0.5.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.5.0_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -66,6 +68,17 @@ Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT in
 If you also ran `./install.sh` from a checkout, the per-user menu entry and `~/.local/bin/linuxwinamp` can still point to that checkout. Quit the running player first and use `/usr/bin/linuxwinamp` to test the packaged copy. Both installations share one profile and one running instance.
 
 From the project root, run `./test-install.sh --system` after installing the package to verify the launcher, playlist import and playback in a temporary profile with a silent output.
+
+## Install on Arch Linux or CachyOS
+
+Save the [pacman package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
+
+```sh
+sha256sum -c linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linuxwinamp-0.5.0-1-any.pkg.tar.zst
+```
+
+For a local build and a list of dependencies, see the [Arch Linux and CachyOS guide](packaging/arch/README.md).
 
 ## Install from a checkout on Linux
 
@@ -85,7 +98,7 @@ The installer reads the distribution ID and desktop session, loads the available
 * **--check** performs the probes and returns a nonzero exit status for missing capabilities, including optional codecs.
 * **--no-deps** registers the launcher when the core dependencies are available. It skips package installation and warns about missing extras. Use this for preconfigured systems or managed deployments.
 
-**0.5.0 preview** · On CachyOS or Arch Linux you can use the checkout above or [build a local pacman package](packaging/arch/README.md). The preview also adds Zypper support for openSUSE Tumbleweed. These changes require a checkout containing 0.5.0.
+On openSUSE Tumbleweed, the installer uses Zypper. On Arch Linux and CachyOS you can also [build a local pacman package](packaging/arch/README.md).
 
 | Package tool | Distributions recognized by the checkout installer |
 | --- | --- |
@@ -133,9 +146,9 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py --check` | Fetch the upstream branch and compare committed versions. Leave the working files and running player alone. |
 | `./update.py` | Check required runtime dependencies in a temporary copy, then advance the checkout by fast-forward. |
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
-| `./update.py --arch` | In the 0.5.0 preview, build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
+| `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.4.5** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.5.0** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -145,7 +158,7 @@ Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status
 
 For either package format the updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and repeat the same command.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.4.5_all.deb` in its folder, substituting the actual file name.
+For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.5.0_all.deb` in its folder, substituting the actual file name.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -157,7 +170,7 @@ Local edits to tracked files, divergent commits or a conflict with a local file 
 
 From version 0.1.2, press **F1** for the running version, Qt version and display backend. Hover over the version to see the script path. In a terminal, `linuxwinamp --version` identifies the copy the shell would start. Both `--version` and `--help` work without a display and leave the running player alone.
 
-`linuxwinamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the installed package version. The 0.5.0 preview checks available Debian, pacman and RPM databases. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
+`linuxwinamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the installed package version. It checks available Debian, pacman and RPM databases. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
 
 After switching launchers, **Invoked** may show the package while **Running** still shows the checkout. Choose **Quit** when you are ready to stop playback, then reopen the player. Both copies share one profile.
 
@@ -177,7 +190,7 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add the checkout to your application menu. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
 
-The installed player offers **File associations** once per profile and shows the current app for each format. In **0.4.5**, the first 11 audio rows, from MP3 through APE, start checked. Playlists and video stay unchecked. If you saw the prompt in 0.4.4, it won’t appear again after upgrading.
+The installed player offers **File associations** once per profile and shows the current app for each format. The first 11 audio rows, from MP3 through APE, start checked. Playlists and video stay unchecked. If you saw the prompt in 0.4.4, it won’t appear again after upgrading.
 
 * Click a checkbox, format name or group name to toggle it. The arrow expands or collapses a group.
 * Click **Set as default** to apply the checked formats to your account. To keep your defaults, click **Skip**, press **Esc** or close the window. Preview profiles and command-line imports never set associations.
@@ -227,18 +240,18 @@ Choose **Add → Add to library → ~/Music** for a one-time scan. This keeps th
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 * On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinuxWinamp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinuxWinamp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
-### Audio tools in the 0.5.0 preview
+### Audio tools
 
 Select tracks in the playlist or library and right-click. The Modern Silver **File** menu also offers these tools.
 
 * **Convert selection…** saves copies in `~/Music` by default. Choose a format and use the field buttons to build a name such as `{album}/{track} - {title}`. Save the settings as a preset, then **Preview** the paths. Existing files are skipped. **Add to queue** appends only completed copies. [Conversion and metadata details](docs/winamp/tags.md#convert-a-selection)
-* **Scan ReplayGain** measures individual tracks or groups the selection by album. Select a whole album for an album measurement. Review the results, then choose **Save checked files** to update tags. WAV supports preview only. Opus stores R128 gains. [Scan and review](docs/winamp/sound.md#050-preview)
+* **Scan ReplayGain** measures individual tracks or groups the selection by album. Select a whole album for an album measurement. Review the results, then choose **Save checked files** to update tags. WAV supports preview only. Opus stores R128 gains. [Scan and review](docs/winamp/sound.md#050)
 
 Use **Audio output** in the playback menu to switch devices immediately, or **Ctrl+P** to choose and save a device. LinuxWinamp remembers the choice on PulseAudio and PipeWire-Pulse and returns to the system default if the device disconnects. The desktop default stays unchanged.
 
-### Editing tags and artwork in the 0.5.0 preview
+### Editing tags and artwork
 
-Press **Alt+3** for one local file, or select several tracks and choose **Edit selected files**. Tick only the fields you want to change. Leaving a checked field empty removes that tag. Choose a JPEG or PNG to replace the embedded front cover. **Review changes** shows the proposed edits for each file before **Save**. You can [retry just the failed files](docs/winamp/tags.md#050-preview).
+Press **Alt+3** for one local file, or select several tracks and choose **Edit selected files**. Tick only the fields you want to change. Leaving a checked field empty removes that tag. Choose a JPEG or PNG to replace the embedded front cover. **Review changes** shows the proposed edits for each file before **Save**. You can [retry just the failed files](docs/winamp/tags.md#050).
 
 ### Tray clicks
 
@@ -315,7 +328,7 @@ LinuxWinamp remembers the normal window size and maximized state on exit. The eq
 
 ### Modern Silver
 
-**0.5.0 preview** · The full player and compact bar share the same playback symbols. Buttons keep a clear margin around each icon when you hover or press. The clock, menus, playlist and EQ labels follow both skin zoom and desktop scaling. Try [the visual checks](docs/winamp/modern-silver.md#other-checks) at 130% with **Good Ol' Winamp**.
+**0.5.0** · The full player and compact bar share the same playback symbols. Buttons keep a clear margin around each icon when you hover or press. The clock, menus, playlist and EQ labels follow both skin zoom and desktop scaling. Try [the visual checks](docs/winamp/modern-silver.md#other-checks) at 130% with **Good Ol' Winamp**.
 
 Press **Ctrl+Alt+W → Modern Silver**. At **100%** the player starts at **354 × 164**. Drag its right edge to widen the display at the same zoom. Switching skins keeps the current track and queue. **Ctrl+Alt+W → LinuxWinamp** returns to the regular interface.
 
@@ -437,7 +450,7 @@ Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing add
 
 ### ReplayGain
 
-Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinuxWinamp reads existing tags during playback. The [0.5.0 preview](#audio-tools-in-the-050-preview) also lets you scan files and review new tags before saving them.
+Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinuxWinamp reads existing tags during playback. Use [Scan ReplayGain](#audio-tools) to measure files and review new tags before saving them.
 
 If the selected gain is missing, LinuxWinamp tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
 
@@ -571,10 +584,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from 0.4.4 to 0.4.5, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from 0.4.5 to 0.5.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.4.5_all.deb ~/Downloads/linuxwinamp_0.4.4_all.deb
+./packaging/test-deb.sh .build/release/linuxwinamp_0.5.0_all.deb ~/Downloads/linuxwinamp_0.4.5_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

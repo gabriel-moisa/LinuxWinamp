@@ -6,7 +6,7 @@ Use disposable tagged files with known audio, multiple pictures, blank fields, a
 
 Check the Linux side in [`tag_editor.py`](../../tag_editor.py), [`media.py`](../../media.py), [`columns.py`](../../columns.py), [`classic_panels.py`](../../classic_panels.py), [`conversion.py`](../../conversion.py), [`linuxwinamp.py`](../../linuxwinamp.py).
 
-## 0.5.0 preview
+## 0.5.0
 
 Select an album and press **Alt+3**. Check **Genre** and enter a new value. The other fields stay untouched, even when they show *Mixed values*. A checked empty field removes that tag. **Review changes** shows old and new values per file. Select a row to read its path and complete changes. **Back** revises the proposal. **Save** commits the reviewed changes.
 
@@ -22,7 +22,7 @@ Select local tracks, right-click and choose **Convert selection…**. Pick FLAC,
 
 **Preview** lists the proposed paths before any files are created. Try two sources with the same destination, a pre-existing file and a stream. The converter skips conflicts and streams. Select a row for details. **Back** lets you change the proposal. **Add to queue** appends only completed files. Cancel a long encode and check that earlier results remain and the partial output disappears.
 
-Check text tags and the front cover after conversion. The results flag fields or artwork that could not be preserved, particularly with WAV. Conversion discards old loudness measurements. Use [Scan ReplayGain](sound.md#050-preview) on the new files. See the [conversion checks](../../test_batch_conversion.py) and [dialog tests](../../test_audio_tools.py).
+Check text tags and the front cover after conversion. The results flag fields or artwork that could not be preserved, particularly with WAV. Conversion discards old loudness measurements. Use [Scan ReplayGain](sound.md#050) on the new files. See the [conversion checks](../../test_batch_conversion.py) and [dialog tests](../../test_audio_tools.py).
 
 ## Read and edit tags
 

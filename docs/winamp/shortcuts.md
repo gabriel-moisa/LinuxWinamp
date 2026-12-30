@@ -22,7 +22,7 @@ In **0.4.0**, press **Ctrl+Shift+J** in either layout to open Jump to track. Use
 | Ctrl+T / Ctrl+J | Change the clock display / jump to time | Same. |
 | J or F3 | Find an item | Focuses the Queue filter in the regular layout. Classic opens a search dialog. Enter plays in both. In Classic, Ctrl+Enter moves the result after the current track. |
 | L / Shift+L / Ctrl+L | Play files, directory or location | Files and folder replace the queue. A URL is added and started. |
-| Alt+3 | File information | Current or selected local file depending on focus. In the 0.5.0 preview, multiple selected tracks open [batch review](tags.md#050-preview). |
+| Alt+3 | File information | Current or selected local file depending on focus. In 0.5.0, multiple selected tracks open [batch review](tags.md#050). |
 | Alt+E / Alt+G / Alt+V / Alt+L | Editor, EQ, video, library | Classic toggles panels. In the regular UI a collection can be a tab and EQ is a tool window. |
 | Alt+W | Toggle main player alone | The tray controls the group. No independent main-window binding. |
 | Ctrl+W | Windowshade | Toggles the main compact view. A panel title also has a collapse gesture. |

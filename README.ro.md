@@ -6,6 +6,8 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**Noutăți în [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Poți edita etichete și coperte, converti fișiere și analiza nivelul sonor cu ReplayGain pentru mai multe piese deodată. Poți schimba ieșirea audio în timpul redării. Modern Silver are butoane mai clare și un cursor portocaliu pentru derulare. Acum poți instala și [pachetul pentru Arch Linux și CachyOS](#instalare-pe-arch-linux-și-cachyos).
+
 **Noutăți în [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**. Dacă ai văzut fereastra în 0.4.4, folosește **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere… → Audio uzual**.
 
 **Noutăți în 0.4.3** · Modern Silver include nouă [vizualizări MilkDrop și AVS](docs/winamp/visuals.md#modern-silver-in-043). Dă clic pe coperta din bibliotecă pentru a o mări sau clic dreapta pe analizor pentru a regla indicatoarele.
@@ -28,11 +30,11 @@ Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Salvează [pachetul LinuxWinamp 0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.4.5/linuxwinamp_0.4.5_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinuxWinamp 0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp_0.5.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.4.5_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.4.5_all.deb
+sha256sum -c linuxwinamp_0.5.0_all.deb.sha256 &&
+    sudo apt install ./linuxwinamp_0.5.0_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -49,7 +51,7 @@ Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxw
 
 ### Asocieri de fișiere
 
-După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentru fiecare profil și arată aplicația curentă pentru fiecare format. În **0.4.5**, primele 11 rânduri audio, de la MP3 la APE, sunt bifate. Playlisturile și fișierele video rămân nebifate. Dacă ai văzut deja fereastra în 0.4.4, ea nu mai apare automat după actualizare.
+După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentru fiecare profil și arată aplicația curentă pentru fiecare format. Primele 11 rânduri audio, de la MP3 la APE, sunt bifate. Playlisturile și fișierele video rămân nebifate. Dacă ai văzut deja fereastra în 0.4.4, ea nu mai apare automat după actualizare.
 
 * Dă clic pe căsuță sau pe numele unui format ori al unei grupe pentru a schimba selecția. Săgeata extinde sau restrânge grupa.
 * Apasă **Setează ca implicită** pentru a folosi LinuxWinamp la deschiderea formatelor bifate. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, aplicațiile implicite rămân neschimbate.
@@ -57,11 +59,20 @@ După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentr
 
 Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinuxWinamp îți respectă alegerea la următoarele porniri.
 
-### Instalare pentru utilizatorul curent
+## Instalare pe Arch Linux și CachyOS
 
-Pentru instalarea din surse ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4 sau mai nou. Scriptul identifică dependențele prin APT, DNF și Pacman. Disponibilitatea codecurilor depinde de distribuție.
+Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.0/linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
 
-**În dezvoltare pentru 0.5.0** · Pe **CachyOS** și Arch Linux poți folosi instalarea din surse sau poți [construi un pachet local pentru pacman](packaging/arch/README.md) cu `./packaging/arch/build.sh`. Pentru openSUSE Tumbleweed, scriptul de instalare folosește Zypper. Recunoaște direct și EndeavourOS, Manjaro, Garuda, Linux Mint, Pop!_OS, Zorin OS și KDE neon. Folosește depozitele configurate pe sistemul tău. Pe sistemele imuabile verifică întâi dependențele cu `./install.sh --check-core`.
+```sh
+sha256sum -c linuxwinamp-0.5.0-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linuxwinamp-0.5.0-1-any.pkg.tar.zst
+```
+
+## Instalare pentru utilizatorul curent
+
+Pentru instalarea din surse ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4 sau mai nou. Scriptul identifică dependențele prin APT, DNF, Pacman și Zypper. Disponibilitatea codecurilor depinde de distribuție.
+
+Pe **CachyOS** și Arch Linux poți folosi instalarea din surse sau poți [construi un pachet local pentru pacman](packaging/arch/README.md) cu `./packaging/arch/build.sh`. Pentru openSUSE Tumbleweed, scriptul de instalare folosește Zypper. Recunoaște direct și EndeavourOS, Manjaro, Garuda, Linux Mint, Pop!_OS, Zorin OS și KDE neon. Folosește depozitele configurate pe sistemul tău. Pe sistemele imuabile verifică întâi dependențele cu `./install.sh --check-core`.
 
 ```sh
 git clone https://github.com/gabriel-moisa/LinuxWinamp.git
@@ -100,9 +111,9 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py --check` | Verifică versiunea de pe ramura Git urmărită și afișează ultimele modificări. Fișierele de lucru rămân intacte. |
 | `./update.py` | Verifică dependențele obligatorii ale noii versiuni într-un folder temporar și actualizează sursele. |
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
-| `./update.py --arch` | În 0.5.0 construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
+| `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.4.5** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
+**Actualizarea instalării personale la 0.5.0** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -110,7 +121,7 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 
 Închide playerul cu **Ctrl+Q**, redeschide-l și verifică versiunea cu `linuxwinamp --status`. Alegerile explicite rămân valabile. Pentru formatele fără o alegere explicită, sistemul poate folosi altă aplicație. Bifează în fereastra de la prima pornire formatele pe care vrei să le deschizi cu LinuxWinamp.
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.4.5_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.5.0_all.deb` în folderul lui, adaptând numele la versiunea primită.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
@@ -134,18 +145,18 @@ Pentru fișiere audio, playlisturi, conversii și presetări EQ, ferestrele de d
 3. Folosește **Smart Views** pentru liste dinamice. După schimbarea unei evaluări, rezultatele se actualizează. Coada aflată deja în redare rămâne neschimbată.
 4. În **Add → Watched folders**, selectează un folder și pornește prima scanare. Verificarea la pornire și scanarea periodică sunt opționale. Pentru eliminarea pieselor lipsă din bibliotecă, verifică lista și confirmă. Playerul mai face o scanare și păstrează fișierele de pe disc.
 
-### Instrumente audio în versiunea de dezvoltare 0.5.0
+### Instrumente audio
 
 Selectează piesele din playlist sau bibliotecă și dă clic dreapta. În Modern Silver găsești aceleași opțiuni și în meniul **Fișier**.
 
 * **Convertește selecția…** salvează copiile în `~/Music` în mod implicit. Alege formatul și folosește butoanele pentru a compune numele, de exemplu `{album}/{track} - {title}`. Poți salva setările ca presetare. Apasă **Previzualizare** pentru a verifica destinațiile. Fișierele existente sunt omise. În coadă poți adăuga automat doar copiile finalizate. [Detalii despre conversie](docs/winamp/tags.md#convert-a-selection)
-* **Analiză ReplayGain** măsoară fiecare piesă sau grupează selecția pe albume. Pentru o măsurătoare pe album selectează toate piesele lui. Verifică rezultatele și apasă **Salvează fișierele bifate** pentru a actualiza etichetele. La WAV poți doar previzualiza rezultatele. Pentru Opus se salvează câștigurile R128. [Detalii despre analiză](docs/winamp/sound.md#050-preview)
+* **Analiză ReplayGain** măsoară fiecare piesă sau grupează selecția pe albume. Pentru o măsurătoare pe album selectează toate piesele lui. Verifică rezultatele și apasă **Salvează fișierele bifate** pentru a actualiza etichetele. La WAV poți doar previzualiza rezultatele. Pentru Opus se salvează câștigurile R128. [Detalii despre analiză](docs/winamp/sound.md#050)
 
 Din meniul de redare alege **Ieșire audio** pentru a schimba imediat dispozitivul. Poți alege și salva ieșirea și din **Ctrl+P**. Pe PulseAudio și PipeWire-Pulse, LinuxWinamp reține alegerea și revine la ieșirea implicită a sistemului dacă deconectezi dispozitivul. Setarea implicită a desktopului rămâne neschimbată.
 
-### Etichete și coperte în versiunea de dezvoltare 0.5.0
+### Etichete și coperte
 
-Apasă **Alt+3** pentru un fișier local sau selectează mai multe piese și alege **Editează fișierele selectate**. Bifează doar câmpurile pe care vrei să le modifici. Dacă lași un câmp bifat gol, eticheta respectivă se șterge. Poți alege o imagine JPEG sau PNG pentru coperta frontală încorporată. Apasă **Verifică modificările** înainte de **Salvează**. Dacă apar erori, poți [reîncerca doar pentru fișierele afectate](docs/winamp/tags.md#050-preview).
+Apasă **Alt+3** pentru un fișier local sau selectează mai multe piese și alege **Editează fișierele selectate**. Bifează doar câmpurile pe care vrei să le modifici. Dacă lași un câmp bifat gol, eticheta respectivă se șterge. Poți alege o imagine JPEG sau PNG pentru coperta frontală încorporată. Apasă **Verifică modificările** înainte de **Salvează**. Dacă apar erori, poți [reîncerca doar pentru fișierele afectate](docs/winamp/tags.md#050).
 
 ## Pictograma din panou
 
@@ -161,7 +172,7 @@ Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încar
 
 ## Ferestre, skinuri și culori
 
-**În pregătire pentru 0.5.0** · În Modern Silver, playerul și bara compactă folosesc aceleași pictograme de redare. Conturul butonului lasă spațiu în jurul pictogramei și când treci cu mouse-ul peste ea sau o apeși. Ceasul, meniurile, playlistul și etichetele egalizatorului țin cont atât de scara skinului, cât și de cea a desktopului. Poți [verifica aspectul](docs/winamp/modern-silver.md#other-checks) la 130% cu tema **Good Ol' Winamp**.
+**0.5.0** · În Modern Silver, playerul și bara compactă folosesc aceleași pictograme de redare. Conturul butonului lasă spațiu în jurul pictogramei și când treci cu mouse-ul peste ea sau o apeși. Ceasul, meniurile, playlistul și etichetele egalizatorului țin cont atât de scara skinului, cât și de cea a desktopului. Poți [verifica aspectul](docs/winamp/modern-silver.md#other-checks) la 130% cu tema **Good Ol' Winamp**.
 
 Apasă **Ctrl+Alt+W → Modern Silver**. La **100%**, playerul pornește de la **354 × 164**. Trage de marginea din dreapta ca să lărgești afișajul fără să mărești butoanele. În meniul **Opțiuni**, deschide submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea lată cu egalizatorul centrat și biblioteca dedesubt. Ultima variantă ascunde playlistul. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
 
