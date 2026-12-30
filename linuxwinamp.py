@@ -710,6 +710,7 @@ class Window(PlaylistEditor, Player):
         self.serial += 1
         if self.desk:
             self.desk.panels["main"].preset_wave = None
+            self.desk.panels["main"].animation = None
         self.reset_video()
         self.scope.clear()
         self.art.load(self.src)
@@ -810,9 +811,14 @@ class Window(PlaylistEditor, Player):
                     and main.expanded
                     and not (self.inline_video or main.video_page or main.visual_window)
                 )
-                if (drawer or detached) and self.s["modern_effect"] in ("MilkDrop", "AVS"):
-                    mode = "preset"
-                elif lcd != "sync" and not drawer and not detached:
+                if drawer or detached:
+                    effect = self.s["modern_effect"]
+                    if effect in ("MilkDrop", "AVS"):
+                        mode = "preset"
+                    elif effect != "Spectrum":
+                        # Only collect both streams when the LCD needs a waveform.
+                        mode = "preset" if lcd == "sync" and self.scope.waveform else "spectrum"
+                elif lcd != "sync":
                     mode = None
             if detached:
                 visible = True
@@ -2843,6 +2849,14 @@ class Window(PlaylistEditor, Player):
         ):
             self.search.clear()
             return True
+        if key == Qt.Key.Key_F11 and self.desk:
+            main = self.desk.panels["main"]
+            if main.modern and (main.visual_window or (main.expanded and not main.video_page)):
+                from modern_vis import fullscreen
+
+                if not event.isAutoRepeat():
+                    fullscreen(main)
+                return True
         if key == Qt.Key.Key_Menu and (obj == self.table or self.desk):
             self.run_key("Shift+F10")
             return True

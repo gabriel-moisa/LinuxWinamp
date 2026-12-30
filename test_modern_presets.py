@@ -230,6 +230,9 @@ class TestVisualPresets(WindowCase):
             wait_for(lambda: w.engine.state == "Playing")
             popup.close()
             main.toggle_drawer()
+            # The compositor can withhold the player's surface until after
+            # the full-screen window is unmapped. Verify analysis resumes.
+            wait_for(w.player_visible)
             self.assertEqual(w.engine.visual_mode, "spectrum")
             self.assertIsNone(deck.wave_probe)
             self.assertIs(w.engine.current, deck)

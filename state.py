@@ -20,6 +20,7 @@ import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, import_presets, valid_gains
 from languages import LANGS
+from modern_effects import EFFECTS
 from panel_layout import PANELS, encode, tree
 from playback_order import saved_requests
 from playlists import LISTS, ext, music_input, read_playlist, web, write_playlist_copy
@@ -421,7 +422,7 @@ def validate(raw):
         ("eq_layout", ("Classic", "ISO"), "Classic"),
         ("replaygain", ("Off", "Track", "Album"), "Off"),
         ("repeat", ("None", "Track", "Playlist"), "None"),
-        ("modern_effect", ("Spectrum", "Aurora", "MilkDrop", "AVS"), "Spectrum"),
+        ("modern_effect", ("Spectrum", *EFFECTS, "Aurora", "MilkDrop", "AVS"), "Spectrum"),
     ):
         if state[key] not in choices:
             state[key] = fallback

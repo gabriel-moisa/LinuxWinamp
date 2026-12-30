@@ -77,6 +77,7 @@ See [Playlist Editor](queue.md), [saved lists](playlists.md) and [ratings and bo
 ## Equalizer, video and visual plugins
 
 * **Classic EQ.** The [more legible EQ table](https://note.com/yamazawa/n/nc015f6909e25?hl=en) associates 1 through 0 with raising bands, Q through P with lowering them, the backtick and Tab with preamp changes, N and A with power and automatic loading, S with presets and Ctrl+Alt+S with loading. Check a reference build before binding these keys. LinuxWinamp supports keyboard increments on a focused slider, numeric entry and double-click reset. Q, S and Tab have other uses elsewhere.
+* **Modern Silver visualizer.** Open the drawer with Ctrl+Shift+K and press F11 for full screen. In the pop-out, Left and Right step through styles, R toggles random selection, and Esc leaves full screen. [Live styles and controls](visuals.md#live-styles)
 * **Video.** LinuxWinamp uses F or double-click for fullscreen, Escape to return, A for audio, T for subtitles and Shift+F10 for the video menu. Alt+V changes visibility. These are Linux controls, with no promise that an arbitrary Windows input plugin used the same keys.
 * **MilkDrop 2.** The [MilkDrop manual](https://www.geisswerks.com/hosted/milkdrop2/milkdrop.html) uses Space and Backspace for presets, H for a hard cut, R for random selection, L to load and Scroll Lock to hold the preset. Those keys belong to a focused visualization host. They must not override ordinary playback when the player has focus.
 

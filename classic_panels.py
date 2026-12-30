@@ -339,6 +339,14 @@ class Panel(QWidget):
             if "eq" in self.s["skin_panels"]:
                 action = self.w.t("Hide") + " · " + action
             return action + "   Alt+G"
+        if (
+            name in ("Drawer:Full screen", "Full screen")
+            and self.modern
+            and self.key == "main"
+            and not self.video_page
+            and not self.w.inline_video
+        ):
+            return self.w.t("Full screen") + "   F11"
         if name and name.startswith("Drawer:"):
             return self.w.t(name[7:])
         if name and name.startswith("Menu:"):

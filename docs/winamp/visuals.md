@@ -2,6 +2,26 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
+## Live styles
+
+In Modern Silver, open **VIDEO/VIS** or press **Ctrl+Shift+K**. Click the style name beside **Random**, right-click the picture or open **View → Visualizations**. The player remembers your selection. **Prev**, **Next** and **Random** stay within the current group, so choose a live style from the menu to leave MilkDrop or AVS.
+
+| Style | What to watch for |
+| --- | --- |
+| Pulse Ring | Bass hits expand the ring. Midrange bends the inner curves and treble lifts the outer sparks. |
+| Afterglow | LED columns rise by frequency. Bright caps fall more slowly than the reflected bars. |
+| Silk | Three sets of colored threads follow the lows, mids and highs. |
+| Waterfall | Each new spectrum appears at the bottom. Low notes light the left edge, high notes the right. |
+| Warp Drive | Bass stretches star trails. Transients brighten the center and treble lights the flares. |
+| Neon Peaks | Recent spectra form the ridges of a moving wireframe valley. |
+| Aurora | Bass, mids and treble shape the ripples in a field of amber and blue. |
+| Spectrum | The 48 analyzer bands run from low to high. |
+| Waveform | The oscilloscope traces the decoded audio samples. |
+
+**Full screen** · Press **F11** with the drawer open or click the picture. In a separate window, double-click or press **F** or **F11** to toggle full screen. Use **←** and **→** to switch effects, **R** for random selection and **Esc** to return to a window. Click **Reattach Visualizer** to dock it. The playback position and queue stay with the same player.
+
+The six new styles and Aurora use the player's post-volume spectrum every 40 ms. They hold the current frame on pause and settle within five silent readings after mute. Changing the small LCD's falloff has no effect on their response. See the [rendering and playback checks](../../test_modern_vis.py).
+
 ## Modern Silver in 0.4.3
 
 Press **Ctrl+Alt+W → Modern Silver**, play a track, then open **View → Visualizations**. Choose **MilkDrop → Northern Lights** or **AVS → Cobalt Halo**. Right-click the visualizer to change effects. All nine examples run locally in Qt using audio from the player.

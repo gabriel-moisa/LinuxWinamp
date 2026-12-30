@@ -8,13 +8,16 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtGui import QImage
 from PyQt6.QtTest import QTest
 
+import modern_lcd
 import modern_vis
 from media import DEMO, VISUAL_MS
+from modern_effects import EFFECTS
 from skin import MODERN
+from state import validate
 from test_linuxwinamp import WindowCase, wait_for
 
 
-class TestAurora(unittest.TestCase):
+class TestAnimation(unittest.TestCase):
     def test_bass_midrange_and_treble_independently_affect_the_same_frame(self):
         baseline = modern_vis._flow(0.7, 0, 0, 0)
         for levels in ((1, 0, 0), (0, 1, 0), (0, 0, 1)):
@@ -28,30 +31,88 @@ class TestAurora(unittest.TestCase):
         self.assertTrue(any(c.red() > 220 and c.blue() < 60 for c in colors))
         self.assertTrue(any(c.blue() > 220 and c.green() > 160 for c in colors))
 
-    def test_no_new_frame_when_paused_inactive_or_repainting_same_audio_tick(self):
+    def test_bands_have_separate_energy_and_bass_pulses_decay(self):
+        for band, field in ((2, "bass"), (16, "mid"), (120, "treble")):
+            audio = modern_vis.Audio()
+            bins = [-80.0] * 257
+            bins[band] = -23
+            audio.advance(bins)
+            self.assertGreater(getattr(audio, field), 0.4)
+            self.assertEqual(audio.bass + audio.mid + audio.treble, getattr(audio, field))
+        bins = [-80.0] * 257
+        audio = modern_vis.Audio()
+        bins[2] = -44
+        for _ in range(120):
+            audio.advance(bins)
+        self.assertLess(audio.pulse, 0.001)
+        bins[2] = -18
+        audio.advance(bins)
+        self.assertGreater(audio.pulse, 0.65)
+        self.assertEqual(len(audio.history), 96)
+        self.assertGreater(max(audio.history[0]), max(audio.history[1]))
+        bins[2] = -53
+        audio.advance(bins)
+        self.assertGreater(max(audio.peaks), max(audio.bands))
+
+    def test_all_animations_respond_to_frequency_and_volume_at_the_same_phase(self):
+        panel = SimpleNamespace(
+            w=SimpleNamespace(
+                engine=SimpleNamespace(visual_mode="spectrum", state="Playing"),
+                scope=SimpleNamespace(live=True, spectrum_bins=None),
+            )
+        )
+        for name in (*EFFECTS, "Aurora"):
+            with self.subTest(name=name):
+                images = []
+                for index, value in ((2, -15), (16, -15), (120, -15), (2, -48)):
+                    audio = modern_vis.Audio()
+                    bins = [-80.0] * 257
+                    bins[index] = value
+                    for _ in range(20):
+                        audio.advance(bins)
+                    audio.phase = 0.7
+                    animation = modern_vis.Animation()
+                    animation.audio = audio
+                    frame = animation.image(panel, name, 354, 160)
+                    self.assertFalse(frame.isNull())
+                    self.assertNotIn(frame, images)
+                    images.append(frame)
+
+    def test_new_audio_only_and_freeze_on_pause_disabled_analysis_and_silence(self):
         engine = SimpleNamespace(visual_mode="spectrum", state="Playing")
-        scope = SimpleNamespace(live=True, data=[0.35] * 48)
+        scope = SimpleNamespace(live=True, spectrum_bins=[-44.0] * 257)
         panel = SimpleNamespace(w=SimpleNamespace(engine=engine, scope=scope))
-        animation = modern_vis.Aurora()
-        with patch.object(modern_vis, "monotonic") as clock:
-            clock.return_value = 10
-            start = animation.image(panel)
-            clock.return_value += VISUAL_MS / 2000
-            self.assertIs(animation.image(panel), start)
-            clock.return_value += VISUAL_MS / 1000
-            next_frame = animation.image(panel)
-            self.assertNotEqual(next_frame, start)
-            phase = animation.phase
-            engine.state = "Paused"
-            clock.return_value += 300
-            self.assertIs(animation.image(panel), next_frame)
-            engine.state = "Playing"
-            engine.visual_mode = None
-            clock.return_value += 300
-            self.assertIs(animation.image(panel), next_frame)
-            engine.visual_mode = "spectrum"
-            self.assertNotEqual(animation.image(panel), next_frame)
-            self.assertLess(animation.phase - phase, 0.1)
+        for name in (*EFFECTS, "Aurora"):
+            with self.subTest(name=name):
+                animation = modern_vis.Animation()
+
+                def draw(animation=animation, name=name):
+                    return animation.image(panel, name, 354, 160)
+
+                scope.spectrum_bins = [-44.0] * 257
+                start = draw()
+                phase = animation.audio.phase
+                self.assertIs(draw(), start)
+                scope.spectrum_bins = [-24.0] * 257
+                engine.state = "Paused"
+                self.assertIs(draw(), start)
+                engine.state = "Playing"
+                engine.visual_mode = None
+                self.assertIs(draw(), start)
+                self.assertEqual(animation.audio.phase, phase)
+                engine.visual_mode = "spectrum"
+                self.assertNotEqual(draw(), start)
+                self.assertLess(animation.audio.phase - phase, 0.1)
+                phase = animation.audio.phase
+                for _ in range(5):
+                    scope.spectrum_bins = [-80.0] * 257
+                    last = draw()
+                self.assertEqual(max(animation.audio.bands), 0)
+                scope.spectrum_bins = [-80.0] * 257
+                self.assertIs(draw(), last)
+                self.assertEqual(animation.audio.phase, phase)
+                scope.spectrum_bins = [-35.0] * 257
+                self.assertNotEqual(draw(), last)
 
 
 class TestModernDrawer(WindowCase):
@@ -77,9 +138,11 @@ class TestModernDrawer(WindowCase):
         self.click(main, "Drawer:Previous")
         self.assertEqual(modern_vis.mode(main), "Aurora")
         w.start(0)
-        wait_for(lambda: w.engine.position > 0.1 and main.aurora and main.aurora.phase > 0)
+        wait_for(
+            lambda: w.engine.position > 0.1 and main.animation and main.animation.audio.phase > 0
+        )
         deck = w.engine.current
-        animation = main.aurora
+        animation = main.animation
         self.click(main, "Detach")
         window = main.visual_window
         first = animation.frame
@@ -97,10 +160,68 @@ class TestModernDrawer(WindowCase):
         wait_for(lambda: animation.frame is not frozen)
         self.click(main, "Drawer:Dock")
         self.assertIsNone(main.visual_window)
-        self.assertIs(main.aurora, animation)
+        self.assertIs(main.animation, animation)
         self.assertIs(w.engine.current, deck)
         w.set_skin("")
-        self.assertIsNone(main.aurora)
+        self.assertIsNone(main.animation)
+
+    def test_menu_selection_survives_reload_and_lcd_changes(self):
+        main = self.open_drawer()
+        with patch.object(self.w, "exec_menu") as show:
+            self.click(main, "Drawer:Settings")
+            choices = {a.text(): a for a in show.call_args.args[0].actions()}
+            self.assertEqual(choices["Full screen"].shortcut().toString(), "F11")
+            self.assertIn("F11", main.describe_control("Drawer:Full screen"))
+            for name in EFFECTS:
+                choices[name].trigger()
+                self.assertEqual(modern_vis.mode(main), name)
+                self.assertEqual(validate(self.w.s)["modern_effect"], name)
+            self.click(main, "Drawer:Preset")
+            checked = [a.text() for a in show.call_args.args[0].actions() if a.isChecked()]
+            self.assertEqual(checked, [name])
+        modern_lcd.select(main, "waveform")
+        self.assertEqual(self.w.engine.visual_mode, "preset")
+        self.assertEqual(modern_vis.mode(main), name)
+        modern_lcd.select(main, "off")
+        self.assertEqual(self.w.engine.visual_mode, "spectrum")
+        self.w.save()
+        main = self.reopen().desk.panels["main"]
+        self.assertEqual(modern_vis.mode(main), name)
+
+    def test_all_new_styles_in_fullscreen_share_one_deck(self):
+        main = self.open_drawer()
+        w = self.w
+        w.start(0)
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        modern_vis.select(main, "Pulse Ring")
+        QTest.keyClick(main, Qt.Key.Key_F11)
+        popup = main.visual_window
+        wait_for(lambda: popup.isFullScreen() and popup.isVisible())
+        self.assertFalse(popup.dock_button.isVisible())
+        for name in EFFECTS:
+            with self.subTest(name=name):
+                self.assertEqual(modern_vis.mode(main), name)
+                popup.grab()
+                frame = main.animation.frame
+                self.assertFalse(frame.isNull())
+                wait_for(lambda frame=frame: main.animation.frame is not frame)
+                self.assertIs(deck, w.engine.current)
+                self.assertTrue(popup.isFullScreen())
+                QTest.keyClick(popup, Qt.Key.Key_Right)
+        self.assertEqual(modern_vis.mode(main), "Aurora")
+        QTest.keyClick(popup, Qt.Key.Key_Left)
+        self.assertEqual(modern_vis.mode(main), "Neon Peaks")
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        wait_for(lambda: not popup.isFullScreen() and popup.dock_button.isVisible())
+        QTest.mouseDClick(popup, Qt.MouseButton.LeftButton)
+        wait_for(popup.isFullScreen)
+        QTest.keyClick(popup, Qt.Key.Key_F11)
+        wait_for(lambda: not popup.isFullScreen())
+        popup.close()
+        self.assertIsNone(main.visual_window)
+        self.assertIs(deck, w.engine.current)
+        self.assertEqual(modern_vis.mode(main), "Neon Peaks")
 
     def test_video_controls_fit_the_two_recesses_and_dock_the_picture(self):
         w = self.w

@@ -1,9 +1,9 @@
 """Winamp Modern's video and visualization drawer, sharing the live audio deck."""
 
+from collections import deque
 from functools import cache, lru_cache, partial
 from math import sin
 from random import choice
-from time import monotonic
 
 from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QImage, QLinearGradient, QPainter, QPen, QTransform
@@ -15,29 +15,31 @@ from media import VISUAL_MS
 from modern import label, sprite
 from modern_art import color, contrast, prepare
 from modern_controls import pill
+from modern_effects import EFFECTS
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import gradient, polygon
+from widgets import spectrum_ranges
 
-MODES = ("Spectrum", "Waveform", "Aurora")
+MODES = ("Spectrum", "Waveform", *EFFECTS, "Aurora")
 
 
 def mode(panel):
     effect = panel.s["modern_effect"]
-    if effect in modern_presets.ENGINES:
-        return effect
-    if panel.w.scope.waveform:
+    if effect == "Spectrum" and panel.w.scope.waveform:
         return "Waveform"
     return effect
 
 
 def select(panel, name):
     preset = name in modern_presets.ENGINES
-    panel.spectrum_style = name if preset or name == "Aurora" else "Spectrum"
+    panel.spectrum_style = name if preset or name in EFFECTS or name == "Aurora" else "Spectrum"
     panel.s["modern_effect"] = panel.spectrum_style
+    if preset or name in ("Spectrum", "Waveform"):
+        panel.animation = None
     if not preset:
         panel.preset_view = None
         panel.preset_wave = None
-    if not preset and (name == "Waveform") != panel.w.scope.waveform:
+    if name in ("Waveform", "Spectrum") and (name == "Waveform") != panel.w.scope.waveform:
         panel.w.toggle_visual()
     panel.w.update_visuals()
     panel.w.dirty()
@@ -86,7 +88,7 @@ def randomize(panel):
 
 
 def cleanup(panel):
-    panel.aurora = None
+    panel.animation = None
     panel.preset_view = None
     panel.preset_wave = None
     if panel.visual_window:
@@ -104,7 +106,10 @@ def settings(panel):
         item.triggered.connect(partial(select, panel, name))
     modern_presets.add_menus(panel, menu)
     menu.addSeparator()
-    menu.addAction(panel.w.t("Full screen"), partial(fullscreen, panel))
+    full = menu.addAction(panel.w.t("Full screen"), partial(fullscreen, panel))
+    full.setShortcut("F11")
+    full.setCheckable(True)
+    full.setChecked(bool(panel.visual_window and panel.visual_window.isFullScreen()))
     menu.addAction(panel.w.t("Dock" if panel.visual_window else "Detach"), partial(detach, panel))
     panel.w.exec_menu(menu)
 
@@ -237,46 +242,108 @@ def _flow(t, bass, mid, treble):
     return field.convertToFormat(QImage.Format.Format_RGB32)
 
 
-class Aurora:
-    """One cached frame shared by inline, detached and full-screen views."""
+class Audio:
+    """One step per 40 ms post-master spectrum, independent of paint frequency."""
+
+    RELEASE = 5  # 200 ms to settle after a cut to silence
 
     def __init__(self):
-        self.frame = QImage()
-        self.levels = (0, 0, 0)
-        self.phase = 0
-        self.last = None
+        self.bands = self.peaks = (0.0,) * 48
+        self.history = deque(maxlen=96)
+        self.bass = self.mid = self.treble = self.pulse = self.phase = 0.0
+        self.average = 0.0
+        self.hold = 0
+        self.quiet = self.RELEASE
 
-    def image(self, panel):
+    def advance(self, bins):
+        # Remove the analyzer's -80 dB noise floor before summing power. The
+        # 48 kHz / 512 FFT gives bins ~94 Hz apart, before LCD bin duplication.
+        audible = max(bins, default=-80) > -74
+        if not audible and self.quiet >= self.RELEASE:
+            return False
+        self.quiet = 0 if audible else self.quiet + 1
+        power = [max(0, 10 ** (min(0, db) / 10) - 1e-8) for db in bins] if audible else []
+        # Compress each region independently so quiet details remain visible.
+        levels = (
+            min(1.0, (sum(group) * gain) ** 0.22)
+            for group, gain in ((power[:3], 20), (power[3:43], 32), (power[43:], 72))
+        )
+        bass, mid, treble = levels
+        # A transient above the running average gives a single kick.
+        # Leave four analyzer frames between attacks to avoid double strikes.
+        energy = bass + 0.25 * mid + 0.1 * treble
+        onset = max(0, energy - self.average * 1.15 - 0.035)
+        self.average += 0.14 * (energy - self.average)
+        self.pulse *= 0.64
+        if self.hold:
+            self.hold -= 1
+        elif onset > 0.04:
+            self.pulse = min(1, onset * 3.8)
+            self.hold = 4
+
+        def smooth(old, new):
+            if self.quiet >= self.RELEASE:
+                return 0.0
+            return max(new, old * (0.52 if self.quiet else 0.72))
+
+        self.bass = smooth(self.bass, bass)
+        self.mid = smooth(self.mid, mid)
+        self.treble = smooth(self.treble, treble)
+        if audible:
+            speed = 0.22 + 0.55 * self.bass + 0.24 * self.mid + 0.18 * self.treble + self.pulse
+            self.phase += speed * VISUAL_MS / 1000
+        elif self.quiet >= self.RELEASE:
+            self.pulse = self.average = 0.0
+        self.bands = tuple(
+            smooth(old, min(1, max(0, (max(bins[a:b], default=-80) + 77) / 66)) if audible else 0)
+            for old, (a, b) in zip(self.bands, spectrum_ranges(len(bins), 48), strict=True)
+        )
+        self.peaks = tuple(
+            max(level, peak - 0.035) if not self.quiet else level
+            for level, peak in zip(self.bands, self.peaks, strict=True)
+        )
+        self.history.appendleft(self.bands)
+        return True
+
+
+class Animation:
+    """Keep the same audio state across inline, detached and full-screen paints."""
+
+    def __init__(self):
+        self.audio = Audio()
+        self.frame = QImage()
+        self.source = self.key = None
+
+    def image(self, panel, selected, width, height):
         scope, engine = panel.w.scope, panel.w.engine
+        bins = scope.spectrum_bins
         active = scope.live and engine.state == "Playing" and engine.visual_mode
-        now = monotonic()
-        elapsed = now - self.last if self.last is not None else 0
-        # Allow a small margin for jitter in the existing analyzer timer.
-        if not self.frame.isNull() and (not active or elapsed * 1000 < 0.75 * VISUAL_MS):
+        changed = False
+        if active and bins is not None and bins is not self.source:
+            self.source = bins
+            changed = self.audio.advance(bins)
+        # Bound software rendering work on high-DPI monitors.
+        scale = min(1, 1600 / width, 1000 / height)
+        w, h = max(1, round(width * scale)), max(1, round(height * scale))
+        key = (selected, w, h) if selected != "Aurora" else selected
+        if self.key == key and not changed:
             return self.frame
-        if active:
-            # Radio streams need not expose a position. Only advance on existing
-            # analyzer repaints, freezing the phase during long gaps.
-            dt = min(elapsed, 0.08)
-            bands = scope.data
-            levels = tuple(
-                sum(group) / len(group) for group in (bands[:10], bands[10:30], bands[30:])
-            )
-            if self.last is None:
-                self.levels = levels
-            else:
-                self.levels = tuple(
-                    prev + (current - prev) * dt * 8
-                    for prev, current in zip(self.levels, levels, strict=True)
-                )
-            self.phase += dt * (0.52 + 0.28 * self.levels[0])
-        self.last = now
-        self.frame = _flow(self.phase, *self.levels)
+        self.key = key
+        a = self.audio
+        if selected == "Aurora":
+            self.frame = _flow(a.phase, min(1, a.bass + 0.25 * a.pulse), a.mid, a.treble)
+        else:
+            self.frame = QImage(w, h, QImage.Format.Format_RGB32)
+            with QPainter(self.frame) as painter:
+                painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+                EFFECTS[selected](painter, w, h, a)
         return self.frame
 
 
 def visual(p, panel, box):
     """Use actual analyzer bins or decoded samples, including on the pop-out."""
+    if box.isEmpty():
+        return
     p.save()
     p.setClipRect(box, Qt.ClipOperation.IntersectClip)
     p.translate(box.topLeft())
@@ -289,11 +356,15 @@ def visual(p, panel, box):
         p.drawImage(QRect(0, 0, width, height), modern_presets.image(panel))
         p.restore()
         return
-    if selected == "Aurora":
-        if getattr(panel, "aurora", None) is None:
-            panel.aurora = Aurora()
+    if selected in EFFECTS or selected == "Aurora":
+        if getattr(panel, "animation", None) is None:
+            panel.animation = Animation()
+        transform = p.deviceTransform()
+        frame = panel.animation.image(
+            panel, selected, width * transform.m11(), height * transform.m22()
+        )
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
-        p.drawImage(QRect(0, 0, width, height), panel.aurora.image(panel))
+        p.drawImage(QRect(0, 0, width, height), frame)
         p.restore()
         return
     p.fillRect(0, 0, width, height, gradient(0, height, "#071427", "#112b54", "#030a1c"))
@@ -397,10 +468,14 @@ class Visualizer(PlayerDialog):
             super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event):
-        self.showNormal() if self.isFullScreen() else self.showFullScreen()
+        if event.button() == Qt.MouseButton.LeftButton:
+            fullscreen(self.panel)
 
     def keyPressEvent(self, event):
-        if event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
+        if event.key() in (Qt.Key.Key_F11, Qt.Key.Key_F):
+            if not event.isAutoRepeat():
+                fullscreen(self.panel)
+        elif event.key() in (Qt.Key.Key_Left, Qt.Key.Key_Right):
             step(self.panel, -1 if event.key() == Qt.Key.Key_Left else 1)
         elif event.key() == Qt.Key.Key_R:
             randomize(self.panel)
@@ -427,7 +502,10 @@ def fullscreen(panel):
         # Map the window in its final state. A preceding normal show can
         # race the fullscreen request under an asynchronous window manager.
         panel.visual_window = Visualizer(panel)
-    panel.visual_window.showFullScreen()
+    if panel.visual_window.isFullScreen():
+        panel.visual_window.showNormal()
+    else:
+        panel.visual_window.showFullScreen()
     panel.w.update_visuals()
     panel.update()
 
@@ -594,15 +672,11 @@ def draw(panel):
             "Drawer:Random", QRect(152, y, 60, 16), partial(randomize, panel), "Random", "shuffle"
         )
         sprite(p, "shufflerepeat_led", 212, y + 1, 0 if panel.random_vis else 20, 0, 13, 13)
-        if mode(panel) in modern_presets.ENGINES:
-            label(
-                p,
-                QRect(225, y, width - 260, 16),
-                modern_presets.caption(panel),
-                10,
-                ink,
-                bold=False,
-            )
+        name = mode(panel)
+        caption = modern_presets.caption(panel) if name in modern_presets.ENGINES else w.t(name)
+        area = QRect(225, y, width - 260, 16)
+        panel.control("Drawer:Preset", *area.getRect(), partial(settings, panel))
+        label(p, area, caption, 10, ink, bold=panel.hover == "Drawer:Preset")
         control(
             "Drawer:Settings",
             QRect(width - 30, y, 17, 16),

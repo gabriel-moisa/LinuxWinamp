@@ -22,9 +22,9 @@ install -m 644 association_dialog.py file_associations.py batch_tags.py tag_dial
     classic.py classic_panels.py columns.py conversion.py desktop.py dialogs.py \
     eq_dialog.py equalizer.py gnome_click.py jump.py languages.py launcher.py linux_session.py \
     library.py linuxwinamp.py listening.py media.py panel_layout.py playback_order.py player.py playlists.py \
-    modern.py modern_art.py modern_avs.py modern_controls.py modern_covers.py modern_eq.py modern_lcd.py \
+    modern.py modern_art.py modern_avs.py modern_controls.py modern_covers.py modern_effects.py modern_eq.py modern_lcd.py \
     modern_library.py modern_menus.py modern_milk.py modern_playlist.py modern_presets.py \
-    modern_shade.py modern_vis.py modern_tools.py modern_station.py \
+    modern_shade.py modern_space.py modern_vis.py modern_tools.py modern_station.py \
     playlist_editor.py playlist_review.py playlist_folder.py request_dialog.py request_files.py \
     radio.py replaygain.py skin.py skin_manager.py skin_render.py smart.py smart_dialog.py state.py tag_editor.py themes.py \
     tray.py ui_graphics.py watch_dialog.py watched.py widgets.py linuxwinamp.svg demo.mp3 "$app/"

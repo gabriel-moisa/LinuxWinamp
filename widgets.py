@@ -568,6 +568,7 @@ class Scope(QWidget):
         )
 
     def clear(self):
+        self.spectrum_bins = None
         self.data = [0] * 48
         self.held_bands = [0] * 48
         self.levels = self.held_levels = (0, 0)
@@ -603,6 +604,9 @@ class Scope(QWidget):
         self.held_levels = tuple(held)
 
     def receive(self, bins, wave):
+        # Keep the latest post-master FFT for the drawer, before LCD falloff.
+        # Each analyzer message owns a fresh list, even for a steady tone.
+        self.spectrum_bins = bins or None
         if len(wave):
             self.wave = wave
             self.update()
