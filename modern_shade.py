@@ -6,7 +6,7 @@ from PyQt6.QtCore import QRect, QRectF, Qt
 
 import modern_lcd
 from modern_art import blit, color
-from modern_controls import pill, transport, window_button
+from modern_controls import pill, seek_handle, transport, window_button
 from skin_render import TickerText
 from ui_graphics import draw_caption, symbol
 
@@ -141,10 +141,9 @@ def _seek(panel, x, width):
     )
     value = panel.preview if down else max(0, min(1, engine.position / engine.duration))
     thumb = x + round(value * travel)
-    if panel.key == "playlist":
-        blit(panel.p, LIST, thumb, 15, 59 if down else 29, 65, 24, 9)
-    else:
-        blit(panel.p, "shade/seek.png", thumb, 15, 30 if down else 0, 0, 24, 10)
+    seek_handle(
+        panel.p, QRect(thumb, 15, 24, 9), pressed=down, hovered=panel.hover == "Jump to time"
+    )
 
 
 def playlist(panel):

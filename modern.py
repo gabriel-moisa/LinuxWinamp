@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QRegion
 
 import modern_lcd
 from modern_art import blit, color, contrast, pix
-from modern_controls import bolt, pill, transport, window_button
+from modern_controls import bolt, pill, seek_handle, transport, window_button
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import SEGMENTS, gradient
 from ui_graphics import draw_caption, symbol, ui_font
@@ -581,4 +581,10 @@ def live_field(panel, field):
         if e.duration:
             down = panel.down == "Jump to time"
             pos = panel.preview if down else max(0, min(1, e.position / e.duration))
-            sprite(p, "seekbar", 6 + round((size - 36) * pos), 110, 137 if down else 97, 0, 36, 13)
+            seek_handle(
+                p,
+                QRect(6 + round((size - 36) * pos), 110, 36, 13),
+                pressed=down,
+                hovered=panel.hover == "Jump to time",
+                rail_start=10,
+            )

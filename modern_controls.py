@@ -105,6 +105,37 @@ def pill(
     p.restore()
 
 
+def seek_handle(p, rect, *, pressed, hovered, rail_start=None):
+    """Keep the playhead visible over both the blue display and dark housing."""
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    p.setPen(Qt.PenStyle.NoPen)
+    center = QRectF(rect).center()
+    x, y = center.x(), center.y()
+    if rail_start is not None:
+        p.setBrush(gradient(y - 1, 2, "#ffe077", "#ff8c12"))
+        p.drawRoundedRect(QRectF(rail_start, y - 1, x - rail_start, 2), 1, 1)
+    body = QRectF(rect).adjusted(2, 1.65, -2, -1.65)
+    radius = body.height() / 2
+    p.setBrush(QColor(0, 0, 12, 118))
+    p.drawRoundedRect(body.translated(0, 0.9), radius, radius)
+    if pressed:
+        tones = ("#d56707", "#ffab16", "#ffd75a")
+    elif hovered:
+        tones = ("#fffbd8", "#ffe367", "#ff9910")
+    else:
+        tones = ("#ffec9b", "#ffb52e", "#eb7006")
+    p.setBrush(gradient(body.top(), body.height(), *tones))
+    p.setPen(QPen(QColor("#27190c"), 1.05))
+    p.drawRoundedRect(body, radius, radius)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor("#69350b"))
+    for dx in (-3, 0, 3):
+        half = body.height() * 0.23
+        p.drawRoundedRect(QRectF(x + dx - 0.6, y - half, 1.2, 2 * half), 0.5, 0.5)
+    p.restore()
+
+
 def transport(p, rect, glyph, *, pressed=False, hovered=False, active=False):
     """The bezel and the lit symbol stay concentric through every button state."""
     p.save()

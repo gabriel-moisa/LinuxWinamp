@@ -138,6 +138,58 @@ class TestModernControls(WindowCase):
             main.grab()
             paint.assert_not_called()
 
+    def test_amber_seek_handle_and_played_line_stay_inside_the_rail(self):
+        engine = SimpleNamespace(position=0, duration=0)
+        panel = SimpleNamespace(
+            logical_width=354,
+            expanded=False,
+            w=SimpleNamespace(engine=engine),
+            down=None,
+            hover=None,
+        )
+
+        def paint(p):
+            p.translate(0, -107)
+            panel.p = p
+            modern.live_field(panel, "seek")
+
+        def amber_columns(image, y):
+            return {
+                x
+                for x in range(image.width())
+                if (c := image.pixelColor(x, y)).red() > 180
+                and c.red() - c.blue() > 90
+                and c.green() - c.blue() > 40
+            }
+
+        for theme in ({}, DARK):
+            for zoom in (1, 1.30):
+                panel.scale = zoom
+                engine.duration = 0
+                rail = render(paint, 266, 19, zoom, groups=theme)
+                self.assertFalse(bounds(rail).isEmpty())
+                self.assertFalse(any(amber_columns(rail, y) for y in range(rail.height())))
+                area = QRectF(6 * zoom, 3 * zoom, 254 * zoom, 13 * zoom).toAlignedRect()
+                engine.duration = 120
+                for position, left in ((0, 6), (60, 115), (120, 224)):
+                    with self.subTest(dark=bool(theme), zoom=zoom, position=position):
+                        engine.position = position
+                        image = render(paint, 266, 19, zoom, groups=theme)
+                        self.assertTrue(area.contains(bounds(image, rail)))
+                        # Above the thin played line only the 36-pixel handle is amber.
+                        top = amber_columns(image, int(7 * zoom))
+                        self.assertTrue(top)
+                        self.assertAlmostEqual(
+                            (min(top) + max(top) + 1) / 2, (left + 18) * zoom, delta=1
+                        )
+                        self.assertGreater(max(top) - min(top), 24 * zoom)
+                        middle = amber_columns(image, int(9.5 * zoom))
+                        self.assertTrue(set(range(round(11 * zoom), round(left * zoom))) <= middle)
+                        self.assertTrue(middle)
+                        start = 10 if position else left + 2
+                        self.assertAlmostEqual(min(middle), start * zoom, delta=1.5)
+                        self.assertLess(max(middle), round((left + 36) * zoom))
+
     def test_clock_keeps_hours_sign_and_seconds_inside_its_refresh_area(self):
         engine = SimpleNamespace(state="Playing")
         elapsed = SimpleNamespace(text=lambda: value)
