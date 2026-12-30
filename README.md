@@ -261,7 +261,9 @@ Press **Alt+3** for one local file, or select several tracks and choose **Edit s
 
 ### Tray clicks
 
-With Xfce Status Tray, left-click the lightning bolt to hide or restore LinuxWinamp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.
+On KDE Plasma or Xfce with Status Tray, left-click the lightning bolt to hide or restore LinuxWinamp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.
+
+KDE Plasma uses its built-in system tray. We verified left-click on Plasma 6.6.7 with X11 and with KWin on Wayland. On native Wayland, KWin can reposition detached windows when they return, so two panels may overlap.
 
 The checkout gives a restarting panel about two seconds to recover. If the tray stays unavailable, the hidden player reappears. This also covers legacy XEmbed trays on X11. The Classic search keeps the cursor and any selected text across a tray restore.
 

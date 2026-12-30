@@ -166,7 +166,9 @@ Apasă **Alt+3** pentru un fișier local sau selectează mai multe piese și ale
 
 ## Pictograma din panou
 
-În Xfce cu Status Tray, un clic stânga pe fulger ascunde sau readuce playerul. Clicul dreapta deschide meniul, iar clicul pe rotiță comută între redare și pauză. Redarea continuă când ascunzi ferestrele. La revenire regăsești panourile desprinse, textul din căutarea **J**, modificările nesalvate din **Setări** și fereastra video dacă era deschisă.
+În KDE Plasma sau în Xfce cu Status Tray, un clic stânga pe fulger ascunde sau readuce playerul. Clicul dreapta deschide meniul, iar clicul pe rotiță comută între redare și pauză. Redarea continuă când ascunzi ferestrele. La revenire regăsești panourile desprinse, textul din căutarea **J**, modificările nesalvate din **Setări** și fereastra video dacă era deschisă.
+
+Pe KDE Plasma, pictograma folosește tava de sistem a desktopului. Am verificat clicul stânga pe Plasma 6.6.7 în X11 și pe Wayland cu KWin. Pe Wayland nativ, KWin poate repoziționa ferestrele desprinse la revenire, iar acestea se pot suprapune.
 
 Pe Ubuntu cu GNOME, [AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) rezervă de obicei clicul simplu pentru meniu. Pentru același comportament ca pe Xfce, poți activa extensia opțională **LinuxWinamp Tray Click** în contul tău. Ai nevoie de AppIndicators activ și de `gir1.2-dbusmenu-glib-0.4`. Am verificat integrarea cu GNOME Shell 46 și 50.
 
