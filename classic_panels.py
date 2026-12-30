@@ -356,7 +356,7 @@ class Panel(QWidget):
                 return self.w.t("Hide") + " · " + self.w.t(self.desk.names[self.key])
             name = "Hide" if self.s["tray"] and self.w.has_tray() else "Quit"
             return self.w.t(name) + "   Alt+F4"
-        if name == "Presets":
+        if name in ("Presets", "Preset display"):
             return f"{self.w.t('Preset')} · {self.w.eq_preset_name() or self.w.t('Custom')}"
         if name == "Scale":
             return f"{self.w.t(name)} · {self.desk.requested_percent()}%"

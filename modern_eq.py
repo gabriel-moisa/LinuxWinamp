@@ -86,14 +86,20 @@ def level(panel, gain):
     panel.w.option("eq", [panel.s["eq"][0]] + [gain] * 10)
 
 
-def bands(panel, surface, ink):
-    """The rail and the pointer use the same zero and ±12 dB positions."""
+def bands(panel, ink, label_ink):
+    """Use the original Modern faceplate and put crisp text back on its gradients."""
     p = panel.p
-    shadow = themes.blend(surface, "#070a18", 0.8)
-    rim = themes.blend(surface, "#ffffff", 0.22)
-    tick = themes.blend(surface, ink, 0.53)
-    label_bg = color(p.modern_groups, "Backgrounds", "#858c9c")
-    label_ink = contrast(label_bg, color(p.modern_groups, "BGOverlayBright", "#ffffff"))
+    sprite(p, "eq_bg", 17, 2)
+    # The bitmap contains the dB and PREAMP text. Mask it with blank portions
+    # of the same sheet so the skin's shading and color themes are preserved.
+    sprite(p, "eq_bg", 120, 6, 94, 4, 2, 72, dw=23)
+    sprite(p, "eq_bg", 100, 82, 115, 80, 5, 9, dw=31)
+    # Draw the fine scale markings without resampling the one-pixel strokes.
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, False)
+    sprite(p, "eq_textoverlay", 113, 2, 96, 0, 7, 76)
+    sprite(p, "eq_textoverlay", 143, 2, 126, 0, 190, 76)
+    p.restore()
     hover = panel.down or panel.hover
     reading = ""
     for i, hz in enumerate((0, *frequencies(panel.s["eq_layout"]))):
@@ -112,41 +118,20 @@ def bands(panel, surface, ink):
         y = GAIN_ZERO - gain * GAIN_TRAVEL / 12
         active = hover == name
         short = band_text(hz) if hz else "PREAMP"
+        slot = QRect(x - 7, 82, 15, 9) if hz else QRect(92, 82, 46, 9)
         if active:
             reading = f"{short if hz else 'PRE'}  {gain:+.1f} dB"
-        # Leave one pixel between labels even at the smallest scale.
-        slot = QRect(x - 8, 81, 17, 12) if hz else QRect(97, 81, 51, 12)
-        panel_box(p, slot, "#ffbd40" if active else label_bg, None, 1)
-        draw_caption(
-            p,
-            slot.adjusted(1, 0, -1, 0),
-            short,
-            "#18120a" if active else label_ink,
-            size=9,
-            stretch=90 if hz else 96,
-        )
-        panel_box(p, QRectF(x - 2.8, 6, 5.6, 72), shadow, rim, 2.8)
-        panel_box(p, QRectF(x - 1.35, 7.5, 2.7, 69), "#080b13", None, 1.35)
-        distance = abs(y - GAIN_ZERO)
-        if panel.s["enabled"] and distance > 6:
-            panel_box(p, QRectF(x - 1, min(GAIN_ZERO, y), 2, distance), "#ffad27", None, 1)
-        # One set of ticks between adjacent rails. The center line is longer.
-        for db in range(-12, 13, 3):
-            width = 5 if db == 0 else 3 if db % 6 == 0 else 1.5
-            px = x - 9 if hz else x + 9
-            p.fillRect(
-                QRectF(px - width / 2, GAIN_ZERO - 0.5 - db * GAIN_TRAVEL / 12, width, 1),
-                QColor(ink if db == 0 else tick),
-            )
-        eq_fader(p, x, y, pressed=down, hovered=active, enabled=panel.s["enabled"])
+            p.fillRect(slot, QColor("#ffcf72"))
+        draw_caption(p, slot, short, "#18120a" if active else label_ink, size=8.5, stretch=90)
+        eq_fader(p, x + 0.5, y, pressed=down, hovered=active, enabled=panel.s["enabled"])
     for db in (12, 0, -12):
         name = f"{db:+d} dB" if db else "0 dB"
-        y = GAIN_ZERO - db * GAIN_TRAVEL // 12
-        slot = QRect(117, y - 6, 28, 12)
-        panel.control(name, *slot.getRect(), partial(level, panel, db))
+        y = 41 - db * 30 // 12
+        slot = QRect(121, y - 5, 21, 11)
+        panel.control(name, 117, y - 6, 28, 12, partial(level, panel, db))
         if hover == name:
-            panel_box(p, slot, "#ffbd40", None, 3)
-        draw_caption(p, slot, name, "#18120a" if hover == name else ink, size=8.5, stretch=94)
+            panel_box(p, slot, "#ffcf72", None, 2)
+        draw_caption(p, slot, name, "#18120a" if hover == name else ink, size=8, stretch=90)
     return reading
 
 
@@ -176,45 +161,36 @@ def balance(panel, ink):
         ),
         reset=partial(panel.w.option, "balance", 0),
     )
+    sprite(p, "eq_balance", 22, 2)
     for x, side in ((22, "L"), (82, "R")):
-        draw_caption(p, QRect(x, 2, 8, 9), side, ink, size=8.5)
+        sprite(p, "eq_balance", x, 3, 0, 1, 2, 7, dw=7)
+        draw_caption(p, QRect(x, 2, 7, 9), side, ink, size=8)
     if down or panel.hover == "Balance":
-        draw_caption(p, QRect(31, 2, 50, 9), f"{value:+d}%", ink, size=8.5)
-    else:
-        tick = QColor(ink)
-        tick.setAlpha(165)
-        for i in range(-5, 6):
-            h = 6 if i == 0 else 1 + abs(i)
-            p.fillRect(QRectF(55 + i * 4.5, 6.5 - h / 2, 2, h), tick)
-    x = 56 + value * 0.27
-    panel_box(p, QRectF(24, 14, 64, 4), "#101220", "#656c80", 2)
-    if value:
-        p.fillRect(QRectF(min(x, 56), 15, abs(x - 56), 2), QColor("#ffb430"))
-    balance_handle(p, x, pressed=down, hovered=panel.hover == "Balance")
+        sprite(p, "eq_balance", 30, 2, 0, 0, 2, 9, dw=51)
+        draw_caption(p, QRect(30, 2, 51, 9), f"{value:+d}%", ink, size=8.5)
+    balance_handle(p, 56 + value * 0.27, pressed=down, hovered=panel.hover == "Balance")
 
 
 def crossfade(panel, paper, ink):
     p = panel.p
     seconds = panel.s["fade"]
-    down = panel.control("Crossfade", 20, 23, 35, 18, partial(change_fade, panel))
+    down = panel.control("Crossfade", 21, 24, 36, 15, partial(change_fade, panel))
     pill(
         p,
-        QRect(23, 25, 21, 14),
+        QRect(24, 26, 20, 13),
         glyph="crossfade",
         pressed=down,
         hovered=panel.hover == "Crossfade",
     )
-    eq_lamp(p, 49, 32, bool(seconds))
-    panel_box(p, QRectF(55, 25, 37, 14), paper, "#101321", 7)
-    for x, delta, glyph in ((55, -1, "chevron-left"), (81, 1, "chevron-right")):
+    eq_lamp(p, 50.5, 32.5, bool(seconds))
+    # Cover the two baked-in arrows and give each its own hit target.
+    panel_box(p, QRectF(58, 26.5, 32, 12), paper, "#101321", 6)
+    for x, delta, glyph in ((58, -1, "chevron-left"), (80, 1, "chevron-right")):
         name = f"{delta:+d} s"
-        down = panel.control(name, x, 23, 11, 18, partial(change_fade, panel, delta))
-        pill(p, QRectF(x, 25, 11, 14), glyph=glyph, pressed=down, hovered=panel.hover == name)
-    digits = QRect(66, 26, 11, 12)
-    if seconds < 10:
-        digits.adjust(2, 0, 0, 0)
-    draw_caption(p, digits, str(seconds), ink, size=9)
-    draw_caption(p, QRect(77, 27, 4, 10), "s", ink, size=8)
+        down = panel.control(name, x, 24, 10, 15, partial(change_fade, panel, delta))
+        pill(p, QRectF(x, 27, 10, 11), glyph=glyph, pressed=down, hovered=panel.hover == name)
+    draw_caption(p, QRect(68, 27, 9, 11), str(seconds), ink, size=8)
+    draw_caption(p, QRect(77, 28, 3, 10), "s", ink, size=7.5)
 
 
 def equalizer(panel):
@@ -222,60 +198,59 @@ def equalizer(panel):
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     groups = p.modern_groups
     surface = color(groups, "Backgrounds", "#d9dbe4")
-    ink = contrast(surface, color(groups, "TextDark", "#192540"))
+    ink = contrast(surface, color(groups, "BGOverlayDark", "#3c4353"))
+    label_ink = contrast(
+        color(groups, "Backgrounds", "#858c9c"), color(groups, "BGOverlayBright", "#ffffff")
+    )
     paper = color(groups, "Display", "#1c3d7d")
     lit = contrast(paper, color(groups, "DisplayElements", "#f0fbff"))
-    reading = bands(panel, surface, ink)
-    balance(panel, ink)
-    inset = themes.blend(surface, "#0b0e1b", 0.35)
-    rim = themes.blend(surface, "#ffffff", 0.19)
-    panel_box(p, QRectF(20, 23, 73, 18), inset, rim, 9)
+    reading = bands(panel, ink, label_ink)
+    balance(panel, label_ink)
     crossfade(panel, paper, lit)
-    panel_box(p, QRectF(20, 42, 73, 51), inset, rim, 8)
-    for label, key, y, title in (
-        ("EQ on/off", "enabled", 42, "ON" if panel.s["enabled"] else "OFF"),
-        ("Auto EQ", "eq_auto", 55, "AUTO"),
+    for label, key, y, width, title in (
+        ("EQ on/off", "enabled", 47, 22, "ON" if panel.s["enabled"] else "OFF"),
+        ("Auto EQ", "eq_auto", 61, 35, "AUTO"),
     ):
-        # The entire row including the lamp toggles the switch.
+        # Keep the original unequal button lengths and let the whole row toggle.
         down = panel.control(
-            label, 20, y, 73, 13, lambda key=key: panel.w.option(key, not panel.s[key])
+            label, 20, y, 73, 14, lambda key=key: panel.w.option(key, not panel.s[key])
         )
         pill(
             p,
-            QRect(31, y + 1, 37, 12),
+            QRect(32, y + 1, width, 11),
             title,
             pressed=down,
             hovered=panel.hover == label,
             size=8.5,
         )
-        eq_lamp(p, 75, y + 6.5, panel.s[key])
-    presets(panel, reading, paper, lit)
+        eq_lamp(p, 37.5 + width, y + 6.5, panel.s[key])
+    presets(panel, reading, ink)
 
 
-def presets(panel, reading, paper, lit):
+def presets(panel, reading, ink):
     p = panel.p
-    down = panel.control("Presets", 20, 68, 73, 26, panel.presets)
-    panel_box(p, QRectF(21, 68, 71, 13), paper, "#101321", 3)
-    # Fit numeric readings in full. Only preset names can be arbitrarily long.
+    # Continue the faceplate gradient through the strip between the two insets.
+    sprite(p, "eq_bg", 22, 39, 78, 37, 2, 9, dw=69)
+    display_down = panel.control("Preset display", 20, 39, 73, 8, panel.presets)
+    down = panel.control("Presets", 20, 75, 73, 14, panel.presets)
     if not reading:
         name = panel.w.eq_preset_name() or panel.w.t("Custom")
-        z = p.deviceTransform().m11()
-        font = ui_font(9 * z, True)
-        # Measure at the narrowest acceptable width. draw_caption keeps
-        # shorter names at their regular width.
+        font = ui_font(8 * p.deviceTransform().m22(), True)
         font.setStretch(70)
         metrics = QFontMetrics(font)
         reading = metrics.elidedText(
-            display_text(metrics, name), Qt.TextElideMode.ElideRight, round(66 * z)
+            display_text(metrics, name),
+            Qt.TextElideMode.ElideRight,
+            round(66 * p.deviceTransform().m11()),
         )
-    draw_caption(p, QRect(23, 69, 67, 11), reading, lit, size=9, stretch=96)
+    draw_caption(p, QRect(23, 39, 67, 9), reading, ink, size=8, stretch=96)
     pill(
         p,
-        QRect(28, 81, 57, 13),
+        QRect(32, 76, 51, 11),
         "PRESETS",
-        pressed=down,
-        hovered=panel.hover == "Presets",
-        size=9,
+        pressed=down or display_down,
+        hovered=panel.hover in ("Presets", "Preset display"),
+        size=8.5,
     )
 
 

@@ -20,6 +20,8 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 
 ## Other checks
 
+- **Development build** · Open **CONFIG → Equalizer** at 130% in **Good Ol' Winamp**. Check the original recessed tracks and slim silver grips. Select **Full Bass & Treble**. Its full name should fit above **ON**. Hover over **320 Hz** to see **320 +0.0 dB** and an amber mark on that slider. Move away and click the restored name to reopen the preset menu. Check again with the EQ detached.
+
 - **0.5.1** · Open **CONFIG → Equalizer** and load **Rock**. Check the amber marks, the frequency labels and the preset name. Hover over **PREAMP** and turn the wheel one step up. The display should read **PRE +0.5 dB**. Hold **Shift** and turn one step down for **+0.4 dB**. Double-click the slider, then move away to see **Rock** again. Repeat over a band in the detached EQ at 100% and 130%. Check both ends of the scale and confirm the tooltip leaves the frequency labels visible. [Wheel and tooltip tests](../../test_eq_input.py)
 - Toggle **ON** and **AUTO** independently. Turn on crossfade and use the arrows to reach **12 s**. Drag balance left and right to see the percentage, then double-click to center it. Check the indicators in both **Good Ol' Winamp** and the default silver theme. [Drawer tests](../../test_modern_eq.py)
 

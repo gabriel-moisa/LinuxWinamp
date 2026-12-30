@@ -434,7 +434,7 @@ Double-click the video or press **F** to toggle full screen. **Escape** restores
 
 **0.5.1** · In Classic and Modern Silver, hover over a band, its label or the preamp to see its gain. Turn the wheel for **0.5 dB** steps or hold **Shift** for **0.1 dB** steps. **Ctrl+wheel** still zooms the panel. Double-click a slider to reset it to zero.
 
-In Modern Silver, the amber mark shows each slider’s position. The display above **PRESETS** shows the gain while you adjust a band, then returns to the active preset or **Custom**. Hover over **PRESETS** to read the full name. If two presets have the same curve, the player remembers which one you selected after a restart.
+In Modern Silver, an amber mark highlights the band you’re adjusting. The line above **ON** shows the gain, then returns to the active preset or **Custom**. Click the name or **PRESETS** to open the menu. Hover over either to read the full name. If two presets have the same curve, the player remembers which one you selected after a restart.
 
 Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies in each layout follow the [Winamp playback settings](https://support.winamp.com/winamp-desktop-player-for-windows). Adjust sliders with the arrow keys in 0.1 dB steps or enter a value from −12 to +12 in the field above a slider. Double-click a slider to reset that band. The balance control always follows physical left and right.
 

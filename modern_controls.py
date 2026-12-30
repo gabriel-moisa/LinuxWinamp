@@ -172,31 +172,31 @@ def eq_lamp(p, x, y, on):
 
 def balance_handle(p, x, *, pressed, hovered):
     p.save()
-    _face(p, QRectF(x - 9, 10.5, 18, 11), "Buttons", pressed, hovered)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor("#804308" if pressed or hovered else "#495469"))
-    p.drawRoundedRect(QRectF(x - 1.2, 12.3, 2.4, 6.4), 1, 1)
-    if pressed or hovered:
-        p.setBrush(QColor("#ffb430"))
-        p.drawRoundedRect(QRectF(x - 0.65, 12.8, 1.3, 5.4), 0.6, 0.6)
+    mid = _face(p, QRectF(x - 8.5, 10.5, 17, 10.5), "Buttons", pressed, hovered)
+    p.fillRect(QRectF(x - 0.65, 12, 1.3, 6.5), QColor(blend(mid, "#1a1f2c", 0.6)))
     p.restore()
 
 
 def eq_fader(p, x, y, *, pressed, hovered, enabled):
-    """Draw the gain grip on the rail, centered at its actual dB position."""
+    """The original slim silver grip with a vertical highlight at native resolution."""
     p.save()
-    box = QRectF(x - 5.75, y - 8, 11.5, 16)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    hi, mid, lo = _colors(p, "Buttons", pressed, hovered)
+    if not enabled:
+        hi, mid, lo = (blend(c, "#666c7a", 0.36) for c in (hi, mid, lo))
+    box = QRectF(x - 3.9, y - 8.6, 7.8, 17.2)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(0, 0, 8, 115))
+    p.drawRoundedRect(box.adjusted(-0.4, 0, 0.8, 1.3), 4, 4)
+    p.setPen(QPen(QColor("#161a25"), 0.95))
+    p.setBrush(gradient(box.top(), box.height(), hi, mid, mid, lo))
+    p.drawRoundedRect(box, 3.9, 3.9)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(255, 255, 255, 95 if pressed else 150))
+    p.drawRoundedRect(QRectF(x - 2.2, y - 6, 1.4, 11.5), 0.7, 0.7)
     if pressed or hovered:
-        p.translate(x, y)
-        p.rotate(90)
-        slider_handle(p, QRectF(-9.5, -6.75, 19, 13.5), pressed=pressed, hovered=hovered)
-    else:
-        mid = _face(p, box, "Buttons", False, False, radius=3.5)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor(blend(mid, "#090d1c", 0.87)))
-        p.drawRoundedRect(QRectF(x - 4.4, y - 1.65, 8.8, 3.3), 1.4, 1.4)
-        p.setBrush(gradient(y - 1, 2, "#ffeb92", "#ff980e") if enabled else QColor("#9097a9"))
-        p.drawRoundedRect(QRectF(x - 3.65, y - 0.95, 7.3, 1.9), 0.85, 0.85)
+        p.setBrush(QColor("#704207" if pressed else "#e89316"))
+        p.drawRoundedRect(QRectF(x - 2.7, y - 0.65, 5.4, 1.3), 0.65, 0.65)
     p.restore()
 
 

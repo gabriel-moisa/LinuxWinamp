@@ -43,7 +43,7 @@ def bounds(image, base=None):
 
 
 class TestModernControls(WindowCase):
-    def test_gain_grips_have_an_amber_center_and_keep_clear_of_adjacent_bands(self):
+    def test_slim_silver_grips_keep_the_amber_accent_for_the_active_band(self):
         for theme in ({}, DARK):
             for zoom, dpr in ((1, 1), (1.3, 1), (1.5, 2)):
                 frames = []
@@ -63,12 +63,13 @@ class TestModernControls(WindowCase):
                             enabled=enabled,
                         )
                         frame = render(paint, 18, 24, zoom, dpr, theme)
-                        self.assertTrue(frame.rect().adjusted(1, 1, -1, -1).contains(bounds(frame)))
+                        grip = bounds(frame)
+                        self.assertTrue(frame.rect().adjusted(1, 1, -1, -1).contains(grip))
+                        self.assertGreater(grip.height(), grip.width() * 1.5)
                         self.assertNotIn(frame, frames)
                         frames.append(frame)
-                        if not hovered:
-                            center = frame.pixelColor(frame.rect().center())
-                            self.assertEqual(center.red() > center.blue() + 50, enabled)
+                        center = frame.pixelColor(frame.rect().center())
+                        self.assertEqual(center.red() > center.blue() + 40, hovered)
 
     def test_symbols_have_a_clear_margin_when_lit_hovered_and_pressed(self):
         for zoom in (1, 1.25, 1.30, 1.5, 2):

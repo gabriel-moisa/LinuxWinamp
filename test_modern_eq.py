@@ -17,6 +17,7 @@ from state import validate
 from test_linuxwinamp import WindowCase, wait_for
 
 LEFT = Qt.MouseButton.LeftButton
+READOUT = QRect(23, 39, 67, 9)
 
 
 class TestModernEqualizer(WindowCase):
@@ -76,7 +77,7 @@ class TestModernEqualizer(WindowCase):
         w = self.w
         w.option("eq_layout", "ISO")
         w.desk.change("skin_show_tips", False)
-        readout = (23, 69, 67, 11)
+        readout = READOUT.getRect()
         for zoom in (100, 130, 175):
             if zoom == 130:
                 w.set_colors("Good Ol' Winamp")
@@ -107,7 +108,7 @@ class TestModernEqualizer(WindowCase):
         self.assertIn("Flat", self.eq.toolTip())
         w.apply_eq_preset(long_name)
         self.assertIn(long_name, self.eq.toolTip())
-        self.assertTrue(self.captions()[(23, 69, 67, 11)].endswith("…"))
+        self.assertTrue(self.captions()[READOUT.getRect()].endswith("…"))
         self.eq.hover_control("Balance")
         w.option("balance", -53)
         w.option("enabled", False)
@@ -115,6 +116,25 @@ class TestModernEqualizer(WindowCase):
         w.option("enabled", True)
         w.option("balance", 100)
         self.assertTrue({"+100%", "ON"} <= set(self.captions().values()))
+
+    def test_readout_and_presets_button_open_the_same_preset_menu(self):
+        self.w.apply_eq_preset("Rock")
+        for zoom in (100, 130, 175):
+            if zoom == 175:
+                self.w.desk.detach("eq")
+            self.w.desk.change("skin_scale", zoom)
+            self.eq.grab()
+            for point in (READOUT.center(), QPoint(57, 81)):
+                with (
+                    self.subTest(zoom=zoom, point=point),
+                    patch.object(self.w, "exec_menu") as show,
+                ):
+                    self.click(point.x(), point.y())
+                    show.assert_called_once()
+                    menu = show.call_args.args[0]
+                    actions = (a for group in menu.findChildren(QMenu) for a in group.actions())
+                    self.assertTrue(any(a.data() == "Rock" for a in actions))
+                    menu.deleteLater()
 
     def test_drag_strip_beside_preamp_does_not_change_gain_at_fractional_zoom(self):
         for zoom in (100, 125, 130, 175, 200):
@@ -144,9 +164,9 @@ class TestModernEqualizer(WindowCase):
             for above, below in pairwise(rows):
                 self.assertLess(above.bottom(), below.top())
             for key, x, y, lamp_x in (
-                ("fade", 32, 32, 49),
-                ("enabled", 48, 48, 75),
-                ("eq_auto", 48, 61, 75),
+                ("fade", 33, 32, 50),
+                ("enabled", 42, 53, 59),
+                ("eq_auto", 48, 67, 72),
             ):
                 with self.subTest(zoom=zoom, key=key):
                     self.w.option(key, 0 if key == "fade" else False)

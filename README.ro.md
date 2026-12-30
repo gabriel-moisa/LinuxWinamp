@@ -222,7 +222,7 @@ Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru 
 
 **0.5.1** · În Classic și Modern Silver, treci cu mouse-ul peste un glisor, peste frecvența lui sau peste **PREAMP** ca să vezi valoarea în dB. Rotița reglează câte **0,5 dB** la fiecare pas. Cu **Shift** apăsat, pasul scade la **0,1 dB**. **Ctrl + rotița** schimbă în continuare scara panoului. Un dublu clic pe glisor îl readuce la zero.
 
-În Modern Silver, marcajul portocaliu indică poziția fiecărui glisor. Afișajul de deasupra butonului **PRESETS** arată valoarea în dB în timp ce reglezi o bandă, apoi revine la numele presetării active sau la **Personalizat**. Treci cu mouse-ul peste **PRESETS** ca să vezi numele complet. Dacă două presetări au aceleași valori, playerul ține minte ce nume ai ales și după repornire.
+În Modern Silver, marcajul portocaliu indică banda pe care o reglezi. Deasupra butonului **ON** vezi valoarea în dB în timpul reglajului, apoi numele presetării active sau **Personalizat**. Apasă pe nume sau pe **PRESETS** ca să deschizi meniul. Treci cu mouse-ul peste oricare dintre ele ca să vezi numele complet. Dacă două presetări au aceleași valori, playerul ține minte ce nume ai ales și după repornire.
 
 Deschide egalizatorul cu **Alt+G**. În fereastra obișnuită, apasă butonul cu filtru de lângă lista de presetări. În modul Classic, apasă **PRESETS** pe egalizator. Cele 50 de presetări includ **Flat** și șapte grupe. Presetarea activă apare bifată. Sunetul se schimbă la alegerea unei presetări.
 
