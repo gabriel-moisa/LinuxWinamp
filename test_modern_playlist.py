@@ -2,12 +2,13 @@
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPoint, Qt
+from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtGui import QImage, QPainter, QPaintEvent
 from PyQt6.QtTest import QTest
 
 import modern_playlist
 from media import DEMO, basic_info
+from modern_art import luminance
 from skin import MODERN
 from test_linuxwinamp import WindowCase
 
@@ -24,6 +25,16 @@ class TestModernPlaylist(WindowCase):
         w.set_skin(MODERN)
         QTest.qWait(60)
         return w.desk.panels["playlist"]
+
+    def test_bubblegum_current_track_is_readable_on_both_backgrounds(self):
+        e = self.editor()
+        self.w.set_colors("BubbleGum")
+        colors = e.desk.playlist_colors
+        self.assertNotEqual(colors["current"], e.desk.colors["current"])
+        for prefix, bg in (("", "normalbg"), ("selected", "selectedbg")):
+            for role in ("normal", "current"):
+                low, high = sorted((luminance(colors[bg]), luminance(colors[prefix + role])))
+                self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)
 
     def test_row_selection_requests_and_double_click(self):
         e = self.editor()
@@ -50,10 +61,10 @@ class TestModernPlaylist(WindowCase):
             play.assert_called_once_with(3)
 
     def test_resize_reveal_and_keyboard_menu_anchor(self):
-        e = self.editor(500, skin_sizes={"playlist": [420, 290]})
+        e = self.editor(500, skin_floating=["playlist"], skin_sizes={"playlist": [500, 300]})
         old_rows = e.rows
         e.desk.shade("playlist")
-        e.desk.resize_panel("playlist", 344, 145)
+        e.desk.resize_panel("playlist", 354, 164)
         self.w.reveal_queue_row(369)
         QTest.qWait(55)
         self.assertLess(e.rows, old_rows)
@@ -90,7 +101,7 @@ class TestModernPlaylist(WindowCase):
                 rect, *_ = e.controls[name]
                 self.assertEqual(e.hit(rect.center()), name)
                 self.assertIsNone(e.row(rect.center()))
-                self.assertLess(rect.right() * e.scale, e.width() - 20)
+                self.assertLess(rect.right(), e.logical_width - 19)
                 with patch.object(self.w, "menu") as menu:
                     QTest.mouseClick(e, LEFT, pos=rect.center() * e.scale)
                     menu.assert_called_once()
@@ -98,6 +109,58 @@ class TestModernPlaylist(WindowCase):
             point = e.controls["Remaining time"][0].center()
             QTest.mouseClick(e, LEFT, pos=point * e.scale)
             self.assertNotEqual(self.w.s["remaining_time"], old)
+
+    def test_native_footer_positions_and_pressed_art(self):
+        e = self.editor(skin_panels=["playlist"], skin_floating=["playlist"])
+        e.desk.set_scale("main", 100)
+        self.app.processEvents()
+        self.assertEqual(e.rows_rect(), QRect(6, 40, 329, 99))
+        self.assertEqual(e.rows, 7)
+        self.assertEqual(e.controls["Queue"][0], QRect(335, 40, 13, 99))
+        for name, x, width in (
+            ("Add", 8, 37),
+            ("Remove", 51, 38),
+            ("Select all", 95, 31),
+            ("Menu", 132, 38),
+            ("Playlists", 244, 91),
+        ):
+            rect = e.controls[name][0]
+            self.assertEqual(rect, QRect(x, 145, width, 13))
+            e.hover = None
+            normal = e.grab(rect).toImage()
+            e.hover = name
+            hover = e.grab(rect).toImage()
+            QTest.mousePress(e, LEFT, pos=rect.center())
+            pressed = e.grab(rect).toImage()
+            QTest.mouseRelease(e, LEFT, pos=QPoint(10, 38))
+            self.assertNotEqual(normal, hover, name)
+            self.assertNotEqual(hover, pressed, name)
+            self.assertNotEqual(normal, pressed, name)
+
+    def test_clock_changes_width_at_reference_threshold_and_repaints_in_place(self):
+        e = self.editor(skin_panels=["playlist"], skin_floating=["playlist"])
+        self.w.set_transparency(0)
+        e.desk.set_scale("main", 100)
+        for width, control_width in [(394, 66), (395, 106)]:
+            e.desk.resize_panel("playlist", width, 164)
+            self.app.processEvents()
+            self.w.total.setText("1:20:30")
+            self.w.elapsed.setText("−1:15:55")
+            image = e.grab().toImage()
+            clock = e.controls["Remaining time"][0]
+            self.assertEqual(clock.width(), control_width)
+            self.assertGreater(clock.left(), e.controls["Menu"][0].right())
+            self.assertLess(clock.right(), e.controls["Playlists"][0].left())
+            self.w.elapsed.setText("0:23")
+            after = e.grab().toImage()
+            self.assertNotEqual(image, after)
+            with QPainter(image) as p:
+                # Match Panel.paintEvent's rounded-corner rendering at fractional DPR.
+                p.setRenderHint(QPainter.RenderHint.Antialiasing, bool(e.corner_radius))
+                p.setClipRect(e.clock_rect())
+                e.paint_surface(p, QPaintEvent(e.clock_rect()))
+            e.p = None
+            self.assertEqual(image, after)
 
     def test_long_title_highlight_duration_and_partial_clock(self):
         e = self.editor()

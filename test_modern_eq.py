@@ -1,13 +1,16 @@
-"""Mouse interaction with Modern Silver's EQ drawer and its shared player state."""
+"""Integration checks for the native CONFIG drawer, including its detached origin."""
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPointF, Qt
+from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtGui import QMouseEvent, QWheelEvent
 from PyQt6.QtTest import QTest
-from PyQt6.QtWidgets import QMenu
+from PyQt6.QtWidgets import QMenu, QMessageBox
 
+import themes
 from equalizer import PRESETS, frequencies
-from skin import MODERN
+from skin import MODERN, MODERN_NAME
+from state import validate
 from test_linuxwinamp import WindowCase, wait_for
 
 LEFT = Qt.MouseButton.LeftButton
@@ -23,10 +26,16 @@ class TestModernEqualizer(WindowCase):
         self.eq.grab()
 
     def point(self, x, y):
+        y += 18 if self.eq.isWindow() else 0
         return (QPointF(x + 0.5, y + 0.5) * self.eq.scale).toPoint()
 
     def click(self, x, y):
         QTest.mouseClick(self.eq, LEFT, pos=self.point(x, y))
+
+    def tab(self, name):
+        self.click({"eq": 62, "options": 132, "colors": 209}[name], 104)
+        self.eq.grab()
+        self.assertEqual(self.eq.config_tab, name)
 
     def test_preamp_and_all_ten_bands_in_both_frequency_layouts(self):
         for layout, scale in (("Classic", 125), ("ISO", 175)):
@@ -36,15 +45,15 @@ class TestModernEqualizer(WindowCase):
             self.w.option("eq_layout", layout)
             self.eq.grab()
             names = ["Preamp"] + [f"{hz:g} Hz" for hz in frequencies(layout)]
-            for i, (name, x) in enumerate(zip(names, [78, *range(121, 257, 15)], strict=True)):
+            for i, (name, x) in enumerate(zip(names, [105, *range(157, 320, 18)], strict=True)):
                 with self.subTest(layout=layout, band=name):
                     self.assertIn(name, self.eq.controls)
-                    for y, gain in ((20, 12), (51, 0), (82, -12)):
+                    for y, gain in ((6, 12), (42, 0), (80, -12)):
                         self.click(x, y)
                         expected = [0] * 11
                         expected[i] = gain
                         self.assertEqual(self.w.s["eq"], expected)
-                    QTest.mouseDClick(self.eq, LEFT, pos=self.point(x, 75))
+                    QTest.mouseDClick(self.eq, LEFT, pos=self.point(x, 71))
                     self.assertEqual(self.w.s["eq"], PRESETS["Flat"])
 
     def test_playback_auto_and_editor_stay_in_sync(self):
@@ -52,18 +61,22 @@ class TestModernEqualizer(WindowCase):
         w.play()
         wait_for(lambda: w.engine.position > 0.1)
         deck = w.engine.current
-        self.click(38, 104)
+        self.tab("options")
+        self.click(61, 68)
+        self.eq.grab()
+        self.click(173, 54)
         self.assertTrue(w.equalizer.isVisible())
-        self.click(23, 71)
+        self.tab("eq")
+        self.click(73, 67)
         self.assertTrue(w.equalizer.auto.isChecked())
-        self.click(78, 39)
-        self.assertEqual(w.equalizer.values[0].value(), 6)
-        self.assertAlmostEqual(deck.pre.props.amplification, 10 ** (6 / 20), places=5)
-        self.click(25, 59)
+        self.click(105, 13)
+        self.assertEqual(w.equalizer.values[0].value(), 12)
+        self.assertAlmostEqual(deck.pre.props.amplification, 10 ** (12 / 20), places=5)
+        self.click(42, 53)
         self.assertFalse(w.equalizer.enabled.isChecked())
         self.assertEqual(deck.pre.props.amplification, 1)
         with patch.object(w, "exec_menu") as show:
-            self.click(34, 83)
+            self.click(55, 81)
             menu = show.call_args.args[0]
             presets = (a for group in menu.findChildren(QMenu) for a in group.actions())
             next(a for a in presets if a.data() == "Rock").trigger()
@@ -71,47 +84,223 @@ class TestModernEqualizer(WindowCase):
         self.assertEqual(w.s["eq"], PRESETS["Rock"])
         self.assertTrue(w.equalizer.enabled.isChecked())
         self.assertEqual(w.s["track_eq"][w.src], PRESETS["Rock"])
-        self.click(231, 104)
-        self.assertEqual(w.s["eq"], PRESETS["Flat"])
-        self.assertEqual([v.value() for v in w.equalizer.values], PRESETS["Flat"])
+        for y, gain in ((11, 12), (71, -12), (41, 0)):
+            self.click(131, y)
+            expected = [PRESETS["Rock"][0]] + [gain] * 10
+            self.assertEqual(w.s["eq"], expected)
+            self.assertEqual([v.value() for v in w.equalizer.values], expected)
         self.assertIs(w.engine.current, deck)
 
     def test_balance_drag_and_crossfade_limits_without_waiting_for_repaint(self):
-        QTest.mousePress(self.eq, LEFT, pos=self.point(14, 28))
+        QTest.mousePress(self.eq, LEFT, pos=self.point(29, 16))
         self.assertEqual(self.w.s["balance"], -100)
-        QTest.mouseMove(self.eq, self.point(58, 28))
-        QTest.mouseRelease(self.eq, LEFT, pos=self.point(58, 28))
+        QTest.mouseMove(self.eq, self.point(83, 16))
+        QTest.mouseRelease(self.eq, LEFT, pos=self.point(83, 16))
         self.assertEqual(self.w.s["balance"], 100)
-        QTest.mouseDClick(self.eq, LEFT, pos=self.point(58, 28))
+        QTest.mouseDClick(self.eq, LEFT, pos=self.point(83, 16))
         self.assertEqual(self.w.s["balance"], 0)
-        self.click(17, 41)
+        self.click(35, 32)
         self.assertGreater(self.w.s["fade"], 0)
         for _ in range(13):
-            self.click(60, 41)
+            self.click(84, 32)
         self.assertEqual(self.w.s["fade"], 12)
-        self.click(38, 41)
-        self.click(17, 41)
+        self.click(63, 32)
+        self.click(50, 32)
         self.assertEqual(self.w.s["fade"], 0)
-        self.click(17, 41)
+        self.click(35, 32)
         self.assertEqual(self.w.s["fade"], 11)
         for _ in range(13):
-            self.click(38, 41)
+            self.click(63, 32)
         self.assertEqual(self.w.s["fade"], 0)
 
-    def test_options_and_theme_tabs_use_existing_window_actions(self):
-        self.w.set_transparency(0)
+    def test_options_change_live_layout_menu_shade_and_playback_settings(self):
+        self.tab("options")
+        self.assertNotIn("Preamp", self.eq.controls)
+        # Wayland does not allow QTest.mouseMove to warp the desktop pointer.
+        point = self.point(172, 22)
+        event = QMouseEvent(
+            QEvent.Type.MouseMove,
+            QPointF(point),
+            QPointF(self.eq.mapToGlobal(point)),
+            Qt.MouseButton.NoButton,
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+        )
+        self.app.sendEvent(self.eq, event)
+        wait_for(lambda: self.eq.toolTip() == self.w.t("Keep size when docking"))
+        self.click(172, 22)
+        self.assertTrue(self.w.s["skin_keep_size"])
+        self.click(62, 40)
+        self.eq.grab()
+        self.click(172, 38)
+        self.assertFalse(self.w.s["skin_show_tips"])
+        self.click(62, 54)
+        self.eq.grab()
+        self.click(172, 22)
+        self.assertTrue(self.w.desk.panels["main"].shaded)
         with patch.object(self.w, "preferences") as settings:
+            self.click(62, 68)
             self.eq.grab()
-            self.click(95, 104)
+            self.click(172, 22)
+            self.click(172, 38)
+            self.click(172, 70)
+            self.assertTrue(self.w.s["remaining_time"])
+            self.assertTrue(self.w.scope.waveform)
             settings.assert_called_once_with()
-        before = len(self.w.findChildren(QMenu))
-        with patch.object(self.w, "exec_menu") as show:
-            self.click(159, 104)
-            menu = show.call_args.args[0]
-            next(action for action in menu.actions() if action.text() == "Forest").trigger()
-        self.assertEqual(self.w.s["color_theme"], "Forest")
-        image = self.eq.grab().toImage()
-        background = image.pixelColor(self.point(74, 88) * image.devicePixelRatio())
-        self.assertEqual(background.name(), self.w.colors[1])
-        QTest.qWait(20)
-        self.assertEqual(len(self.w.findChildren(QMenu)), before)
+        self.tab("eq")
+        self.assertIn("Preamp", self.eq.controls)
+        self.assertNotIn("Settings", self.eq.controls)
+
+    def test_detach_and_reattach_preserve_zoom_tab_and_drag_origins(self):
+        size = self.eq.size()
+        self.tab("options")
+        for floating in (True, False):
+            if floating:
+                self.w.desk.detach("eq")
+            else:
+                self.w.desk.dock("eq")
+            self.eq.grab()
+            self.assertEqual(self.eq.isWindow(), floating)
+            self.assertEqual(self.eq.width(), size.width())
+            self.assertEqual(self.eq.config_tab, "options")
+            self.assertEqual("Hide" in self.eq.controls, floating)
+            self.tab("eq")
+            QTest.mousePress(self.eq, LEFT, pos=self.point(319, 42))
+            QTest.mouseMove(self.eq, self.point(319, 7))
+            QTest.mouseRelease(self.eq, LEFT, pos=self.point(319, 7))
+            self.assertEqual(self.w.s["eq"], [0] * 10 + [12])
+            self.click(319, 42)
+            self.assertEqual(self.w.s["eq"], PRESETS["Flat"])
+            self.tab("options")
+        self.assertEqual(self.eq.size(), size)
+
+    def test_color_list_selection_switch_arrows_double_click_and_close(self):
+        self.tab("colors")
+        self.click(56, 39)
+        self.assertEqual(self.w.s["color_theme"], "")
+        self.click(290, 79)
+        self.assertEqual(self.w.s["color_theme"], "Blues")
+        self.click(257, 79)
+        self.assertEqual(self.w.s["color_theme"], "BubbleGum")
+        self.click(245, 79)
+        self.assertEqual(self.w.s["color_theme"], "Blues")
+        QTest.mouseDClick(self.eq, LEFT, pos=self.point(56, 13))
+        self.assertEqual(self.w.s["color_theme"], "")
+        self.click(294, 108)
+        self.assertFalse(self.eq.isVisible())
+        self.w.desk.toggle("eq")
+        self.eq.grab()
+        self.assertEqual(self.eq.config_tab, "colors")
+        self.tab("eq")
+
+    def test_custom_themes_can_be_reached_from_a_detached_drawer(self):
+        self.w.s["custom_themes"] = {
+            f"My theme {i}": list(themes.BUILTIN["Forest"]) for i in range(16)
+        }
+        self.w.desk.detach("eq")
+        self.eq.grab()
+        with patch("themes.edit") as edit:
+            self.tab("colors")
+            self.click(284, 55)
+            edit.assert_called_once_with(self.w)
+        self.click(225, 79)
+        self.assertEqual(self.eq.theme_top, 1)
+        point = self.point(70, 45)
+        volume = self.w.s["volume"]
+        event = QWheelEvent(
+            QPointF(point),
+            QPointF(self.eq.mapToGlobal(point)),
+            QPoint(),
+            QPoint(0, -120),
+            Qt.MouseButton.NoButton,
+            Qt.KeyboardModifier.NoModifier,
+            Qt.ScrollPhase.NoScrollPhase,
+            False,
+        )
+        self.app.sendEvent(self.eq, event)
+        self.assertEqual(self.eq.theme_top, 2)
+        self.assertEqual(self.w.s["volume"], volume)
+        self.click(225, 70)
+        self.eq.grab()
+        self.assertIn("Theme: My theme 15", self.eq.controls)
+        self.click(42, 78)
+        self.click(290, 79)
+        self.assertEqual(self.w.s["color_theme"], "My theme 15")
+        self.click(257, 79)
+        self.assertEqual(self.w.s["color_theme"], "")
+        self.assertEqual(self.eq.theme_top, 0)
+
+    def test_reference_palettes_survive_restart_and_switching_to_regular(self):
+        names = themes.available(self.w.s)
+        self.assertEqual(len(themes.MODERN_PRESETS), 66)
+        self.assertTrue(all(themes.valid_colors(colors) for colors in names.values()))
+        self.assertEqual(names["Good Ol' Winamp"], ("#2a2a3a", "#000000", "#00ff00", "#ffffff"))
+        self.assertEqual(names["Copper"], themes.BUILTIN["Copper"])
+        self.assertEqual(names["Copper (Modern)"], ("#454a51", "#7e430d", "#c17214", "#e8d4d3"))
+        self.tab("colors")
+        self.click(42, 26)
+        self.click(290, 79)
+        self.assertEqual(self.w.s["color_theme"], "Good Ol' Winamp")
+        w = self.reopen()
+        self.assertEqual(w.s["skin"], MODERN)
+        self.assertEqual(w.colors, names["Good Ol' Winamp"])
+        w.set_skin("")
+        self.assertEqual(w.colors, names["Good Ol' Winamp"])
+        self.assertNotIn("Blues", themes.available(w.s))
+        w = self.reopen()
+        self.assertEqual(w.colors, names["Good Ol' Winamp"])
+        w.set_colors("Copper")
+        self.assertEqual(w.colors, themes.BUILTIN["Copper"])
+        self.assertEqual(themes.available(w.s), themes.BUILTIN)
+
+    def test_theme_menu_offers_all_presets_and_keeps_copper_separate(self):
+        self.w.set_colors("Blues")
+        menu = QMenu(self.w)
+        self.w.colors_menu(menu)
+        root = menu.actions()[0].menu()
+        modern = next(a.menu() for a in root.actions() if a.text() == MODERN_NAME)
+        entries = {
+            item.text(): item for section in modern.actions() for item in section.menu().actions()
+        }
+        self.assertEqual(set(entries), set(themes.MODERN_PRESETS))
+        self.assertTrue(entries["Blues"].isChecked())
+        entries["Copper (Modern)"].trigger()
+        self.assertEqual(self.w.colors, themes.MODERN_PRESETS["Copper (Modern)"])
+        next(a for a in root.actions() if a.text() == "Copper").trigger()
+        self.assertEqual(self.w.colors, themes.BUILTIN["Copper"])
+        menu.deleteLater()
+
+    def test_legacy_user_colors_keep_their_names_and_presets_are_protected(self):
+        w = self.w
+        custom = {"blues": list(themes.BUILTIN["Forest"])}
+        checked = validate(dict(w.s, custom_themes=custom, color_theme="blues"))
+        self.assertEqual(checked["custom_themes"], custom)
+        w.s["custom_themes"] = custom
+        w.set_colors("blues")
+        self.assertEqual(w.colors, custom["blues"])
+        self.assertEqual(themes.available(w.s)["Blues (Modern)"], themes.MODERN_PRESETS["Blues"])
+        editor = themes.ColorEditor(w)
+        self.assertTrue(editor.save.isEnabled())
+        for name in ("Copper", "cOpPer (modern)", "CITY NIGHT", "BLUES (MODERN)"):
+            editor.name.setText(name)
+            self.assertFalse(editor.save.isEnabled())
+        editor.deleteLater()
+        w.set_colors("Blues (Modern)")
+        with patch.object(QMessageBox, "question", return_value=QMessageBox.StandardButton.Yes):
+            themes.delete(w, "blues")
+        self.assertEqual(w.s["color_theme"], "Blues")
+        self.assertEqual(w.colors, themes.MODERN_PRESETS["Blues"])
+
+    def test_wide_layout_centers_eq_but_keeps_close_button_right_aligned(self):
+        for width in (806, 807):
+            self.w.desk.change("modern_width", width)
+            self.eq.grab()
+            self.assertEqual(self.eq.logical_width, width)
+            margin = (width - 354) // 2
+            self.click(105 + margin, 6)
+            self.assertEqual(self.w.s["eq"][0], 12)
+            self.click(105 + margin, 42)
+            self.assertEqual(self.w.s["eq"][0], 0)
+            self.click(width - 60, 108)
+            self.assertFalse(self.eq.isVisible())
+            self.w.desk.toggle("eq")

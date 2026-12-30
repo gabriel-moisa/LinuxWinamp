@@ -1,9 +1,15 @@
 """Real filters, shortcuts and shared Library controls in Modern Silver."""
 
-from PyQt6.QtCore import Qt
+from unittest.mock import patch
+
+from PyQt6.QtCore import QPoint, Qt
 from PyQt6.QtTest import QTest
 
 import smart
+import themes
+from columns import FIELDS
+from modern_art import luminance
+from modern_library import _palette
 from skin import MODERN
 from test_linuxwinamp import WindowCase, wait_for
 
@@ -107,7 +113,7 @@ class TestModernLibrary(WindowCase):
         panel, desk = self.panel, w.desk
         self.assertTrue(all(b.isHidden() for b in w.tabs.values()))
         self.assertFalse(self.nav.geometry().intersects(w.bottom.geometry()))
-        self.assertEqual(self.nav.y(), round(27 * panel.scale))
+        self.assertEqual(self.nav.y(), round(40 * panel.scale))
         self.assertTrue(panel.rect().contains(w.bottom.geometry()))
         self.assertGreater(w.search.maximumWidth(), search_limit)
         style = w.bottom.styleSheet()
@@ -149,3 +155,167 @@ class TestModernLibrary(WindowCase):
         self.assertIs(self.nav.currentItem(), self.nav.links[("kind", "audio")])
         self.assertFalse(self.nav.geometry().intersects(w.bottom.geometry()))
         self.assertTrue(self.nav.isVisible())
+
+    def songs(self):
+        w = self.w
+        rows = [str(self.root / f"{n}.mp3") for n in range(3)]
+        w.s["library"] = rows
+        for n, (artist, album) in enumerate(
+            (("Acorn", "One"), ("Acorn", "Two"), ("Leaf", "Three"))
+        ):
+            w.lookup[rows[n]] = dict(w.info(), title=f"Track {n}", artist=artist, album=album)
+        self.open()
+        self.click("Library")
+        return rows
+
+    def test_library_heading_order_is_visual_and_restored_when_leaving_the_skin(self):
+        w = self.w
+        header = w.table.horizontalHeader()
+
+        def fields():
+            return [FIELDS[header.logicalIndex(i)] for i in range(header.count())]
+
+        before = fields()
+        self.songs()
+        self.assertEqual(fields()[:4], ["artist", "title", "album", "length"])
+        self.click(("kind", "audio"))
+        self.assertEqual(fields()[:4], ["artist", "album", "tracknumber", "title"])
+        self.click("Queue")
+        self.assertEqual(fields(), before)
+        self.click("Library")
+        w.set_skin("")
+        self.assertEqual(fields(), before)
+
+    def test_browser_panes_share_artist_album_and_keyboard_filters(self):
+        w = self.w
+        self.songs()
+        self.click(("kind", "audio"))
+        controls = self.panel.contents
+        artist, album = controls.browsers.values()
+        self.assertTrue(artist.isVisible() and album.isVisible())
+        self.assertEqual(artist.accessibleName(), w.t("Artist"))
+        volume = w.s["volume"]
+        for browser, row in ((artist, 1), (album, 2)):
+            index = browser.model().index(row, 0)
+            QTest.mouseClick(
+                browser.viewport(),
+                Qt.MouseButton.LeftButton,
+                pos=browser.visualRect(index).center(),
+            )
+        self.assertEqual(w.library_bar.values["album"], "Two")
+        self.assertEqual(w.visible, [1])
+        QTest.keyClick(artist, Qt.Key.Key_Down)
+        self.assertEqual(w.visible, [2])
+        self.assertEqual(w.s["volume"], volume)
+        self.assertEqual(album.currentIndex().row(), 0)
+        self.click("Library")
+        self.assertFalse(controls.panes.isVisible())
+        self.assertEqual(list(w.visible), [0, 1, 2])
+
+    def test_search_details_play_and_enqueue_use_visible_or_selected_rows(self):
+        w = self.w
+        rows = self.songs()
+        controls = self.panel.contents
+        self.assertTrue(controls.details.isVisible())
+        w.focus_list(2)
+        self.assertEqual(controls.title.full, "Track 2")
+        controls.info.click()
+        self.assertTrue(controls.details.isHidden())
+        controls.info.click()
+        w.search.setText("Track 1")
+        self.assertEqual(w.visible, [1])
+        previous = w.queue.copy()
+        controls.enqueue.click()
+        self.assertEqual(w.queue, previous + [rows[1]])
+        with patch.object(w, "play_rows") as play:
+            controls.play.click()
+            play.assert_called_once_with([rows[1]], 0)
+            controls.clear.click()
+            self.assertFalse(w.search.text())
+            self.assertEqual(list(w.visible), [0, 1, 2])
+            w.select_rows([0, 2])
+            controls.play.click()
+            play.assert_called_with([rows[0], rows[2]], 0, titles={})
+        w.search.setText("missing")
+        self.assertFalse(controls.play.isEnabled() or controls.enqueue.isEnabled())
+
+    def test_library_menu_and_temporary_controls_leave_shared_layout_intact(self):
+        w = self.w
+        original = w.bottom.layout().count()
+        self.songs()
+        controls = self.panel.contents
+        with patch.object(w, "exec_menu") as show:
+            controls.library.click()
+        menu, anchor = show.call_args.args
+        self.assertIs(anchor, controls.library)
+        self.assertIs(menu.parent(), self.panel)
+        next(a for a in menu.actions() if a.text().strip() == "Filters").trigger()
+        self.assertTrue(w.library_bar.isVisible())
+        self.assertTrue(w.library_bar.picker.isVisible())
+        for _ in range(2):
+            w.set_skin("")
+            self.app.processEvents()
+            self.assertEqual(w.bottom.layout().count(), original)
+            self.assertTrue(w.search.isClearButtonEnabled())
+            self.assertTrue(w.search_icon.isVisible())
+            self.assertTrue(w.columns_btn.isVisible())
+            self.assertFalse(w.empty.styleSheet())
+            self.assertEqual(w.search.placeholderText(), w.t("Search"))
+            w.set_skin(MODERN)
+            self.app.processEvents()
+            self.assertEqual(w.bottom.layout().count(), original + 2)
+
+    def test_library_disclosure_and_both_scroll_arrow_targets(self):
+        w = self.w
+        w.s["library"] = [str(self.root / f"{n}.mp3") for n in range(120)]
+        self.open()
+        self.click("Library")
+        self.assertTrue(self.nav.links["Library"].isExpanded())
+        self.click("Library")
+        self.assertFalse(self.nav.links["Library"].isExpanded())
+        self.click("Library")
+        self.assertTrue(self.nav.links["Library"].isExpanded())
+        self.app.processEvents()
+        bar = w.table.verticalScrollBar()
+        self.assertTrue(bar.isVisible())
+        bar.setValue(0)
+        QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=QPoint(6, bar.height() - 7))
+        self.assertGreater(bar.value(), 0)
+        QTest.mouseClick(bar, Qt.MouseButton.LeftButton, pos=QPoint(6, 6))
+        self.assertEqual(bar.value(), 0)
+
+    def test_live_color_changes_restyle_sidebar_table_and_details_together(self):
+        w = self.w
+        self.songs()
+        row = w.table.verticalHeader().defaultSectionSize()
+        contents = self.panel.contents
+        for name in ("Good Ol' Winamp", "Glacier", "Midnight", ""):
+            w.set_colors(name)
+            self.app.processEvents()
+            ui = _palette(w.colors)
+            self.assertEqual(row, w.table.verticalHeader().defaultSectionSize())
+            self.assertEqual(w.table.model().muted.name(), ui["text"])
+            self.assertEqual(w.table.model().accent.name(), ui["accent"])
+            self.assertEqual(w.search.palette().base().color().name(), ui["bg"])
+            self.assertEqual(self.nav.palette().base().color().name(), ui["bg"])
+            self.assertEqual(contents.artist.palette().windowText().color().name(), ui["text"])
+            self.assertEqual(
+                contents.title.palette().windowText().color().name(), ui["selected_text"]
+            )
+            self.assertEqual(
+                contents.search_label.palette().windowText().color().name(), ui["frame_text"]
+            )
+
+    def test_custom_and_supplied_themes_keep_readable_text(self):
+        custom = ("#909090", "#222222", "#242424", "#202020")
+        for colors in (*themes.MODERN_PRESETS.values(), *themes.BUILTIN.values(), custom):
+            ui = _palette(colors)
+            for bg, fg in (
+                ("bg", "text"),
+                ("bg", "accent"),
+                ("header", "header_text"),
+                ("frame", "frame_text"),
+                ("selected", "selected_text"),
+            ):
+                low, high = sorted((luminance(ui[bg]), luminance(ui[fg])))
+                self.assertGreaterEqual((high + 0.05) / (low + 0.05), 4.5)

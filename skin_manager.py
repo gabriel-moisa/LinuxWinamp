@@ -26,7 +26,7 @@ from PyQt6.QtWidgets import (
 from classic_panels import Main
 from dialogs import PlayerDialog
 from playlists import publish_copy
-from skin import MODERN, MODERN_NAME, Skin, directory, installed_groups
+from skin import MODERN, MODERN_HEIGHT, MODERN_NAME, MODERN_WIDTH, Skin, directory, installed_groups
 from widgets import Elided, box, label
 
 
@@ -181,6 +181,10 @@ class Preview(QLabel):
         self.spectrum_colors = skin.palette
         self.ui = self.w.c
         self.panel.s = dict(self.w.s, skin_shaded=[], skin_dim_titles=False, modern_visual=False)
+        width, height = (MODERN_WIDTH, MODERN_HEIGHT) if skin.path == MODERN else (275, 116)
+        self.panel.logical_width, self.panel.logical_height = width, height
+        scale = self.panel.scale = min(self.width() / width, self.height() / height)
+        self.panel.resize(round(width * scale), round(height * scale))
         self.panel.backdrop = None
         image = self.panel.grab()
         # QWidget.grab includes the pixels outside a widget's shape mask.
@@ -336,7 +340,9 @@ class SkinManager(PlayerDialog):
         if str(path) == MODERN:
             self.status.setText("LinuxWinamp")
             self.preview.display(Skin(MODERN))
-            self.info.setPlainText(MODERN_NAME + "\n" + self.t("Author") + " · LinuxWinamp")
+            self.info.setPlainText(
+                MODERN_NAME + "\n" + self.t("Author") + " · Winamp Modern++ (WACUP) / LinuxWinamp"
+            )
             self.use.setEnabled(True)
             return
         self.status.setText(self.t("Managed copy" if owned else "External file"))

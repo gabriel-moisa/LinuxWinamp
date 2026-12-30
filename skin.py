@@ -15,7 +15,10 @@ from PyQt6.QtGui import QColor, QImageReader, QPixmap, QPolygon, QRegion
 # A stable profile identifier. It is never resolved as a filesystem path.
 MODERN = ":modern-silver"
 MODERN_NAME = "Modern Silver"
-VIS_HEIGHT = 144
+MODERN_WIDTH = 354
+MODERN_HEIGHT = 164
+MODERN_TITLE = 18
+VIS_HEIGHT = 208
 
 SHEETS = {
     "main": (275, 116),
@@ -146,10 +149,10 @@ class Skin:
             self.artwork = MODERN
             self.font = "Liberation Sans"
             self.colors = {
-                "normal": QColor("#eff5ff"),
-                "current": QColor("#ffffff"),
-                "normalbg": QColor("#1d3d78"),
-                "selectedbg": QColor("#5276ae"),
+                "normal": QColor("#ffffff"),
+                "current": QColor("#bbd2ff"),
+                "normalbg": QColor("#1c3d7d"),
+                "selectedbg": QColor("#6788c9"),
             }
             self.palette = [QColor.fromRgb(162 + i * 4, 195 + i * 2, 255) for i in range(23)]
             self.regions = {}

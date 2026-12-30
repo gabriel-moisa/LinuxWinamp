@@ -20,11 +20,15 @@ from PyQt6.QtWidgets import (
 )
 
 import modern_library
+import modern_shade
+import modern_vis
 from classic_panels import Editor, Equalizer, Extension, Main, caption
+from modern_art import contrast
 from panel_layout import (
     alongside,
     encode,
     extent,
+    face_size,
     fit,
     minimum_viewport,
     module_scale,
@@ -33,7 +37,15 @@ from panel_layout import (
     tool_position,
     tree,
 )
-from skin import MODERN, MODERN_NAME, directory, installed_groups
+from skin import (
+    MODERN,
+    MODERN_HEIGHT,
+    MODERN_NAME,
+    MODERN_WIDTH,
+    VIS_HEIGHT,
+    directory,
+    installed_groups,
+)
 from skin_render import BASE, CLASSIFIED, SILVER
 from state import layout_defaults, valid_layout
 from themes import blend, ink, palette
@@ -118,6 +130,10 @@ class Classic(QWidget):
         # shifts adjacent tools or changes a saved layout.
         self.main_hidden = False
         self.host_hidden = False
+        self.refocus_timer = QTimer(self)
+        self.refocus_timer.setSingleShot(True)
+        self.refocus_timer.timeout.connect(self.restore_tool_focus)
+        self.pending_focus = None
         self.drag_source = None
         self.moving = None
         self.row_height = w.table.verticalHeader().defaultSectionSize()
@@ -136,6 +152,8 @@ class Classic(QWidget):
         app = QApplication.instance()
         app.focusChanged.connect(self.update_titles)
         app.focusWindowChanged.connect(self.update_titles)
+        if w.wayland:
+            app.focusWindowChanged.connect(self.wait_for_focus)
         app.screenAdded.connect(self.watch_screen)
         app.screenAdded.connect(self.request_fit)
         app.screenRemoved.connect(self.request_fit)
@@ -297,14 +315,20 @@ class Classic(QWidget):
     def modern_layout(self, mode):
         """Apply an explicit arrangement without replacing the user's zoom settings."""
         self.main_hidden = False
-        panels = ["playlist"]
+        panels = [] if mode == "visual" else ["playlist"]
         if mode != "library":
             panels.append("eq")
         if mode != "eq":
             panels.append("library")
         self.s.update(
-            skin_panels=panels, skin_shaded=[], skin_floating=[], modern_visual=mode == "visual"
+            skin_panels=panels,
+            skin_shaded=[],
+            skin_floating=[],
+            modern_visual=mode == "visual",
+            modern_width=806 if mode == "visual" else MODERN_WIDTH,
+            modern_vis_height=228 if mode == "visual" else VIS_HEIGHT,
         )
+        self.panels["eq"].config_tab = "eq"
         self.align_panels(True)
         if "library" in panels:
             self.w.switch("Library")
@@ -353,9 +377,11 @@ class Classic(QWidget):
                 action(delete, label, partial(self.delete_layout, name))
 
     def restore(self):
+        modern_vis.cleanup(self.panels["main"])
         self.s["skin_positions"] = self.positions()
         self.timer.stop()
         self.refit_timer.stop()
+        self.cancel_refocus()
         w = self.w
         for panel in self.panels.values():
             panel.hide()
@@ -480,6 +506,18 @@ class Classic(QWidget):
                 target = focus.window()
             target.raise_()
             target.activateWindow()
+
+    def toggle_equalizer(self):
+        panel = self.panels["eq"]
+        if panel.modern and getattr(panel, "config_tab", "eq") != "eq":
+            panel.config_tab = "eq"
+            if panel.isVisible():
+                if panel.shaded:
+                    self.shade("eq")
+                panel.update()
+                panel.raise_()
+                return
+        self.toggle("eq")
 
     def toggle(self, key):
         if key == "main":
@@ -657,11 +695,12 @@ class Classic(QWidget):
                 if side:
                     height = length
                     if key not in ("playlist", "library"):
-                        width = round(height * 275 / (60 if key == "thinger" else 116))
+                        base, tall = face_size(self.s, key)
+                        width = round(height * base / tall)
                 else:
                     width = length
                 if {key, target} == {"eq", "main"} and len(targets) == 1 and target not in sizes:
-                    # The EQ and player have the same default proportions.
+                    # Keep the native EQ proportions at the player width.
                     # Keep them linked when another module forces a smaller zoom.
                     sizes.pop(key, None)
                 else:
@@ -700,6 +739,34 @@ class Classic(QWidget):
         self.s.update(skin_layout="", skin_aligned=False, skin_sizes=dims)
 
     def resize_panel(self, key, width, height):
+        if key == "main" and self.skin.artwork == MODERN:
+            panel = self.panels["main"]
+            # The original handle stretches the LCD and the open display.
+            # Scale is an independent setting and never changes during resize.
+            self.s["modern_width"] = (
+                MODERN_WIDTH
+                if width is None
+                else min(4096, max(MODERN_WIDTH, round(width / panel.scale)))
+            )
+            if panel.expanded:
+                self.s["modern_vis_height"] = (
+                    VIS_HEIGHT
+                    if height is None
+                    else min(2160, max(120, round(height / panel.scale) - MODERN_HEIGHT))
+                )
+            self.w.dirty()
+            self.reflow()
+            self.sync()
+            return
+        if (
+            key == "playlist"
+            and self.panels[key].modern
+            and self.panels[key].shaded
+            and width is not None
+            and height == self.panels[key].height()
+        ):
+            unshaded = {**self.s, "skin_shaded": [k for k in self.s["skin_shaded"] if k != key]}
+            height = fit(unshaded)[2][key][1]
         if key not in self.s["skin_floating"]:
             self.release_alignment()
         dims = self.s["skin_sizes"].copy()
@@ -717,7 +784,7 @@ class Classic(QWidget):
         else:
             dims[key] = self.panel_size(key, width, height)
             if key in ("eq", "thinger") and key in self.s["skin_module_scales"]:
-                percent = max(100, min(400, round(dims[key][0] * 100 / 275)))
+                percent = max(100, min(400, round(dims[key][0] * 100 / face_size(self.s, key)[0])))
                 self.s["skin_module_scales"] = {**self.s["skin_module_scales"], key: percent}
         if restore or dims != self.s["skin_sizes"]:
             self.change("skin_sizes", dims)
@@ -728,13 +795,13 @@ class Classic(QWidget):
             screen = self.panels[key].screen().availableGeometry()
             max_w, max_h = screen.width(), screen.height() - 8
         if key in ("playlist", "library"):
-            min_w, min_h = minimum_viewport(key, module_scale(self.s, key, 1))
+            min_w, min_h = minimum_viewport(key, module_scale(self.s, key, 1), self.s)
             return [min(max_w, max(min_w, width)), min(max_h, max(min_h, height))]
-        h = 60 if key == "thinger" else 116
+        base, h = face_size(self.s, key)
         if key in self.s["skin_module_scales"]:
-            max_w = min(max_w, 1100)
-        z = min(max_w / 275, max_h / h, max(1, width / 275))
-        return [round(275 * z), round(h * z)]
+            max_w = min(max_w, 4 * base)
+        z = min(max_w / base, max_h / h, max(1, width / base))
+        return [round(base * z), round(h * z)]
 
     def requested_percent(self):
         return self.s["skin_scale"] or max(100, round(self.scale * 100))
@@ -796,6 +863,14 @@ class Classic(QWidget):
                 QColor(blend(accent, text, max(0, 1 - i / 17))) for i in range(23)
             ]
         self.playlist_colors = self.colors if self.w.colors else playlist_colors(self.colors)
+        if self.skin.artwork == MODERN and self.w.colors:
+            # The custom accent can disappear on either the list or its highlight.
+            # Resolve both once per switch. Keep the saved swatches unchanged.
+            self.playlist_colors = self.colors.copy()
+            for prefix in ("", "selected"):
+                bg = self.colors["selectedbg" if prefix else "normalbg"]
+                for key in ("normal", "current"):
+                    self.playlist_colors[prefix + key] = QColor(contrast(bg, self.colors[key]))
         # Classic menus and auxiliary windows follow the skin's actual LCD
         # and playlist colors, independently of the desktop light/dark setting.
         frame = {SILVER: "#94b2df", CLASSIFIED: "#9794aa", BASE: "#8281ac"}.get(
@@ -827,6 +902,8 @@ class Classic(QWidget):
             return
         if "library" in self.s["skin_panels"]:
             self.style_library()
+            if self.skin.artwork == MODERN:
+                modern_library.arrange(self.panels["library"])
         for panel in self.panels.values():
             panel.update()
 
@@ -866,7 +943,7 @@ class Classic(QWidget):
             QLineEdit {{background:{bg}; selection-color:{ink}; selection-background-color:{accent};}}
             QScrollBar::handle:vertical {{background:{rail}; border-radius:2px;}}
         """.format(font=font, **c)
-            + (modern_library.style() if self.skin.artwork == MODERN else "")
+            + (modern_library.style(w.colors) if self.skin.artwork == MODERN else "")
         )
         w.table.model().set_colors(c)
         w.table.viewport().update()
@@ -897,6 +974,7 @@ class Classic(QWidget):
         if self.w.inline_video and not s["modern_visual"]:
             self.w.show_video()
         if self.skin.artwork != MODERN:
+            modern_vis.cleanup(self.panels["main"])
             modern_library.restore(self.panels["library"])
         self.scale, group, dimensions = fit(s, available, tool_screens=tool_screens)
         mask = QRegion()
@@ -923,12 +1001,13 @@ class Classic(QWidget):
                 width, height = rect.width(), rect.height()
                 panel.move(rect.topLeft())
             self.fixed_size(panel, width, height)
-            z = width / 275
+            base, tall = face_size(s, key)
+            z = width / base
             if key in ("playlist", "library"):
                 default = (s["skin_scale"] or 200) / 100 if detached else self.scale
                 z = min(z, module_scale(s, key, default))
                 if key == "playlist" and not panel.shaded:
-                    z = min(z, height / 116)
+                    z = min(z, height / tall)
             panel.scale = z
             panel.logical_width = pw = round(width / z)
             panel.logical_height = ph = round(height / z)
@@ -958,6 +1037,8 @@ class Classic(QWidget):
         self.fixed_size(self.w, *extent(group))
         # With only floating tools there is no docked surface to map. An
         # empty Qt mask would make the whole transparent host intercept clicks.
+        remap = self.w.wayland and self.visible() and self.host_hidden != mask.isEmpty()
+        focus = (QApplication.focusWidget() or QApplication.activeWindow()) if remap else None
         if mask.isEmpty():
             self.host_hidden = True
             self.w.hide()
@@ -967,10 +1048,62 @@ class Classic(QWidget):
                 self.host_hidden = False
                 if not self.w.in_tray:
                     self.w.show()
+        if remap:
+            self.remap_tools(focus)
         self.w.update_show_action()
         self.watch_windows()
         self.w.fit_tabs()
         self.w.update_visuals()
+
+    def remap_tools(self, focus):
+        # Mutter can unmap a transient with its parent while Qt still reports
+        # the tool as visible. Only remap on the actual host transition.
+        self.cancel_refocus()
+        tools = [p for p in self.panels.values() if p.isWindow() and p.isVisible()]
+        if self.host_hidden:
+            for tool in tools:
+                tool.hide()
+                tool.show()
+        if not focus or (target := focus.window()) not in tools:
+            return
+
+        self.pending_focus = (target, focus)
+        # When Qt keeps reporting the same window, no change signal arrives.
+        self.refocus_timer.start(320)
+
+    def wait_for_focus(self):
+        # Wait until newly mapped siblings have finished taking focus.
+        if self.pending_focus:
+            self.refocus_timer.start(45)
+
+    def cancel_refocus(self):
+        self.refocus_timer.stop()
+        self.pending_focus = None
+
+    def restore_tool_focus(self):
+        if not self.pending_focus:
+            return
+        target, focus = self.pending_focus
+        self.pending_focus = None
+        if (
+            self.w.desk is not self
+            or not self.visible()
+            or not target.isWindow()
+            or not target.isVisible()
+            or (target.focusWidget() or target) is not focus
+        ):
+            return
+        active = QApplication.activeWindow()
+        if QApplication.focusWindow() is target.windowHandle():
+            # The compositor can keep the keyboard on the same surface while
+            # Qt loses its active widget during the hide and show.
+            if active is None and target.windowHandle().isActive():
+                QApplication.setActiveWindow(target)
+                focus.setFocus()
+        elif active is self.w or active in self.panels.values():
+            target.hide()
+            target.show()
+            focus.setFocus()
 
     def group_mask(self, mask):
         shaped = mask != QRegion(self.w.rect())
@@ -1008,13 +1141,19 @@ class Classic(QWidget):
         self.ticker()
 
     def ticker(self):
+        main = self.panels["main"]
+        playlist = self.panels["playlist"]
         running = (
             self.visible()
-            and self.panels["main"].isVisible()
             and self.w.player_exposed
             and self.w.engine.state == "Playing"
-            and not self.panels["main"].shaded
-            and self.panels["main"].ticker_text().scrolls
+            and (
+                (main.isVisible() and not main.shaded and main.ticker_text().scrolls)
+                or (
+                    main.modern
+                    and any(p.isVisible() and modern_shade.scrolls(p) for p in (main, playlist))
+                )
+            )
         )
         if running != self.timer.isActive():
             if running:
@@ -1037,6 +1176,9 @@ class Classic(QWidget):
     def scroll_title(self):
         self.offset += 1
         self.panels["main"].update_display("title")
+        editor = self.panels["playlist"]
+        if editor.modern and editor.shaded and editor.isVisible():
+            editor.update()
 
     def sync(self):
         info = self.w.now_info()
@@ -1058,7 +1200,11 @@ class Classic(QWidget):
 
     def tick(self, pos, duration):
         panel = self.panels["main"]
-        width = 219 * panel.scale * panel.devicePixelRatioF()
+        width = (
+            (panel.logical_width - 136 if panel.modern else 219)
+            * panel.scale
+            * panel.devicePixelRatioF()
+        )
         now = (self.w.elapsed.text(), round(width * pos / duration) if duration else None)
         before, self.last_time = self.last_time, now
         if before == now:

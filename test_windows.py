@@ -350,6 +350,9 @@ class TestPanelControls(WindowCase):
         desk = self.open()
         main = desk.panels["main"]
         pos = QPoint(187, 96)
+        # Hit regions are registered by the first paint. On a busy X server
+        # the five top-level surfaces may need more than one frame to map.
+        wait_for(lambda: main.hit(pos) == "Shuffle")
         self.assertIn("Alt+L", main.describe_control("Library"))
         self.assertIn("100%", main.describe_control("Scale"))
         self.assertIn("Ctrl+P", main.describe_control("Settings"))

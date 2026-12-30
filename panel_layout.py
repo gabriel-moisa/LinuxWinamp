@@ -4,7 +4,7 @@ import re
 
 from PyQt6.QtCore import QPoint, QRect
 
-from skin import MODERN, VIS_HEIGHT
+from skin import MODERN, MODERN_HEIGHT, MODERN_TITLE, MODERN_WIDTH, VIS_HEIGHT
 
 PANELS = ("main", "eq", "thinger", "playlist", "library")
 STACK = "v v v v main eq thinger playlist library"
@@ -180,10 +180,37 @@ def module_scale(settings, key, group):
     return settings.get("skin_module_scales", {}).get(key, 0) / 100 or group
 
 
-def minimum_viewport(key, z):
+def face_size(settings, key):
+    """Native artwork dimensions. Only a detached Modern drawer needs a title."""
+    if key == "thinger":
+        return 275, 60
+    if settings.get("skin") != MODERN:
+        return 275, 116
+    width = settings.get("modern_width", MODERN_WIDTH)
+    if key == "eq":
+        if key in settings["skin_floating"]:
+            return MODERN_WIDTH, 116 + MODERN_TITLE
+        if key in settings.get("skin_module_scales", {}) or key in settings["skin_sizes"]:
+            width = MODERN_WIDTH
+        return width, 116
+    if key == "main":
+        extra = (
+            settings.get("modern_vis_height", VIS_HEIGHT) if settings.get("modern_visual") else 0
+        )
+        return width, MODERN_HEIGHT + extra
+    return MODERN_WIDTH, MODERN_HEIGHT
+
+
+def minimum_viewport(key, z, settings):
+    width, height = face_size(settings, key)
     if key == "library":
-        return max(480, round(275 * z)), max(260, round(100 * z))
-    return round(275 * z), round(116 * z)
+        return max(480, round(width * z)), max(260, round(100 * z))
+    scaled_width = round(width * z)
+    if key == "playlist" and settings.get("skin") == MODERN:
+        # Match the player's rounded height. At 112% a one-pixel overlap
+        # with a wider EQ would push the whole playlist past its right edge.
+        return scaled_width, round(scaled_width * height / width)
+    return scaled_width, round(height * z)
 
 
 def fit(settings, screen=None, *, tool_screens=None):
@@ -214,14 +241,23 @@ def fit(settings, screen=None, *, tool_screens=None):
         for key, area in (tool_screens or {}).items()
         if bounds and key in floating
     }
-    heights = {"main": 116, "eq": 116, "thinger": 60, "playlist": 116 + 29 * settings["skin_rows"]}
-    if settings.get("skin") == MODERN and settings.get("modern_visual"):
-        heights["main"] += VIS_HEIGHT
+    modern = settings.get("skin") == MODERN
+    widths = {}
+    heights = {}
+    for key in PANELS:
+        widths[key], heights[key] = face_size(settings, key)
+    heights["playlist"] += 29 * settings["skin_rows"]
+
+    def compact(key):
+        if not modern:
+            return 14
+        return 25 if key in ("main", "playlist") else MODERN_TITLE
+
     if not layout and wide and "playlist" in attached and "playlist" not in independent:
         heights["playlist"] = max(
             heights["playlist"],
             sum(
-                14 if k in shaded else heights[k]
+                compact(k) if k in shaded else heights[k]
                 for k in ("main", "eq", "thinger")
                 if k in attached
             ),
@@ -232,14 +268,17 @@ def fit(settings, screen=None, *, tool_screens=None):
         for key in PANELS:
             z = module_scale(settings, key, group_scale)
             if key == "library":
-                width, height = max(680, round(z * 550)), max(290, round(z * 238))
+                width, height = (
+                    max(680, round(z * 2 * widths[key])),
+                    max(290, round(z * (400 if modern else 238))),
+                )
             else:
-                width, height = round(z * 275), round(z * heights[key])
+                width, height = round(z * widths[key]), round(z * heights[key])
             custom = free[key] if key in floating and key in free else sizes.get(key)
-            if custom:
+            if custom and not (modern and key == "main"):
                 width, height = custom
-                if key in independent and key in ("playlist", "library"):
-                    min_w, min_h = minimum_viewport(key, z)
+                if (key in independent or modern) and key in ("playlist", "library"):
+                    min_w, min_h = minimum_viewport(key, z, settings)
                     width, height = max(min_w, width), max(min_h, height)
             # Pre-clipping the player would let an oversized group pass
             # the fit test with a zoom larger than its actual artwork.
@@ -250,12 +289,12 @@ def fit(settings, screen=None, *, tool_screens=None):
                 width, height = min(width, limit[0]), min(height, limit[1])
             if key in ("playlist", "library"):
                 if key in shaded:
-                    height = round(14 * min(z, width / 275))
+                    height = round(compact(key) * min(z, width / widths[key]))
             else:
-                h = 14 if key in shaded else heights[key]
+                h = compact(key) if key in shaded else heights[key]
                 if limit:
-                    width = min(width, round(limit[1] * 275 / h))
-                height = round(width * h / 275)
+                    width = min(width, round(limit[1] * widths[key] / h))
+                height = round(width * h / widths[key])
             result[key] = (max(1, width), max(1, height))
         return result
 
@@ -266,7 +305,7 @@ def fit(settings, screen=None, *, tool_screens=None):
             # Only the temporary viewport changes. Stored dimensions stay intact.
             for key in ("playlist", "library"):
                 if key in shown:
-                    base = minimum_viewport(key, module_scale(settings, key, z))
+                    base = minimum_viewport(key, module_scale(settings, key, z), settings)
                     w, h = shown[key]
                     shown[key] = (min(w, base[0] + extra[0]), min(h, base[1] + extra[1]))
         if aligned:
@@ -277,8 +316,15 @@ def fit(settings, screen=None, *, tool_screens=None):
             stack = 0
             for key in ("main", "eq", "thinger"):
                 if key in attached:
-                    if key not in independent:
-                        h = max(1, round(width * (14 if key in shaded else heights[key]) / 275))
+                    if key not in independent and not (modern and key == "eq" and key in sizes):
+                        h = max(
+                            1,
+                            round(
+                                width
+                                * (compact(key) if key in shaded else heights[key])
+                                / widths[key]
+                            ),
+                        )
                         shown[key] = (width, h)
                     span = max(span, shown[key][0])
                     stack += shown[key][1]
@@ -288,7 +334,7 @@ def fit(settings, screen=None, *, tool_screens=None):
                     if not side:
                         w = span
                     elif "playlist" not in shaded:
-                        h = max(116, stack)
+                        h = max(MODERN_HEIGHT if modern else 116, stack)
                 shown["playlist"] = (w, h)
                 span = span + w if side else max(span, w)
             if "library" in attached and "library" not in independent:

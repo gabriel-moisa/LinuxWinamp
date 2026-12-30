@@ -17,6 +17,9 @@ from PyQt6.QtWidgets import (
 )
 
 from dialogs import PlayerDialog
+from modern_art import PROFILES
+from modern_art import palette as reference_palette
+from skin import MODERN, MODERN_NAME
 
 ROLES = ("Frame", "Background", "Text", "Accent")
 BUILTIN = {
@@ -26,6 +29,9 @@ BUILTIN = {
     "Plum": ("#8448aa", "#21132d", "#f0e2ff", "#ff96ce"),
     "Glacier": ("#6b98c3", "#e6f4ff", "#152543", "#005db4"),
 }
+
+
+MODERN_PRESETS = {name: reference_palette(groups) for name, groups in PROFILES.items()}
 
 
 def valid_colors(colors):
@@ -63,23 +69,71 @@ def palette(colors, dark, light):
     )
 
 
+def modern_presets(s):
+    """Keep earlier user-defined names, including case variants, unambiguous."""
+    custom = s["custom_themes"]
+    if not custom:
+        return MODERN_PRESETS
+    used = {name.casefold() for name in custom}
+    presets = {}
+    for name, colors in MODERN_PRESETS.items():
+        label = name
+        suffix = 1
+        while label.casefold() in used:
+            label = name + (" (Modern)" if suffix == 1 else f" (Modern {suffix})")
+            suffix += 1
+        presets[label] = colors
+    return presets
+
+
 def available(s):
-    return BUILTIN | s["custom_themes"]
+    regular = BUILTIN | s["custom_themes"]
+    if s.get("skin") == MODERN:
+        return modern_presets(s) | regular
+    # A selected palette follows the player across skins as before, without
+    # filling the regular color menu with the whole Modern collection.
+    active = s.get("color_theme")
+    if active and active not in regular:
+        presets = modern_presets(s)
+        if active in presets:
+            regular[active] = presets[active]
+    return regular
 
 
 def menu(window, parent):
     groups = parent.addMenu(window.t("Colors"))
     chosen = window.s["color_theme"]
-    for name, colors in {"": None, **available(window.s)}.items():
+
+    def entry(target, name, colors):
         if colors:
             swatch = QPixmap(24, 18)
             swatch.fill(QColor(colors[3]))
-            item = groups.addAction(QIcon(swatch), name.replace("&", "&&"))
+            item = target.addAction(QIcon(swatch), name.replace("&", "&&"))
         else:
-            item = groups.addAction(window.t("Original colors"))
+            item = target.addAction(window.t("Original colors"))
         item.setCheckable(True)
         item.setChecked(name == chosen)
         item.triggered.connect(lambda checked=False, key=name: window.set_colors(key))
+        return item
+
+    entry(groups, "", None)
+    if window.s.get("skin") == MODERN:
+        modern = groups.addMenu(MODERN_NAME)
+        # A single 66-row popup overflows an 800×600 display.
+        presets = sorted(modern_presets(window.s).items(), key=lambda item: item[0].casefold())
+        for first, last in ("AB", "CF", "GM", "NR", "SZ"):
+            section = modern.addMenu(f"{first}–{last}")
+            for name, colors in presets:
+                if first <= name[0] <= last:
+                    item = entry(section, name, colors)
+                    if name == chosen:
+                        section.setIcon(item.icon())
+                        modern.setIcon(item.icon())
+        regular = BUILTIN | window.s["custom_themes"]
+    else:
+        regular = available(window.s)
+    for name, colors in regular.items():
+        entry(groups, name, colors)
     groups.addSeparator()
     groups.addAction(window.t("Custom") + "…", lambda: edit(window))
     if window.s["custom_themes"]:
@@ -99,9 +153,14 @@ def delete(window, name):
         != QMessageBox.StandardButton.Yes
     ):
         return
+    active = window.s["color_theme"]
+    before = list(modern_presets(window.s))
     window.s["custom_themes"] = {k: v for k, v in window.s["custom_themes"].items() if k != name}
-    if window.s["color_theme"] == name:
+    if active == name:
         window.set_colors("")
+    elif active in before:
+        # Removing a conflicting custom name can free the original preset title.
+        window.s["color_theme"] = list(modern_presets(window.s))[before.index(active)]
     window.dirty()
 
 
@@ -198,13 +257,10 @@ class ColorEditor(PlayerDialog):
 
     def preview(self):
         name = self.name.text().strip()
-        taken = (
-            any(
-                k.casefold() == name.casefold() and k != self.w.s["color_theme"]
-                for k in available(self.w.s)
-            )
-            or name in BUILTIN
-        )
+        current = self.w.s["color_theme"]
+        editing = name == current and current in self.w.s["custom_themes"]
+        reserved = BUILTIN | MODERN_PRESETS | modern_presets(self.w.s) | self.w.s["custom_themes"]
+        taken = not editing and any(k.casefold() == name.casefold() for k in reserved)
         colors = self.values()
         valid = valid_colors(colors)
         self.save.setEnabled(bool(name) and not taken and valid)

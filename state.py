@@ -22,6 +22,7 @@ from equalizer import PRESETS, import_presets, valid_gains
 from languages import LANGS
 from panel_layout import PANELS, encode, tree
 from playlists import LISTS, ext, music_input, read_playlist, web, write_playlist_copy
+from skin import MODERN_WIDTH, VIS_HEIGHT
 from smart import saved_views
 
 CATALOG_MIN = 4096
@@ -116,6 +117,8 @@ def layout_defaults():
         "skin_shaded": [],
         "skin_wide": False,
         "modern_visual": False,
+        "modern_width": MODERN_WIDTH,
+        "modern_vis_height": VIS_HEIGHT,
         "skin_aligned": False,
         "skin_rows": 0,
         "skin_layout": "",
@@ -242,6 +245,10 @@ def valid_layout(raw):
         and len(point) == 2
         and all(type(n) is int and abs(n) <= 1000000 for n in point)
     }
+    if not MODERN_WIDTH <= state["modern_width"] <= 4096:
+        state["modern_width"] = MODERN_WIDTH
+    if not 120 <= state["modern_vis_height"] <= 2160:
+        state["modern_vis_height"] = VIS_HEIGHT
     if not 100 <= state["skin_scale"] <= 400:
         state["skin_scale"] = 0
     state["skin_module_scales"] = {

@@ -1,135 +1,103 @@
-"""Silver equalizer drawer. All dimensions are in the panel's logical pixels."""
+"""Modern Silver's CONFIG drawer, in its native 354 by 116 coordinate space."""
 
 from functools import partial
 
-from PyQt6.QtCore import QPointF, QRect, QRectF, Qt
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPainterPath, QPen, QPolygonF
-from PyQt6.QtWidgets import QMenu, QToolTip
+from PyQt6.QtCore import QPoint, QRect, Qt
+from PyQt6.QtGui import QColor, QFont
+from PyQt6.QtWidgets import QToolTip
 
-import modern
+import themes
 from equalizer import frequencies
-from skin_render import band_text
+from modern import button, panel_box, sprite
+from modern_art import contrast
+from skin import MODERN_WIDTH
 
-ZERO = 51
-TRAVEL = 24
-FIRST_BAND = 121
-STEP = 15
-
-
-def line(p, x, y, x2, y2, color, width=0.7):
-    p.setPen(QPen(QColor(color), width))
-    p.drawLine(QPointF(x, y), QPointF(x2, y2))
-
-
-def bevel(p, rect, colors, radius, edge=None):
-    modern.panel_box(p, rect, modern.gradient(rect.y(), rect.height(), *colors), edge, radius)
+# The original drawer is centered, with its top 13 pixels behind the player.
+TABS = (
+    ("eq", "Equalizer", 24, 78),
+    ("options", "Options", 99, 66),
+    ("colors", "Color Themes", 162, 96),
+)
+THEME_ROWS = 6
 
 
-def thumb(p, x, y, pressed):
-    """A narrow chrome capsule, also rotated for the horizontal balance rail."""
-    box = QRectF(x - 3.2, y - 7, 6.4, 14)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(13, 23, 49, 90))
-    p.drawRoundedRect(box.translated(0.65, 1.1), 3.3, 3.3)
-    colors = (
-        ("#82abe0", "#f0f9ff", "#9abce9", "#42669d")
-        if pressed
-        else ("#fefeff", "#edf2fc", "#c5cad6", "#737d91")
-    )
-    bevel(p, box, colors, 3.2, "#101c34")
-    line(p, x - 1.8, y - 4.5, x - 1.8, y + 3.7, "#f7faff", 0.8)
-    line(p, x + 1.9, y - 4, x + 1.9, y + 4, "#8d97ac", 0.55)
+def change(panel, field, value):
+    setattr(panel, field, value)
+    panel.update()
 
 
-def lamp(p, x, y, active):
-    box = QRectF(x - 2.8, y - 2.8, 5.6, 5.6)
-    bevel(p, box, ("#353e51", "#f6faff"), 2.8)
-    colors = ("#e0faff", "#599bff", "#0445a3") if active else ("#596476", "#c9ced7")
-    bevel(p, box.adjusted(1, 1, -1, -1), colors, 1.8)
+def frame(panel):
+    p = panel.p
+    extra = panel.logical_width - MODERN_WIDTH
+    if extra < 2:
+        for x, sx, width, dest in (
+            (0, 8, 12, 12),
+            (12, 20, 20, 330 + extra),
+            (342 + extra, 50, 12, 12),
+        ):
+            sprite(p, "drawer_bg", x, 0, sx, 17, width, 116, dw=dest)
+    for x, sx, width, dest in ((14, 0, 10, 10), (24, 68, 10, 296), (320, 186, 20, 20)):
+        sprite(p, "config_tabs", x, 0, sx, 17, width, 106, dw=dest)
+    # Tabs overlap by three pixels. Paint the active tab last but keep hit areas distinct.
+    for key, name, x, width in sorted(TABS, key=lambda tab: tab[0] == panel.config_tab):
+        sx = 79 if key == panel.config_tab else 19
+        sprite(p, "config_tabs", x, 95, sx, 112, 15, 19)
+        sprite(p, "config_tabs", x + 15, 95, sx + 15, 112, 10, 19, dw=width - 30)
+        sprite(p, "config_tabs", x + width - 15, 95, sx + 33, 112, 15, 19)
+        pressed = panel.control(
+            name, x + 1, 96, width - 3, 15, partial(change, panel, "config_tab", key)
+        )
+        for i, char in enumerate(name.upper()):
+            if char != " ":
+                sprite(
+                    p,
+                    "smallfont",
+                    x + 11 + i * 6,
+                    101 + int(pressed),
+                    6 * (ord(char) - ord("A")),
+                    0,
+                    6,
+                    8,
+                )
+    close_x = 274 + extra - extra // 2
+    sprite(p, "config_tabs", close_x, 100, 139, 117, 41, 15)
+    pressed = panel.control("Config", close_x + 5, 102, 31, 12, partial(panel.desk.toggle, "eq"))
+    sprite(p, "button_config_drawer", close_x + 8, 105, 50 if pressed else 0, 20, 25, 7)
 
 
 def slide(panel, index, pos):
-    gain = max(-12, min(12, round((ZERO - pos.y()) * 12 / TRAVEL, 1)))
+    gain = max(-12, min(12, round((42 - pos.y()) * 12 / 29, 1)))
     panel.set_gain(index, gain)
-    QToolTip.showText(panel.mapToGlobal(pos * panel.scale), f"{gain:+.1f} dB", panel)
+    if panel.s["skin_show_tips"]:
+        # Drag coordinates are drawer-local even with the detached title bar.
+        offset = panel.controls["Preamp"][0].topLeft() - QPoint(99, 3)
+        point = panel.mapToGlobal((pos + offset) * panel.scale)
+        QToolTip.showText(point, f"{gain:+.1f} dB", panel)
 
 
-def display_colors(panel, background):
-    return panel.w.colors[1:3] if panel.w.colors else (background, "#ffffff")
+def level(panel, gain):
+    """The three scale labels set all ten filters, leaving the preamp alone."""
+    panel.w.option("eq", [panel.s["eq"][0]] + [gain] * 10)
 
 
-def draw_bands(panel):
+def bands(panel):
     p = panel.p
-    background, ink = display_colors(panel, "#68748a")
-    bevel(p, QRectF(68, 16, 200, 80), ("#f7f9ff", "#d4d8e2", "#fcfdff"), 5, "#a5adbf")
-    p.fillRect(72, 85, 193, 9, QColor(background))
-    for db in range(-12, 13):
-        y = ZERO - db * TRAVEL / 12
-        width = 2.7 if db % 6 == 0 else 1.5
-        for side, direction in ((86, 1), (112, -1)):
-            line(p, side, y, side + width * direction, y, "#485569")
-        if db in (12, 0, -12):
-            text = f"{db:+d}" if db else "0"
-            modern.label(p, QRect(90, int(y) - 4, 18, 8), text + " dB", 6)
-    bands = frequencies(panel.s["eq_layout"])
-    for i, (hz, gain) in enumerate(zip((0, *bands), panel.s["eq"], strict=True)):
-        x = FIRST_BAND + (i - 1) * STEP if i else 78
+    layout = panel.s["eq_layout"]
+    sprite(p, "eq_bg", 17, 2)
+    sprite(p, "eq_textoverlay", 17, 2, 0, 0, 318, 76)
+    sprite(p, "eq_textoverlay", 17, 84, 0, 82, 318, 7)
+    sprite(p, "eq_labels", 152, 84, 0, 5 if layout == "ISO" else 0, 174, 5)
+    for i, hz in enumerate((0, *frequencies(layout))):
+        x = 99 if not i else 151 + (i - 1) * 18
         name = f"{hz:g} Hz" if hz else "Preamp"
-        pressed = panel.control(
-            name,
-            x - 7,
-            18,
-            STEP,
-            67,
-            drag=partial(slide, panel, i),
-            reset=partial(panel.set_gain, i, 0),
+        down = panel.control(
+            name, x, 3, 13, 80, drag=partial(slide, panel, i), reset=partial(panel.set_gain, i, 0)
         )
-        rail = QRectF(x - 4.25, 18.5, 8.5, 65)
-        groove = QLinearGradient(rail.left(), 0, rail.right(), 0)
-        for offset, color in ((0, "#616c81"), (0.32, "#b2b9c7"), (0.8, "#e1e6f0"), (1, "#ffffff")):
-            groove.setColorAt(offset, QColor(color))
-        p.setPen(QPen(QColor("#eef2fb"), 0.6))
-        p.setBrush(groove)
-        p.drawRoundedRect(rail, 4, 4)
-        line(p, x, 23, x, 79, "#1c2940", 1.6)
-        line(p, x + 1.2, 23, x + 1.2, 79, "#fbfdff", 0.65)
-        for side in (-1, 1):
-            line(p, x + 4.5 * side, ZERO, x + 6.6 * side, ZERO, "#536179")
-        thumb(p, x, ZERO - gain * TRAVEL / 12, pressed)
-        if i:
-            bounds = QRect(x - 7, 85, STEP, 9)
-            line(p, x - 7.5, 85, x - 7.5, 94, "#dce1ec")
-            modern.label(p, bounds, band_text(hz), 6, ink)
-        else:
-            modern.label(p, QRect(72, 85, 41, 9), "PREAMP", 6, ink)
-
-
-def draw_balance(panel):
-    p = panel.p
-    # The grip is 14 pixels wide; its centre travels from x=14 to x=58.
-    pressed = panel.control(
-        "Balance",
-        7,
-        16,
-        59,
-        18,
-        drag=lambda pos: panel.w.option(
-            "balance", max(-100, min(100, round((pos.x() - 36) * 100 / 22)))
-        ),
-        reset=partial(panel.w.option, "balance", 0),
-    )
-    for x, text in ((7, "L"), (57, "R")):
-        modern.label(p, QRect(x, 16, 8, 9), text, 7)
-    for i in range(-6, 7):
-        x = 36 + i * 3.1
-        length = 4 if not i else 1 + abs(i) * 0.4
-        line(p, x, 21.5 - length, x, 21.5, "#465774", 1.1)
-    bevel(p, QRectF(7, 26, 58, 4), ("#4e586b", "#182034", "#e7ebf3"), 1.9)
-    p.save()
-    p.translate(36 + panel.s["balance"] * 0.22, 28)
-    p.rotate(90)
-    thumb(p, 0, 0, pressed)
-    p.restore()
+        y = 31 - round(panel.s["eq"][i] * 29 / 12)
+        sprite(p, "button_eq", x, y, 18 if down else 0, 0, 13, 23)
+    for db in (12, 0, -12):
+        name = f"{db:+d} dB" if db else "0 dB"
+        panel.control(name, 121, 8 + (12 - db) * 5 // 2, 21, 7, partial(level, panel, db))
 
 
 def change_fade(panel, delta=None):
@@ -144,96 +112,249 @@ def change_fade(panel, delta=None):
         panel.w.option("fade", value)
 
 
-def draw_crossfade(panel):
-    p, fade = panel.p, panel.s["fade"]
-    pressed = panel.control("Crossfade", 7, 35, 26, 13, partial(change_fade, panel))
-    modern.button(p, QRect(8, 36, 18, 11), "", pressed, bool(fade))
-    lamp(p, 30, 41.5, fade)
-    for y, end in ((39.5, 43.5), (43.5, 39.5)):
-        line(p, 12, y, 14, y, "#213553")
-        line(p, 14, y, 20, end, "#213553")
-        line(p, 20, end, 22, end, "#213553")
-    bevel(p, QRectF(34, 36, 31, 11), ("#333e50", "#fbfcff"), 5.5)
-    background, ink = display_colors(panel, "#19335c")
-    p.fillRect(43, 37, 13, 9, QColor(background))
-    modern.label(p, QRect(43, 37, 13, 9), str(fade), 7, ink)
-    for x, delta in ((34, -1), (56, 1)):
-        pressed = panel.control(f"{delta:+d} s", x, 35, 9, 13, partial(change_fade, panel, delta))
-        modern.button(p, QRect(x, 36, 9, 11), "", pressed)
-        p.setPen(Qt.PenStyle.NoPen)
-        p.setBrush(QColor("#22304c"))
-        p.drawPolygon(
-            QPolygonF(
-                [QPointF(x + 4.5 + delta * u, y) for u, y in ((-1.6, 39), (1.6, 41.5), (-1.6, 44))]
+def equalizer(panel):
+    p = panel.p
+    bands(panel)
+    sprite(p, "eq_balance", 22, 2)
+    sprite(p, "eq_textoverlay", 24, 4, 0, 89, 63, 5)
+    down = panel.control(
+        "Balance",
+        18,
+        3,
+        77,
+        20,
+        drag=lambda pos: panel.w.option(
+            "balance", max(-100, min(100, round((pos.x() - 56) * 100 / 27)))
+        ),
+        reset=partial(panel.w.option, "balance", 0),
+    )
+    sprite(
+        p,
+        "button_balance",
+        45 + round(panel.s["balance"] * 0.27),
+        10,
+        99 if down else 69,
+        5,
+        23,
+        13,
+    )
+    for label, key, x, y, sx, sy, width in (
+        ("EQ on/off", "enabled", 33, 49, 8, 21, 20),
+        ("Auto EQ", "eq_auto", 33, 63, 8, 35, 33),
+        ("Crossfade", "fade", 25, 28, 0, 0, 18),
+    ):
+        toggle = (
+            partial(change_fade, panel)
+            if key == "fade"
+            else (lambda key=key: panel.w.option(key, not panel.s[key]))
+        )
+        down = panel.control(label, x - 1, y - 2, width + 15, 13, toggle)
+        sprite(p, "buttons_eq", x, y, sx + 80 * down, sy, width, 9)
+        sprite(
+            p,
+            "shufflerepeat_led",
+            x + width + int(key == "fade"),
+            y - 2,
+            0 if panel.s[key] else 20,
+            0,
+            13,
+            13,
+        )
+    down = panel.control("Presets", 32, 75, 51, 13, panel.presets)
+    sprite(p, "buttons_eq", 33, 77, 8 + 80 * down, 49, 49, 9)
+    for x, sx, delta in ((60, 35, -1), (81, 56, 1)):
+        down = panel.control(f"{delta:+d} s", x - 1, 26, 9, 13, partial(change_fade, panel, delta))
+        sprite(p, "buttons_eq", x, 28, sx + 80 * down, 0, 7, 9)
+    sprite(p, "buttons_eq", 68, 28, 46, 21, 12, 9)
+    value = str(panel.s["fade"])
+    for i, char in enumerate(value):
+        sprite(p, "pe_time_font", 74 - len(value) * 2 + i * 4, 29, int(char) * 4, 8, 4, 8)
+
+
+def caption(p, rect, text, color, *, fit=False):
+    p.save()
+    p.setPen(QColor(color))
+    # Keep translated settings readable in the fixed bitmap inset. User-defined
+    # theme names may be arbitrarily long.
+    metrics = p.fontMetrics()
+    width = metrics.horizontalAdvance(text)
+    if fit and width > rect.width():
+        p.translate(rect.topLeft())
+        p.scale(rect.width() / width, 1)
+        rect = QRect(0, 0, width + 1, rect.height())
+    elif not fit:
+        text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, rect.width())
+    p.drawText(rect, Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter, text)
+    p.restore()
+
+
+def option_rows(panel, page):
+    desk, w = panel.desk, panel.w
+    if page in ("Drawers", "Menus"):
+        switches = (
+            (
+                ("skin_keep_size", "Keep size when docking"),
+                ("skin_easy_move", "Drag from blank areas"),
+                ("skin_dim_titles", "Dim inactive titles"),
+            )
+            if page == "Drawers"
+            else (
+                ("skin_show_shortcuts", "Always show shortcut bar"),
+                ("skin_show_tips", "Show tooltips"),
+                ("skin_track_number", "Show track number in title"),
+                ("skin_press_menus", "Open playlist menus on press"),
             )
         )
+        for key, label in switches:
+            yield label, panel.s[key], partial(desk.change, key, not panel.s[key])
+        if page == "Drawers":
+            yield "Align panels", panel.s["skin_aligned"], desk.align_panels
+    elif page == "Winshade":
+        for key in ("main", "playlist", "library", "thinger"):
+            yield desk.names[key], key in panel.s["skin_shaded"], partial(desk.shade, key)
+    else:
+        yield "Waveform", panel.s["waveform"], w.toggle_visual
+        yield "Remaining time", panel.s["remaining_time"], w.toggle_time
+        yield "Frequency bands", None, w.eq_dialog
+        yield "Settings", None, w.preferences
+
+
+def options(panel):
+    p = panel.p
+    for sy in (0, 100):
+        sprite(p, "options_bg", 19, 0, 0, sy, 314, 93)
+    for sx in (571, 21):
+        sprite(p, "options_elements", 33, 6, sx, 6, 291, 85)
+    page = getattr(panel, "config_page", "Drawers")
+    for row, (name, sy) in enumerate(
+        (("Drawers", 0), ("Menus", 14), ("Winshade", 28), ("Misc", 84))
+    ):
+        y = 20 + row * 14
+        pressed = panel.control(name, 36, y, 77, 14, partial(change, panel, "config_page", name))
+        sx = 0 if page == name or pressed else 90 if panel.hover == name else 180
+        sprite(p, "options_buttons", 36, y, 290, sy, 77, 14)
+        sprite(p, "options_buttons", 36, y, sx, sy, 77, 14)
+    for row, (name, active, action) in enumerate(option_rows(panel, page)):
+        y = 16 + row * 16
+        down = panel.control(name, 126, y, 136 if active is None else 181, 14, action)
+        if active is None:
+            button(p, QRect(126, y, 136, 14), panel.w.t(name) + "…", down, size=9)
+        else:
+            sprite(p, "options_buttons2", 126, y, 0, 100 if active else 80, 181, 13)
+            caption(p, QRect(140, y, 167, 13), panel.w.t(name), "#ffffff", fit=True)
+
+
+def theme_names(panel):
+    return ["", *themes.available(panel.s)]
+
+
+def scroll_themes(panel, delta):
+    limit = max(0, len(theme_names(panel)) - THEME_ROWS)
+    change(panel, "theme_top", min(limit, max(0, getattr(panel, "theme_top", 0) + delta)))
+
+
+def select_theme(panel, name, apply=False):
+    if apply:
+        panel.w.set_colors(name)
+    panel.theme_base = panel.s["color_theme"]
+    panel.theme_choice = name
+    row = theme_names(panel).index(name)
+    top = getattr(panel, "theme_top", 0)
+    change(panel, "theme_top", min(row, max(top, row - THEME_ROWS + 1)))
+
+
+def step_theme(panel, delta):
+    names = theme_names(panel)
+    index = names.index(panel.theme_choice)
+    select_theme(panel, names[(index + delta) % len(names)], True)
 
 
 def colors(panel):
-    parent = QMenu(panel.window())
-    try:
-        panel.w.colors_menu(parent)
-        panel.w.exec_menu(parent.actions()[0].menu())
-    finally:
-        parent.deleteLater()
-
-
-def tab(p, rect, text, pressed, active):
-    """Sloped lower edge of the drawer, with a continuous lip on the active tab."""
-    x, y, w, h = rect.getRect()
-    path = QPainterPath(QPointF(x, y))
-    path.lineTo(x + 4, y + h - 3)
-    path.quadTo(x + 5, y + h, x + 8, y + h)
-    path.lineTo(x + w - 8, y + h)
-    path.quadTo(x + w - 5, y + h, x + w - 4, y + h - 3)
-    path.lineTo(x + w, y)
-    if not active:
-        path.closeSubpath()
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(13, 23, 49, 80))
-    p.drawPath(path.translated(0.7, 1))
-    stops = (
-        ("#75859e", "#dbe6f8", "#ffffff")
-        if pressed
-        else ("#f6f7fc" if active else "#8790a3", "#ffffff", "#d0d5df", "#ffffff")
-    )
-    p.setPen(QPen(QColor("#263049"), 0.7))
-    p.setBrush(modern.gradient(y, h, *stops))
-    p.drawPath(path)
-    modern.label(p, rect.translated(0, int(pressed)), text)
+    p = panel.p
+    sprite(p, "ct_background", 22, 1, 0, 0, 306, 90)
+    sprite(p, "ct_background", 250, 21, 318, 20, 72, 21)
+    colors = themes.available(panel.s)
+    names = ["", *colors]
+    current = panel.s["color_theme"]
+    if getattr(panel, "theme_base", None) != current or panel.theme_choice not in names:
+        panel.theme_base = panel.theme_choice = current if current in names else ""
+        panel.theme_top = max(0, names.index(panel.theme_choice) - THEME_ROWS + 1)
+    limit = max(0, len(names) - THEME_ROWS)
+    top = panel.theme_top = min(panel.theme_top, limit)
+    palette = panel.desk.colors
+    p.fillRect(28, 6, 204, 80, palette["normalbg"])
+    normal = contrast(palette["normalbg"], palette["normal"])
+    selected = contrast(palette["selectedbg"], palette["normal"])
+    playing = contrast(palette["normalbg"], palette["current"])
+    for row, name in enumerate(names[top : top + THEME_ROWS]):
+        y = 7 + row * 13
+        title = name or "Default · " + panel.w.t("Original colors")
+        panel.control(
+            "Theme: " + name if name else "Original colors",
+            28,
+            y,
+            191,
+            13,
+            partial(select_theme, panel, name),
+            reset=partial(select_theme, panel, name, True),
+        )
+        ink = playing if name == current else normal
+        if name == panel.theme_choice:
+            p.fillRect(28, y, 191, 13, palette["selectedbg"])
+            ink = selected
+        caption(p, QRect(32, y, 166, 13), title, ink)
+        if name:
+            for i, color in enumerate(colors[name]):
+                p.fillRect(200 + i * 4, y + 3, 4, 7, QColor(color))
+    if limit:
+        for y, delta in ((6, -1), (73, 1)):
+            pressed = panel.control(
+                "Scroll up" if delta < 0 else "Scroll down",
+                219,
+                y,
+                13,
+                13,
+                partial(scroll_themes, panel, delta),
+            )
+            button(p, QRect(219, y, 13, 13), "▲" if delta < 0 else "▼", pressed)
+        p.fillRect(220, 19, 11, 54, QColor("#8991a4"))
+        height = max(9, round(54 * THEME_ROWS / len(names)))
+        travel = 54 - height
+        panel.control(
+            "Scroll",
+            219,
+            19,
+            13,
+            54,
+            drag=lambda pos: change(
+                panel,
+                "theme_top",
+                min(limit, max(0, round((pos.y() - 19 - height / 2) * limit / travel))),
+            ),
+        )
+        panel_box(
+            p, QRect(220, 19 + round(top * travel / limit), 11, height), "#ebedf5", "#33394a", 3
+        )
+    custom = QRect(269, 49, 50, 14)
+    down = panel.control("Custom", *custom.getRect(), partial(themes.edit, panel.w))
+    button(p, custom, panel.w.t("Custom") + "…", down, size=8)
+    for name, x, sx, width, action in (
+        ("Drawer:Previous", 239, 0, 12, partial(step_theme, panel, -1)),
+        ("Drawer:Next", 251, 22, 11, partial(step_theme, panel, 1)),
+        ("Switch", 272, 43, 48, lambda: select_theme(panel, panel.theme_choice, True)),
+    ):
+        pressed = panel.control(name, x, 73, width, 13, action)
+        sprite(p, "button_ct_switch", x, 73, sx, 20 if pressed else 0, width, 13)
 
 
 def draw(panel):
-    p, w = panel.p, panel.w
+    p = panel.p
     p.save()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    draw_balance(panel)
-    draw_crossfade(panel)
-    bevel(p, QRectF(7, 50, 59, 45), ("#737e92", "#abb2c1", "#d6dbe5"), 6, "#eff2f8")
-    for name, text, key, y, width in (
-        ("Equalizer", "ON", "enabled", 54, 22),
-        ("Auto EQ", "AUTO", "eq_auto", 66, 32),
-    ):
-        active = panel.s[key]
-        pressed = panel.control(
-            name, 14, y, width + 10, 11, lambda key=key: w.option(key, not panel.s[key])
-        )
-        modern.button(p, QRect(15, y, width, 11), text, pressed, active)
-        lamp(p, 20 + width, y + 5.5, active)
-    preset = QRect(15, 78, 44, 11)
-    pressed = panel.control("Presets", *preset.getRect(), panel.presets)
-    modern.button(p, preset, "PRESETS", pressed)
-    draw_bands(panel)
-    for x, width, action, name, text in (
-        (8, 61, w.eq_dialog, "Frequency bands", "EQUALIZER"),
-        (70, 51, w.preferences, "Settings", "OPTIONS"),
-        (122, 76, partial(colors, panel), "Colors", "COLOR THEMES"),
-    ):
-        rect = QRect(x, 98, width, 12)
-        pressed = panel.control(name, *rect.getRect(), action)
-        tab(p, rect, text, pressed, name == "Frequency bands")
-    reset = QRect(201, 98, 36, 13)
-    pressed = panel.control("Reset", *reset.getRect(), partial(w.apply_eq_preset, "Flat"))
-    modern.button(p, reset, "RESET", pressed)
-    modern.config_button(panel)
+    font = QFont("Liberation Sans")
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    font.setPixelSize(10)
+    p.setFont(font)
+    panel.config_tab = getattr(panel, "config_tab", "eq")
+    frame(panel)
+    {"eq": equalizer, "options": options, "colors": colors}[panel.config_tab](panel)
     p.restore()

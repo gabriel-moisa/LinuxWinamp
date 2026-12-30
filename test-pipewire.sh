@@ -24,6 +24,17 @@ dbus-run-session --config-file=/tmp/bus.conf -- bash -eu <<'SOUND'
 mkdir -p /run/systemd/{machines,seats,sessions,users}
 pipewire >/tmp/pipewire.log 2>&1 &
 server=$!
+# WirePlumber exits on an initial connection failure. Let the private
+# server finish opening its socket even on a busy test machine.
+for i in {1..100}; do
+    if [[ -S "$XDG_RUNTIME_DIR/pipewire-0" ]]; then break; fi
+    if ! kill -0 "$server" 2>/dev/null; then break; fi
+    sleep 0.05
+done
+if [[ ! -S "$XDG_RUNTIME_DIR/pipewire-0" ]]; then
+    tail -n 8 /tmp/pipewire.log >&2
+    exit 1
+fi
 wireplumber >/tmp/session.log 2>&1 &
 session=$!
 pipewire-pulse >/tmp/pulse.log 2>&1 &

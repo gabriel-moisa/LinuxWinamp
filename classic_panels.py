@@ -22,6 +22,7 @@ from PyQt6.QtGui import (
 from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
 import modern
+import modern_art
 import modern_playlist
 import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
@@ -137,6 +138,8 @@ class Panel(QWidget):
         p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, self.smooth)
         p.scale(self.scale, self.scale)
         self.p = p
+        if self.modern:
+            modern_art.prepare(p, self.w.colors)
 
     def apply_transparency(self, p):
         # Apply alpha once to the finished panel. The system paint clip also
@@ -196,8 +199,10 @@ class Panel(QWidget):
                 self.dock_button()
             p.resetTransform()
             self.button_feedback(p)
-            if not self.shaded and event.rect().intersects(
-                QRect(self.width() - 21, self.height() - 21, 21, 21)
+            if (
+                not self.modern
+                and not self.shaded
+                and event.rect().intersects(QRect(self.width() - 21, self.height() - 21, 21, 21))
             ):
                 p.setRenderHint(QPainter.RenderHint.Antialiasing)
                 for distance in (9, 14, 19):
@@ -276,6 +281,8 @@ class Panel(QWidget):
         # Draw on top of the cached surface so hover and press feedback also
         # works with bitmap buttons that have no separate pressed sprite.
         name = self.down or self.hover
+        if self.modern:
+            return  # The Modern sprites draw their own feedback.
         if name not in self.controls or (self.armed and self.down != self.armed):
             return
         rect, _, drag, _ = self.controls[name]
@@ -311,6 +318,10 @@ class Panel(QWidget):
         super().leaveEvent(event)
 
     def describe_control(self, name):
+        if name == "Equalizer" and self.modern and self.key == "main":
+            return self.w.t("Equalizer") + " · " + ("ON" if self.s["enabled"] else self.w.t("Off"))
+        if name in ("Display repeat", "Display shuffle"):
+            name = name[8:].title()
         if name == "Config":
             action = self.w.t("Equalizer")
             if "eq" in self.s["skin_panels"]:
@@ -400,8 +411,14 @@ class Panel(QWidget):
         p.drawPolyline(QPolygon([QPoint(8, 9), QPoint(11, 6), QPoint(14, 9)]))
         p.restore()
 
+    @property
+    def title_height(self):
+        if not self.modern:
+            return 15
+        return 25 if self.shaded and self.key in ("main", "playlist") else 18
+
     def docking_zone(self, pos):
-        return self.key != "main" and pos.y() < 15
+        return self.key != "main" and pos.y() < self.title_height
 
     def position_drag(self, event, *, release=False):
         # X11 and XWayland expose global coordinates. Keep the native
@@ -545,8 +562,11 @@ class Panel(QWidget):
         )
 
     def resize_edges(self, event):
-        if self.shaded or not self.inside(event):
+        if not self.inside(event):
             return False, False
+        if self.shaded:
+            can_widen = self.modern and self.key in ("main", "playlist")
+            return can_widen and event.position().x() >= self.width() - 5, False
         dx = self.width() - event.position().x()
         dy = self.height() - event.position().y()
         # The visible diagonal ends 19 px along one edge and 4 px in from
@@ -561,7 +581,7 @@ class Panel(QWidget):
     def blank_area(self, pos):
         return (
             self.s["skin_easy_move"]
-            and pos.y() >= 15
+            and pos.y() >= self.title_height
             and self.childAt(pos * self.scale) is None
             and (self.key != "playlist" or self.row(pos) is None)
         )
@@ -592,7 +612,7 @@ class Panel(QWidget):
                 drag(pos)
             elif self.down != "Dock":
                 self.armed = self.down
-        elif pos.y() < 15:
+        elif pos.y() < self.title_height:
             self.down = "title"
         elif self.blank_area(pos):
             self.down = "surface"
@@ -606,7 +626,11 @@ class Panel(QWidget):
         if self.down == "resize":
             delta = event.globalPosition().toPoint() - self.origin
             dx, dy = delta.x() * self.edges[0], delta.y() * self.edges[1]
-            if self.key not in ("playlist", "library") and abs(dy) > abs(dx):
+            if (
+                self.key not in ("playlist", "library")
+                and not (self.modern and self.key == "main")
+                and abs(dy) > abs(dx)
+            ):
                 dx = round(dy * self.initial_size.width() / self.initial_size.height())
             self.desk.resize_panel(
                 self.key, self.initial_size.width() + dx, self.initial_size.height() + dy
@@ -713,7 +737,7 @@ class Panel(QWidget):
                 # The second native press arrives as a double-click. Keep
                 # normal button behavior when there is no special gesture.
                 self.mousePressEvent(event)
-        elif pos.y() < 15:
+        elif pos.y() < self.title_height:
             if self.isWindow():
                 self.desk.dock(self.key)
             else:
@@ -792,6 +816,16 @@ class Panel(QWidget):
         if event.modifiers() & Qt.KeyboardModifier.ControlModifier:
             if event.angleDelta().y():
                 self.desk.zoom(1 if event.angleDelta().y() > 0 else -1, self.key)
+        elif (
+            self.modern
+            and self.key == "eq"
+            and not self.shaded
+            and getattr(self, "config_tab", "eq") == "colors"
+        ):
+            from modern_eq import scroll_themes
+
+            if event.angleDelta().y():
+                scroll_themes(self, -1 if event.angleDelta().y() > 0 else 1)
         else:
             self.w.set_volume(self.s["volume"] + round(event.angleDelta().y() / 24))
 
@@ -822,6 +856,10 @@ class Main(Panel):
     backdrop = None
     separator = "  ***  "
     _ticker = None
+    visual_window = None
+    before_maximize = None
+    random_vis = None
+    video_page = False
 
     @property
     def expanded(self):
@@ -836,7 +874,7 @@ class Main(Panel):
             self.w.embed_video()
 
     def ticker_text(self):
-        cells = 40 if self.modern else 30
+        cells = max(1, (self.logical_width - 62) // 9) if self.modern else 30
         if (
             self._ticker is None
             or self._ticker.title != self.desk.title
@@ -845,12 +883,24 @@ class Main(Panel):
             self._ticker = render.TickerText(self.desk.title, self.separator, cells)
             # One font for the whole title, even when the unsupported
             # character is temporarily outside the scrolling viewport.
+            self._bitmap_title = self.modern and all(
+                c == " " or c in modern.GLYPHS for c in (self.desk.title + self.separator).upper()
+            )
             self._native_title = set(self.desk.title.lower()) <= GLYPHS.keys()
         return self._ticker
 
     def update_display(self, field):
+        if field == "spectrum" and self.visual_window:
+            self.visual_window.update()
         if self.shaded:
-            if field == "clock":
+            if field == "clock" or (
+                self.modern
+                and (
+                    (field == "title" and self.logical_width > 433)
+                    or (field == "seek" and self.logical_width > 413)
+                    or (field == "spectrum" and self.logical_width > 573)
+                )
+            ):
                 self.update()
         elif self.backdrop is None or field not in self.fields:
             self.update()
@@ -876,7 +926,7 @@ class Main(Panel):
             self.display_region = QRegion()
             self.fields = {}
             fields = (
-                modern.fields(self.expanded)
+                modern.fields(self)
                 if self.modern
                 else (
                     ("clock", 47, 25, 53, 16),
@@ -1137,7 +1187,7 @@ class Main(Panel):
     preview = 0
 
     def seek(self, pos):
-        start, travel = (16, 172) if self.modern else (30, 219)
+        start, travel = (24, self.logical_width - 136) if self.modern else (30, 219)
         self.preview = clamp((pos.x() - start) / travel, 1)
         self.update()
 
@@ -1284,6 +1334,15 @@ class Equalizer(Panel):
         dialog = self.w.equalizer
         select = dialog.apply if dialog else self.w.apply_eq_preset
         menu = preset_menu(self.window(), self.w, select, self.w.eq_preset_name())
+        if self.modern:
+            from modern_tools import choose_preset
+
+            first = menu.actions()[0]
+            browse = menu.addAction(
+                self.w.t("Browse presets") + "…", partial(choose_preset, self.w)
+            )
+            menu.insertAction(first, browse)
+            menu.insertSeparator(first)
         menu.addSeparator()
         menu.addAction(self.w.t("Settings"), self.w.eq_dialog)
         self.w.exec_menu(menu)
@@ -1350,6 +1409,8 @@ class Editor(Panel):
     def update_clock(self):
         if self.isVisible() and not self.shaded:
             self.update(self.clock_rect())
+        elif self.isVisible() and self.modern:
+            self.update()
 
     def paint_surface(self, p, event):
         if self.shaded or not self.controls or not self.clock_rect().contains(event.rect()):
@@ -1476,25 +1537,29 @@ class Editor(Panel):
             src = self.w.queue[i]
             title, duration = self.row_text(i, src, self.w.lookup.get(src, {}))
             y = area.y() + (i - self.top) * height
-            if self.selection.get(i) == src:
+            selected = self.selection.get(i) == src
+            if selected:
                 self.p.fillRect(
                     area.x(), y, area.width(), height, self.desk.playlist_colors["selectedbg"]
                 )
-            self.line(area.x() + 3, y, area.width() - 5, title, i == self.w.index, duration)
+            self.line(
+                area.x() + 3, y, area.width() - 5, title, i == self.w.index, duration, selected
+            )
         if not self.w.queue:
             self.line(area.x() + 3, area.y(), area.width() - 7, self.w.t("Drop files here"))
 
-    def line(self, x, y, width, value, current=False, duration=""):
+    def line(self, x, y, width, value, current=False, duration="", selected=False):
         font = QFont(self.skin.font)
         if self.art or self.modern:
             font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
         if self.modern:
-            font.setBold(current)
-            font.setPixelSize(9)
+            font.setPixelSize(11)
         else:
             font.setPixelSize(8 if self.shaded else 10)
         self.p.setFont(font)
-        self.p.setPen(self.desk.playlist_colors["current" if current else "normal"])
+        key = "current" if current else "normal"
+        colors = self.desk.playlist_colors
+        self.p.setPen(colors.get("selected" + key, colors[key]) if selected else colors[key])
         metrics = self.p.fontMetrics()
         flags = Qt.AlignmentFlag.AlignVCenter
         if duration:

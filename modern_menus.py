@@ -4,9 +4,10 @@ from functools import partial
 from math import ceil
 
 from PyQt6.QtCore import QPoint, QRect, Qt
-from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QLinearGradient
+from PyQt6.QtGui import QColor, QFont, QFontMetricsF
 from PyQt6.QtWidgets import QMenu
 
+from modern_art import blit, color, pix
 from playlists import web
 
 BARS = {
@@ -39,42 +40,62 @@ def title(w, label):
     return _TITLES[w.s["lang"]].get(label, w.t(label))
 
 
+def _highlight(p, rect, down):
+    # Three fixed-height slices keep the corners intact on translated menus.
+    sheet = "window/menu_elements.png"
+    y = 40 if down else 20
+    blit(p, sheet, rect.x(), 18, 31, y, 4, 16)
+    blit(p, sheet, rect.x() + 4, 18, 35, y, 44, 16, dw=rect.width() - 7)
+    blit(p, sheet, rect.right() - 2, 18, 79, y, 3, 16)
+
+
 def draw_bar(panel):
     if panel.shaded:
         return
-    p = panel.p
+    p, w = panel.p, panel.logical_width
     p.save()
-    strip = QRect(2, 13, panel.logical_width - 4, 12)
-    p.setClipRect(strip, Qt.ClipOperation.IntersectClip)
-    silver = QLinearGradient(0, 13, 0, 25)
-    for pos, color in ((0, "#c2c8d3"), (0.32, "#e4e6ed"), (0.9, "#fafaff"), (1, "#9aa1ae")):
-        silver.setColorAt(pos, QColor(color))
-    p.fillRect(strip, silver)
-    font = QFont("Liberation Sans")
-    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-    font.setPixelSize(9)
-    p.setFont(font)
-    p.setPen(QColor("#111620"))
-    metrics = QFontMetricsF(font)
+    sheet = "player/menubar.png"
+    blit(p, sheet, 0, 18, 0, 0, 5, 17)
+    blit(p, sheet, 5, 18, 5, 0, 5, 17, dw=w - 50)
+    blit(p, sheet, w - 45, 18, 75, 0, 45, 17)
+    if panel.key == "main":
+        blit(p, sheet, w - 45, 18, 25, 0, 45, 17)
+        blit(p, sheet, w - 45, 18, 125, 0, 45, 17)
     names = BARS[panel.key]
-    texts = [title(panel.w, name) for name in names]
-    widths = [ceil(metrics.horizontalAdvance(text)) for text in texts]
-    # Fallback fonts can be much wider than the intended UI typeface.
-    # Reduce padding before fitting glyphs, and keep each full label clickable.
-    pad = max(3, min(11, (strip.width() - sum(widths)) // len(names)))
-    total = sum(widths) + pad * len(names)
-    scale = min(1.0, strip.width() / total)
-    x = strip.x()
-    for name, text, advance in zip(names, texts, widths):
-        width = int((advance + pad) * scale)
-        rect = QRect(x, strip.top(), width, strip.height())
-        panel.control("Menu:" + name, *rect.getRect(), partial(open_menu, panel, name))
-        p.save()
-        p.translate(x, strip.top())
-        p.scale(scale, 1)
-        p.drawText(QRect(0, 0, advance + pad, strip.height()), Qt.AlignmentFlag.AlignCenter, text)
-        p.restore()
-        x += width
+    available = w - (46 if panel.key == "main" else 2)
+    if panel.s["lang"] == "en":
+        # English labels are pre-rendered with the original spacing and mnemonics.
+        labels = ["window/menu/" + name.lower() + ".png" for name in names]
+        widths = [pix(path).width() for path in labels]
+    else:
+        labels = [title(panel.w, name) for name in names]
+        font = QFont("Liberation Sans")
+        font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+        font.setPixelSize(11)
+        p.setFont(font)
+        p.setPen(QColor(color(p.modern_groups, "MenubarText", "#000000")))
+        metrics = QFontMetricsF(font)
+        widths = [ceil(metrics.horizontalAdvance(text)) for text in labels]
+        pad = max(4, min(15, (available - sum(widths)) // len(names)))
+        widths = [width + pad for width in widths]
+    scale = min(1.0, available / sum(widths))
+    active = getattr(panel, "open_heading", None) or panel.down
+    x = 1
+    for name, text, width in zip(names, labels, widths):
+        key = "Menu:" + name
+        rect = QRect(x, 18, int(width * scale), 16)
+        panel.control(key, *rect.getRect(), partial(open_menu, panel, name))
+        if key == (active or panel.hover):
+            _highlight(p, rect, key == active)
+        if panel.s["lang"] == "en":
+            blit(p, text, x, 18, dw=rect.width())
+        else:
+            p.save()
+            p.translate(x, 18)
+            p.scale(rect.width() / width, 1)
+            p.drawText(QRect(0, 0, width, 16), Qt.AlignmentFlag.AlignCenter, text)
+            p.restore()
+        x += rect.width()
     p.restore()
 
 
@@ -165,24 +186,44 @@ def _view(panel, menu):
     def module(key, name, shortcut=""):
         checked = not desk.main_hidden if key == "main" else key in w.s["skin_panels"]
         label = title(w, name) + ("\t" + shortcut if shortcut else "")
-        action(menu, label, partial(desk.toggle, key), checked)
+        action(
+            menu,
+            label,
+            desk.toggle_equalizer if key == "eq" else partial(desk.toggle, key),
+            checked,
+        )
 
     module("playlist", "Playlist Editor", "Alt+E")
     if w.video_seen:
         action(menu, w.t("Video") + "\tAlt+V", w.toggle_video, w.inline_video or w.video_visible())
     module("library", "Media Library", "Alt+L")
+    import modern_vis
+    from modern_tools import album
+
     modes = menu.addMenu(title(w, "Visualizations"))
     main = desk.panels["main"]
-    action(modes, title(w, "Visualizations"), main.toggle_drawer, main.expanded)
+    action(modes, title(w, "Visualizations") + "\tCtrl+Shift+K", main.toggle_drawer, main.expanded)
     modes.addSeparator()
-    for name, waveform in (("Spectrum", False), ("Waveform", True)):
+    for name in modern_vis.MODES:
         action(
-            modes,
-            w.t(name),
-            lambda target=waveform: w.toggle_visual() if w.scope.waveform != target else None,
-            w.scope.waveform == waveform,
+            modes, w.t(name), partial(modern_vis.select, main, name), modern_vis.mode(main) == name
         )
     module("eq", "Equalizer", "Alt+G")
+    action(
+        menu,
+        title(w, "Album Art") + "\tAlt+A",
+        partial(album, w),
+        bool(getattr(w, "album_window", None)),
+    )
+    if web(w.src or ""):
+        import modern_station
+
+        action(
+            menu,
+            modern_station.title(w),
+            partial(modern_station.toggle, w),
+            bool(getattr(w, "station_info", None)),
+        )
     if w.src and not web(w.src):
         label = w.t("File info")
         if not w.art.art.isNull():
@@ -240,7 +281,10 @@ def _sort(panel, menu):
 
 
 def _help(panel, menu):
+    from modern import about
+
     panel.w.fill(menu, [("Shortcuts", panel.w.help, "F1")])
+    menu.addAction("LinuxWinamp…", partial(about, panel))
 
 
 _MENUS = {
@@ -309,5 +353,35 @@ def open_menu(panel, label="File", *, keyboard=False):
         # would trap the next Left/Right key inside Options or Library.
         if keyboard and not menu.actions()[0].menu():
             menu.setActiveAction(menu.actions()[0])
-        panel.w.exec_menu(menu, anchor)
+        panel.open_heading = "Menu:" + label
+        panel.update()
+        try:
+            panel.w.exec_menu(menu, anchor)
+        finally:
+            panel.open_heading = None
+            panel.update()
         label, keyboard = menu.next_label, menu.keyboard
+
+
+def accelerator(desk, key):
+    """Native menu mnemonics on the focused Modern window."""
+    if key == "Ctrl+Shift+K":
+        desk.panels["main"].toggle_drawer()
+        return True
+    if key == "Alt+A":
+        from modern_tools import album
+
+        album(desk.w)
+        return True
+    panel = desk.panels[desk.menu_key(desk.focus_key())]
+    name = {
+        "Alt+I": "View",
+        "Alt+O": "Options",
+        "Alt+P": "Playlist" if panel.key == "playlist" else "Play",
+        "Alt+S": "Sort",
+        "Alt+H": "Help",
+    }.get(key)
+    if name and name in BARS.get(panel.key, ()) and not panel.shaded:
+        open_menu(panel, name, keyboard=True)
+        return True
+    return False

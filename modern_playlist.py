@@ -1,22 +1,25 @@
-"""Recessed list, scroll thumb and footer for the Modern Silver playlist."""
+"""Modern Silver playlist. Positions and sprite slices follow pledit-normal.xml."""
 
-from math import ceil
+from PyQt6.QtCore import QRect, Qt
+from PyQt6.QtGui import QColor, QPainter
 
-from PyQt6.QtCore import QRect, QRectF
-from PyQt6.QtGui import QColor, QLinearGradient, QPainter, QPen
+from modern import label
+from modern_art import blit
 
-from modern import INK, PILL, button, gradient, label, panel_box
-
-ROW_HEIGHT = 11
-THUMB = 14
+ROW_HEIGHT = 14
+THUMB = 17
+FRAME = "window/plwindow.png"
+BUTTONS = "player/buttons_pl.png"
+CLOCK = "player/pe_time.png"
 
 
 def rows_rect(panel):
-    return QRect(5, 28, panel.logical_width - 20, panel.logical_height - 46)
+    return QRect(6, 40, panel.logical_width - 25, panel.logical_height - 65)
 
 
 def rail(panel):
-    return QRect(panel.logical_width - 15, 27, 10, panel.logical_height - 45)
+    area = rows_rect(panel)
+    return QRect(area.right() + 1, area.top(), 13, area.height())
 
 
 def thumb_y(panel):
@@ -36,107 +39,110 @@ def scroll_fraction(panel, pos):
     return (pos.y() - track.y() - panel.scroll_grab) / (track.height() - THUMB)
 
 
+def hover(p, rect):
+    # The reference reuses the normal sprite with a brighter hover palette.
+    p.save()
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(255, 255, 255, 40))
+    radius = min(rect.width(), rect.height()) / 2
+    p.drawRoundedRect(rect, radius, radius)
+    p.restore()
+
+
 def scrollbar(panel):
     p = panel.p
     rect = rail(panel)
     down = panel.control("Queue", *rect.getRect(), drag=panel.scroll_to_pointer)
-    metal = QLinearGradient(rect.x(), 0, rect.x() + rect.width(), 0)
-    for stop, color in ((0, "#929bac"), (0.45, "#fcfcff"), (1, "#777f92")):
-        metal.setColorAt(stop, QColor(color))
-    p.fillRect(rect, metal)
-    groove = rect.adjusted(3, 0, -1, 0)
-    p.fillRect(groove, QColor("#101622"))
-    grip = QRectF(groove.x(), round(thumb_y(panel)), groove.width(), THUMB)
-    fill = ("#6888b2", "#e7f2ff", "#83a2cc") if down else PILL
-    panel_box(
-        p, grip.adjusted(0.2, 0.4, -0.2, -0.4), gradient(grip.y(), THUMB, *fill), "#08101f", 1
-    )
-    for y in (4, 6.5, 9):
-        slot = QRectF(grip.x() + 1.4, grip.y() + y, grip.width() - 2.8, 0.8)
-        p.fillRect(slot.translated(0, 0.7), QColor("#fff"))
-        p.fillRect(slot, QColor("#3b4554"))
+    sheet = "window/scrollbars.png"
+    blit(p, sheet, rect.x(), rect.y(), 0, 0, 13, 17, dh=rect.height())
+    # The Playlist Editor has a narrower thumb than the Media Library.
+    x, y = rect.x() + 5, round(thumb_y(panel))
+    p.fillRect(x, rect.y(), 8, rect.height(), QColor("#000000"))
+    blit(p, sheet, x, y, 40 if down else 20, 0, 13, 31, dw=8, dh=THUMB)
+    blit(p, "window/scrollgrips.png", x + 1, y + 4, 0, 0, 6, 8)
+    if not down and panel.hover == "Queue":
+        hover(p, QRect(x, y, 8, THUMB))
 
 
 def clock_rect(panel):
-    # Reserve the corner grip, drawn in device-independent pixels.
-    right = panel.logical_width - max(13, ceil(21 / panel.scale)) - 74
-    width = min(right - 133, 86)
-    return QRect(right - width, panel.logical_height - 15, width, 12)
+    # pltime.m adds a second 40px section on wide playlists. Keep repaint
+    # and click bounds inside the metal bezel, clear of the adjacent buttons.
+    width = 110 if panel.logical_width > 394 else 70
+    return QRect(panel.logical_width - 112 - width, panel.logical_height - 22, width, 20).adjusted(
+        2, 3, -2, -3
+    )
+
+
+# The second row of the PE bitmap font has 4x8 cells with no spacing.
+GLYPHS = {str(n): n for n in range(10)} | {":": 12, "−": 15, "–": 15, "-": 15, "/": 21}
 
 
 def draw_clock(panel):
     p = panel.p
-    p.save()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    box = QRectF(clock_rect(panel)).adjusted(0.5, 0.6, -0.5, -0.6)
-    panel_box(p, box.translated(0, 0.8), "#fff", "#fff", 5)
-    panel_box(p, box, gradient(box.y(), box.height(), "#747e91", "#d9e3f6"), "#30394c", 5)
-    inside = box.adjusted(1.5, 1.4, -1.5, -1.4)
-    glass = gradient(inside.y(), inside.height(), "#5476b3", "#173977", "#09205a", "#325590")
-    panel_box(p, inside, glass, "#081839", 3.8)
+    # A tick can skip modern.draw(). Use the same sampling for both paths,
+    # including a fractional desktop scale at 100% playlist zoom.
+    scale = panel.scale * p.device().devicePixelRatioF()
+    p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, scale != int(scale))
+    area = clock_rect(panel).adjusted(-2, -3, 2, 3)
+    x, y = area.right() - 69, area.y()
+    blit(p, CLOCK, x, y, 0, 0, 70, 20)
+    blit(p, CLOCK, x + 5, y + 4, 5, 34, 60, 11)
+    if area.width() > 70:
+        blit(p, CLOCK, x - 40, y, 0, 0, 55, 20)
+        blit(p, CLOCK, x - 35, y + 4, 5, 34, 50, 11)
     text = panel.w.elapsed.text() + "/" + panel.w.total.text()
-    label(p, inside.adjusted(3, 0, -3, 0), text, 7, "#f5f8ff")
-    p.restore()
-
-
-def icon(p, key, box):
-    p.save()
-    p.translate(box.x() + 4.5, box.y() + 3.5)
-    p.setPen(QPen(QColor(INK), 0.85))
-    if key in ("Add", "Remove"):
-        panel_box(p, QRectF(0, 0, 5, 5), INK, None, 1)
-        p.fillRect(QRectF(0.7, 2, 3.6, 1), QColor("#fff"))
-        if key == "Add":
-            p.fillRect(QRectF(2, 0.7, 1, 3.6), QColor("#fff"))
-    elif key == "Select all":
-        for y in (0, 2, 4):
-            p.fillRect(QRectF(0, y, 1, 1), QColor(INK))
-            p.fillRect(QRectF(2, y, 3.5, 1), QColor(INK))
-    elif key == "Menu":
-        p.translate(2.5, 2.5)
-        for _ in range(4):
-            p.drawLine(-2, 0, 2, 0)
-            p.rotate(45)
-    else:
-        p.drawLine(0, 1, 0, 0)
-        p.drawLine(0, 0, 2, 0)
-        panel_box(p, QRectF(0, 1, 6, 4), "#eef3fc", INK, 0.3)
-    p.restore()
+    display = area.adjusted(7, 6, -7, -6)
+    if len(text) * 4 > display.width() or any(ch not in GLYPHS for ch in text):
+        # Keep hour-long remaining and total times visible in the small display.
+        label(p, display, text, 8, "#ffffff")
+        return
+    for i, ch in enumerate(text):
+        blit(
+            p, "player/pe_time_font.png", display.x() + 4 * i, display.y(), GLYPHS[ch] * 4, 8, 4, 8
+        )
 
 
 def footer(panel):
     p = panel.p
+    w, y = panel.logical_width, panel.logical_height - 23
+    # The backplates overlap by two pixels. Draw the button within its
+    # plate and use that same rectangle for the press and menu action.
+    for key, x, sx, width, fn in (
+        ("Add", 8, 4, 37, panel.w.add_menu),
+        ("Remove", 51, 49, 38, panel.remove_menu),
+        ("Select all", 95, 95, 31, panel.select_menu),
+        ("Menu", 132, 134, 38, panel.misc_menu),
+        ("Playlists", w - 110, 220, 91, panel.list_menu),
+    ):
+        left = 3 if key == "Add" else 4
+        blit(p, BUTTONS, x - left, y, sx - left, 36, width + left + 4, 21)
+        down = panel.control(key, x, y + 4, width, 13, fn)
+        blit(p, BUTTONS, x, y + 4, sx, 20 if down else 0, width, 13)
+        if not down and panel.hover == key:
+            hover(p, panel.controls[key][0])
+    blit(p, "player/resize_pl.png", w - 19, y + 4, 0, 0, 15, 15)
     clock = clock_rect(panel)
     panel.control("Remaining time", *clock.getRect(), panel.w.toggle_time)
     draw_clock(panel)
-    if clock.x() >= 195:
+    if clock.x() >= 235:
         position = panel.w.index + 1 if panel.w.queue else 0
-        label(p, QRect(133, clock.y(), clock.x() - 136, 12), f"{position}/{len(panel.w.queue)}", 8)
-    for key, title, x, width, fn in (
-        ("Add", "Add", 5, 30, panel.w.add_menu),
-        ("Remove", "Rem", 38, 30, panel.remove_menu),
-        ("Select all", "Sel", 71, 25, panel.select_menu),
-        ("Menu", "Misc", 99, 31, panel.misc_menu),
-        ("Playlists", "Manage Playlist", clock.right() + 4, 71, panel.list_menu),
-    ):
-        rect = QRect(x, clock.y(), width, clock.height())
-        down = panel.control(key, *rect.getRect(), fn)
-        button(p, rect, "", down)
-        box = rect.translated(0, int(down))
-        icon(p, key, box)
-        label(p, box.adjusted(12, 0, -4, 0), title, 7, "#10141e")
+        label(p, QRect(174, y + 4, clock.x() - 180, 13), f"{position}/{len(panel.w.queue)}", 10)
 
 
 def draw(panel):
     p = panel.p
-    p.save()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    w, h = panel.logical_width, panel.logical_height
     area = rows_rect(panel)
     panel.sync()
-    box = QRectF(area.adjusted(-1, -1, 11, 0))
-    panel_box(p, box.adjusted(-0.6, -0.7, 0.7, 0.9), "#9da5b3", "#fff", 1)
-    panel_box(p, box, panel.desk.colors["normalbg"], "#0a1326", 0.8, 1.1)
+    blit(p, FRAME, 0, 35, 0, 0, 6, 5)
+    blit(p, FRAME, 6, 35, 20, 0, 10, 5, dw=w - 12)
+    blit(p, FRAME, w - 6, 35, 58, 0, 6, 5)
+    for x, sx in ((0, 0), (w - 6, 58)):
+        blit(p, FRAME, x, 40, sx, 5, 6, 5, dh=h - 107)
+    blit(p, FRAME, 0, h - 67, 0, 16, 20, 67)
+    blit(p, FRAME, 20, h - 25, 30, 58, 10, 25, dw=w - 40)
+    blit(p, FRAME, w - 20, h - 67, 44, 16, 20, 67)
+    p.fillRect(area, panel.desk.colors["normalbg"])
     panel.draw_rows()
     scrollbar(panel)
     footer(panel)
-    p.restore()

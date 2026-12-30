@@ -2,9 +2,10 @@
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
 from PyQt6.QtGui import QMouseEvent, QPixmap
 from PyQt6.QtTest import QTest
+from PyQt6.QtWidgets import QApplication
 
 from languages import LANGS
 from media import DEMO
@@ -34,7 +35,7 @@ class TestModernMenus(WindowCase):
         menu, anchor = show.call_args.args
         self.assertIs(menu.parent(), panel.window())
         self.assertEqual(menu.title(), title(self.w, name))
-        self.assertEqual(anchor, panel.mapToGlobal(QPoint(rect.left(), 25) * panel.scale))
+        self.assertEqual(anchor, panel.mapToGlobal(QPoint(rect.left(), 34) * panel.scale))
         self.assertTrue(actions(menu))
         return actions(menu)
 
@@ -52,12 +53,46 @@ class TestModernMenus(WindowCase):
             self.assertFalse(any(name.startswith("Menu:") for name in panel.controls))
         self.assertEqual(list(editor.selection), [2, 3])
 
+    def test_reference_menu_positions_and_hover_switch(self):
+        editor = self.open(["playlist"]).panels["playlist"]
+        editor.grab()
+        x = 1
+        for heading, width in zip(BARS["playlist"], (31, 47, 34, 37)):
+            self.assertEqual(editor.controls["Menu:" + heading][0], QRect(x, 18, width, 16))
+            x += width
+        editor.hover = None
+        normal = editor.grab().toImage()
+        editor.hover = "Menu:File"
+        hover = editor.grab().toImage()
+        self.assertNotEqual(normal, hover)
+        visited = []
+
+        def switch(menu, anchor):
+            visited.append(menu.label)
+            if menu.label == "File":
+                self.assertNotEqual(hover, editor.grab().toImage())
+                pos = editor.controls["Menu:Sort"][0].center()
+                event = QMouseEvent(
+                    QEvent.Type.MouseMove,
+                    QPointF(85, -8),
+                    QPointF(editor.mapToGlobal(pos * editor.scale)),
+                    Qt.MouseButton.NoButton,
+                    Qt.MouseButton.NoButton,
+                    Qt.KeyboardModifier.NoModifier,
+                )
+                menu.mouseMoveEvent(event)
+
+        with patch.object(self.w, "exec_menu", side_effect=switch):
+            open_menu(editor)
+        self.assertEqual(visited, ["File", "Sort"])
+        self.assertEqual(hover, editor.grab().toImage())
+
     def test_translated_headings_fit_at_natural_width(self):
         panel = self.open().panels["main"]
         for code in LANGS:
             self.w.s["lang"] = code
             panel.grab()
-            right = 1
+            right = 0
             for name in BARS["main"]:
                 key = "Menu:" + name
                 rect = panel.controls[key][0]
@@ -67,10 +102,34 @@ class TestModernMenus(WindowCase):
                 right = rect.right()
             self.assertLess(right, panel.logical_width - 2)
 
+    def test_only_floating_library_keeps_search_focus_when_host_toggles(self):
+        w = self.w
+        desk = self.open(["library"], ["library"])
+        library = desk.panels["library"]
+        w.switch("Library")
+        desk.toggle_main()
+        self.assertTrue(QTest.qWaitForWindowExposed(library, 1500))
+        library.activateWindow()
+        w.search.setFocus()
+        wait_for(w.search.hasFocus)
+        QTest.keyClick(QApplication.focusWidget(), Qt.Key.Key_A)
+        for hidden, key, text in [(False, Qt.Key.Key_B, "ab"), (True, Qt.Key.Key_C, "abc")]:
+            QTest.keyClick(
+                QApplication.focusWidget(), Qt.Key.Key_W, Qt.KeyboardModifier.AltModifier
+            )
+            self.assertEqual(desk.host_hidden, hidden)
+            self.assertEqual(w.isVisible(), not hidden)
+            self.assertTrue(QTest.qWaitForWindowExposed(library, 1500))
+            QTest.qWait(120)
+            wait_for(w.search.hasFocus)
+            QTest.keyClick(QApplication.focusWidget(), key)
+            self.assertEqual(w.search.text(), text)
+
     def test_keyboard_reaches_all_headings_on_focused_detached_editor(self):
         desk = self.open(["playlist"], ["playlist"])
-        desk.toggle_main()
         editor = desk.panels["playlist"]
+        desk.toggle_main()
+        self.assertTrue(QTest.qWaitForWindowExposed(editor))
         editor.activateWindow()
         editor.setFocus()
         wait_for(lambda: desk.focus_key() == "playlist")

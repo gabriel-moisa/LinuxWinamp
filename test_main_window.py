@@ -87,6 +87,15 @@ class TestMainWindow(WindowCase):
         d = self.open(floating=["eq", "playlist"])
         pl = d.panels["playlist"]
         alt = Qt.KeyboardModifier.AltModifier
+        if w.wayland:
+            # Mutter may have given focus to EQ. Map the intended shortcut
+            # recipient last before simulating a key on it.
+            self.assertTrue(QTest.qWaitForWindowExposed(pl, 1500))
+            pl.hide()
+            pl.show()
+        pl.activateWindow()
+        pl.setFocus()
+        wait_for(lambda: d.focus_key() == "playlist")
         QTest.keyClick(pl, Qt.Key.Key_W, alt)
         repeat = QKeyEvent(QEvent.Type.KeyPress, Qt.Key.Key_W, alt, "w", True, 1)
         QApplication.sendEvent(pl, repeat)

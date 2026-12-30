@@ -62,6 +62,7 @@ def inventory():
     index = files.pop("README.md")
     files.pop("shortcuts.md")
     files.pop("window-preview.md")
+    files.pop("modern-silver.md")
     files.pop("roadmap.md")
     topics = re.findall(r"^\| (\[.+?\]\(([\w-]+\.md)\)) \| \d+ \|", index, re.MULTILINE)
     if {name for _, name in topics} != files.keys():

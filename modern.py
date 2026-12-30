@@ -5,15 +5,10 @@ from functools import partial
 from PyQt6.QtCore import QPoint, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QFont, QPainter, QPen
 
-from skin import VIS_HEIGHT
-from skin_render import digit, display_text, gradient, polygon, symbol
+from modern_art import blit, color
+from skin import MODERN_HEIGHT, MODERN_WIDTH
+from skin_render import display_text, gradient, polygon
 
-FIELDS = (
-    ("clock", 11, 33, 56, 23),
-    ("spectrum", 157, 33, 83, 23),
-    ("title", 10, 58, 232, 15),
-    ("seek", 5, 76, 195, 12),
-)
 INK = "#16263e"
 LIGHT = "#e7f3ff"
 METAL = ("#ffffff", "#e7e9ef", "#a3a8b7", "#d9dce6", "#f7f8fd")
@@ -64,493 +59,445 @@ def button(p, rect, text, pressed=False, active=False, *, size=7):
     p.restore()
 
 
-def frame(panel):
-    p, w, h = panel.p, panel.logical_width, panel.logical_height
-    panel.title_buttons()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    panel_box(p, QRectF(0.45, 0.45, w - 0.9, h - 0.9), gradient(0, h, *METAL), "#0d162a", 4.8, 0.9)
-    panel_box(p, QRectF(1.5, 1.5, w - 3, h - 3), gradient(10, h - 10, *METAL), "#f5f8ff", 3.9, 0.65)
-    p.fillRect(
-        QRectF(0.65, 0.5, w - 1.3, 12.5),
-        gradient(0, 13, "#95a7c3", "#33496d", "#122643", "#112342", "#425579", "#182439"),
-    )
-    p.fillRect(QRectF(1, 1, w - 2, 0.7), QColor("#b2bfd4"))
-    p.fillRect(QRectF(1, 12.3, w - 2, 0.7), QColor("#050c19"))
-    titles = {
-        "main": "LINUXWINAMP",
-        "eq": "EQUALIZER",
+def titlebar(panel):
+    p, width = panel.p, panel.logical_width
+    sheet = "window/titlebar.png"
+    blit(p, sheet, 0, 0, 0, 0, 10, 18)
+    blit(p, sheet, 10, 0, 10, 0, 10, 18, dw=width - 20)
+    blit(p, sheet, width - 10, 0, 43, 0, 10, 18)
+    main = panel.key == "main"
+    name = {
+        "main": "WINAMP",
         "playlist": "PLAYLIST EDITOR",
-        "thinger": "THINGER",
         "library": "MEDIA LIBRARY",
-    }
-    text = titles[panel.key]
-    if panel.shaded and panel.key in ("main", "playlist"):
-        text = panel.desk.title
+        "eq": "EQUALIZER",
+        "thinger": "THINGER",
+    }[panel.key]
+    end = width - (47 if main else 35)
+    center = (end + 22) // 2
+    if panel.shaded and panel.key == "playlist":
         label(
             p,
-            QRect(22, 0, w - 67, 14),
-            p.fontMetrics().elidedText(text, Qt.TextElideMode.ElideRight, w - 64),
-            8,
+            QRect(22, 0, end - 23, 18),
+            p.fontMetrics().elidedText(panel.desk.title, Qt.TextElideMode.ElideRight, end - 25),
+            11,
             LIGHT,
         )
     else:
-        half = len(text) * 2.95 + 6
-        for x, end in [(22, w / 2 - half), (w / 2 + half, w - (42 if panel.key == "main" else 31))]:
-            if end > x:
-                panel_box(
-                    p,
-                    QRectF(x, 5, end - x, 3.3),
-                    gradient(5, 3.3, "#68788d", "#f0f3ff", "#55627a"),
-                    "#0a1326",
-                    1.3,
-                    0.7,
-                )
-        box = QRectF(w / 2 - half, 0, 2 * half, 13)
-        label(p, box.translated(0, 1), text, 9, "#101a2d")
-        label(p, box, text, 9, "#e1e9fa")
-    for name, (area, *_) in panel.controls.items():
-        b = QRectF(area).adjusted(1.5, 0.6, -1.5, -1.5)
-        panel_box(p, b, gradient(2, 9, *PILL), "#0d1426", 1.1)
-        mark = {"Hide": "×", "Restore": "+", "Menu": "∿", "Minimize": "–", "Compact mode": "="}[
-            name
-        ]
-        label(p, b.translated(0, 0.55 if panel.down == name else -0.2), mark, 9)
-    if panel.w.colors:
+        half = len(name) * 4 + 3
+        for start, stop in [(21, center - half), (center + half, end)]:
+            if stop - start < 21:
+                continue
+            blit(p, sheet, start, 4, 0, 100, 10, 9)
+            blit(p, sheet, start + 10, 4, 10, 100, 10, 9, dw=stop - start - 20)
+            blit(p, sheet, stop - 10, 4, 43, 100, 10, 9)
+        box = QRect(center - half, 0, half * 2, 17)
+        label(p, box.translated(1, 1), name, 11, "#101a2d")
+        label(p, box, name, 11, color(p.modern_groups, "TitlebarText", "#e1e9fa"))
+    buttons = [
+        (
+            "Restore" if panel.shaded else "Compact mode",
+            width - 29,
+            60,
+            partial(panel.desk.shade, panel.key),
+        ),
+        ("Hide", width - 17, 80, panel.w.close if main else partial(panel.desk.toggle, panel.key)),
+    ]
+    if main:
+        buttons.extend(
+            [("Minimize", width - 41, 40, panel.w.showMinimized), ("Menu", 6, 20, panel.desk.menu)]
+        )
+    for name, x, sy, action in buttons:
+        down = panel.control(name, x, 3, 12, 12, action)
+        blit(p, sheet, x - 1, 4, 60, 100, 13, 11)
+        blit(p, sheet, x, 4, 40 if down else 0, sy, 11, 10)
+    if panel.w.colors and not p.modern_groups:
         tint = QColor(panel.w.colors[0])
-        tint.setAlpha(70)
-        p.fillRect(1, 1, w - 2, h - 2, tint)
+        tint.setAlpha(78)
+        p.fillRect(1, 1, width - 2, 16, tint)
+
+
+def shifted(panel, dy, draw_face, dx=0):
+    # A translated face must also translate pointer locations during slider drags.
+    fixed = set(panel.controls)
+    panel.p.save()
+    panel.p.translate(dx, dy)
+    draw_face(panel)
+    panel.p.restore()
+    for name in panel.controls.keys() - fixed:
+        rect, click, drag, reset = panel.controls[name]
+        rect.translate(dx, dy)
+        if drag:
+            panel.controls[name] = (
+                rect,
+                click,
+                lambda pos, fn=drag: fn(pos - QPoint(dx, dy)),
+                reset,
+            )
 
 
 def draw(panel):
-    frame(panel)
+    p = panel.p
+    p.setRenderHint(
+        QPainter.RenderHint.SmoothPixmapTransform,
+        not (panel.scale * p.device().devicePixelRatioF()).is_integer(),
+    )
+    key = panel.key
+    if key in ("main", "playlist") and panel.shaded:
+        import modern_shade
+
+        if key == "main":
+            modern_shade.draw(panel)
+        else:
+            modern_shade.playlist(panel)
+        return
+    if key != "eq" or panel.isWindow() or panel.shaded:
+        titlebar(panel)
     if panel.shaded:
         return
-    if panel.key in ("main", "playlist", "library"):
+    if key in ("main", "playlist", "library"):
         from modern_menus import draw_bar
 
         draw_bar(panel)
-    if panel.key == "main":
+    if key == "main":
         if panel.expanded:
-            draw_drawer(panel)
-            # Static controls and their hit areas travel together. The
-            # title and menu remain at the top when the display opens.
-            fixed = set(panel.controls)
-            panel.p.save()
-            panel.p.translate(0, VIS_HEIGHT)
-            main_face(panel)
-            panel.p.restore()
-            for name in panel.controls.keys() - fixed:
-                panel.controls[name][0].translate(0, VIS_HEIGHT)
+            import modern_vis
+
+            modern_vis.draw(panel)
+            shifted(panel, panel.logical_height - MODERN_HEIGHT, main_face)
         else:
             main_face(panel)
-    elif panel.key == "eq":
+    elif key == "eq":
         import modern_eq
 
-        modern_eq.draw(panel)
-    elif panel.key == "playlist":
+        top = 18 if panel.isWindow() else 0
+        margin = (panel.logical_width - MODERN_WIDTH) // 2
+        if margin > 0:
+            sprite(p, "drawer_bg", 0, top, 8, 17, 12, 116)
+            sprite(p, "drawer_bg", 12, top, 20, 17, 20, 116, dw=panel.logical_width - 24)
+            sprite(p, "drawer_bg", panel.logical_width - 12, top, 50, 17, 12, 116)
+        shifted(panel, top, modern_eq.draw, margin)
+    elif key == "playlist":
         import modern_playlist
 
         modern_playlist.draw(panel)
-    elif panel.key == "library":
-        panel_box(
-            panel.p,
-            QRectF(4, 26, panel.logical_width - 8, panel.logical_height - 31),
-            panel.desk.colors["normalbg"],
-            "#0c172e",
-            1,
-        )
+    elif key == "library":
+        import modern_library
+
+        modern_library.draw(panel)
     else:
-        panel_box(panel.p, QRectF(5, 15, 265, 36), "#233f72", "#101623", 3)
+        p.fillRect(0, 18, panel.logical_width, panel.logical_height - 18, gradient(18, 42, *METAL))
+        panel_box(p, QRectF(5, 18, 265, 34), "#233f72", "#101623", 3)
         panel.shortcuts()
 
 
-def led(p, x, y, on):
-    p.setPen(QPen(QColor("#68758e"), 0.6))
-    p.setBrush(QColor("#347dff" if on else "#adb2bf"))
-    p.drawEllipse(QPointF(x, y), 2.1, 2.1)
-    p.setPen(QPen(QColor("#faffff" if on else "#e2e4ec"), 1.25))
-    p.drawPoint(QPointF(x - 0.4, y - 0.6))
+def sprite(p, name, *args, **kwargs):
+    blit(p, "player/" + name + ".png", *args, **kwargs)
 
 
-def slider(p, x, y, width, pos, grip, pressed):
-    """The input range starts and ends at the centre of the grip."""
-    p.save()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    bar = QRectF(x, y - 1.6, width, 3.2)
-    panel_box(p, bar.translated(0, 0.8), "#fff", "#fff", 1.6)
-    panel_box(p, bar, gradient(y - 2, 4, "#121c32", "#56627c", "#dbe0ef"), "#818da3", 1.6)
-    if pos is not None:
-        travel = max(0, min(pos, 1)) * (width - grip)
-        p.fillRect(QRectF(x + 1, y - 0.45, travel + grip / 2, 1.3), QColor("#688bcc"))
-        knob = QRectF(x + travel, y - 3.1, grip, 6.2)
-        panel_box(p, knob.translated(0, 1.1), "#888e9c", None, 3)
-        panel_box(p, knob, gradient(y - 3, 6, *(METAL if pressed else PILL)), "#273045", 3)
-    p.restore()
-
-
-def config_button(panel):
-    """Both arrows control the existing EQ panel, including when it floats."""
-    main = panel.key == "main"
-    area = QRect(218, 92, 29, 20) if main else QRect(239, 98, 23, 12)
-    pressed = panel.control("Config", *area.getRect(), partial(panel.desk.toggle, "eq"))
-    opened = "eq" in panel.s["skin_panels"]
-    p = panel.p
-    if main:
-        label(p, QRect(218, 94, 29, 9), "CONFIG", 6)
-    box = QRect(220, 103, 25, 8) if main else area.adjusted(0, 1, 0, -1)
-    button(p, box, "", pressed, opened and main)
-    p.save()
-    p.translate(QRectF(box).center())
-    if opened:
-        p.scale(1, -1)
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(INK))
-    p.drawPolygon(polygon(((-3, -1.5), (3, -1.5), (0, 1.5))))
-    p.restore()
-
-
-def transport(panel):
+def playback(panel):
     w, p = panel.w, panel.p
+    sheet = "player_buttons"
     for i, (name, fn) in enumerate(
         (
-            ("Previous", lambda: w.step(-1)),
+            ("Previous", partial(w.step, -1)),
             ("Play", w.play_from_key),
             ("Pause", w.toggle),
             ("Stop", w.engine.stop),
-            ("Next", lambda: w.step(1)),
+            ("Next", partial(w.step, 1)),
         )
     ):
-        x = 14 + i * 22
-        size = 20 if i == 1 else 17
-        pressed = panel.control(name, x - 10, 90, 21, 21, fn)
-        box = QRectF(x - size / 2, 100 - size / 2, size, size)
-        p.save()
-        p.setPen(QPen(QColor("#f9fbff"), 0.9))
-        p.setBrush(gradient(89, 22, "#343b4e", "#a4acc0", "#fff"))
-        p.drawEllipse(box.adjusted(-1.3, -1.3, 1.3, 1.3))
-        p.setPen(QPen(QColor("#1a2030"), 0.8))
-        p.setBrush(gradient(box.y(), size, *(METAL[::-1] if pressed else PILL)))
-        p.drawEllipse(box)
-        p.translate(x, 101 if pressed else 100)
-        p.setPen(Qt.PenStyle.NoPen)
-        active = (i, w.engine.state) in ((1, "Playing"), (2, "Paused"))
-        p.setBrush(QColor("#1b5bca" if active or pressed else "#0a1120"))
-        if i == 1:
-            p.scale(1.33, 1.33)
-        symbol(p, i)
-        p.restore()
-    area = QRect(118, 95, 16, 15)
-    pressed = panel.control("Mute", *area.getRect(), lambda: w.option("mute", not panel.s["mute"]))
-    button(p, area, "", pressed, panel.s["mute"])
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(INK))
-    p.drawPolygon(
-        polygon(((121, 101), (123, 101), (125.5, 98.5), (125.5, 106.5), (123, 104), (121, 104)))
-    )
-    if panel.s["mute"]:
-        label(p, QRect(126, 97, 6, 10), "×", 8, "#a22937")
-    else:
-        p.setPen(QPen(QColor(INK), 0.9))
-        for r in (2, 3.6):
-            p.drawArc(QRectF(126 - r, 102.5 - r, 2 * r, 2 * r), -55 * 16, 110 * 16)
-    pressed = panel.control(
+        x = 4 + 30 * i
+        h = 26 if i in (0, 4) else 29
+        down = panel.control(name, x, 128, 30, h, fn)
+        row = 80 if down else 120 if panel.hover == name else 40
+        sprite(p, sheet, x, 128, x - 4, 0, 30, h)
+        sprite(p, sheet, x, 128, x - 4, row, 30, h)
+    status = {"Playing": 0, "Paused": 40, "Stopped": 80}.get(w.engine.state)
+    if status is not None:
+        sprite(p, "player_buttons_status", 34, 128, 30, status, 90, 29)
+
+
+def volume(panel):
+    w, p, s = panel.w, panel.p, panel.s
+    down = panel.control("Mute", 160, 134, 23, 24, lambda: w.option("mute", not s["mute"]))
+    sprite(p, "button_mute_bg", 160, 134)
+    sprite(p, "button_mute", 164, 139, 30 if down else 0, 30 if s["mute"] else 0, 15, 15)
+    sprite(p, "volume_bar_bg", 183, 135)
+    down = panel.control(
         "Volume",
-        135,
-        92,
-        81,
-        18,
-        drag=lambda pos: w.set_volume(round(100 * (pos.x() - 141) / 68)),
-        reset=lambda: w.option("mute", not panel.s["mute"]),
+        183,
+        142,
+        86,
+        17,
+        drag=lambda pos: w.set_volume(round(100 * (pos.x() - 193) / 65)),
+        reset=lambda: w.option("mute", not s["mute"]),
     )
-    for i in range(10):
-        p.setPen(QPen(QColor("#a3aabc"), 0.55))
-        p.setBrush(QColor("#f9faff"))
-        p.drawEllipse(QPointF(139 + 7.8 * i, 96.8 - i * 0.15), 1 + i * 0.12, 1 + i * 0.12)
-    slider(p, 135, 103.3, 80, 0 if panel.s["mute"] else panel.s["volume"] / 100, 12, pressed)
-    config_button(panel)
-    panel.control("Skins", 248, 90, 17, 18, w.skins_menu)
-    p.setPen(QPen(QColor("#62350b"), 0.65))
-    p.setBrush(gradient(90, 17, "#ffd35d", "#ff9407", "#ea6110"))
-    p.drawPolygon(polygon(((263, 91), (251, 99), (255.5, 100), (250, 107), (263, 98), (258.6, 97))))
+    offset = round(65 * s["volume"] / 100) if not s["mute"] else 0
+    sprite(p, "progressbar", 185, 150, 10, 1, 2, 2, dw=offset + 5)
+    sprite(p, "button_volume", 183 + offset, 145, 60 if down else 0, 0, 21, 13)
+
+
+def about(panel):
+    from PyQt6.QtWidgets import QMessageBox
+
+    from launcher import VERSION
+
+    QMessageBox.about(
+        panel.window(),
+        "LinuxWinamp",
+        f"LinuxWinamp {VERSION}\n\nModern Silver · Winamp Modern++\nSven Kistner, Eris Lund, mirzi\nWACUP · MIT License",
+    )
+
+
+def pattern(p, sheet, x, y, sx, sy, width, height, span):
+    # Tile the LCD dot grid. Stretching even one dot breaks the pitch.
+    for offset in range(0, span, width):
+        sprite(p, sheet, x + offset, y, sx, sy, min(width, span - offset), height)
+
+
+def screen(panel):
+    w, p, s = panel.w, panel.p, panel.s
+    width = panel.logical_width - 49
+    for sy, h in [(0, 67), (80, 63)]:
+        sprite(p, "display", 5, 38, 0, sy, 60, h)
+        pattern(p, "display", 65, 38, 60, sy, 60, h, width - 120)
+        sprite(p, "display", width - 55, 38, 247, sy, 60, h)
+    if w.colors and not p.modern_groups:
+        color = QColor(w.colors[1])
+        color.setAlpha(208)
+        p.fillRect(10, 44, width - 10, 54, color)
+    sprite(p, "displayoverlay", 5, 38, 0, 0, 21, 63)
+    sprite(p, "displayoverlay", width - 16, 38, 56, 0, 17, 63)
+    info = w.now_info()
+    rate = info.get("rate")
+    sprite(p, "songinfo", 101, 55, 0, 0, 20, 7)
+    sprite(p, "songinfo", 151, 55, 47, 0, 22, 7)
+    for x, value in [(121, info.get("bitrate")), (172, round(rate / 1000) if rate else 0)]:
+        if value:
+            text = str(value)
+            p.fillRect(x - 1, 55, len(text) * 4 + 2, 7, QColor("#173b77"))
+            for i, char in enumerate(text):
+                if char.isdigit():
+                    sprite(p, "songinfofont", x + i * 4, 55, int(char) * 4, 8, 4, 7)
+    channels = info.get("channels")
+    row = 33 if not channels else 13 if channels == 2 else 23 if channels == 1 else 43
+    sprite(p, "songinfo", 101, 64, 0, row, 74, 9)
+    panel.control("Settings", 98, 51, 78, 25, w.preferences)
+    panel.control("Equalizer", 190, 51, 17, 12, lambda: w.option("enabled", not s["enabled"]))
+    sprite(p, "songinfo", 193, 55, 94, 0 if s["enabled"] else 30, 10, 7)
+    panel.control("Display repeat", 176, 63, 15, 12, w.cycle)
+    panel.control("Display shuffle", 191, 63, 16, 12, w.shuffle_click)
+    sprite(p, "songinfo", 177, 64, 76, {"Playlist": 13, "Track": 27}.get(s["repeat"], 43), 14, 10)
+    sprite(p, "songinfo", 192, 64, 91, 13 if s["shuffle"] else 43, 13, 10)
+    panel.control("Remaining time", 18, 51, 78, 24, w.toggle_time)
+    panel.control(
+        "Search",
+        11,
+        81,
+        width - 13,
+        18,
+        w.jump,
+        reset=lambda: w.edit_tags(w.src) if w.src else None,
+    )
+    panel.control(
+        "Waveform" if not s["waveform"] else "Spectrum", width - 94, 50, 85, 31, w.toggle_visual
+    )
 
 
 def main_face(panel):
-    p, w, s = panel.p, panel.w, panel.s
-    blue = w.colors[1] if w.colors else "#1e427e"
-    light = w.colors[2] if w.colors else LIGHT
-    p.fillRect(
-        QRectF(2, 25, 271, 89),
-        gradient(
-            25,
-            89,
-            "#d4d7e2",
-            "#fbfbff",
-            "#f9faff",
-            "#bec1cf",
-            "#ffffff",
-            "#b4b8c5",
-            "#f9faff",
-            "#9b9fad",
-        ),
-    )
-    box = QRectF(5.5, 28, 239, 46.8)
-    panel_box(
-        p, box.adjusted(-1, -0.8, 1, 1.2), gradient(27, 50, "#393e52", "#f9fbff"), "#ffffff", 6
-    )
-    screen = gradient(28, 47, "#16315f", "#3d619c", "#214687", "#162848", "#0d1832")
-    panel_box(p, box, blue if w.colors else screen, "#0b1122", 5.5, 1.3)
-    panel_box(p, box.adjusted(1.3, 1.3, -1.3, -1.3), QColor(0, 0, 0, 0), "#6985ae", 4.3, 0.75)
-    p.save()
-    p.setPen(QPen(QColor(224, 235, 255, 36), 0.5, Qt.PenStyle.DotLine))
-    for y in range(32, 73, 2):
-        p.drawLine(10, y, 240, y)
-    p.restore()
-    p.fillRect(QRectF(8, 56.5, 234, 0.65), QColor("#07152d"))
-    p.fillRect(QRectF(8, 57.2, 234, 0.5), QColor("#8aa7cd"))
-    info = w.now_info()
-    rate = info.get("rate")
-    for x, title, value, units in (
-        (69, "KBPS", info.get("bitrate"), 22),
-        (114, "kHz", round(rate / 1000) if rate else 0, 14),
+    w, p, s = panel.w, panel.p, panel.s
+    width = panel.logical_width
+    # The upper and lower rails have separate fixed ends. Only their middles stretch.
+    p.fillRect(0, 35, width, 129, QColor("#202536"))
+    p.fillRect(2, 35, width - 4, 127, gradient(35, 127, *METAL))
+    blit(p, "window/main.png", 0, 35, 0, 0, 180, 126)
+    blit(p, "window/main.png", 180, 35, 200, 0, 20, 126, dw=width - 270)
+    blit(p, "window/main.png", width - 90, 35, 264, 0, 90, 126)
+    blit(p, "window/main2.png", 138, 130, 0, 0, 60, 31)
+    blit(p, "window/main2.png", 198, 130, 60, 0, 20, 31, dw=width - 288)
+    blit(p, "window/main2.png", width - 90, 130, 126, 0, 90, 31)
+    screen(panel)
+    playback(panel)
+    volume(panel)
+    for name, action, y, active in (
+        ("Repeat", w.cycle, 53, s["repeat"] != "None"),
+        ("Shuffle", w.shuffle_click, 76, s["shuffle"]),
     ):
-        label(p, QRect(x, 34, 19, 10), title, 6, light)
-        if value:
-            panel_box(p, QRectF(x + 20, 35, units, 8), light, None, 1.4)
-            label(p, QRect(x + 20, 34, units, 10), str(value), 7, blue)
-    channels = info.get("channels")
-    if channels:
-        panel_box(p, QRectF(70, 46, 41, 7.5), light, None, 1.4)
-        label(
-            p,
-            QRect(70, 45, 41, 9),
-            "MONO" if channels == 1 else "STEREO" if channels == 2 else f"{channels} CH",
-            6,
-            blue,
+        row = y - 53
+        sprite(p, "shufflerepeat_bg", width - 44, y, 0, row, 40, 23)
+        pressed = panel.control(name, width - 44, y, 40, 23, action)
+        sheet = (
+            "button_repeat2"
+            if name == "Repeat" and s["repeat"] == "Track"
+            else "button_shufflerepeat"
         )
-    panel.control("Equalizer", 117, 44, 32, 11, partial(panel.desk.toggle, "eq"))
-    label(p, QRect(117, 44, 21, 11), "EQ", 8, light)
-    led(p, 142, 49.5, "eq" in s["skin_panels"])
-    panel.control("Remaining time", 10, 32, 57, 24, w.toggle_time)
-    panel.control("Search", 9, 58, 233, 15, w.jump)
-    panel.control("Waveform" if not s["waveform"] else "Spectrum", 155, 32, 86, 24, w.toggle_visual)
-    area = QRect(246, 26, 26, 11)
-    pressed = panel.control("Visualizations", *area.getRect(), panel.toggle_drawer)
-    button(
-        p,
-        area,
-        "▲" if panel.expanded else "VIDEO" if w.video_seen else "VIS",
-        pressed,
-        panel.expanded,
-        size=6,
-    )
-    for name, y, text, fn, active in (
-        ("Repeat", 40, "↪", w.cycle, s["repeat"] != "None"),
-        ("Shuffle", 58, "123", w.shuffle_click, s["shuffle"]),
-    ):
-        pressed = panel.control(name, 246, y, 26, 14, fn)
-        button(p, QRect(246, y, 19, 14), text, pressed, active, size=10 if name == "Repeat" else 7)
-        led(p, 268, y + 6.5, active)
+        sprite(p, sheet, width - 40, y + 4, 30 if pressed else 0, row, 20, 15)
+        sprite(p, "shufflerepeat_led", width - 19, y + 4, 0 if active else 20, 0, 13, 13)
     if w.engine.duration:
-        panel.control("Jump to time", 5, 76, 195, 12, drag=panel.seek, click=panel.seek_end)
-    for x, key, text, fn, active in (
-        (201, "Open files", "", lambda: w.files(True), False),
-        (
-            224,
-            "Queue",
-            "PL",
-            partial(panel.desk.toggle, "playlist"),
-            "playlist" in s["skin_panels"],
-        ),
-        (
-            247,
-            "Library",
-            "ML",
-            partial(panel.desk.toggle, "library"),
-            "library" in s["skin_panels"],
-        ),
+        panel.control(
+            "Jump to time", 6, 110, width - 100, 13, drag=panel.seek, click=panel.seek_end
+        )
+    sprite(p, "buttons_mlpl_bg", width - 94, 104)
+    for i, (key, name) in enumerate(
+        ((None, "Open files"), ("playlist", "Queue"), ("library", "Library"))
     ):
-        pressed = panel.control(key, x, 76, 22, 13, fn)
-        button(p, QRect(x, 76, 22, 13), text, pressed, active, size=8)
-        if not text:
-            p.save()
-            p.translate(x + 11, 82)
-            p.scale(0.9, 0.85)
-            p.setBrush(QColor(INK))
-            p.setPen(Qt.PenStyle.NoPen)
-            symbol(p, 5)
-            p.restore()
-    transport(panel)
+        x = width - 86 + 26 * i
+        fn = partial(panel.desk.toggle, key) if key else partial(w.files, True)
+        pressed = panel.control(name, x - 2, 108, 25, 17, fn)
+        sprite(p, "buttons_mlpl", x, 110, 26 * i, 40 if pressed else 0, 22 if i else 19, 13)
+        if key in s["skin_panels"] and not pressed:
+            sprite(p, "buttons_mlpl", x, 110, 26 * i, 20, 22, 13)
+    sprite(p, "txt_config", width - 72, 142, 0, 0, 25, 5)
+    pressed = panel.control("Config", width - 78, 138, 37, 25, partial(panel.desk.toggle, "eq"))
+    opened = "eq" in s["skin_panels"]
+    sprite(p, "config_tabs", width - 80, 148, 139, 117, 41, 15)
+    sprite(
+        p, "button_config_drawer", width - 72, 153, 50 if pressed else 0, 20 if opened else 0, 25, 7
+    )
+    pressed = panel.control("About", width - 33, 135, 21, 22, partial(about, panel))
+    sprite(p, "bolt", width - 31, 136, 3, 1, 18, 20)
+    sprite(
+        p,
+        "bolt",
+        width - 31,
+        136,
+        93 if pressed else 63 if panel.hover == "About" else 33,
+        1,
+        18,
+        20,
+    )
+    sprite(p, "resizer", width - 17, 144)
+    if not panel.expanded:
+        sprite(p, "videoavs_button_overlay", width - 43, 35)
+        down = panel.control("Visualizations", width - 43, 35, 38, 16, panel.toggle_drawer)
+        sprite(p, "button_videoavs", width - 37, 37, 50 if down else 0, 0, 27, 9)
 
 
-def clock_face(panel, color):
-    p = panel.p
-    w = panel.w
+def fields(panel):
+    expanded = panel.expanded
+    width = panel.logical_width
+    shift = panel.logical_height - MODERN_HEIGHT if expanded else 0
+    values = [
+        ("clock", 18, 54 + shift, 81, 23),
+        ("spectrum", width - 144, 50 + shift, 87, 32),
+        ("title", 11, 81 + shift, width - 59, 19),
+        ("seek", 6, 110 + shift, width - 100, 13),
+    ]
+    if expanded:
+        values.append(("drawer", 4, 56, width - 8, shift - 47))
+    return values
+
+
+def clock_face(panel):
+    w, p = panel.w, panel.p
+    state = {"Playing": 20, "Paused": 40}.get(w.engine.state, 0)
+    sprite(p, "playbackstatus", 22, 55, state, 0, 10, 23)
+    sprite(p, "playbacksymbol", 19, 63, 0 if state else 4, 0, 4, 8)
+    value = w.elapsed.text().replace("−", "-") or "0:00"
+    width = sum(5 if ch == ":" else 12 for ch in value)
     p.save()
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    p.setBrush(QColor(color))
-    p.setPen(Qt.PenStyle.NoPen)
-    if w.engine.state == "Playing":
-        p.drawPolygon(polygon(((12, 40), (12, 48), (18, 44))))
-    elif w.engine.state == "Paused":
-        for x in (12, 15):
-            p.drawRect(QRectF(x, 41, 2, 6))
-    else:
-        p.drawRect(QRectF(12, 41, 5, 5))
-    value = w.elapsed.text() or "0:00"
-    width = sum(10 if c.isdigit() else 4 if c == ":" else 6 for c in value)
-    p.translate(20 + (45 - min(45, width)) / 2, 38)
-    p.scale(min(1, 45 / width), 1)
+    p.translate(32, 55)
+    p.scale(min(1, 65 / width), 1)
     x = 0
     for ch in value:
-        if ch == ":":
-            for y in (3, 8):
-                p.drawRect(QRectF(x + 1, y, 1.55, 1.55))
-            x += 4
-        elif ch.isdecimal():
-            p.save()
-            p.translate(0, -26.5)
-            digit(p, x, int(ch), panel.skin.artwork, color)
-            p.restore()
-            x += 10
-        else:
-            p.drawRect(QRectF(x, 5.5, 4, 1))
-            x += 6
+        index = 12 if ch == ":" else 15 if ch == "-" else int(ch)
+        sprite(p, "numfont", x, 0, index * 13, 20, 13, 20)
+        x += 5 if ch == ":" else 12
     p.restore()
 
 
-def analyzer(p, scope, area, color):
-    p.save()
-    p.translate(area.topLeft())
-    p.setRenderHint(QPainter.RenderHint.Antialiasing)
-    w, h = area.width(), area.height()
-    p.setPen(QPen(QColor(216, 231, 255, 65), 0.5, Qt.PenStyle.DotLine))
-    for i in range(0, w, 3):
-        p.drawLine(i, 0, i, h)
-    p.setPen(QPen(QColor(color), 0.9))
+GLYPHS = {
+    ch: (i * 10, j * 22)
+    for j, letters in enumerate(
+        (
+            'ABCDEFGHIJKLMNOPQRSTUVWXYZ"@',
+            "0123456789.,:()-'!_+\\/[]^&%" + chr(96) + "=$#",
+            "ÄÖÜ?*",
+        )
+    )
+    for i, ch in enumerate(letters)
+}
+
+
+def ticker(panel):
+    p = panel.p
+    text = panel.ticker_text().page(panel.desk.offset).upper()
+    box = QRect(12, 82, panel.logical_width - 62, 17)
+    if panel._bitmap_title and (not panel.w.colors or p.modern_groups):
+        x = box.x() if panel._ticker.scrolls else box.x() + (box.width() - len(text) * 9) // 2
+        for char in text:
+            if char in GLYPHS:
+                sprite(p, "songtickerfont", x, 80, *GLYPHS[char], 10, 22)
+            x += 9
+        return
+    font = QFont("DejaVu Sans Mono")
+    font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
+    font.setPixelSize(15)
+    p.setFont(font)
+    p.setPen(QColor(panel.w.colors[2] if panel.w.colors else LIGHT))
+    metrics = p.fontMetrics()
+    text = display_text(metrics, text)
+    width = max(1, metrics.horizontalAdvance(text))
+    p.translate(box.x(), box.y())
+    p.scale(min(1, box.width() / width), 1)
+    p.drawText(
+        QRectF(0, 0, max(box.width(), width), box.height()), Qt.AlignmentFlag.AlignCenter, text
+    )
+
+
+def spectrum(panel):
+    p = panel.p
+    scope = panel.w.scope
+    x = panel.logical_width - 144
+    sprite(p, "visualization_background", x + 4, 50)
+    ink = QColor(panel.w.colors[2] if panel.w.colors else "#eff8ff")
     if scope.waveform:
-        if scope.live and len(scope.wave):
+        samples = scope.wave
+        if scope.live and len(samples):
+            p.setPen(QPen(ink, 1))
             p.drawPolyline(
                 polygon(
-                    (i, h * (0.5 - 0.46 * scope.wave[i * len(scope.wave) // w] / 32768))
-                    for i in range(w)
+                    (x + 10 + i, 64 - 12 * samples[i * len(samples) // 72] / 32768)
+                    for i in range(72)
                 )
             )
         else:
-            p.drawLine(0, h // 2, w, h // 2)
+            p.fillRect(x + 10, 64, 72, 1, ink)
     else:
-        bars = min(48, w // 3)
-        step = w / bars
-        for i in range(bars):
-            a = i * len(scope.data) // bars
-            b = (i + 1) * len(scope.data) // bars
-            high = max(scope.data[a:b], default=0) if scope.live else 0
-            height = max(0.8, high * h)
-            p.fillRect(QRectF(i * step, h - height, step - 0.9, height), QColor(color))
-        for y in range(h - 2, 0, -2):
-            p.fillRect(QRectF(0, y, w, 0.55), QColor(14, 32, 68, 155))
-    p.restore()
-
-
-def fields(expanded):
-    if not expanded:
-        return FIELDS
-    return (
-        ("drawer", 5, 42, 265, 122),
-        *((name, x, y + VIS_HEIGHT, w, h) for name, x, y, w, h in FIELDS),
-    )
-
-
-def draw_drawer(panel):
-    p, w = panel.p, panel.w
-    p.fillRect(2, 25, 271, VIS_HEIGHT, gradient(25, VIS_HEIGHT, *METAL))
-    panel_box(p, QRectF(4, 41, 267, 124), "#050a14", "#353e53", 1)
-    if w.video_seen:
-        name = "Detach" if w.inline_video else "Dock"
-        action = w.show_video if w.inline_video else w.embed_video
-        area = QRect(6, 27, 83, 12)
-        pressed = panel.control(name, *area.getRect(), action)
-        button(p, area, w.t(name) + " · " + w.t("Video"), pressed)
-    else:
-        for i, name in enumerate(("Previous", "Next")):
-            area = QRect(6 + 42 * i, 27, 41, 12)
-            pressed = panel.control(
-                "Drawer:" + name, *area.getRect(), partial(w.step, 1 if i else -1)
-            )
-            button(p, area, w.t(name), pressed)
-    if w.inline_video:
-        area = QRect(94, 27, 128, 12)
-        pressed = panel.control("Drawer:Video", *area.getRect(), w.video_menu)
-        button(p, area, w.t("Video") + "   ▾", pressed)
-        panel.control("Full screen", 5, 42, 265, 122, w.fullscreen_video)
-    else:
-        for i, name in enumerate(("Spectrum", "Waveform")):
-            area = QRect(94 + 66 * i, 27, 62, 12)
-            active = bool(i) == w.scope.waveform
-            pressed = panel.control(
-                "Drawer:" + name, *area.getRect(), None if active else w.toggle_visual
-            )
-            button(p, area, w.t(name), pressed, active)
-    area = QRect(234, 27, 35, 12)
-    pressed = panel.control("Drawer:Hide", *area.getRect(), panel.toggle_drawer)
-    button(p, area, "▲", pressed)
-
-
-def live_drawer(panel):
-    p, w = panel.p, panel.w
-    box = QRect(5, 42, 265, 122)
-    if w.inline_video:
-        image = w.video.frame
-        if not image.isNull():
-            target = QRect(
-                QPoint(), image.size().scaled(box.size(), Qt.AspectRatioMode.KeepAspectRatio)
-            )
-            target.moveCenter(box.center())
-            p.drawImage(target, image)
-        return
-    p.fillRect(box, gradient(42, 122, "#071427", "#112b54", "#030a1c"))
-    if w.scope.waveform:
-        analyzer(p, w.scope, box, "#98e6ff")
-    else:
-        # Meter heights follow the live audio bins. Keep a quiet baseline
-        # on silence, with finer divisions than the small LCD meter.
-        bands = w.scope.data
-        step = 259 / len(bands)
-        fill = gradient(45, 115, "#fff8c7", "#54ddff", "#508aff", "#314dce")
-        for i, level in enumerate(bands):
-            height = 3 + round(111 * level / 3) * 3 if w.scope.live else 3
-            p.fillRect(QRectF(8 + i * step, 160 - height, step - 1, height), fill)
-        for y in range(46, 160, 3):
-            p.fillRect(6, y, 263, 1, QColor(8, 21, 54, 170))
+        for i in range(24):
+            level = max(scope.data[2 * i : 2 * i + 2], default=0) if scope.live else 0
+            h = 1 + 2 * round(12 * level)
+            p.fillRect(x + 10 + i * 3, 76 - h, 2, h, ink)
+    sprite(p, "visualization_overlay", x, 50)
 
 
 def live_field(panel, field):
     p = panel.p
-    w = panel.w
+    p.setRenderHint(
+        QPainter.RenderHint.SmoothPixmapTransform,
+        not (panel.scale * p.device().devicePixelRatioF()).is_integer(),
+    )
     if field == "drawer":
-        live_drawer(panel)
+        import modern_vis
+
+        modern_vis.live(panel)
         return
     if panel.expanded:
-        p.translate(0, VIS_HEIGHT)
-    color = w.colors[2] if w.colors else LIGHT
-    if field == "seek":
-        e = w.engine
-        pressed = panel.down == "Jump to time"
-        pos = (panel.preview if pressed else e.position / e.duration) if e.duration else None
-        slider(p, 6, 82, 193, pos, 21, pressed)
-    elif field == "clock":
-        clock_face(panel, color)
-    elif field == "spectrum":
-        analyzer(p, w.scope, QRect(158, 34, 81, 20), color)
+        p.translate(0, panel.logical_height - MODERN_HEIGHT)
+    if field == "clock":
+        clock_face(panel)
     elif field == "title":
-        text = panel.ticker_text().page(panel.desk.offset).upper()
-        font = QFont("DejaVu Sans Mono")
-        font.setPixelSize(10)
-        font.setHintingPreference(QFont.HintingPreference.PreferNoHinting)
-        p.setFont(font)
-        p.setPen(QColor(color))
-        metrics = p.fontMetrics()
-        text = display_text(metrics, text)
-        width = max(metrics.horizontalAdvance(text), 1)
-        p.translate(12, 58)
-        p.scale(min(1, 227 / width), 1)
-        p.drawText(QRectF(0, 0, width + 2, 14), Qt.AlignmentFlag.AlignVCenter, text)
+        ticker(panel)
+    elif field == "spectrum":
+        spectrum(panel)
+    elif field == "seek":
+        size = panel.logical_width - 100
+        sprite(p, "seekbar", 6, 110, 0, 0, 10, 13)
+        sprite(p, "seekbar", 16, 110, 10, 0, 10, 13, dw=size - 20)
+        sprite(p, "seekbar", size - 4, 110, 73, 0, 10, 13)
+        e = panel.w.engine
+        if e.duration:
+            down = panel.down == "Jump to time"
+            pos = panel.preview if down else max(0, min(1, e.position / e.duration))
+            sprite(p, "seekbar", 6 + round((size - 36) * pos), 110, 137 if down else 97, 0, 36, 13)

@@ -25,7 +25,7 @@ if dpkg-query -L linuxwinamp >"$scratch/installed" 2>/dev/null; then
     done < "$scratch/installed"
 fi
 mkdir "$scratch/checkout"
-cp -r -- *.py packaging/check-upgrade.py install.sh test-install.sh linuxwinamp.svg demo.mp3 icons gnome "$scratch/checkout/"
+cp -r -- *.py packaging/check-upgrade.py install.sh test-install.sh linuxwinamp.svg demo.mp3 icons modern_art gnome "$scratch/checkout/"
 bwrap --unshare-all --uid 0 --gid 0 --die-with-parent --clearenv \
     --overlay-src /usr --overlay-src "$scratch/usr" --tmp-overlay /usr \
     --ro-bind /etc /etc --symlink usr/bin /bin --symlink usr/lib /lib \

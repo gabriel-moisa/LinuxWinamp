@@ -67,6 +67,12 @@ These are the 14 items marked **Next** in the [Playlist Editor inventory](queue.
 - [x] Connect eleven EQ sliders, balance, presets, crossfade and color controls. [EQ tests](../../test_modern_eq.py)
 - [x] Add a responsive navigation tree for media filters, Smart Views and collections. [Library tests](../../test_modern_library.py)
 - [x] Expand the analyzer, embed video and detach or rejoin the picture during playback. Preserve the active decoder.
+- [x] Draw the 354 × 164 face and the 25-pixel WindowShade strips using the [bundled artwork](../../modern_art/README.md). [Compact controls](../../test_modern_shade.py)
+- [x] Use separate CONFIG visibility and EQ processing controls. Restore 0.0 dB preamp for all built-in curves. [Audio tests](../../test_equalizer.py)
+- [x] Apply 66 color variants to the controls, playlist and Library. Keep custom palettes and the original colors available.
+- [x] Show live station metadata and allow copying the current stream address. [Station Info tests](../../test_modern_station.py)
+
+The [comparison guide](modern-silver.md) tracks differences from the Windows screenshots, including plugin and service pages.
 
 ## 0.5.0 · Metadata and audio tools
 

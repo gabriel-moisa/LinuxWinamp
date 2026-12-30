@@ -270,15 +270,19 @@ LinuxWinamp remembers the normal window size and maximized state on exit. The eq
 
 ### Modern Silver
 
-Press **Ctrl+Alt+W** and choose **Modern Silver**. You can also preview it in **Manage skins**. No archive is required. Switching skins keeps playback, the queue and your chosen zoom levels. This is a native LinuxWinamp design inspired by Winamp Modern. It does not import or run `.wal` packages, XML skins or scripts.
+Press **Ctrl+Alt+W → Modern Silver**. At **100%** the player starts at **354 × 164**. Drag its right edge to widen the display at the same zoom. Switching skins keeps the current track and queue. **Ctrl+Alt+W → LinuxWinamp** returns to the regular interface.
 
-Choose **Options → Layouts → Modern Silver** to try one of three arrangements. **Media Library** puts the playlist beside the player and the Library below. **Equalizer** puts the EQ below the transport. **Visualizations** opens the larger display above the player and includes the EQ, playlist and Library. Choosing an arrangement docks the included panels. To keep a custom arrangement for later, choose **Layouts → Save layout** first.
+For the familiar two-column layout, choose **Options → Layouts → Modern Silver → Media Library**. The playlist sits beside the player and the Library spans both windows. **Equalizer** opens the lower drawer with the playlist on the right. **Visualizations** widens the player, centers the EQ, hides the playlist and opens the Library below. Save a custom arrangement with **Layouts → Save layout** before applying a preset.
 
-* **VIS** opens or closes the large display. Click the small analyzer to switch between spectrum and waveform. For video playback, **VIDEO** brings the picture into the player. **Detach** opens a separate video window, **Dock** brings it back, and clicking the picture enters full screen.
-* Click **CONFIG** or its arrow to show or hide the panel with **Equalizer**, **Options** and **Color Themes**. The lower arrow closes the panel. **EQ** and **Alt+G** toggle the same panel, even when detached. Hiding it keeps your sound settings active. Use **ON** to switch EQ processing on or off.
-* **PL** and **ML** toggle the playlist and Library. **Ctrl+P** opens preferences. **Alt+F** starts at File and the arrow keys move through the menus.
-* The Library sidebar offers Audio, Video, Streams, Smart Views, Playlists, Favorites, History and Queue. Narrow windows switch back to tabs. The search field filters the active collection.
-* Use **Ctrl+Alt+W → LinuxWinamp** to restore the regular player. The existing Classic archives remain available in the same menu.
+* **CONFIG** or the arrow below it opens and closes the lower drawer. The lower arrow closes it too. **Alt+G** takes you to the **Equalizer** tab or hides it when already selected. Hiding the drawer leaves the audio settings active.
+* The small **EQ** indicator on the blue display and **ON** switch EQ processing on and off. **PRESETS → Browse presets…** opens the list. Double-click a name or press **Load** to apply it. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported curves keep their own preamp.
+* **Options** in the drawer controls docking, menu behavior, WindowShade and playback settings. In **Color Themes**, select a theme and press **Switch** or double-click it. **Default** restores the original colors. The drawer includes 66 Winamp Modern variants along with LinuxWinamp and custom palettes.
+* **VIDEO/VIS** or **Ctrl+Shift+K** toggles the upper drawer. Choose **Spectrum**, **Waveform** or **Aurora** under **View → Visualizations**. The arrow buttons cycle effects. **Random** changes the effect every 15 seconds. **Detach** opens a separate window and **Dock** brings it back. Video uses the active decoder and supports 1×, 2× and full screen.
+* **PL** and **ML** toggle the playlist and Library. Double-click either the player or playlist title bar to switch to its 25-pixel WindowShade strip. Drag the seek handle on either strip to move through a track.
+* In the Library choose **Local Media → Audio** to browse artists and albums. **Clear Search** removes the text filter. **Play** starts a selection and **Enqueue** adds it to the queue. **Hide Info** frees up space for more rows. Narrow windows switch to tabs.
+* **Alt+F** opens File. Move between menus with the arrow keys. **Alt+A** opens Album Art. During radio playback choose **View → Station Info** to see stream details and copy its address. **Ctrl+P** opens preferences.
+
+LinuxWinamp renders the [Winamp Modern++ artwork and theme data](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8) with Qt. See the [credits and license](modern_art/README.md) and [comparison guide](docs/winamp/modern-silver.md). External `.wal` packages and skin scripts are unsupported.
 
 ### Winamp Classic skins and windows
 

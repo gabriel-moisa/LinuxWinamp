@@ -208,6 +208,7 @@ class Window(PlaylistEditor, Player):
         self.shortcuts()
         self.engine.visual.connect(self.visual)
         self.engine.frame.connect(self.show_frame)
+        self.engine.stopped.connect(self.reset_video)
         self.watcher = WatchController(self)
         self.sync()
         if self.state_writer.store.recovered:
@@ -687,11 +688,17 @@ class Window(PlaylistEditor, Player):
         btn.clicked.connect(lambda checked=False: fn())
         return btn
 
-    def track_changed(self):
-        self.serial += 1
+    def reset_video(self):
         self.inline_video = False
         self.video_seen = False
+        self.restore_video = False
         self.video.reset()
+        if self.desk:
+            self.desk.panels["main"].video_page = False
+
+    def track_changed(self):
+        self.serial += 1
+        self.reset_video()
         self.scope.clear()
         self.art.load(self.src)
         self.show_track()
@@ -766,7 +773,14 @@ class Window(PlaylistEditor, Player):
     def update_visuals(self):
         visible = self.player_visible() and not self.compact
         if self.desk:
-            visible = visible and not self.desk.main_hidden and not self.desk.panels["main"].shaded
+            main = self.desk.panels["main"]
+            from modern_shade import has_visual
+
+            visible = (
+                visible and not self.desk.main_hidden and (not main.shaded or has_visual(main))
+            )
+            if main.visual_window and main.visual_window.isVisible():
+                visible = True
         mode = "waveform" if self.scope.waveform else "spectrum"
         self.engine.set_visual_mode(mode if visible else None)
         if self.inline_video:
@@ -884,10 +898,10 @@ class Window(PlaylistEditor, Player):
         self.update_visuals()
         if state == "Stopped":
             self.scope.clear()
-            self.inline_video = False
-            self.video.reset()
-            self.video_seen = False
-            self.restore_video = False
+            # Automatic advance skips the stopped signal. An ordinary sync
+            # while idle must leave a manually opened blank video page alone.
+            if self.video_seen:
+                self.reset_video()
         self.video_button.setVisible(self.video_seen)
         self.draw_time(self.engine.position, self.engine.duration)
         if self.desk:
@@ -2337,7 +2351,7 @@ class Window(PlaylistEditor, Player):
             ),
             "Alt+G": (
                 "Equalizer",
-                lambda: self.desk.toggle("eq") if self.desk else self.eq_dialog(),
+                lambda: self.desk.toggle_equalizer() if self.desk else self.eq_dialog(),
             ),
             "Ctrl+W": ("Compact mode", self.toggle_compact),
             "Ctrl+P": ("Settings", self.preferences),
@@ -2362,6 +2376,11 @@ class Window(PlaylistEditor, Player):
         QApplication.instance().installEventFilter(self)
 
     def run_key(self, key):
+        if self.desk and self.desk.panels["main"].modern and key == "Alt+P":
+            from modern_menus import accelerator
+
+            if accelerator(self.desk, key):
+                return
         if self.desk and self.desk.editor_active() and self.desk.panels["playlist"].command(key):
             return
         self.keys[key][1]()
@@ -2455,12 +2474,16 @@ class Window(PlaylistEditor, Player):
                     self.dialog_timer.start(0)
         if self.wayland:
             if kind in (QEvent.Type.KeyPress, QEvent.Type.Shortcut):
+                if self.desk:
+                    self.desk.cancel_refocus()
                 self.keyboard_input = True
             elif kind in (
                 QEvent.Type.MouseButtonPress,
                 QEvent.Type.TouchBegin,
                 QEvent.Type.TabletPress,
             ):
+                if self.desk:
+                    self.desk.cancel_refocus()
                 self.keyboard_input = False
             elif kind == QEvent.Type.Show and isinstance(obj, QMenu):
                 self.prepare_wayland_menu(obj)
@@ -2531,6 +2554,23 @@ class Window(PlaylistEditor, Player):
             ):
                 editor.extend_selection(step=1 if event.key() == Qt.Key.Key_Down else -1)
                 return True
+        if (
+            self.desk
+            and self.desk.panels["main"].modern
+            and (obj.window() is self or obj.window() in self.desk.panels.values())
+            and event.modifiers()
+            in (
+                Qt.KeyboardModifier.AltModifier,
+                Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+            )
+            and not isinstance(obj, (QComboBox, QLineEdit))
+        ):
+            from modern_menus import accelerator
+
+            if not event.isAutoRepeat() and accelerator(
+                self.desk, QKeySequence(event.keyCombination()).toString()
+            ):
+                return True
         if self.desk and obj.window() in self.desk.panels.values():
             if event.modifiers() != Qt.KeyboardModifier.NoModifier:
                 name = QKeySequence(event.keyCombination()).toString()
@@ -2557,7 +2597,10 @@ class Window(PlaylistEditor, Player):
             Qt.KeyboardModifier.KeypadModifier,
         ):
             return False
-        if self.desk and obj is getattr(self.desk.panels["library"], "navigation", None):
+        if self.desk and (
+            obj is getattr(self.desk.panels["library"], "navigation", None)
+            or obj.objectName() == "modernBrowser"
+        ):
             return False
         if isinstance(obj, QComboBox):
             return False
@@ -2692,6 +2735,7 @@ class Window(PlaylistEditor, Player):
             self.engine.stop()
 
     def embed_video(self):
+        self.desk.panels["main"].video_page = True
         self.inline_video = True
         self.restore_video = False
         self.video.hide()
@@ -2729,7 +2773,9 @@ class Window(PlaylistEditor, Player):
             panel = self.desk.panels["main"]
             menu = QMenu(panel.window())
             self.fill_video_menu(menu)
-            return self.exec_menu(menu, panel.mapToGlobal(QPoint(94, 39) * panel.scale))
+            area = panel.controls.get("Drawer:Video")
+            anchor = area[0].bottomLeft() if area else QPoint(100, 54)
+            return self.exec_menu(menu, panel.mapToGlobal(anchor * panel.scale))
         menu = QMenu(self.video)
         self.fill_video_menu(menu)
         if point is None:
@@ -2995,12 +3041,19 @@ class Window(PlaylistEditor, Player):
         self.settings.close()
         if self.equalizer:
             self.equalizer.close()
+        for key in ("station_info", "album_window", "preset_window"):
+            dialog = getattr(self, key, None)
+            if dialog:
+                dialog.close()
         normal = (
             self.large_size
             if self.compact
             else self.pending_restore or self.normalGeometry().size()
         )
         if self.desk:
+            from modern_vis import cleanup
+
+            cleanup(self.desk.panels["main"])
             self.s["skin_positions"] = self.desk.positions()
             self.desk.visibility()
             normal = self.desk.normal_size

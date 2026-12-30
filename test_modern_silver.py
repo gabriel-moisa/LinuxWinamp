@@ -9,6 +9,7 @@ from PyQt6.QtWidgets import QMenu
 
 from classic import fill_skins
 from media import DEMO
+from panel_layout import fit
 from skin import MODERN, MODERN_NAME, VIS_HEIGHT
 from skin_manager import show_manager
 from test_linuxwinamp import WindowCase, wait_for
@@ -52,8 +53,8 @@ class TestModernSilver(WindowCase):
             gains = w.s["eq"].copy()
             self.assertFalse(eq.isVisible())
             self.assertIn("Alt+G", main.describe_control("Config"))
-            for y, visible in ((107, True), (97, False), (107, True)):
-                QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=QPoint(232, y) * main.scale)
+            for y, visible in ((156, True), (143, False), (156, True)):
+                QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=QPoint(294, y) * main.scale)
                 self.app.processEvents()
                 self.assertEqual(eq.isVisible(), visible)
                 self.assertTrue(w.desk.panels["library"].isVisible())
@@ -116,7 +117,9 @@ class TestModernSilver(WindowCase):
                 self.assertEqual(main.expanded, skin == MODERN)
                 self.assertEqual(
                     main.height(),
-                    round(main.width() * (116 + (VIS_HEIGHT if main.expanded else 0)) / 275),
+                    round(main.width() * (164 + VIS_HEIGHT) / 354)
+                    if main.modern
+                    else round(main.width() * 116 / 275),
                 )
             self.assertIs(w.engine.current, deck)
             self.assertEqual(w.s["skin_scale"], 130)
@@ -136,9 +139,9 @@ class TestModernSilver(WindowCase):
         self.assertEqual(eq.size(), sizes[1])
         self.assertEqual(panel.width(), sizes[0].width())
         self.assertGreater(panel.height(), sizes[0].height())
-        self.click(panel, "Drawer:Waveform")
+        self.click(panel, "Drawer:Next")
         self.assertTrue(w.scope.waveform)
-        self.click(panel, "Drawer:Spectrum")
+        self.click(panel, "Drawer:Previous")
         self.assertFalse(w.scope.waveform)
         self.click(panel, "Pause")
         self.assertEqual(w.engine.state, "Paused")
@@ -148,7 +151,7 @@ class TestModernSilver(WindowCase):
             self.click(panel, key)
         self.assertFalse(w.s["mute"])
         self.assertTrue(w.s["shuffle"])
-        self.click(panel, "Drawer:Hide")
+        self.click(panel, "Visualizations")
         self.assertEqual((panel.size(), eq.size()), sizes)
         self.assertIs(w.engine.current, deck)
         self.assertFalse(panel.expanded)
@@ -166,14 +169,14 @@ class TestModernSilver(WindowCase):
             w.desk.title = "Liniște în oraș 日本語 🎧 " * 4
             ticker = panel.ticker_text()
             self.assertTrue(ticker.scrolls)
-            self.assertEqual(ticker.cells, 40)
+            self.assertEqual(ticker.cells, 32)
             with patch.object(
                 w, "now_info", return_value={"rate": 192000, "bitrate": 12345, "channels": 2}
             ) as info:
                 first = panel.grab().toImage()
                 info.return_value = {"rate": 191000, "bitrate": 12346, "channels": 2}
                 second = panel.grab().toImage()
-            for rect in (QRect(89, 35, 22, 8), QRect(134, 35, 14, 8)):
+            for rect in (QRect(120, 55, 22, 7), QRect(171, 55, 14, 7)):
                 ratio = panel.scale * first.devicePixelRatio()
                 box = QRect(rect.topLeft() * ratio, rect.size() * ratio)
                 self.assertNotEqual(first.copy(box), second.copy(box))
@@ -228,9 +231,7 @@ class TestModernSilver(WindowCase):
         self.assertEqual(w.s["skin_scale"], 130)
         self.assertEqual(w.s["skin_module_scales"], {"eq": 167})
 
-    def test_video_uses_same_decoder_during_detach_rejoin_and_switch(self):
-        w = self.w
-        main = self.open(True)
+    def sample_video(self):
         path = self.root / "sample.mp4"
         subprocess.run(
             [
@@ -249,7 +250,59 @@ class TestModernSilver(WindowCase):
             check=True,
             timeout=10,
         )
-        w.queue[:] = [str(path)]
+        return str(path)
+
+    def test_video_drawer_returns_to_visualizer_when_video_stops_or_audio_starts(self):
+        w = self.w
+        main = self.open(True)
+        w.queue[:] = [self.sample_video(), DEMO]
+        for detached in (False, True):
+            for stop in (False, True):
+                with self.subTest(detached=detached, stop=stop):
+                    w.start(0)
+                    wait_for(lambda: w.inline_video and not w.video.frame.isNull())
+                    if detached:
+                        self.click(main, "Detach")
+                        wait_for(w.video.isVisible)
+                    self.assertTrue(main.video_page)
+                    if stop:
+                        w.engine.stop()
+                    else:
+                        if detached:
+                            with patch.object(w, "has_tray", return_value=True):
+                                w.minimize()
+                            self.assertTrue(w.restore_video)
+                        w.start(1)
+                        if detached:
+                            w.reveal()
+                        wait_for(lambda: w.engine.position > 0.1)
+                        self.assertEqual(w.engine.current.src, DEMO)
+                    main.grab()
+                    self.assertTrue(main.expanded)
+                    self.assertFalse(main.video_page or w.inline_video or w.video_seen)
+                    self.assertFalse(w.video.isVisible() or w.restore_video)
+                    self.assertIn("Drawer:Next", main.controls)
+                    self.assertNotIn("Open video", main.controls)
+
+    def test_manually_opened_video_page_survives_sync_until_stop_or_track_change(self):
+        w = self.w
+        main = self.open(True)
+        w.queue[:] = [DEMO]
+        for action in (w.engine.stop, lambda: w.start(0), w.engine.stop):
+            self.click(main, "Drawer:Video")
+            w.sync()
+            main.grab()
+            self.assertTrue(main.video_page)
+            self.assertIn("Open video", main.controls)
+            action()
+            main.grab()
+            self.assertFalse(main.video_page)
+            self.assertIn("Drawer:Next", main.controls)
+
+    def test_video_uses_same_decoder_during_detach_rejoin_and_switch(self):
+        w = self.w
+        main = self.open(True)
+        w.queue[:] = [self.sample_video()]
         w.start(0)
         wait_for(lambda: w.video_seen and w.inline_video and not w.video.frame.isNull())
         self.assertFalse(w.video.isVisible())
@@ -279,3 +332,134 @@ class TestModernSilver(WindowCase):
         w.set_skin("")
         self.assertTrue(w.video.isVisible() and not w.inline_video)
         self.assertIs(w.engine.current, deck)
+
+    def test_native_eq_indicator_changes_audio_while_config_controls_visibility(self):
+        main = self.open()
+        w = self.w
+        eq = w.desk.panels["eq"]
+        w.apply_eq_preset("Rock")
+        self.click(main, "Equalizer")
+        self.assertFalse(w.s["enabled"])
+        self.assertTrue(eq.isVisible())
+        self.click(eq, "Options")
+        self.click(main, "Config")
+        self.assertFalse(eq.isVisible())
+        self.click(main, "Config")
+        self.assertEqual(eq.config_tab, "options")
+        w.run_key("Alt+G")
+        self.assertEqual(eq.config_tab, "eq")
+        self.assertTrue(eq.isVisible())
+        self.assertFalse(w.s["enabled"])
+        self.click(main, "Equalizer")
+        self.assertEqual(w.s["eq"][0], 0.0)
+        self.assertTrue(w.s["enabled"])
+
+    def test_visualizer_preset_changes_and_pop_out_keep_the_track(self):
+        w = self.w
+        main = self.open(True)
+        w.queue[:] = [DEMO, DEMO]
+        w.start(0)
+        wait_for(lambda: w.engine.position > 0.1)
+        deck = w.engine.current
+        self.click(main, "Drawer:Previous")
+        self.assertEqual(main.spectrum_style, "Aurora")
+        self.click(main, "Drawer:Random")
+        self.assertTrue(main.random_vis.isActive())
+        self.click(main, "Drawer:Random")
+        self.assertIsNone(main.random_vis)
+        self.click(main, "Detach")
+        wait_for(main.visual_window.isVisible)
+        with patch.object(w, "has_tray", return_value=True):
+            w.minimize()
+            self.assertFalse(main.visual_window.isVisible())
+            w.reveal()
+            wait_for(main.visual_window.isVisible)
+        self.click(main, "Dock")
+        self.assertIsNone(main.visual_window)
+        self.click(main, "Drawer:Video")
+        self.assertTrue(main.video_page)
+        self.click(main, "Drawer:Visualizations")
+        self.assertFalse(main.video_page)
+        self.click(main, "Full screen")
+        self.assertTrue(main.visual_window.isFullScreen())
+        QTest.keyClick(main.visual_window, Qt.Key.Key_Escape)
+        self.assertFalse(main.visual_window.isFullScreen())
+        self.assertEqual(w.index, 0)
+        self.assertIs(w.engine.current, deck)
+        w.set_skin("")
+        self.assertIsNone(main.visual_window)
+
+    def test_player_stretches_at_fixed_zoom_and_keeps_right_buttons_aligned(self):
+        w = self.w
+        main = self.open(True)
+        w.desk.set_scale("main", 100)
+        w.desk.change("skin_panels", [])
+        with patch.object(w, "screen") as screen:
+            screen.return_value.availableGeometry.return_value = QRect(0, 0, 1920, 1080)
+            w.desk.resize_panel("main", 806, 392)
+            main.grab()
+            self.assertEqual(w.s["modern_vis_height"], 228)
+            self.assertEqual(main.scale, 1)
+            self.assertEqual(main.size().width(), 806)
+            self.assertEqual(main.fields["drawer"], QRect(4, 56, 798, 181))
+            self.assertEqual(main.hit(QPoint(746, 384)), "Config")
+            self.assertEqual(main.hit(QPoint(777, 370)), "About")
+            self.click(main, "Visualizations")
+            self.assertEqual(main.height(), 164)
+            self.assertEqual(main.width(), 806)
+            screen.return_value.availableGeometry.return_value = QRect(0, 0, 800, 800)
+            w.desk.arrange()
+            self.assertEqual(main.width(), 800)
+            self.assertEqual(w.s["modern_width"], 806)
+        w = self.reopen()
+        self.assertEqual(w.s["modern_width"], 806)
+        self.assertEqual(fit(w.s, QRect(0, 0, 1920, 1080))[1]["main"].width(), 806)
+
+    def test_short_playlist_touches_player_above_wide_eq_at_fractional_zoom(self):
+        self.open()
+        for expanded in (False, True):
+            settings = dict(self.w.s, modern_visual=expanded, skin_scale=112)
+            scale, group, _ = fit(settings, QRect(0, 0, 800, 800))
+            self.assertEqual(scale, 1.12)
+            self.assertEqual(group["main"].right() + 1, group["playlist"].left())
+            self.assertEqual(group["main"].height(), group["playlist"].height())
+            self.assertFalse(group["playlist"].intersects(group["eq"]))
+
+    def test_menu_accelerators_cover_and_preset_selection(self):
+        from PyQt6.QtWidgets import QListWidget
+
+        from modern_tools import choose_preset
+
+        w = self.w
+        main = self.open()
+        main.setFocus()
+        with patch("modern_menus.open_menu") as show:
+            for key, heading in [
+                (Qt.Key.Key_O, "Options"),
+                (Qt.Key.Key_I, "View"),
+                (Qt.Key.Key_H, "Help"),
+                (Qt.Key.Key_P, "Play"),
+            ]:
+                QTest.keyClick(main, key, Qt.KeyboardModifier.AltModifier)
+                show.assert_called_with(main, heading, keyboard=True)
+        QTest.keyClick(
+            main,
+            Qt.Key.Key_K,
+            Qt.KeyboardModifier.ControlModifier | Qt.KeyboardModifier.ShiftModifier,
+        )
+        self.assertTrue(main.expanded)
+        QTest.keyClick(main, Qt.Key.Key_A, Qt.KeyboardModifier.AltModifier)
+        self.assertTrue(w.album_window.isVisible())
+        w.album_window.grab()
+        w.album_window.close()
+        self.assertIsNone(w.album_window)
+        w.option("eq", [-6] + [0] * 10)
+        choose_preset(w)
+        names = w.preset_window.findChild(QListWidget)
+        self.assertEqual(names.count(), 50)
+        names.setCurrentItem(names.findItems("Rock", Qt.MatchFlag.MatchExactly)[0])
+        self.assertEqual(w.s["eq"][0], -6)
+        QTest.keyClick(names, Qt.Key.Key_Return)
+        self.assertEqual(w.eq_preset_name(), "Rock")
+        self.assertEqual(w.s["eq"][0], 0.0)
+        self.assertIsNone(w.preset_window)
