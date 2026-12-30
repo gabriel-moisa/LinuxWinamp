@@ -59,6 +59,7 @@ if local_plugins:
 import mutagen
 from mutagen.easyid3 import EasyID3
 from mutagen.easymp4 import EasyMP4Tags
+from mutagen.mp4 import MP4Info
 
 Gst.init(None)
 
@@ -226,6 +227,43 @@ def tag_text(tag, keys):
     return ""
 
 
+def mp4_bitrate(src, duration):
+    """Average encoded kbps for the first audio track, even with no declared rate."""
+    # Match MP4Info's track choice. Counting the whole file would include covers,
+    # tags, other streams and container overhead. Never load the media payload.
+    with contextlib.suppress(*TAG_ERRORS), open(src, "rb") as stream:
+        atoms = mutagen.mp4.Atoms(stream)
+        if b"moof" in atoms:
+            return 0  # Fragmented media can put additional samples outside stsz.
+        for track in atoms[b"moov"].findall(b"trak"):
+            handler = track[b"mdia", b"hdlr"]
+            if not 12 <= handler.datalength <= 4096:
+                return 0
+            ok, data = handler.read(stream)
+            if not ok:
+                return 0
+            if data[8:12] != b"soun":
+                continue
+            table = track[b"mdia", b"minf", b"stbl", b"stsz"]
+            if not 12 <= table.datalength <= 16 * 1024 * 1024:
+                return 0
+            ok, data = table.read(stream)
+            if not ok:
+                return 0
+            flags, size, count = struct.unpack_from(">III", data)
+            if flags or len(data) != 12 + (0 if size else 4 * count):
+                return 0
+            total = (
+                size * count
+                if size
+                else sum(n for (n,) in struct.iter_unpack(">I", memoryview(data)[12:]))
+            )
+            if 0 < total <= os.fstat(stream.fileno()).st_size:
+                return round(total * 8 / duration / 1000)
+            return 0
+    return 0
+
+
 def metadata(src):
     data = basic_info(src)
     if web(src):
@@ -246,6 +284,8 @@ def metadata(src):
                 bitrate=round((getattr(tag.info, "bitrate", 0) or 0) / 1000),
                 channels=getattr(tag.info, "channels", 0),
             )
+            if not data["bitrate"] and data["length"] and isinstance(tag.info, MP4Info):
+                data["bitrate"] = mp4_bitrate(src, data["length"])
             if data["fmt"] == "WAV":
                 data.update(wave_info(src))
             elif data["fmt"] in ("WMA", "WMV", "ASF", "FLAC", "OGG", "OGA", "OPUS"):
@@ -311,7 +351,24 @@ def cover(src):
     return None
 
 
-CACHE_VERSION = 4
+CACHE_VERSION = 5
+
+
+def cached_tags(record):
+    if isinstance(record, dict):
+        version = record.get("version")
+        tags = record.get("tags")
+        if version == CACHE_VERSION:
+            return tags
+        # The only change since v4 was the MP4 audio bitrate fallback.
+        # Let the normal scanner repair zeroes without reindexing every track.
+        if (
+            version == 4
+            and isinstance(tags, dict)
+            and (tags.get("bitrate") or tags.get("fmt") not in ("M4A", "M4B", "MP4", "M4V", "MOV"))
+        ):
+            return tags
+    return None
 
 
 class TagCache:
@@ -346,12 +403,7 @@ class TagCache:
             )
             if row:
                 try:
-                    record = json.loads(row[0])
-                    cached = (
-                        record.get("tags")
-                        if isinstance(record, dict) and record.get("version") == CACHE_VERSION
-                        else None
-                    )
+                    cached = cached_tags(json.loads(row[0]))
                 except (ValueError, TypeError, RecursionError):
                     cached = None
                 if (

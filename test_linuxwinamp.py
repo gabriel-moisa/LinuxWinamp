@@ -1635,6 +1635,97 @@ class TestTags(unittest.TestCase):
                 self.assertFalse(info["artist"])
                 self.assertEqual(info["album"], fields["album"])
 
+    def test_alac_audio_bitrate_and_existing_cache(self):
+        from mutagen.mp4 import MP4, MP4Cover
+
+        from media import TagCache
+
+        path = self.root / "lossless.m4a"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-nostdin",
+                "-v",
+                "error",
+                "-f",
+                "lavfi",
+                "-i",
+                "anoisesrc=duration=2:sample_rate=44100:seed=9",
+                "-ac",
+                "2",
+                "-c:a",
+                "alac",
+                str(path),
+            ],
+            check=True,
+        )
+        audio = MP4(path)
+        # A large cover must not count towards the audio stream's bitrate.
+        audio["covr"] = [MP4Cover(b"\xff\xd8" + bytes(150_000) + b"\xff\xd9")]
+        audio.save()
+        stream = json.loads(
+            subprocess.check_output(
+                [
+                    "ffprobe",
+                    "-v",
+                    "quiet",
+                    "-select_streams",
+                    "a:0",
+                    "-show_entries",
+                    "stream=bit_rate",
+                    "-of",
+                    "json",
+                    str(path),
+                ]
+            )
+        )["streams"][0]
+        expected = round(int(stream["bit_rate"]) / 1000)
+        self.assertGreater(expected, 0)
+        src = str(path)
+        # Some muxers write an average bitrate into the ALAC descriptor.
+        # Reproduce a file where the entry is missing on any FFmpeg version.
+        audio.info.bitrate = 0
+        with patch("media.mutagen.File", return_value=audio):
+            info = metadata(src)
+            self.assertEqual(info["bitrate"], expected)
+            self.assertEqual(info["rate"], 44100)
+            self.assertEqual(info["channels"], 2)
+            cache = TagCache(self.root / "old.sqlite3")
+            self.addCleanup(cache.close)
+            stat = path.stat()
+            cache.db.execute(
+                "INSERT INTO tags VALUES (?,?,?,?)",
+                (
+                    src,
+                    stat.st_mtime_ns,
+                    stat.st_size,
+                    json.dumps({"version": 4, "tags": dict(info, bitrate=0)}),
+                ),
+            )
+            self.assertEqual(cache.read(src), info)
+            cache.flush()
+        with patch("media.metadata") as read_tags:
+            self.assertEqual(cache.read(src), info)
+            read_tags.assert_not_called()
+
+    def test_mp4_missing_or_invalid_sample_table_preserves_tags(self):
+        from mutagen.mp4 import MP4Info
+
+        from media import cached_tags
+
+        path = self.root / "broken.m4a"
+        path.write_bytes(b"\0\0\0\x0cftypM4A ")
+        tag = Mock(info=Mock(spec=MP4Info, length=5, bitrate=0, sample_rate=44100, channels=2))
+        tag.get.side_effect = lambda key, *_: ["Title"] if key == "title" else []
+        with patch("media.mutagen.File", return_value=tag):
+            info = metadata(str(path))
+        self.assertEqual(info["bitrate"], 0)
+        self.assertEqual(info["title"], "Title")
+        self.assertEqual(info["rate"], 44100)
+        for fmt, bitrate in [("M4A", 320), ("FLAC", 0), ("MP3", 128)]:
+            tags = dict(info, fmt=fmt, bitrate=bitrate)
+            self.assertEqual(cached_tags({"version": 4, "tags": tags}), tags)
+
     def test_malformed_cache_records_are_rebuilt(self):
 
         from media import CACHE_VERSION, TagCache
