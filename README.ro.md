@@ -134,6 +134,15 @@ Pentru fișiere audio, playlisturi, conversii și presetări EQ, ferestrele de d
 3. Folosește **Smart Views** pentru liste dinamice. După schimbarea unei evaluări, rezultatele se actualizează. Coada aflată deja în redare rămâne neschimbată.
 4. În **Add → Watched folders**, selectează un folder și pornește prima scanare. Verificarea la pornire și scanarea periodică sunt opționale. Pentru eliminarea pieselor lipsă din bibliotecă, verifică lista și confirmă. Playerul mai face o scanare și păstrează fișierele de pe disc.
 
+### Instrumente audio în versiunea de dezvoltare 0.5.0
+
+Selectează piesele din playlist sau bibliotecă și dă clic dreapta. În Modern Silver găsești aceleași opțiuni și în meniul **Fișier**.
+
+* **Convertește selecția…** salvează copiile în `~/Music` în mod implicit. Alege formatul și folosește butoanele pentru a compune numele, de exemplu `{album}/{track} - {title}`. Poți salva setările ca presetare. Apasă **Previzualizare** pentru a verifica destinațiile. Fișierele existente sunt omise. În coadă poți adăuga automat doar copiile finalizate. [Detalii despre conversie](docs/winamp/tags.md#convert-a-selection)
+* **Analiză ReplayGain** măsoară fiecare piesă sau grupează selecția pe albume. Pentru o măsurătoare pe album selectează toate piesele lui. Verifică rezultatele și apasă **Salvează fișierele bifate** pentru a actualiza etichetele. La WAV poți doar previzualiza rezultatele. Pentru Opus se salvează câștigurile R128. [Detalii despre analiză](docs/winamp/sound.md#050-preview)
+
+Din meniul de redare alege **Ieșire audio** pentru a schimba imediat dispozitivul. Poți alege și salva ieșirea și din **Ctrl+P**. Pe PulseAudio și PipeWire-Pulse, LinuxWinamp reține alegerea și revine la ieșirea implicită a sistemului dacă deconectezi dispozitivul. Setarea implicită a desktopului rămâne neschimbată.
+
 ### Etichete și coperte în versiunea de dezvoltare 0.5.0
 
 Apasă **Alt+3** pentru un fișier local sau selectează mai multe piese și alege **Editează fișierele selectate**. Bifează doar câmpurile pe care vrei să le modifici. Dacă lași un câmp bifat gol, eticheta respectivă se șterge. Poți alege o imagine JPEG sau PNG pentru coperta frontală încorporată. Apasă **Verifică modificările** înainte de **Salvează**. Dacă apar erori, poți [reîncerca doar pentru fișierele afectate](docs/winamp/tags.md#050-preview).

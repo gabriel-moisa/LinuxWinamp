@@ -18,6 +18,7 @@ import gi
 from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
+import audio_output
 from equalizer import PRESETS, frequencies
 from listening import Listening, remembers
 from playlists import LISTS, ext, normalize, read_playlist, web
@@ -290,6 +291,14 @@ def metadata(src):
                 data.update(wave_info(src))
             elif data["fmt"] in ("WMA", "WMV", "ASF", "FLAC", "OGG", "OGA", "OPUS"):
                 data["replaygain"] = comment_gains(tag)
+            elif isinstance(tag.tags, (EasyID3, EasyMP4Tags)):
+                # Easy tags hide the original TXXX and iTunes freeform keys.
+                # Reuse the parsed container instead of reading large covers twice.
+                raw = getattr(tag.tags, "_EasyID3__id3", None)
+                if raw is None:
+                    raw = getattr(tag.tags, "_EasyMP4Tags__mp4", None)
+                if raw is not None:
+                    data["replaygain"] = comment_gains(raw)
             # Easy tags already map all supported fields. Looking up raw aliases
             # for every absent field triggers an expensive wildcard search.
             easy = isinstance(tag.tags, (EasyID3, EasyMP4Tags))
@@ -576,11 +585,8 @@ class Deck:
         # playbin's track selectors and paused subtitle switching.
         self.adaptive = adaptive
         self.pipe = Gst.ElementFactory.make("playbin3" if adaptive else "playbin")
-        sink = (
-            "fakesink name=test-output sync=true"
-            if os.getenv("LINUXWINAMP_TEST_SINK") or os.getenv("UNDA_TEST_SINK")
-            else "autoaudiosink"
-        )
+        output = settings.get("audio_output", "")
+        sink = audio_output.description(output)
         self.audio = Gst.parse_bin_from_description(
             "audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate=48000 ! "
             "audioamplify name=normalizer clipping-method=none ! "
@@ -592,6 +598,8 @@ class Deck:
             "audioconvert ! audioresample ! " + sink,
             True,
         )
+        if output:
+            audio_output.route(self.audio, output)
         # Playbin takes ownership of a child exposing a volume property.
         # Keep both gains private, with the master after the limiter so the
         # user's volume, mute and fades always bound the outgoing samples.
@@ -862,6 +870,8 @@ class Engine(QObject):
     PAUSED_MS = 200
 
     stopped = pyqtSignal()
+    output_changed = pyqtSignal()
+    output_notice = pyqtSignal(str)
     finished = pyqtSignal()
     unplayable = pyqtSignal(str)
     error = pyqtSignal(str)
@@ -893,7 +903,59 @@ class Engine(QObject):
         self.state = "Stopped"
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.tick)
+        self.outputs = audio_output.Outputs()
+        self.output_closed = False
+        self.destroyed.connect(self.outputs.close)
+        self.output_timer = QTimer(self)
+        self.output_timer.setInterval(500)
+        self.output_timer.timeout.connect(self.check_output)
+        if settings.get("audio_output") and not audio_output.testing():
+            QTimer.singleShot(0, self.restore_output)
         self.hls_error.connect(self.handle_hls_error, Qt.ConnectionType.QueuedConnection)
+
+    def output_devices(self):
+        return {} if self.output_closed else self.outputs.devices()
+
+    def set_output(self, name):
+        """Move both halves of a crossfade without touching playback state."""
+        if self.output_closed or not isinstance(name, str) or audio_output.testing():
+            return False
+        decks = [deck for deck in (self.current, self.outgoing) if deck]
+        available = not name or name in self.outputs.devices(watch=True)
+        if not available or not all(audio_output.route(deck.audio, name) for deck in decks):
+            for deck in decks:
+                audio_output.route(deck.audio, "")
+            name, available = "", False
+        if name:
+            self.output_timer.start()
+        else:
+            self.output_timer.stop()
+            self.outputs.close()
+        if self.s.get("audio_output", "") != name:
+            self.s["audio_output"] = name
+            self.output_changed.emit()
+        if not available:
+            self.output_notice.emit(audio_output.UNAVAILABLE)
+        return available
+
+    def restore_output(self):
+        if (
+            not self.output_closed
+            and self.s.get("audio_output")
+            and not self.output_timer.isActive()
+        ):
+            self.set_output(self.s["audio_output"])
+
+    def close_output(self):
+        """Stop the device monitor at shutdown. Preserve the next launch's selection."""
+        self.output_closed = True
+        self.output_timer.stop()
+        self.outputs.close()
+
+    def check_output(self):
+        if self.outputs.missing(self.s.get("audio_output", "")):
+            self.set_output("")
+            self.output_notice.emit(audio_output.UNAVAILABLE)
 
     def handle_hls_error(self, bus):
         if self.current and self.current.bus == bus:
@@ -971,6 +1033,8 @@ class Engine(QObject):
         self.timer.start(self.ACTIVE_MS)
 
     def load_deck(self, src, gain_tags):
+        self.restore_output()
+        self.check_output()
         self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
         if self.listening:
             self.listening.restart(None if self.network else time.monotonic())

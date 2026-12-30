@@ -191,6 +191,10 @@ with TemporaryFile() as output:
         expect("fade midpoint", 0.5, 0.5, tolerance=0.1)
         expect("fade to silence", 0, 0)
         assert w.engine.state == "Stopped" and not errors
+        # A selected device must survive shutdown without keeping the monitor alive.
+        assert w.engine.set_output("Silent")
+        monitor = w.engine.outputs
+        assert monitor.provider is not None
     finally:
         capture.terminate()
         capture.wait(timeout=3)
@@ -199,7 +203,10 @@ with TemporaryFile() as output:
         QTimer.singleShot(0, app.quit)
         status = run_player(app, w)
         assert status == 0 and sip.isdeleted(w) and sip.isdeleted(w.video) and sip.isdeleted(w.engine)
+    assert monitor.provider is None
+    assert StateStore(config_path()).load()["audio_output"] == "Silent"
 PY
 echo "Private PipeWire output, stereo levels, pause, crossfade and stop passed"
+LINUXWINAMP_PRIVATE_OUTPUT=1 python3 -B -u -m unittest -v test_audio_output.TestLiveOutput
 SOUND
 SANDBOX

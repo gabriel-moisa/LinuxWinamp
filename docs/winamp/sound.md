@@ -6,6 +6,16 @@ LinuxWinamp mixes through GStreamer. The current processing path converts to ste
 
 Check the Linux side in [`equalizer.py`](../../equalizer.py), [`eq_dialog.py`](../../eq_dialog.py), [`replaygain.py`](../../replaygain.py), [`media.py`](../../media.py), [`player.py`](../../player.py), [`classic_panels.py`](../../classic_panels.py).
 
+## 0.5.0 preview
+
+**Scan ReplayGain** measures the selected local files with FFmpeg. Use **Track gain** for individual tracks. For **Album gain**, select the complete album first. The scanner groups the selection by album artist and album across discs, falling back to the track artist when needed. Files without an album use their parent folder. It only measures files in the selection.
+
+Review the suggested gain at −18 LUFS and the sample peaks. Click a filename to toggle it or use **Check album**. Only **Save checked files** writes tags. Audio samples stay unchanged. WAV is preview-only. Opus stores R128 gains and shows peaks in the preview. Reload a track to hear the new tags with ReplayGain enabled. See the [measurement and write checks](../../test_gain_scan.py) and [review dialog checks](../../test_gain_dialog.py).
+
+**Audio output** lists PulseAudio and PipeWire-Pulse devices through GStreamer. Choose an output from the playback menu for an immediate switch, or open **Ctrl+P** and save the setting. The choice belongs to LinuxWinamp. Removing the selected device returns both decks to **System default** with a notice. Other backends keep automatic routing. Run [test-pipewire.sh](../../test-pipewire.sh) to switch between two private sinks during playback, pause and crossfade and verify fallback, volume, balance and the unchanged desktop default.
+
+The comparison tables below keep the 0.2.0 baseline.
+
 ## Graphic equalizer
 
 **Update for 0.3.1** · [EQ-06 now includes 50 built-in presets](../../README.md#equalizer-and-windows-presets). The table records the 0.2.0 baseline. Verify that browsing leaves playback unchanged, choosing a preset enables EQ and the same selection reaches the dialog and detached Classic panel. Check a saved curve named Deep House alongside the built-in and an existing Deep House (2). The user curve should reappear as Deep House (3) after upgrading.

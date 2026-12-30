@@ -172,12 +172,26 @@ def stylesheet(c, *, classic=False):
     QDialogButtonBox QPushButton {{min-height:30px; padding:0 12px; background:{card};
         border:1px solid {border};}}
     QDialogButtonBox QPushButton:hover {{border-color:{accent};}}
+    QPushButton#audioOutput {{min-height:28px; padding:0 26px 0 10px; text-align:left;
+        background:{card}; border:1px solid {border};}}
+    QPushButton#audioOutput::menu-indicator {{image:url("{down}"); width:16px; height:16px;
+        subcontrol-origin:padding; subcontrol-position:center right; right:5px;}}
+    QPushButton#audioOutput:hover {{border-color:{accent}; background:{hover};}}
     QPushButton#formAction {{min-height:28px; padding:0 10px; background:{card};
         border:1px solid {border};}}
     QPushButton#formAction:hover {{border-color:{accent}; background:{hover};}}
     QPushButton#formAction:disabled {{color:{muted}; background:transparent;}}
-    QDialog#batchTags QPushButton#primary {{min-height:28px; padding:0 10px;
+    QDialog#batchTags QPushButton#primary, QDialog#batchConversion QPushButton#primary,
+    QDialog#gainDialog QPushButton#primary {{min-height:28px; padding:0 10px;
       border:1px solid {border};}}
+    QTableView#gainReview::indicator {{width:15px; height:15px; background:{field};
+        border:1px solid {muted}; border-radius:4px;}}
+    QTableView#gainReview::indicator:checked {{background:{accent}; border-color:{accent};
+        image:url("{check}");}}
+    QTableView#gainReview::indicator:hover {{border-color:{accent};}}
+    QTableView#gainReview::indicator:disabled {{border-color:{border};}}
+    QDialog#batchConversion QProgressBar {{background:{rail}; border:0; border-radius:3px;}}
+    QDialog#batchConversion QProgressBar::chunk {{background:{accent}; border-radius:3px;}}
     QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
     QPushButton#saveColumns:enabled, QPushButton#primary:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
     QScrollBar:horizontal {{height:9px; background:transparent;}}
@@ -196,7 +210,7 @@ def stylesheet(c, *, classic=False):
       lineedit-clear-button-icon:url("{clear}");
       border-radius:8px; selection-background-color:{accent}; selection-color:{ink};}}
     QLineEdit:focus {{border:1px solid {accent};}}
-    QDialog#batchTags QPlainTextEdit {{background:{card}; color:{nav};
+    QDialog#batchTags QPlainTextEdit, QDialog#batchConversion QPlainTextEdit {{background:{card}; color:{nav};
       selection-background-color:{accent}; selection-color:{ink};
       border:1px solid {border}; border-radius:5px; padding:6px;}}
     QDialog#batchTags QLineEdit:disabled, QDialog#batchTags QPushButton:disabled,

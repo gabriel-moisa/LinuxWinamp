@@ -163,6 +163,8 @@ def defaults():
         "tray": True,
         "always_on_top": False,
         "volume": 55,
+        "audio_output": "",
+        "conversion_profiles": {},
         "balance": 0,
         "mute": False,
         "enabled": True,
@@ -365,6 +367,29 @@ def saved_presets(raw):
     return saved
 
 
+def saved_encoders(profiles):
+    """Keep only validated encoder values and patterns. Never save a destination."""
+    if not profiles:
+        return {}
+    from batch_conversion import validate_pattern, validate_profile
+
+    valid = {}
+    for name, value in profiles.items():
+        if not (
+            valid_text(name) and name.strip() == name and len(name) <= 80 and name.isprintable()
+        ):
+            continue
+        if not isinstance(value, dict) or not isinstance(value.get("encoder"), dict):
+            continue
+        try:
+            encoder = validate_profile(value["encoder"])
+            pattern = validate_pattern(value.get("pattern"))
+        except (ValueError, TypeError):
+            continue
+        valid[name] = {"encoder": encoder, "pattern": pattern}
+    return valid
+
+
 def validate(raw):
     state = defaults()
     if not isinstance(raw, dict) or not raw.keys() & state.keys():
@@ -400,6 +425,15 @@ def validate(raw):
         )
     columns = [field for field in COLUMNS if field in state["columns"]]
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
+    state["conversion_profiles"] = saved_encoders(state["conversion_profiles"])
+    output = state["audio_output"]
+    if (
+        not valid_text(output)
+        or len(output) > 255
+        or not output.isprintable()
+        or not output.strip()
+    ):
+        state["audio_output"] = ""
     if not valid_text(state["skin"]):
         state["skin"] = ""
     for key in ("modern_milk", "modern_avs"):

@@ -4,6 +4,51 @@ from pathlib import Path
 
 from PyQt6.QtCore import QFile, QProcess, QTemporaryDir, pyqtSignal
 
+from replaygain import FIELDS as GAIN_FIELDS
+
+
+def _single_metadata():
+    # Vorbis comments live on the audio stream. ID3 and MP4 tags are global.
+    # Preserve both, except measurements that describe the old samples.
+    keys = (*GAIN_FIELDS, "replaygain-reference-loudness", "iTunNORM")
+    names = {name for key in keys for name in (key, key.replace("-", "_"))}
+    args = ["-map_metadata", "0", "-map_metadata", "0:s:a:0"]
+    for key in sorted(names):
+        args.extend(("-metadata", key + "=", "-metadata:s:a:0", key + "="))
+    return args
+
+
+def encoding_args(src, output, options=None):
+    """Use only the first audio stream and fail on decoding errors or empty output."""
+    return [
+        "-nostdin",
+        "-v",
+        "error",
+        "-n",
+        "-xerror",
+        "-abort_on",
+        "empty_output",
+        "-progress",
+        "pipe:1",
+        "-nostats",
+        "-protocol_whitelist",
+        "file",
+        "-i",
+        str(src),
+        "-map",
+        "0:a:0",
+        "-vn",
+        *(_single_metadata() if options is None else options),
+        str(output),
+    ]
+
+
+def percentage(line, seconds):
+    key, _, value = line.partition(b"=")
+    if seconds and key == b"out_time_us" and value.strip().isdigit():
+        return min(99, int(int(value) / (seconds * 10000)))
+    return None
+
 
 class Conversion(QProcess):
     progress = pyqtSignal(int)
@@ -25,27 +70,7 @@ class Conversion(QProcess):
         if not self.stage.isValid():
             return self.completed.emit(self.stage.errorString())
         self.output = self.stage.filePath("audio" + self.path.suffix.lower())
-        self.start(
-            "ffmpeg",
-            [
-                "-nostdin",
-                "-v",
-                "error",
-                "-n",
-                "-xerror",
-                "-abort_on",
-                "empty_output",
-                "-progress",
-                "pipe:1",
-                "-nostats",
-                "-i",
-                src,
-                "-map",
-                "0:a:0",
-                "-vn",
-                self.output,
-            ],
-        )
+        self.start("ffmpeg", encoding_args(src, self.output))
 
     def cancel(self):
         self.cancelled = True
@@ -56,9 +81,9 @@ class Conversion(QProcess):
 
     def read_progress(self):
         while self.canReadLine():
-            key, _, value = bytes(self.readLine()).partition(b"=")
-            if self.seconds and key == b"out_time_us" and value.strip().isdigit():
-                self.progress.emit(min(99, int(int(value) / (self.seconds * 10000))))
+            value = percentage(bytes(self.readLine()), self.seconds)
+            if value is not None:
+                self.progress.emit(value)
 
     def read_error(self):
         self.stderr = (self.stderr + bytes(self.readAllStandardError()))[-4096:]

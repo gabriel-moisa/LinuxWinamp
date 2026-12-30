@@ -1,4 +1,4 @@
-"""Playback-only ReplayGain and R128 adjustment. No source tags are changed."""
+"""ReplayGain and R128 tag names, reference levels and playback adjustment."""
 
 import math
 from dataclasses import dataclass
@@ -32,17 +32,29 @@ def usable(key, number):
     return -128 <= number <= 128
 
 
+def gain_key(key):
+    """Map ID3 user text, iTunes freeform atoms, ASF and Vorbis names."""
+    name = key.lower()
+    for prefix in ("wm/", "txxx:", "----:com.apple.itunes:"):
+        if name.startswith(prefix):
+            name = name[len(prefix) :]
+            break
+    name = name.replace("_", "-")
+    return "replaygain-reference-level" if name == "replaygain-reference-loudness" else name
+
+
 def comment_gains(tag):
-    """Read ASF and Vorbis comments that older demuxers may not forward."""
+    """Read raw tag mappings, including ID3 frames and MP4 freeform bytes."""
     result = {}
-    for key in tag:
-        normalized = key.lower().removeprefix("wm/").replace("_", "-")
-        if normalized == "replaygain-reference-loudness":
-            normalized = "replaygain-reference-level"
+    for key in tag.keys() if tag is not None else ():
+        normalized = gain_key(key)
         if normalized not in FIELDS:
             continue
         try:
-            number = float(str(tag[key][0]).strip().lower().removesuffix("db").strip())
+            value = tag[key][0]
+            if isinstance(value, bytes):
+                value = value.decode("ascii")
+            number = float(str(value).strip().lower().removesuffix("db").strip())
         except (ValueError, IndexError, TypeError):
             continue
         if normalized.startswith("r128-"):

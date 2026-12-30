@@ -109,9 +109,9 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 - [x] Build local [Arch and CachyOS packages](../../packaging/arch/README.md) and support openSUSE Tumbleweed with Zypper. [Distribution checks](../../test_distribution_install.py) · [Updater](../../test_update.py)
 - [x] Give the Modern Silver seek handle and elapsed line a contrasting amber finish. Keep the same drag range in the main window and compact bars. Hide the handle for streams without a known duration. [Seek tests](../../test_modern_controls.py)
 - [x] **TAG-07–08, ART-03** Preview [batch tag edits and cover changes](tags.md#050-preview). Preserve unchecked tags, report each file’s result and offer a fresh review of failed files. [Dialog](../../test_tag_dialog.py) · [Transactions](../../test_batch_tags.py) · [Artwork](../../test_tag_artwork.py)
-- [ ] **CONV-05–08** Convert a selection with saved encoder settings, filename rules and metadata retention. Default to `~/Music` and avoid overwriting existing files.
-- [ ] **GAIN-07–09** Analyze ReplayGain by track or album and review the results before writing.
-- [ ] **OUT-02** Choose an audio output and recover when a device disconnects.
+- [x] **CONV-05–08** Convert a selection with saved encoder settings, filename rules and metadata retention. Default to `~/Music` and avoid overwriting existing files. [Conversion checks](../../test_batch_conversion.py) · [Menu and preview tests](../../test_audio_tools.py)
+- [x] **GAIN-07–09** Analyze ReplayGain by track or album and review the results before writing. [Analysis and tag checks](../../test_gain_scan.py) · [Review dialog](../../test_gain_dialog.py)
+- [x] **OUT-02** Choose an audio output and recover when a device disconnects. [Output tests](../../test_audio_output.py) · [Private PipeWire checks](../../test-pipewire.sh)
 
 See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 

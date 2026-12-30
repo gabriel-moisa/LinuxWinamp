@@ -872,3 +872,71 @@ extend(
         "hi": "चुनी गई फ़ाइलें संपादित करें|जिन फ़ील्ड को बदलना है, उन पर सही का निशान लगाएँ। चुनी हुई फ़ील्ड खाली छोड़ने पर उसका टैग हट जाएगा।|अलग-अलग मान|कोई बदलाव नहीं|फ़ाइल में शामिल सामने का कवर|चित्र चुनें…|सामने का कवर नहीं है|चित्र अमान्य है। अधिकतम 16 MiB और 48 मेगापिक्सेल का JPEG या PNG चित्र चुनें।|बदलाव जाँचें|वापस|असफल फ़ाइलों के लिए फिर से कोशिश करें|असफल|रद्द किया गया|स्थिति|केवल पढ़ने योग्य फ़ाइल|फ़ाइल के कई हार्ड लिंक हैं|यह फ़ॉर्मैट समर्थित नहीं है|फ़ाइल नहीं मिली|टैग पढ़े नहीं जा सके|टैग सहेजे नहीं जा सके|खाली जगह पर्याप्त नहीं है|टैग का मान अमान्य है|सामने का कवर हटाएँ|टैग हटाएँ|सामने का कवर जोड़ें|सामने का कवर बदलें|कोई बदलाव नहीं हुआ|टैग पहले से सहेजे जा रहे हैं|बदलाव",
     }
 )
+
+extend(
+    {
+        "en": "Convert selection…|Preview|Converted|Destination|Filename pattern|Sample rate|Channels|Compression level|Bit depth|Mono|Stereo|Default|Existing files are skipped. Recheck ReplayGain after conversion.",
+        "ro": "Convertește selecția…|Previzualizare|Convertite|Destinație|Model de nume|Frecvență de eșantionare|Canale|Nivel de compresie|Adâncime de biți|Mono|Stereo|Implicit|Fișierele existente sunt omise. Reanalizează ReplayGain după conversie.",
+        "de": "Auswahl konvertieren…|Vorschau|Konvertiert|Ziel|Dateinamensmuster|Abtastrate|Kanäle|Kompressionsstufe|Bittiefe|Mono|Stereo|Standard|Vorhandene Dateien werden übersprungen. ReplayGain nach der Konvertierung neu analysieren.",
+        "es": "Convertir selección…|Vista previa|Convertidos|Destino|Patrón de nombre|Frecuencia de muestreo|Canales|Nivel de compresión|Profundidad de bits|Mono|Estéreo|Predeterminado|Se omiten los archivos existentes. Vuelve a analizar ReplayGain tras la conversión.",
+        "fr": "Convertir la sélection…|Aperçu|Convertis|Destination|Modèle de nom|Fréquence d’échantillonnage|Canaux|Niveau de compression|Profondeur en bits|Mono|Stéréo|Par défaut|Les fichiers existants sont ignorés. Relancez l’analyse ReplayGain après la conversion.",
+        "it": "Converti selezione…|Anteprima|Convertiti|Destinazione|Modello del nome|Frequenza di campionamento|Canali|Livello di compressione|Profondità in bit|Mono|Stereo|Predefinito|I file esistenti vengono ignorati. Ripeti l’analisi ReplayGain dopo la conversione.",
+        "pt": "Converter seleção…|Pré-visualização|Convertidos|Destino|Padrão de nome|Taxa de amostragem|Canais|Nível de compressão|Profundidade de bits|Mono|Estéreo|Padrão|Os arquivos existentes serão ignorados. Repita a análise ReplayGain após a conversão.",
+        "ru": "Преобразовать выбранное…|Предпросмотр|Преобразовано|Папка назначения|Шаблон имени|Частота дискретизации|Каналы|Степень сжатия|Разрядность|Моно|Стерео|По умолчанию|Существующие файлы пропускаются. После преобразования повторите анализ ReplayGain.",
+        "zh": "转换所选文件…|预览|已转换|目标文件夹|文件名模板|采样率|声道|压缩级别|位深|单声道|立体声|默认|跳过已有文件。转换后请重新分析 ReplayGain。",
+        "ja": "選択項目を変換…|プレビュー|変換済み|保存先|ファイル名の書式|サンプルレート|チャンネル|圧縮レベル|ビット深度|モノラル|ステレオ|既定|既存のファイルはスキップします。変換後に ReplayGain を再解析してください。",
+        "ar": "تحويل المحدد…|معاينة|تم التحويل|الوجهة|نمط اسم الملف|معدل أخذ العينات|القنوات|مستوى الضغط|عمق البت|أحادي|ستريو|افتراضي|يتم تخطي الملفات الموجودة. أعد تحليل ReplayGain بعد التحويل.",
+        "hi": "चुनी हुई फ़ाइलें बदलें…|पूर्वावलोकन|बदली गईं|गंतव्य|फ़ाइल नाम का प्रारूप|सैंपल दर|चैनल|संपीड़न स्तर|बिट गहराई|मोनो|स्टीरियो|डिफ़ॉल्ट|मौजूदा फ़ाइलें छोड़ दी जाएँगी। रूपांतरण के बाद ReplayGain का फिर से विश्लेषण करें।",
+    }
+)
+
+extend(
+    {
+        "en": "Invalid conversion profile|Invalid filename pattern|Invalid destination folder|File already exists|Duplicate destination|FFmpeg not found|Conversion failed|ReplayGain removed|Some tags were not preserved|Front cover not preserved",
+        "ro": "Profil de conversie nevalid|Model de nume nevalid|Dosar de destinație nevalid|Fișierul există deja|Destinație duplicată|FFmpeg nu a fost găsit|Conversia a eșuat|ReplayGain eliminat|Unele etichete nu au fost păstrate|Coperta nu a fost păstrată",
+        "de": "Ungültiges Konvertierungsprofil|Ungültiges Dateinamensmuster|Ungültiger Zielordner|Datei existiert bereits|Doppeltes Ziel|FFmpeg nicht gefunden|Konvertierung fehlgeschlagen|ReplayGain entfernt|Einige Tags wurden nicht übernommen|Cover wurde nicht übernommen",
+        "es": "Perfil de conversión no válido|Patrón de nombre no válido|Carpeta de destino no válida|El archivo ya existe|Destino duplicado|No se encontró FFmpeg|Error de conversión|ReplayGain eliminado|No se conservaron algunas etiquetas|No se conservó la portada",
+        "fr": "Profil de conversion invalide|Modèle de nom invalide|Dossier de destination invalide|Le fichier existe déjà|Destination en double|FFmpeg introuvable|Échec de la conversion|ReplayGain supprimé|Certains tags n’ont pas été conservés|Pochette non conservée",
+        "it": "Profilo di conversione non valido|Modello del nome non valido|Cartella di destinazione non valida|Il file esiste già|Destinazione duplicata|FFmpeg non trovato|Conversione non riuscita|ReplayGain rimosso|Alcuni tag non sono stati mantenuti|Copertina non mantenuta",
+        "pt": "Perfil de conversão inválido|Padrão de nome inválido|Pasta de destino inválida|O arquivo já existe|Destino duplicado|FFmpeg não encontrado|Falha na conversão|ReplayGain removido|Algumas etiquetas não foram preservadas|Capa não preservada",
+        "ru": "Неверный профиль преобразования|Неверный шаблон имени|Неверная папка назначения|Файл уже существует|Повторяющийся путь|FFmpeg не найден|Ошибка преобразования|ReplayGain удалён|Некоторые теги не сохранены|Обложка не сохранена",
+        "zh": "转换配置无效|文件名模板无效|目标文件夹无效|文件已存在|目标重复|找不到 FFmpeg|转换失败|已移除 ReplayGain|部分标签未保留|未保留封面",
+        "ja": "変換設定が無効です|ファイル名の書式が無効です|保存先が無効です|ファイルが既に存在します|保存先が重複しています|FFmpeg が見つかりません|変換に失敗しました|ReplayGain を削除しました|一部のタグを保持できませんでした|表紙を保持できませんでした",
+        "ar": "ملف تحويل غير صالح|نمط اسم الملف غير صالح|مجلد الوجهة غير صالح|الملف موجود بالفعل|وجهة مكررة|لم يتم العثور على FFmpeg|فشل التحويل|تمت إزالة ReplayGain|لم يتم الاحتفاظ ببعض الوسوم|لم يتم الاحتفاظ بالغلاف",
+        "hi": "अमान्य रूपांतरण प्रोफ़ाइल|फ़ाइल नाम का प्रारूप अमान्य है|गंतव्य फ़ोल्डर अमान्य है|फ़ाइल पहले से मौजूद है|गंतव्य दोहराया गया|FFmpeg नहीं मिला|रूपांतरण विफल|ReplayGain हटाया गया|कुछ टैग सुरक्षित नहीं रखे जा सके|मुखपृष्ठ सुरक्षित नहीं रखा जा सका",
+    }
+)
+
+extend(
+    {
+        "en": "Audio output|System default|No other outputs available|Audio output unavailable. Using the system default.",
+        "ro": "Ieșire audio|Ieșirea implicită a sistemului|Nu sunt disponibile alte ieșiri|Ieșirea audio nu este disponibilă. Se folosește ieșirea implicită a sistemului.",
+        "de": "Audioausgabe|Systemstandard|Keine weiteren Ausgänge verfügbar|Audioausgang nicht verfügbar. Der Systemstandard wird verwendet.",
+        "es": "Salida de audio|Predeterminada del sistema|No hay otras salidas disponibles|La salida de audio no está disponible. Se usará la predeterminada del sistema.",
+        "fr": "Sortie audio|Sortie par défaut du système|Aucune autre sortie disponible|Sortie audio indisponible. La sortie par défaut du système est utilisée.",
+        "it": "Uscita audio|Predefinita di sistema|Nessun’altra uscita disponibile|Uscita audio non disponibile. Verrà usata quella predefinita di sistema.",
+        "pt": "Saída de áudio|Padrão do sistema|Nenhuma outra saída disponível|Saída de áudio indisponível. Será usada a saída padrão do sistema.",
+        "ru": "Аудиовыход|По умолчанию в системе|Других доступных выходов нет|Аудиовыход недоступен. Используется системный выход по умолчанию.",
+        "zh": "音频输出|系统默认|没有其他可用的输出设备|音频输出不可用。已切换到系统默认输出。",
+        "ja": "音声出力|システムの既定値|ほかに使用できる出力はありません|音声出力を使用できません。システム既定の出力に切り替えました。",
+        "ar": "مخرج الصوت|الإعداد الافتراضي للنظام|لا توجد مخارج أخرى متاحة|مخرج الصوت غير متاح. يُستخدم الآن مخرج الصوت الافتراضي للنظام.",
+        "hi": "ऑडियो आउटपुट|सिस्टम का डिफ़ॉल्ट|कोई अन्य आउटपुट उपलब्ध नहीं है|ऑडियो आउटपुट उपलब्ध नहीं है। सिस्टम का डिफ़ॉल्ट आउटपुट इस्तेमाल किया जा रहा है।",
+    }
+)
+
+extend(
+    {
+        "en": "Scan ReplayGain|Track gain|Track peak|Album gain|Album peak|Save checked files|Check album|Uncheck album|No measurable audio|Analysis failed|Album incomplete|FFmpeg is required|Select the files to update. No audio is changed.|Opus stores R128 gains only.",
+        "ro": "Analiză ReplayGain|Câștig piesă|Vârf piesă|Câștig album|Vârf album|Salvează fișierele bifate|Bifează albumul|Debifează albumul|Nu există sunet măsurabil|Analiza a eșuat|Album incomplet|Este necesar FFmpeg|Selectează fișierele de actualizat. Sunetul rămâne neschimbat.|Pentru Opus se salvează doar câștigurile R128.",
+        "de": "ReplayGain analysieren|Titelverstärkung|Titelspitze|Albumverstärkung|Albumspitze|Markierte Dateien speichern|Album markieren|Markierung aufheben|Kein messbares Audiosignal|Analyse fehlgeschlagen|Album unvollständig|FFmpeg wird benötigt|Wähle die zu aktualisierenden Dateien aus. Die Audiodaten bleiben unverändert.|Bei Opus werden nur R128-Verstärkungswerte gespeichert.",
+        "es": "Analizar ReplayGain|Ganancia de pista|Pico de pista|Ganancia de álbum|Pico de álbum|Guardar archivos marcados|Marcar álbum|Desmarcar álbum|No hay audio medible|Error de análisis|Álbum incompleto|Se requiere FFmpeg|Selecciona los archivos que se actualizarán. El audio no se modificará.|En Opus solo se guardan las ganancias R128.",
+        "fr": "Analyser ReplayGain|Gain du titre|Crête du titre|Gain de l’album|Crête de l’album|Enregistrer les fichiers cochés|Cocher l’album|Décocher l’album|Aucun signal audio mesurable|Échec de l’analyse|Album incomplet|FFmpeg est requis|Sélectionnez les fichiers à mettre à jour. Le son reste inchangé.|Pour Opus, seuls les gains R128 sont enregistrés.",
+        "it": "Analizza ReplayGain|Guadagno traccia|Picco traccia|Guadagno album|Picco album|Salva file selezionati|Seleziona album|Deseleziona album|Nessun segnale audio misurabile|Analisi non riuscita|Album incompleto|È necessario FFmpeg|Seleziona i file da aggiornare. L’audio rimane invariato.|Per Opus si salvano solo i guadagni R128.",
+        "pt": "Analisar ReplayGain|Ganho da faixa|Pico da faixa|Ganho do álbum|Pico do álbum|Salvar arquivos marcados|Marcar álbum|Desmarcar álbum|Nenhum áudio mensurável|Falha na análise|Álbum incompleto|É necessário o FFmpeg|Selecione os arquivos a atualizar. O áudio não será alterado.|Para Opus, apenas os ganhos R128 são salvos.",
+        "ru": "Анализ ReplayGain|Усиление трека|Пик трека|Усиление альбома|Пик альбома|Сохранить отмеченные файлы|Отметить альбом|Снять отметки с альбома|Нет сигнала для измерения|Ошибка анализа|Неполный альбом|Требуется FFmpeg|Выберите файлы для обновления. Звук не изменится.|Для Opus сохраняются только значения усиления R128.",
+        "zh": "扫描 ReplayGain|曲目增益|曲目峰值|专辑增益|专辑峰值|保存勾选的文件|勾选专辑|取消勾选专辑|无可测量的音频|分析失败|专辑不完整|需要 FFmpeg|选择要更新的文件。音频内容保持不变。|Opus 仅保存 R128 增益。",
+        "ja": "ReplayGain を解析|曲のゲイン|曲のピーク|アルバムのゲイン|アルバムのピーク|チェックしたファイルを保存|アルバムを選択|アルバムの選択を解除|測定可能な音声がありません|解析に失敗しました|アルバムが不完全です|FFmpeg が必要です|更新するファイルを選択してください。音声は変更されません。|Opus では R128 ゲインのみ保存します。",
+        "ar": "تحليل ReplayGain|كسب المقطع|ذروة المقطع|كسب الألبوم|ذروة الألبوم|حفظ الملفات المحددة|تحديد الألبوم|إلغاء تحديد الألبوم|لا توجد إشارة صوتية قابلة للقياس|فشل التحليل|الألبوم غير مكتمل|يلزم تثبيت FFmpeg|حدد الملفات المراد تحديثها. سيبقى الصوت دون تغيير.|تُحفظ قيم كسب R128 فقط لملفات Opus.",
+        "hi": "ReplayGain का विश्लेषण करें|ट्रैक गेन|ट्रैक पीक|एल्बम गेन|एल्बम पीक|चुनी गई फ़ाइलें सहेजें|एल्बम चुनें|एल्बम का चयन हटाएँ|मापने योग्य ऑडियो नहीं है|विश्लेषण विफल रहा|एल्बम अधूरा है|FFmpeg आवश्यक है|अपडेट करने के लिए फ़ाइलें चुनें। ऑडियो नहीं बदलेगा।|Opus में केवल R128 गेन सहेजे जाते हैं।",
+    }
+)

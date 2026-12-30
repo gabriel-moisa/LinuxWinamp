@@ -16,6 +16,14 @@ The batch worker reads each distinct file once for the selection, including repe
 
 The comparison tables below keep the 0.2.0 baseline. See the [interactive checks](../../test_tag_dialog.py), [batch tests](../../test_batch_tags.py) and [artwork tests](../../test_tag_artwork.py).
 
+### Convert a selection
+
+Select local tracks, right-click and choose **Convert selection…**. Pick FLAC, WAV, MP3, AAC (M4A) or Opus. A preset saves the encoder settings and filename pattern. Each new dialog starts in `~/Music`. Click a field button to insert it at the cursor. For example, `{artist}/{album}/{track} - {title}` creates an artist folder and an album folder. Choose `{filename}` to reuse the original stem. LinuxWinamp supplies the extension.
+
+**Preview** lists the proposed paths before any files are created. Try two sources with the same destination, a pre-existing file and a stream. The converter skips conflicts and streams. Select a row for details. **Back** lets you change the proposal. **Add to queue** appends only completed files. Cancel a long encode and check that earlier results remain and the partial output disappears.
+
+Check text tags and the front cover after conversion. The results flag fields or artwork that could not be preserved, particularly with WAV. Conversion discards old loudness measurements. Use [Scan ReplayGain](sound.md#050-preview) on the new files. See the [conversion checks](../../test_batch_conversion.py) and [dialog tests](../../test_audio_tools.py).
+
 ## Read and edit tags
 
 The editable Linux set is MP3, FLAC, M4A, M4B, Ogg Vorbis and Opus. A file can be playable even when the editor opens it read-only. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp release history](https://winampheritage.com/version-history).

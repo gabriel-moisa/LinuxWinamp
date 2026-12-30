@@ -165,6 +165,7 @@ class Window(PlaylistEditor, Player):
         self.sorted_by = None
         self.large_size = self.size()
         self.convert_job = None
+        self.batch_converter = None
         self.jump_dialog = None
         self.request_dialog = None
         self.equalizer = None
@@ -213,6 +214,8 @@ class Window(PlaylistEditor, Player):
         self.engine.stereo_frame.connect(self.stereo_frame)
         self.engine.frame.connect(self.show_frame)
         self.engine.stopped.connect(self.reset_video)
+        self.engine.output_changed.connect(self.dirty)
+        self.engine.output_notice.connect(lambda message: self.show_notice(self.t(message)))
         self.watcher = WatchController(self)
         self.sync()
         if self.state_writer.store.recovered:
@@ -1506,12 +1509,31 @@ class Window(PlaylistEditor, Player):
             self.sender(),
         )
 
+    def output_menu(self, parent):
+        menu = parent.addMenu(self.t("Audio output"))
+        menu.aboutToShow.connect(
+            lambda: self.fill_outputs(menu, self.s["audio_output"], self.engine.set_output)
+        )
+
+    def fill_outputs(self, menu, selected, choose):
+        menu.clear()
+        devices = self.engine.output_devices()
+        for key, name in [("", self.t("System default")), *devices.items()]:
+            action = menu.addAction(name.replace("&", "&&"))
+            action.setData(key)
+            action.setCheckable(True)
+            action.setChecked(key == selected)
+            action.triggered.connect(lambda checked=False, sink=key: choose(sink))
+        if not devices:
+            menu.addAction(self.t("No other outputs available")).setEnabled(False)
+
     def playback_commands(self):
         return [
             ("Jump to time", self.jump_time, "Ctrl+J"),
             ("Remaining time", self.toggle_time, "Ctrl+T", self.s["remaining_time"]),
             ("Stop after current", self.stop_later, "Ctrl+V", self.stop_after),
             ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
+            self.output_menu,
         ]
 
     def main_menu(self):
@@ -1635,10 +1657,9 @@ class Window(PlaylistEditor, Player):
             items.extend([None, ("Edit selected files", lambda: self.edit_files(tracks), "Alt+3")])
         if not web(src) and not Path(src).is_file():
             items.append(("Locate file", lambda: self.locate_file(src)))
-        elif not web(src):
-            if len(tracks) < 2:
-                items.extend([None, ("Edit tags", lambda: self.edit_tags(src))])
-            items.append(("Convert", lambda: self.convert(src)))
+        elif not web(src) and len(tracks) < 2:
+            items.extend([None, ("Edit tags", lambda: self.edit_tags(src))])
+        items.extend(self.audio_tools(tracks))
         self.menu(
             items + [None, ("Remove", lambda: self.remove(indices), "Del")],
             self.table.viewport().mapToGlobal(point) if keyboard else None,
@@ -2043,6 +2064,34 @@ class Window(PlaylistEditor, Player):
         fade.setSuffix(" s")
         fade.setSpecialValueText(self.t("Off"))
         form.addRow(self.t("Crossfade"), fade)
+        output = QPushButton()
+        output.setObjectName("audioOutput")
+        output.setAutoDefault(False)
+        output.setMaximumWidth(310)
+        outputs = QMenu(output)
+        output.setMenu(outputs)
+        pending_output = None
+
+        def display_output(name):
+            description = (
+                self.engine.output_devices().get(name, name) if name else self.t("System default")
+            )
+            output.setToolTip(description)
+            text = output.fontMetrics().elidedText(description, Qt.TextElideMode.ElideRight, 252)
+            output.setText(text.replace("&", "&&"))
+
+        def choose_output(name):
+            nonlocal pending_output
+            pending_output = name
+            display_output(name)
+
+        def show_outputs():
+            selected = self.s["audio_output"] if pending_output is None else pending_output
+            self.fill_outputs(outputs, selected, choose_output)
+
+        outputs.aboutToShow.connect(show_outputs)
+        display_output(self.s["audio_output"])
+        form.addRow(self.t("Audio output"), output)
         tray = QCheckBox(self.t("Close to tray"))
         tray.setChecked(self.s["tray"])
         tray.setEnabled(self.has_tray())
@@ -2164,6 +2213,8 @@ class Window(PlaylistEditor, Player):
                         self.sync()
             if click is not None and single.isChecked() != click:
                 self.tray.configure_click(single.isChecked())
+            if pending_output is not None:
+                self.engine.set_output(pending_output)
         elif self.transparency != self.s["transparency"]:
             self.preview_transparency(self.s["transparency"])
         dlg.deleteLater()
@@ -2184,6 +2235,56 @@ class Window(PlaylistEditor, Player):
         dlg.show()
         dlg.raise_()
         dlg.activateWindow()
+
+    def audio_tools(self, tracks):
+        if not tracks or all(web(src) for src in tracks):
+            return []
+
+        def gains(menu):
+            group = menu.addMenu(self.t("Scan ReplayGain"))
+            self.fill(
+                group,
+                [
+                    ("Track gain", lambda: self.scan_gain(tracks)),
+                    ("Album gain", lambda: self.scan_gain(tracks, album=True)),
+                ],
+            )
+
+        items = []
+        if len(tracks) == 1 and Path(tracks[0]).is_file():
+            items.append(("Convert", lambda: self.convert(tracks[0])))
+        items.extend([("Convert selection…", lambda: self.convert_selection(tracks)), gains])
+        return items
+
+    def scan_gain(self, tracks, *, album=False):
+        from gain_dialog import GainDialog
+
+        if self.tag_jobs:
+            return self.show_notice(self.t("Already saving tags"))
+        dialog = GainDialog(self, tracks, album=album)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def convert_selection(self, tracks):
+        from conversion_dialog import ConversionDialog
+
+        if self.convert_job:
+            self.conversion_dialog.raise_()
+            return self.conversion_dialog.activateWindow()
+        if self.batch_converter is None:
+            dialog = self.batch_converter = ConversionDialog(self, tracks)
+
+            def finished():
+                self.batch_converter = None
+                dialog.deleteLater()
+
+            dialog.finished.connect(finished)
+        dialog = self.batch_converter
+        if dialog.isMinimized():
+            dialog.showNormal()
+        dialog.show()
+        dialog.raise_()
+        dialog.activateWindow()
 
     def edit_files(self, sources):
         if len(sources) == 1:
@@ -2297,6 +2398,8 @@ class Window(PlaylistEditor, Player):
         self.refresh_background()
 
     def convert(self, src):
+        if self.batch_converter:
+            return self.convert_selection([src])
         if self.convert_job:
             self.conversion_dialog.raise_()
             return self.conversion_dialog.activateWindow()
@@ -3161,6 +3264,7 @@ class Window(PlaylistEditor, Player):
         )
         QApplication.instance().removeEventFilter(self)
         self.tray.hide()
+        self.engine.close_output()
         self.engine.stop()
         self.scope.cancel()
         self.watcher.shutdown()
@@ -3188,6 +3292,8 @@ class Window(PlaylistEditor, Player):
             self.staged_job.wait()
         if self.convert_job:
             self.convert_job.waitForFinished(-1)
+        if self.batch_converter:
+            self.batch_converter.shutdown()
         self.save()
 
     def error(self, message):

@@ -227,6 +227,15 @@ Choose **Add → Add to library → ~/Music** for a one-time scan. This keeps th
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
 * On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinuxWinamp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinuxWinamp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
+### Audio tools in the 0.5.0 preview
+
+Select tracks in the playlist or library and right-click. The Modern Silver **File** menu also offers these tools.
+
+* **Convert selection…** saves copies in `~/Music` by default. Choose a format and use the field buttons to build a name such as `{album}/{track} - {title}`. Save the settings as a preset, then **Preview** the paths. Existing files are skipped. **Add to queue** appends only completed copies. [Conversion and metadata details](docs/winamp/tags.md#convert-a-selection)
+* **Scan ReplayGain** measures individual tracks or groups the selection by album. Select a whole album for an album measurement. Review the results, then choose **Save checked files** to update tags. WAV supports preview only. Opus stores R128 gains. [Scan and review](docs/winamp/sound.md#050-preview)
+
+Use **Audio output** in the playback menu to switch devices immediately, or **Ctrl+P** to choose and save a device. LinuxWinamp remembers the choice on PulseAudio and PipeWire-Pulse and returns to the system default if the device disconnects. The desktop default stays unchanged.
+
 ### Editing tags and artwork in the 0.5.0 preview
 
 Press **Alt+3** for one local file, or select several tracks and choose **Edit selected files**. Tick only the fields you want to change. Leaving a checked field empty removes that tag. Choose a JPEG or PNG to replace the embedded front cover. **Review changes** shows the proposed edits for each file before **Save**. You can [retry just the failed files](docs/winamp/tags.md#050-preview).
@@ -428,7 +437,7 @@ Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing add
 
 ### ReplayGain
 
-Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinuxWinamp reads existing tags during playback. It does not scan loudness or write new ReplayGain tags.
+Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinuxWinamp reads existing tags during playback. The [0.5.0 preview](#audio-tools-in-the-050-preview) also lets you scan files and review new tags before saving them.
 
 If the selected gain is missing, LinuxWinamp tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
 

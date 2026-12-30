@@ -1721,6 +1721,7 @@ class Editor(Panel):
                 if Path(src).is_file()
                 else ("Locate file", partial(self.w.locate_file, src))
             )
+        items.extend(self.w.audio_tools(tracks))
         items.extend([None, ("Remove", self.remove, "Del")])
         anchor = None
         if keyboard:
