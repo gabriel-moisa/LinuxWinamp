@@ -242,6 +242,7 @@ def fit(settings, screen=None, *, tool_screens=None):
         if bounds and key in floating
     }
     modern = settings.get("skin") == MODERN
+    library_height = settings.get("modern_library_height", 400) if modern else 238
     widths = {}
     heights = {}
     for key in PANELS:
@@ -270,7 +271,7 @@ def fit(settings, screen=None, *, tool_screens=None):
             if key == "library":
                 width, height = (
                     max(680, round(z * 2 * widths[key])),
-                    max(290, round(z * (400 if modern else 238))),
+                    max(290, round(z * library_height)),
                 )
             else:
                 width, height = round(z * widths[key]), round(z * heights[key])

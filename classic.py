@@ -325,8 +325,9 @@ class Classic(QWidget):
             skin_shaded=[],
             skin_floating=[],
             modern_visual=mode == "visual",
-            modern_width=806 if mode == "visual" else MODERN_WIDTH,
-            modern_vis_height=228 if mode == "visual" else VIS_HEIGHT,
+            modern_width=807 if mode == "visual" else MODERN_WIDTH,
+            modern_vis_height=230 if mode == "visual" else VIS_HEIGHT,
+            modern_library_height=349 if mode == "visual" else 400,
         )
         self.panels["eq"].config_tab = "eq"
         self.align_panels(True)

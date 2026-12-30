@@ -29,13 +29,6 @@ def change(panel, field, value):
 def frame(panel):
     p = panel.p
     extra = panel.logical_width - MODERN_WIDTH
-    if extra < 2:
-        for x, sx, width, dest in (
-            (0, 8, 12, 12),
-            (12, 20, 20, 330 + extra),
-            (342 + extra, 50, 12, 12),
-        ):
-            sprite(p, "drawer_bg", x, 0, sx, 17, width, 116, dw=dest)
     for x, sx, width, dest in ((14, 0, 10, 10), (24, 68, 10, 296), (320, 186, 20, 20)):
         sprite(p, "config_tabs", x, 0, sx, 17, width, 106, dw=dest)
     # Tabs overlap by three pixels. Paint the active tab last but keep hit areas distinct.

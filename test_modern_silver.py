@@ -232,6 +232,32 @@ class TestModernSilver(WindowCase):
         self.assertEqual(w.s["skin_scale"], 130)
         self.assertEqual(w.s["skin_module_scales"], {"eq": 167})
 
+    def test_wide_preset_and_inset_eq_keep_user_scale_and_resized_library(self):
+        w = self.w
+        self.open()
+        desk = w.desk
+        w.s.update(skin_module_scales={}, skin_scale=100)
+        with patch.object(w, "screen") as screen:
+            screen.return_value.availableGeometry.return_value = QRect(0, 0, 1920, 1280)
+            desk.modern_layout("visual")
+            eq = desk.panels["eq"]
+            library = desk.panels["library"]
+            self.assertEqual(desk.panels["main"].geometry(), QRect(0, 0, 807, 394))
+            self.assertEqual(eq.geometry(), QRect(0, 394, 807, 116))
+            self.assertEqual(eq.mask().boundingRect(), QRect(8, 0, 791, 116))
+            self.assertEqual(library.geometry(), QRect(0, 510, 807, 349))
+            desk.set_scale("main", 125)
+            self.assertEqual(library.height(), round(349 * 1.25))
+            self.assertEqual(eq.mask().boundingRect().x(), 10)
+            desk.modern_layout("library")
+            self.assertEqual(library.height(), 500)
+            desk.resize_panel("library", 881, 468)
+            desk.modern_layout("visual")
+            self.assertEqual(library.height(), 468)
+            self.assertEqual(w.s["skin_scale"], 125)
+            desk.detach("eq")
+            self.assertTrue(eq.mask().isEmpty())
+
     def sample_video(self):
         path = self.root / "sample.mp4"
         subprocess.run(

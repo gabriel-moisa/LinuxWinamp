@@ -92,6 +92,10 @@ class Panel(QWidget):
     def frame_region(self):
         """Return the visible region in widget pixels for this specific mode."""
         skin = self.desk.skin
+        if self.modern and self.key == "eq":
+            margin = round(modern.drawer_inset(self) * self.scale)
+            if margin:
+                return QRegion(self.rect().adjusted(margin, 0, -margin, 0))
         if self.s["skin_smooth"] and skin.artwork in render.STYLES:
             return None
         shape = skin.regions.get(self.key + ("_shade" if self.shaded else ""))
@@ -546,7 +550,7 @@ class Panel(QWidget):
             self.control(name, *rect.getRect(), click)
 
     def local(self, event):
-        if not self.mask().isEmpty():
+        if not self.modern and not self.mask().isEmpty():
             # Invert the mask's rounded edges at the centre of a widget pixel.
             # Truncation alone can miss the first visible column at 125%.
             pos = event.position().toPoint()
@@ -559,7 +563,7 @@ class Panel(QWidget):
         )
 
     def hit(self, point):
-        if not self.mask().isEmpty():
+        if not self.modern and not self.mask().isEmpty():
             shape = self.desk.skin.regions.get(self.key + ("_shade" if self.shaded else ""))
             if shape and not shape.contains(point):
                 return None
@@ -575,6 +579,8 @@ class Panel(QWidget):
             can_widen = self.modern and self.key in ("main", "playlist")
             return can_widen and event.position().x() >= self.width() - 5, False
         dx = self.width() - event.position().x()
+        if self.modern and self.key == "eq":
+            dx -= round(modern.drawer_inset(self) * self.scale)
         dy = self.height() - event.position().y()
         # The visible diagonal ends 19 px along one edge and 4 px in from
         # the other. The full corner square would cover the Library bolt.

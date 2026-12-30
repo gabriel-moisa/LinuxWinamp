@@ -191,10 +191,13 @@ def draw(panel):
 
         top = 18 if panel.isWindow() else 0
         margin = (panel.logical_width - MODERN_WIDTH) // 2
-        if margin > 0:
-            sprite(p, "drawer_bg", 0, top, 8, 17, 12, 116)
-            sprite(p, "drawer_bg", 12, top, 20, 17, 20, 116, dw=panel.logical_width - 24)
-            sprite(p, "drawer_bg", panel.logical_width - 12, top, 50, 17, 12, 116)
+        # A detached EQ has a full-width title bar. The attached drawer
+        # keeps the sheet's transparent eight-pixel gutters at either end.
+        inset = drawer_inset(panel)
+        edge = 12 + inset
+        sprite(p, "drawer_bg", 0, top, 8 - inset, 17, edge, 116)
+        sprite(p, "drawer_bg", edge, top, 20, 17, 20, 116, dw=panel.logical_width - 2 * edge)
+        sprite(p, "drawer_bg", panel.logical_width - edge, top, 50, 17, edge, 116)
         shifted(panel, top, modern_eq.draw, margin)
     elif key == "playlist":
         import modern_playlist
@@ -208,6 +211,10 @@ def draw(panel):
         p.fillRect(0, 18, panel.logical_width, panel.logical_height - 18, gradient(18, 42, *METAL))
         panel_box(p, QRectF(5, 18, 265, 34), "#233f72", "#101623", 3)
         panel.shortcuts()
+
+
+def drawer_inset(panel):
+    return 8 if not panel.isWindow() and not panel.shaded else 0
 
 
 def sprite(p, name, *args, **kwargs):
