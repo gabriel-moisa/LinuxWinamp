@@ -2717,6 +2717,7 @@ class Window(PlaylistEditor, Player):
             and isinstance(obj, QDialog)
             and obj.parentWidget() is self
             and not isinstance(obj, QFileDialog)
+            and not obj.isFullScreen()
             and QApplication.platformName() == "xcb"
             and not obj.property("lwPositioned")
         ):
@@ -3253,7 +3254,12 @@ class Window(PlaylistEditor, Player):
         for dialog in self.findChildren(PlayerDialog):
             if dialog.in_tray:
                 dialog.restore_from_tray()
-        target = QApplication.activeModalWidget() or self
+        target = QApplication.activeModalWidget()
+        if target is None and self.desk:
+            popup = self.desk.panels["main"].visual_window
+            if popup and popup.isVisible() and popup.isFullScreen():
+                target = popup
+        target = target or self
         target.raise_()
         target.activateWindow()
 

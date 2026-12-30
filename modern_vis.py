@@ -419,13 +419,16 @@ class _Reattach(QAbstractButton):
 
 class Visualizer(PlayerDialog):
     def __init__(self, panel):
-        super().__init__(panel.w)
+        # Mutter rejects fullscreen for transient dialogs, even if Qt reports
+        # success. Keep the Qt parent for tray handling but request a normal
+        # top-level window before its native surface is created.
+        super().__init__(panel.w, Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.panel = panel
         self.setWindowTitle("LinuxWinamp · " + panel.describe_control("Visualizations"))
         self.setMinimumSize(250, 126)
         self.resize(550, 310)
-        self.setWindowFlag(Qt.WindowType.WindowMaximizeButtonHint)
+        self.tray_geometry = None
         self.dock_button = _Reattach(self)
         panel.installEventFilter(self)
         self.finished.connect(self.reattach)
@@ -450,6 +453,41 @@ class Visualizer(PlayerDialog):
         if event.type() == QEvent.Type.WindowStateChange and hasattr(self, "dock_button"):
             self.dock_button.setVisible(not self.isFullScreen())
             self.panel.w.update_visuals()
+
+    def hideEvent(self, event):
+        # XWayland clears the fullscreen state when the surface is unmapped.
+        if self.in_tray and self.isFullScreen():
+            self.tray_geometry = self.normalGeometry()
+        super().hideEvent(event)
+
+    def restore_from_tray(self):
+        if self.tray_geometry is None:
+            return super().restore_from_tray()
+        self.in_tray = False
+        previous, self.tray_geometry = self.tray_geometry, None
+        if previous.isValid() and not self.isFullScreen():
+            self.setGeometry(previous)
+        self.showFullScreen()
+
+    def leave_fullscreen(self):
+        self.saved_rect = self.normalGeometry()
+        self.showNormal()
+        if not self.panel.w.wayland:
+            # Mutter sends a second resize when the title bar reappears.
+            # Only correct the case where it took space from the client.
+            QTimer.singleShot(100, self.restore_client_size)
+
+    def restore_client_size(self):
+        rect = self.saved_rect
+        if (
+            self.isVisible()
+            and not self.isFullScreen()
+            and not self.isMaximized()
+            and self.frameGeometry().size() == rect.size()
+            and self.size() != rect.size()
+            and self.screen().availableGeometry().contains(rect)
+        ):
+            self.setGeometry(rect)
 
     def reattach(self):
         self.panel.visual_window = None
@@ -482,7 +520,7 @@ class Visualizer(PlayerDialog):
         elif event.key() == Qt.Key.Key_Menu:
             settings(self.panel)
         elif self.isFullScreen() and event.key() == Qt.Key.Key_Escape:
-            self.showNormal()
+            self.leave_fullscreen()
         else:
             super().keyPressEvent(event)
 
@@ -503,7 +541,7 @@ def fullscreen(panel):
         # race the fullscreen request under an asynchronous window manager.
         panel.visual_window = Visualizer(panel)
     if panel.visual_window.isFullScreen():
-        panel.visual_window.showNormal()
+        panel.visual_window.leave_fullscreen()
     else:
         panel.visual_window.showFullScreen()
     panel.w.update_visuals()
@@ -683,11 +721,7 @@ def draw(panel):
             partial(settings, panel),
             glyph="settings",
         )
-        panel.control(
-            "Drawer:Dock" if detached else "Drawer:Full screen",
-            *box.getRect(),
-            callback if detached else partial(fullscreen, panel),
-        )
+        panel.control("Drawer:Full screen", *box.getRect(), partial(fullscreen, panel))
 
 
 def live(panel):
@@ -701,8 +735,9 @@ def live(panel):
             )
             target.moveCenter(box.center())
             p.drawImage(target, image)
-    elif panel.video_page or panel.visual_window:
-        name = "Open files" if panel.video_page and not w.video_seen else "Dock"
-        label(p, box, w.t(name), 12, "#d4e6ff")
+    elif panel.video_page:
+        label(p, box, w.t("Dock" if w.video_seen else "Open files"), 12, "#d4e6ff")
+    elif panel.visual_window:
+        label(p, box, w.t("Full screen") + "   F11", 12, "#d4e6ff")
     else:
         visual(p, panel, box)

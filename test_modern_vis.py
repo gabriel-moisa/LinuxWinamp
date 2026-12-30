@@ -1,5 +1,7 @@
 """Live Modern drawer, detached renderer and video toolbar checks."""
 
+import shutil
+import subprocess
 import unittest
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -132,6 +134,59 @@ class TestModernDrawer(WindowCase):
         QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=center * main.scale)
         self.app.processEvents()
 
+    def check_fullscreen(self, popup):
+        self.assertEqual(popup.windowType(), Qt.WindowType.Window)
+        self.assertIs(popup.parentWidget(), self.w)
+        wait_for(lambda: popup.isFullScreen() and popup.isVisible())
+        # Qt can report fullscreen while Mutter is rejecting a transient dialog.
+        # Plain Xvfb has no window manager to apply the requested geometry.
+        platform = self.app.platformName()
+        if platform == "xcb" and shutil.which("xprop"):
+            wm = subprocess.check_output(["xprop", "-root", "_NET_SUPPORTING_WM_CHECK"])
+            if b"(WINDOW)" not in wm:
+                return
+        elif platform != "wayland":
+            return
+        wait_for(lambda: popup.size() == popup.screen().size())
+        QTest.qWait(200)
+        self.assertTrue(popup.isFullScreen())
+        self.assertEqual(popup.size(), popup.screen().size())
+        self.assertFalse(popup.dock_button.isVisible())
+
+    def test_detached_picture_enters_fullscreen_and_only_the_reattach_button_docks(self):
+        main = self.open_drawer()
+        self.w.s["always_on_top"] = True
+        self.w.apply_on_top(self.w)
+        modern_vis.select(main, "AVS")
+        self.click(main, "Detach")
+        popup = main.visual_window
+        wait_for(popup.isVisible)
+        self.assertNotIn("Drawer:Dock", main.controls)
+        self.click(main, "Drawer:Full screen")
+        self.assertIs(main.visual_window, popup)
+        self.check_fullscreen(popup)
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        wait_for(lambda: not popup.isFullScreen() and popup.dock_button.isVisible())
+        QTest.mouseClick(popup.dock_button, Qt.MouseButton.LeftButton)
+        self.assertIsNone(main.visual_window)
+        self.assertEqual(modern_vis.mode(main), "AVS")
+
+    def test_tray_restore_keeps_the_visualizer_fullscreen(self):
+        main = self.open_drawer()
+        self.click(main, "Full screen")
+        popup = main.visual_window
+        self.check_fullscreen(popup)
+        with patch.object(self.w, "has_tray", return_value=True):
+            self.w.minimize()
+            QTest.qWait(250)
+            self.assertFalse(popup.isVisible())
+            self.w.reveal()
+            self.check_fullscreen(popup)
+            self.assertIs(main.visual_window, popup)
+        QTest.keyClick(popup, Qt.Key.Key_Escape)
+        wait_for(lambda: not popup.isFullScreen() and popup.dock_button.isVisible())
+        self.assertIsNone(popup.tray_geometry)
+
     def test_live_aurora_survives_detach_pause_fullscreen_and_docking(self):
         w = self.w
         main = self.open_drawer(806)
@@ -158,7 +213,7 @@ class TestModernDrawer(WindowCase):
         QTest.keyClick(window, Qt.Key.Key_Escape)
         self.click(main, "Pause")
         wait_for(lambda: animation.frame is not frozen)
-        self.click(main, "Drawer:Dock")
+        self.click(main, "Dock")
         self.assertIsNone(main.visual_window)
         self.assertIs(main.animation, animation)
         self.assertIs(w.engine.current, deck)
@@ -197,7 +252,7 @@ class TestModernDrawer(WindowCase):
         modern_vis.select(main, "Pulse Ring")
         QTest.keyClick(main, Qt.Key.Key_F11)
         popup = main.visual_window
-        wait_for(lambda: popup.isFullScreen() and popup.isVisible())
+        self.check_fullscreen(popup)
         self.assertFalse(popup.dock_button.isVisible())
         for name in EFFECTS:
             with self.subTest(name=name):
