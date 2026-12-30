@@ -1,4 +1,4 @@
-"""Exercise the installed player on both sides of a disposable package upgrade."""
+"""Exercise the installed player on a clean profile and a disposable upgrade."""
 
 import json
 import os
@@ -18,7 +18,7 @@ def main():
         or not root.name.startswith("upgrade-")
     ):
         raise SystemExit("Use a new private fixture under /tmp.")
-    if action == "seed":
+    if action in ("seed", "fresh"):
         root.mkdir(mode=0o700)
     elif action != "check" or not (root / "expected.json").is_file():
         raise SystemExit("Missing baseline profile.")
@@ -91,7 +91,32 @@ def main():
 
     from linuxwinamp import Window, application
     from playlist_folder import scan
+    from skin import MODERN
     from smart import PRESETS
+    from themes import MODERN_PRESETS
+
+    if action == "fresh":
+        assert not store.path.exists() and not store.backup.exists()
+        app = application()
+        window = Window()
+        try:
+            window.show()
+            app.processEvents()
+            assert window.s["skin"] == MODERN and window.desk.skin.artwork == MODERN
+            assert window.s["color_theme"] == "Good Ol' Winamp"
+            assert window.colors == MODERN_PRESETS["Good Ol' Winamp"]
+            assert window.s["skin_scale"] == 0 and not window.s["skin_module_scales"]
+            panel = window.desk.panels["main"]
+            assert panel.isVisible() and panel.scale > 0 and not panel.grab().isNull()
+        finally:
+            window.shutdown()
+        assert store.path.is_file()
+        saved = store.load()
+        assert not store.damaged and not store.recovered
+        assert saved["skin"] == MODERN and saved["color_theme"] == "Good Ol' Winamp"
+        assert saved["skin_scale"] == 0
+        print(f"Installed {VERSION} opened Modern Silver with Good Ol' Winamp and automatic zoom.")
+        return
 
     expected = json.loads(previous.read_bytes())
     baseline = (root / "version").read_text()
@@ -119,6 +144,9 @@ def main():
     window = Window()
     try:
         window.show()
+        assert window.s["skin"] == "" and window.desk is None
+        assert window.s["color_theme"] == "" and window.colors is None
+        assert window.s["skin_scale"] == expected["skin_scale"]
         window.switch("Library")
         window.rate([source], 4)
         window.s["smart_views"]["Stars"] = PRESETS["Liked but overlooked"]
@@ -163,6 +191,7 @@ def main():
     assert saved["startup_requests"] == "Evening"
     reopened = Window()
     try:
+        assert reopened.desk is None and reopened.colors is None
         assert reopened.requests.pending == [2]
         assert reopened.engine.current is None and reopened.index == 1
     finally:

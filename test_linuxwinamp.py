@@ -64,9 +64,9 @@ from playback_order import ShuffleOrder
 from playlists import PlaylistWriter, export_list, read_playlist
 from radio import StreamSession, configure_hls
 from replaygain import Adjustment, choose_adjustment, comment_gains
-from skin import SHEETS, Skin
+from skin import MODERN, SHEETS, Skin
 from skin_render import STYLES
-from state import StateStore, defaults, stage_playlists, validate
+from state import StateStore, config_path, defaults, layout_defaults, stage_playlists, validate
 from tag_editor import signature, write_tags
 from tray import Indicator
 
@@ -1372,6 +1372,29 @@ class TestState(unittest.TestCase):
         self.assertEqual(state["playlists"], {"Valid": [DEMO, DEMO]})
         self.assertEqual(len(state["history"]), 500)
 
+    def test_only_new_profiles_receive_modern_silver_and_its_palette(self):
+        self.assertTrue(self.store.fresh)
+        self.assertEqual(self.initial["skin"], MODERN)
+        self.assertEqual(self.initial["color_theme"], "Good Ol' Winamp")
+        self.assertEqual(self.initial["skin_scale"], 0)
+        for raw, skin, colors in (
+            ({"volume": 45}, "", ""),
+            ({"skin": "", "color_theme": "Forest"}, "", "Forest"),
+            ({"skin": MODERN}, MODERN, ""),
+            ({"skin": MODERN, "color_theme": "Blues"}, MODERN, "Blues"),
+            ({"skin": "/music/silver.wsz"}, "/music/silver.wsz", ""),
+        ):
+            settings = validate(dict(raw, skin_scale=130))
+            self.assertEqual((settings["skin"], settings["color_theme"]), (skin, colors))
+            self.assertEqual(settings["skin_scale"], 130)
+        self.path.parent.mkdir()
+        self.store.backup.write_text('{"skin":"","skin_scale":125}')
+        recovered = self.store.load()
+        self.assertTrue(self.store.recovered)
+        self.assertFalse(self.store.fresh)
+        self.assertEqual((recovered["skin"], recovered["color_theme"]), ("", ""))
+        self.assertEqual(recovered["skin_scale"], 125)
+
     def test_recover_backup_without_losing_damaged_file(self):
         self.initial["queue"] = [DEMO, DEMO, "你好"]
         self.store.write(self.initial)
@@ -1394,7 +1417,7 @@ class TestState(unittest.TestCase):
     def test_first_save_and_missing_or_invalid_files(self):
         self.path.parent.mkdir()
         self.path.write_bytes(b"not valid JSON")
-        self.assertEqual(self.store.load(), self.initial)
+        self.assertEqual(self.store.load(), defaults(fresh=False))
         self.assertTrue(self.store.damaged)
         self.assertFalse(self.store.recovered)
         self.store.write(self.initial)
@@ -1885,7 +1908,7 @@ class TestShuffleOrder(unittest.TestCase):
 
 class TestPanelLayout(unittest.TestCase):
     def test_classic_scale_shared_edges_with_no_rounding_gaps(self):
-        settings = defaults()
+        settings = layout_defaults()
         settings.update(
             skin_panels=["eq", "playlist", "library"],
             skin_scale=100,
@@ -1937,6 +1960,8 @@ class TestPanelLayout(unittest.TestCase):
 
 
 class WindowCase(unittest.TestCase):
+    fresh_profile = False
+
     @classmethod
     def setUpClass(cls):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
@@ -1957,6 +1982,11 @@ class WindowCase(unittest.TestCase):
         env = patch.dict(os.environ, HOME=temp.name, XDG_CONFIG_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
+        if not self.fresh_profile:
+            # Start regular-window tests in an existing single-window profile.
+            path = config_path()
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text('{"skin":"","color_theme":""}')
         self.w = Window()
         self.w.show()
         # A standalone Xvfb display has no window manager to grant focus.
@@ -1994,6 +2024,57 @@ class WindowCase(unittest.TestCase):
         self.w = Window()
         self.w.show()
         return self.w
+
+
+class TestFirstSkin(WindowCase):
+    fresh_profile = True
+
+    def test_new_window_and_restart_then_choose_regular(self):
+        w = self.w
+        self.assertEqual(w.desk.skin.path, MODERN)
+        self.assertEqual(w.colors, themes.MODERN_PRESETS["Good Ol' Winamp"])
+        self.assertEqual(w.s["skin_scale"], 0)
+        self.assertTrue(all(w.desk.panels[k].isVisible() for k in ("main", "eq", "playlist")))
+        w = self.reopen()
+        self.assertEqual(w.desk.skin.path, MODERN)
+        self.assertEqual(w.s["color_theme"], "Good Ol' Winamp")
+        w.desk.change("skin_scale", 130)
+        w.set_skin("")
+        w.set_colors("")
+        w = self.reopen()
+        self.assertIsNone(w.desk)
+        self.assertIsNone(w.colors)
+        self.assertEqual(w.s["skin_scale"], 130)
+
+    def test_launch_with_archive_uses_its_original_colors(self):
+        path = self.classic_skin()
+        self.w.open_items([path], startup=True)
+        self.assertEqual(self.w.desk.skin.path, path)
+        self.assertIsNone(self.w.colors)
+        self.w.set_colors("Forest")
+        w = self.reopen()
+        w.open_items([path], startup=True)
+        self.assertEqual(w.colors, themes.BUILTIN["Forest"])
+
+    def test_first_platform_matches_saved_skin_and_honors_overrides(self):
+        with patch.dict(
+            os.environ,
+            QT_QPA_PLATFORM="",
+            WAYLAND_DISPLAY="wayland-test",
+            XDG_SESSION_TYPE="wayland",
+            DISPLAY=":9",
+        ):
+            self.assertEqual(classic_platform([]), ["-platform", "xcb;wayland"])
+            self.w.save()
+            self.assertEqual(classic_platform([]), ["-platform", "xcb;wayland"])
+            self.w.config.unlink()
+            self.w.config.with_suffix(".json.bak").write_text('{"skin":""}')
+            self.assertEqual(classic_platform([]), ["-platform", "wayland;xcb"])
+            self.w.config.with_suffix(".json.bak").unlink()
+            os.environ["DISPLAY"] = ""
+            self.assertEqual(classic_platform([]), ["-platform", "wayland"])
+            os.environ["QT_QPA_PLATFORM"] = "wayland"
+            self.assertEqual(classic_platform([]), [])
 
 
 class TestLinuxWinamp(WindowCase):

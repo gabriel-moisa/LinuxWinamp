@@ -282,9 +282,12 @@ class Window(PlaylistEditor, Player):
         else:
             self.exec_menu(menu, self.skins_btn)
 
-    def open_items(self, items):
+    def open_items(self, items, *, startup=False):
         if len(items) == 1 and not web(items[0]) and items[0].lower().endswith(".wsz"):
             self.set_skin(items[0])
+            # A skin opened explicitly on first launch supplies its own palette.
+            if startup and self.state_writer.store.fresh and self.s["skin"] == items[0]:
+                self.set_colors("")
             return
         super().open_items(items)
 
@@ -3335,11 +3338,19 @@ def classic_platform(args):
     if not active:
         # Qt chooses its platform before Window reads the session. Limit this
         # preliminary check to the settings header, before the collections.
-        try:
-            with config_path().open("rb") as stream:
-                active = bool(re.search(rb'"skin"\s*:\s*"[^"]', stream.read(4096)))
-        except OSError:
-            active = False
+        path = config_path()
+        for source in (path, path.with_suffix(".json.bak")):
+            try:
+                with source.open("rb") as stream:
+                    active = bool(re.search(rb'"skin"\s*:\s*"[^"]', stream.read(4096)))
+            except FileNotFoundError:
+                continue
+            except OSError:
+                active = False
+            break
+        else:
+            # The first launch opens Modern Silver, which supports edge snapping.
+            active = True
     return ["-platform", ";".join(platforms(os.environ, active))]
 
 
@@ -3376,7 +3387,7 @@ def main(name, items):
     window.show()
     window.sync()
     if items:
-        window.open_items(items)
+        window.open_items(items, startup=True)
     show_associations(window)
     return run_player(app, window)
 

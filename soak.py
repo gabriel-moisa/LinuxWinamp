@@ -81,9 +81,9 @@ def switch_view(w, mode, skin):
         w.toggle_visual()
         w.set_transparency(35)
     elif mode == "classic":
-        if not w.desk:
+        if not w.desk or w.desk.skin.path != skin:
             w.set_skin(skin, startup=True)
-        if not w.desk:
+        if not w.desk or w.desk.skin.path != skin:
             raise ValueError(f"Unable to load skin {skin}")
         w.desk.change("skin_scale", 125)
     elif mode == "shaded":
@@ -158,6 +158,8 @@ def main():
         app = application()
         w = Window()
         w.show()
+        if args.cycle_ui:
+            switch_view(w, "normal", skin)
         if skin and not args.cycle_ui:
             switch_view(w, "classic", skin)
         if args.background:

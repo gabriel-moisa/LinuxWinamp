@@ -8,7 +8,9 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ## Quick start
 
-**0.5.2 preview** · Modern Silver uses its original EQ layout with sharper controls and live gain readings. [Save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists). The first launch uses the **LinuxWinamp** layout. Choose **Ctrl+Alt+W → Modern Silver** to switch skins. Later launches remember your choice.
+**0.5.2 preview** · New profiles open in [Modern Silver](#modern-silver) with the **Good Ol' Winamp** color theme and automatic zoom. Upgrading keeps your saved skin, colors and zoom. For the regular single-window player, press **Ctrl+Alt+W** and choose **LinuxWinamp**.
+
+Modern Silver keeps its original EQ layout with sharper controls and live gain readings. You can also [save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists).
 
 **New in [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Adjust one [EQ band](#equalizer-and-windows-presets) with the wheel or hold **Shift** for 0.1 dB steps. Modern Silver shows the live gain and active preset. When you [dock panels](#winamp-classic-skins-and-windows) above or below each other, they center automatically within a 10% margin.
 
@@ -20,7 +22,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 ![LinuxWinamp Modern Silver with Northern Lights, the equalizer and a sample library](docs/winamp/linuxwinamp-0.4.3.png)
 
-**New in 0.4.2** · Press **Ctrl+Alt+W → Modern Silver** for a built-in silver player, blue displays, a playlist editor and a media library with a navigation tree. [Three layouts](#modern-silver) arrange these windows for music, EQ adjustments or video and visualizations.
+**New in 0.4.2** · Press **Ctrl+Alt+W → Modern Silver** for a built-in player with a playlist editor and a media library with a navigation tree. [Three layouts](#modern-silver) arrange these windows for music, EQ adjustments or video and visualizations.
 
 **New in 0.4.1** · [Preview Classic skins](#winamp-classic-skins-and-windows), manage copies and use **Alt+W** to hide just the player. Long titles, shaped controls and the Library and Thinger frames now follow the selected skin more closely. Apple Lossless tracks with a missing bitrate can display their average audio bitrate.
 
@@ -36,11 +38,11 @@ To try a separate profile alongside your regular player, use `linuxwinamp --prev
 
 Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). On Arch Linux or CachyOS, [install the pacman package](#install-on-arch-linux-or-cachyos). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
-On first launch, press **Play** to hear the included 36-second demo. Drag in a music folder or press **Ctrl+L** to open a radio stream. Press **Ctrl+P** to choose one of 12 interface languages. The default is English. The regular interface follows your desktop’s light or dark preference until you choose a theme.
+On first launch, press **Play** to hear the included 36-second demo. Drag in a music folder or press **Ctrl+L** to open a radio stream. Press **Ctrl+P** to choose one of 12 interface languages. The default is English.
 
 | I want to… | Guide |
 | --- | --- |
-| Arrange the player and equalizer | [Classic skins and docking](#winamp-classic-skins-and-windows) · [Colors](#colors) · [Transparency](#transparency) |
+| Arrange the player and equalizer | [Modern Silver](#modern-silver) · [Classic skins and docking](#winamp-classic-skins-and-windows) · [Colors](#colors) · [Transparency](#transparency) |
 | Organize my music | [Library](#playback-and-library) · [Watched folders](#watched-folders) · [Smart Views](#smart-views) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
 | Listen to a station or adjust the sound | [Internet radio](#internet-radio) · [Equalizer](#equalizer-and-windows-presets) · [ReplayGain](#replaygain) |
 | Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
@@ -326,6 +328,8 @@ Choose **Transparency** in the main menu or right-click a classic panel. Presets
 
 ### Windows
 
+Choose **Ctrl+Alt+W → LinuxWinamp** for the regular interface. The active palette follows you when you switch skins. Choose **Colors → Original colors** to use the regular player’s light or dark theme, which follows your desktop by default.
+
 The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the LinuxWinamp icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
 
 LinuxWinamp remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
@@ -334,14 +338,16 @@ LinuxWinamp remembers the normal window size and maximized state on exit. The eq
 
 **0.5.0** · The full player and compact bar share the same playback symbols. Buttons keep a clear margin around each icon when you hover or press. The clock, menus, playlist and EQ labels follow both skin zoom and desktop scaling. Try [the visual checks](docs/winamp/modern-silver.md#other-checks) at 130% with **Good Ol' Winamp**.
 
-Press **Ctrl+Alt+W → Modern Silver**. At **100%** the player starts at **354 × 164**. Drag its right edge to widen the display at the same zoom. Switching skins keeps the current track and queue. **Ctrl+Alt+W → LinuxWinamp** returns to the regular interface.
+To try the 0.5.2 look in an existing profile, choose **Ctrl+Alt+W → Modern Silver**. In the **CONFIG** drawer, open **Color Themes** and double-click **Good Ol' Winamp**. Choose **Options → Scale → Automatic** to let the player fit your screen. Switching skins keeps the current track and queue.
+
+At **100%** the player starts at **354 × 164**. Drag its right edge to widen the display at the same zoom.
 
 For the familiar two-column layout, choose **Options → Layouts → Modern Silver → Media Library**. The playlist sits beside the player and the Library spans both windows. **Equalizer** opens the lower drawer with the playlist on the right. **Visualizations** widens the player, centers the EQ, hides the playlist and opens the Library below. Save a custom arrangement with **Layouts → Save layout** before applying a preset.
 
 * **CONFIG** or the arrow below it opens and closes the lower drawer. The lower arrow closes it too. **Alt+G** takes you to the **Equalizer** tab or hides it when already selected. Hiding the drawer leaves the audio settings active.
-* The small **EQ** indicator on the blue display and **ON** switch EQ processing on and off. **PRESETS → Browse presets…** opens the list. Double-click a name or press **Load** to apply it. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported curves keep their own preamp.
-* **Options** in the drawer controls docking, menu behavior, WindowShade and playback settings. In **Color Themes**, select a theme and press **Switch** or double-click it. **Default** restores the original colors. The drawer includes 66 Winamp Modern variants along with LinuxWinamp and custom palettes.
-* Click the analyzer on the right of the blue display to cycle through **Spectrum Analyzer → Oscilloscope → VU Meter → Disabled**. Right-click it to adjust bar and peak speeds, VU smoothing or the oscilloscope style. The same menu is available on wide WindowShade strips. Hold **Ctrl+Alt+Shift** and click the meter to mirror it for this session. The VU bars follow left and right output levels, including balance and mute. Widen the player to 530 pixels at 100% to reveal **BEAT**. Click it to pause or resume those two meters.
+* The small **EQ** indicator on the main display and **ON** switch EQ processing on and off. **PRESETS → Browse presets…** opens the list. Double-click a name or press **Load** to apply it. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported curves keep their own preamp.
+* **Options** in the drawer controls docking, menu behavior, WindowShade and playback settings. In **Color Themes**, select a theme and press **Switch** or double-click it. **Default** restores Modern Silver’s original blue displays. The drawer includes 66 Winamp Modern variants along with LinuxWinamp and custom palettes.
+* Click the analyzer on the right of the main display to cycle through **Spectrum Analyzer → Oscilloscope → VU Meter → Disabled**. Right-click it to adjust bar and peak speeds, VU smoothing or the oscilloscope style. The same menu is available on wide WindowShade strips. Hold **Ctrl+Alt+Shift** and click the meter to mirror it for this session. The VU bars follow left and right output levels, including balance and mute. Widen the player to 530 pixels at 100% to reveal **BEAT**. Click it to pause or resume those two meters.
 * **VIDEO/VIS** toggles the upper drawer. **Ctrl+Shift+K** opens the visualizer or closes it when active. Choose **Spectrum**, **Waveform** or **Aurora** under **View → Visualizations**. Choose **MilkDrop** or **AVS** in the same menu to load a built-in effect or a [compatible local preset](docs/winamp/visuals.md#modern-silver-in-043). **CONFIG → Options → VIS BUTTON** also opens the controls. The arrow buttons cycle effects within the current group. **Random** changes the effect every 15 seconds during playback. **Detach** opens a separate window and **Dock** brings it back. **Alt+V** opens the video page even before a movie is playing. During video playback it toggles the separate video window. The TV button opens a stream address. Video supports 1×, 2× and full screen.
 * **PL** and **ML** toggle the playlist and Library. Double-click either the player or playlist title bar to switch to its 25-pixel WindowShade strip. Drag the seek handle on either strip to move through a track.
 * In the Library choose **Local Media → Audio** to browse artists and albums. Click column headings to sort by track count or year. Select a track to inspect its format, length and bitrate. **Clear Search** removes the text filter. **Play** starts a selection and **Enqueue** adds it to the queue. **Hide Info** frees up space for more rows. Narrow windows switch to tabs.

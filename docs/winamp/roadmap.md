@@ -130,6 +130,7 @@ See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 
 ## 0.5.2 · Saved requests and playlist imports
 
+- [x] Start new profiles in [Modern Silver](../../README.md#modern-silver) with **Good Ol' Winamp** colors and automatic zoom. Preserve the saved skin, colors and zoom on upgrade. Keep the [regular interface](../../README.md#windows) available through **Ctrl+Alt+W → LinuxWinamp**.
 - [x] Keep the original Modern Silver EQ layout with sharper controls, live readings, wheel adjustments and the active preset. [Drawer checks](../../test_modern_eq.py)
 - [x] REQ-07 · Save named copies of pending requests. Restore matching occurrences on demand or optionally at startup without starting playback. [State and playback tests](../../test_request_lists.py)
 - [x] REQ-08 · Send selected tracks or visible Smart View results to the front or end of the pending list, or play them now. Keep the source view and selection. [Library tests](../../test_saved_requests.py)

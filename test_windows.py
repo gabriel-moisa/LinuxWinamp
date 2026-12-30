@@ -11,14 +11,14 @@ from PyQt6.QtWidgets import QApplication, QMenu
 
 from panel_layout import extent, fit, seam, snap_target
 from skin_render import SILVER
-from state import StateStore, defaults, validate
+from state import StateStore, layout_defaults, validate
 from test_linuxwinamp import WindowCase, wait_for
 
 
 class TestScreenFit(unittest.TestCase):
     def test_tall_playlist_trims_viewport_before_changing_zoom(self):
         screen = QRect(0, 0, 1920, 1040)
-        s = defaults()
+        s = layout_defaults()
         s.update(skin_scale=175, skin_sizes={"playlist": [775, 1010]})
         expected = deepcopy(s)
         z, panels, _ = fit(s, screen)
@@ -34,7 +34,7 @@ class TestScreenFit(unittest.TestCase):
         self.assertEqual(sizes["playlist"], (775, 1010))
 
     def test_wide_editor_loses_columns_before_changing_zoom(self):
-        s = defaults()
+        s = layout_defaults()
         s.update(skin_scale=150, skin_wide=True, skin_sizes={"playlist": [1100, 380]})
         for aligned in (False, True):
             with self.subTest(aligned=aligned):
@@ -48,7 +48,7 @@ class TestScreenFit(unittest.TestCase):
                 self.assertEqual(s["skin_sizes"]["playlist"], [1100, 380])
 
     def test_floating_tools_do_not_shrink_with_a_crowded_stack(self):
-        s = defaults()
+        s = layout_defaults()
         s.update(
             skin_scale=200,
             skin_panels=["eq", "playlist", "thinger", "library"],
@@ -64,7 +64,7 @@ class TestScreenFit(unittest.TestCase):
         self.assertEqual(sizes["eq"], (550, 232))
 
     def test_detached_windows_fit_their_own_screen(self):
-        s = defaults()
+        s = layout_defaults()
         s.update(
             skin_scale=200,
             skin_panels=["eq", "playlist"],
@@ -89,7 +89,7 @@ class TestScreenFit(unittest.TestCase):
         self.assertEqual(s, original)
 
     def test_rounding_keeps_a_shared_edge_on_a_small_display(self):
-        s = defaults()
+        s = layout_defaults()
         s.update(
             skin_panels=["playlist"],
             skin_sizes={"main": [550, 232]},
@@ -104,7 +104,7 @@ class TestScreenFit(unittest.TestCase):
             self.assertEqual(editor.right() + 1, width)
 
     def test_panel_inside_recess_stays_attached(self):
-        s = defaults()
+        s = layout_defaults()
         s.update(
             skin_panels=["thinger", "library"],
             skin_scale=125,

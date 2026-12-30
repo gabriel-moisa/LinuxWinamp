@@ -1,6 +1,8 @@
 # LinuxWinamp
 
-**În testare pentru 0.5.2** · Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio). La prima pornire apare interfața **LinuxWinamp**. Alege **Ctrl+Alt+W → Modern Silver** pentru a schimba skinul. Playerul reține alegerea.
+**În testare pentru 0.5.2** · Pe un profil nou, playerul pornește cu [Modern Silver](#ferestre-skinuri-și-culori), tema de culori **Good Ol' Winamp** și scara automată. La actualizare se păstrează skinul, culorile și scara pe care le-ai ales. Pentru interfața obișnuită, cu o singură fereastră, apasă **Ctrl+Alt+W** și alege **LinuxWinamp**.
+
+Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio).
 
 **Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Winamp feature inventory and implementation plan (English)](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md)
 
@@ -18,7 +20,7 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 ![LinuxWinamp Modern Silver cu Northern Lights, egalizator și bibliotecă demonstrativă](docs/winamp/linuxwinamp-0.4.3.png)
 
-**Noutăți în 0.4.2** · Apasă **Ctrl+Alt+W** și alege **Modern Silver**. Skinul are afișaj albastru, meniuri, egalizator și bibliotecă cu navigare laterală. Este inclus în LinuxWinamp și nu necesită o arhivă.
+**Noutăți în 0.4.2** · Apasă **Ctrl+Alt+W** și alege **Modern Silver**. Skinul are meniuri, egalizator și bibliotecă cu navigare laterală. Este inclus în LinuxWinamp și nu necesită o arhivă.
 
 **Noutăți în 0.4.1** · Poți previzualiza skinuri Classic și gestiona copiile importate. Cu **Alt+W** ascunzi doar playerul și lași celelalte ferestre deschise. Am îmbunătățit afișarea titlurilor lungi, a butoanelor și a ramelor pentru Bibliotecă și Thinger. Pentru piesele Apple Lossless fără bitrate declarat, playerul poate calcula media în kbps din datele audio.
 
@@ -178,12 +180,16 @@ Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încar
 
 **0.5.0** · În Modern Silver, playerul și bara compactă folosesc aceleași pictograme de redare. Conturul butonului lasă spațiu în jurul pictogramei și când treci cu mouse-ul peste ea sau o apeși. Ceasul, meniurile, playlistul și etichetele egalizatorului țin cont atât de scara skinului, cât și de cea a desktopului. Poți [verifica aspectul](docs/winamp/modern-silver.md#other-checks) la 130% cu tema **Good Ol' Winamp**.
 
-Apasă **Ctrl+Alt+W → Modern Silver**. La **100%**, playerul pornește de la **354 × 164**. Trage de marginea din dreapta ca să lărgești afișajul fără să mărești butoanele. În meniul **Opțiuni**, deschide submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea lată cu egalizatorul centrat și biblioteca dedesubt. Ultima variantă ascunde playlistul. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
+Ca să încerci aspectul din 0.5.2 pe un profil existent, alege **Ctrl+Alt+W → Modern Silver**. În panoul **CONFIG**, deschide fila **Color Themes** și dă dublu clic pe **Good Ol' Winamp**. Alege **Opțiuni → Scară → Automat** pentru a adapta dimensiunea playerului la ecran.
+
+Cu **Ctrl+Alt+W → LinuxWinamp** revii la interfața obișnuită. Playerul păstrează paleta activă când schimbi skinul. Alege **Culori → Culori originale** pentru a folosi tema luminoasă sau întunecată a interfeței obișnuite.
+
+La **100%**, playerul pornește de la **354 × 164**. Trage de marginea din dreapta ca să lărgești afișajul fără să mărești butoanele. În meniul **Opțiuni**, deschide submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea lată cu egalizatorul centrat și biblioteca dedesubt. Ultima variantă ascunde playlistul. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
 
 * **CONFIG** și săgeata de sub el afișează sau ascund panoul de jos. Săgeata din partea de jos îl închide. **Alt+G** deschide fila **Equalizer** sau o ascunde dacă e deja selectată. Ascunderea panoului păstrează reglajele audio.
-* **EQ** de pe afișajul albastru și **ON** activează sau dezactivează procesarea sunetului. Apasă **PRESETS** și deschide lista de presetări. Dă dublu clic pe nume sau apasă **Încarcă**. Toate cele 50 de presetări incluse fixează preamplificarea la **0,0 dB**. Cele salvate sau importate păstrează valoarea proprie.
-* În **Options** poți regla alipirea, meniurile și modul compact. În **Color Themes** alege o temă și apasă **Switch** sau dă dublu clic pe ea. Ai la dispoziție 66 de variante Winamp Modern, pe lângă paletele LinuxWinamp și cele proprii. **Default** restabilește culorile inițiale.
-* Dă clic pe analizorul din dreapta afișajului albastru pentru a trece de la spectru la osciloscop, apoi la vumetru și la afișaj oprit. Cu clic dreapta reglezi viteza barelor și a vârfurilor, netezirea vumetrului și stilul osciloscopului. Ține apăsat **Ctrl+Alt+Shift** și dă clic pentru a oglindi afișajul în sesiunea curentă. Vumetrul urmărește separat cele două canale după reglarea volumului și a balansului. De la 530 de pixeli lățime la 100% apare și **BEAT**. Dă clic pe el pentru a opri sau a reporni indicatoarele.
+* **EQ** de pe afișajul principal și **ON** activează sau dezactivează procesarea sunetului. Apasă **PRESETS** și deschide lista de presetări. Dă dublu clic pe nume sau apasă **Încarcă**. Toate cele 50 de presetări incluse fixează preamplificarea la **0,0 dB**. Cele salvate sau importate păstrează valoarea proprie.
+* În **Options** poți regla alipirea, meniurile și modul compact. În **Color Themes** alege o temă și apasă **Switch** sau dă dublu clic pe ea. Ai la dispoziție 66 de variante Winamp Modern, pe lângă paletele LinuxWinamp și cele proprii. **Default** restabilește afișajele albastre originale din Modern Silver.
+* Dă clic pe analizorul din dreapta afișajului principal pentru a trece de la spectru la osciloscop, apoi la vumetru și la afișaj oprit. Cu clic dreapta reglezi viteza barelor și a vârfurilor, netezirea vumetrului și stilul osciloscopului. Ține apăsat **Ctrl+Alt+Shift** și dă clic pentru a oglindi afișajul în sesiunea curentă. Vumetrul urmărește separat cele două canale după reglarea volumului și a balansului. De la 530 de pixeli lățime la 100% apare și **BEAT**. Dă clic pe el pentru a opri sau a reporni indicatoarele.
 * **VIDEO/VIS** deschide panoul superior. **Ctrl+Shift+K** afișează sau ascunde vizualizarea. Poți alege spectrul, forma de undă sau Aurora. În meniul de vizualizări, alege **MilkDrop** sau **AVS** pentru a încărca presetări incluse sau fișiere locale compatibile. Presetările cu shadere, scripturi AVS sau module externe nu sunt acceptate. **Alt+V** deschide pagina video chiar înainte să alegi un film. În timpul redării video, comanda afișează sau ascunde fereastra video separată. Butonul TV deschide dialogul pentru adresa unui flux. **PL** și **ML** deschid playlistul și biblioteca. Dă dublu clic pe bara de titlu a playerului sau a playlistului pentru modul compact.
 * În bibliotecă alege **Audio** pentru a filtra după artist și album. **Alt+A** deschide coperta piesei selectate din biblioteca locală sau a celei redate. Dă clic pe miniatură pentru a urmări selecția într-o fereastră redimensionabilă. Imaginile provin din fișierele audio sau din folderul lor. În timpul redării unui post de radio, meniul **Vizualizare** îți permite să deschizi informațiile despre post și să copiezi adresa. **Ctrl+P** deschide preferințele.
 

@@ -48,6 +48,7 @@ if [[ -f /previous.deb ]]; then
     python3 -IB /checkout/check-upgrade.py seed /tmp/upgrade-prior
 fi
 dpkg --no-triggers --install /linuxwinamp.deb
+python3 -IB /checkout/check-upgrade.py fresh /tmp/upgrade-fresh
 if [[ -f /previous.deb ]]; then
     python3 -IB /checkout/check-upgrade.py check /tmp/upgrade-prior
 fi

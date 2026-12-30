@@ -23,7 +23,7 @@ from languages import LANGS
 from panel_layout import PANELS, encode, tree
 from playback_order import saved_requests
 from playlists import LISTS, ext, music_input, read_playlist, web, write_playlist_copy
-from skin import MODERN_WIDTH, VIS_HEIGHT
+from skin import MODERN, MODERN_WIDTH, VIS_HEIGHT
 from smart import saved_views
 
 CATALOG_MIN = 4096
@@ -144,20 +144,20 @@ def layout_defaults():
     }
 
 
-def defaults():
+def defaults(*, fresh=True):
     # Staging playlists for another instance needs neither playback nor GStreamer.
     from media import DEMO
 
     return {
         "lang": "en",
         "theme": "System",
-        "color_theme": "",
+        "color_theme": "Good Ol' Winamp" if fresh else "",
         "custom_themes": {},
         "transparency": 20,
         "columns": list(DEFAULT_COLUMNS),
         "hide_empty_columns": True,
         "window_size": [],
-        "skin": "",
+        "skin": MODERN if fresh else "",
         "skin_folder": "",
         "skin_copies": {},
         **layout_defaults(),
@@ -407,7 +407,8 @@ def saved_encoders(profiles):
 
 
 def validate(raw):
-    state = defaults()
+    # Older profiles can predate skins or color themes entirely.
+    state = defaults(fresh=False)
     if not isinstance(raw, dict) or not raw.keys() & state.keys():
         raise ValueError("Unrecognized settings")
     for key, default in state.items():
@@ -614,6 +615,7 @@ class StateStore:
     def __init__(self, path):
         self.path = path
         self.backup = path.with_suffix(".json.bak")
+        self.fresh = False
         self.damaged = False
         self.recovered = False
         self.catalog = None
@@ -696,6 +698,7 @@ class StateStore:
 
     def load(self):
         self.damaged = self.recovered = False
+        self.fresh = True
         self.catalog = self.catalog_path = None
         self.extra_names = set()
         for path in (self.path, self.backup):
@@ -704,12 +707,14 @@ class StateStore:
             except FileNotFoundError:
                 continue
             except (OSError, ValueError, RecursionError):
+                self.fresh = False
                 if path == self.path:
                     self.damaged = True
                 continue
+            self.fresh = False
             self.recovered = path == self.backup
             return state
-        return defaults()
+        return defaults(fresh=self.fresh)
 
     def pack(self, state, directory):
         # A volume change must not rewrite a multi-megabyte station directory.

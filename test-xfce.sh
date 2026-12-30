@@ -53,6 +53,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QCheckBox, QSystemTrayIcon
 from linuxwinamp import application, Window
 from media import DEMO, Gst
+from skin import MODERN
 
 
 def click_tray(button=1):
@@ -186,6 +187,9 @@ try:
     w = Window()
     w.show()
     wait_for(lambda: w.has_tray() and w.group_visible(), "No Xfce tray or visible player")
+    assert w.desk.skin.path == MODERN and w.s["color_theme"] == "Good Ol' Winamp"
+    w.set_skin("")
+    w.set_colors("")
     assert w.centralWidget().dark
     w.play()
     wait_for(lambda: w.engine.position > 0.1, "Playback never started")
