@@ -188,6 +188,27 @@ def slider(p, x, y, width, pos, grip, pressed):
     p.restore()
 
 
+def config_button(panel):
+    """Both arrows control the existing EQ panel, including when it floats."""
+    main = panel.key == "main"
+    area = QRect(218, 92, 29, 20) if main else QRect(239, 98, 23, 12)
+    pressed = panel.control("Config", *area.getRect(), partial(panel.desk.toggle, "eq"))
+    opened = "eq" in panel.s["skin_panels"]
+    p = panel.p
+    if main:
+        label(p, QRect(218, 94, 29, 9), "CONFIG", 6)
+    box = QRect(220, 103, 25, 8) if main else area.adjusted(0, 1, 0, -1)
+    button(p, box, "", pressed, opened and main)
+    p.save()
+    p.translate(QRectF(box).center())
+    if opened:
+        p.scale(1, -1)
+    p.setPen(Qt.PenStyle.NoPen)
+    p.setBrush(QColor(INK))
+    p.drawPolygon(polygon(((-3, -1.5), (3, -1.5), (0, 1.5))))
+    p.restore()
+
+
 def transport(panel):
     w, p = panel.w, panel.p
     for i, (name, fn) in enumerate(
@@ -246,12 +267,7 @@ def transport(panel):
         p.setBrush(QColor("#f9faff"))
         p.drawEllipse(QPointF(139 + 7.8 * i, 96.8 - i * 0.15), 1 + i * 0.12, 1 + i * 0.12)
     slider(p, 135, 103.3, 80, 0 if panel.s["mute"] else panel.s["volume"] / 100, 12, pressed)
-    panel.control("Settings", 218, 92, 29, 20, w.preferences)
-    label(p, QRect(218, 94, 29, 9), "CONFIG", 6)
-    button(p, QRect(220, 103, 25, 8), "")
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(INK))
-    p.drawPolygon(polygon(((230, 106), (235, 106), (232.5, 108.5))))
+    config_button(panel)
     panel.control("Skins", 248, 90, 17, 18, w.skins_menu)
     p.setPen(QPen(QColor("#62350b"), 0.65))
     p.setBrush(gradient(90, 17, "#ffd35d", "#ff9407", "#ea6110"))

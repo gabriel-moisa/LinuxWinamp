@@ -311,6 +311,11 @@ class Panel(QWidget):
         super().leaveEvent(event)
 
     def describe_control(self, name):
+        if name == "Config":
+            action = self.w.t("Equalizer")
+            if "eq" in self.s["skin_panels"]:
+                action = self.w.t("Hide") + " · " + action
+            return action + "   Alt+G"
         if name and name.startswith("Drawer:"):
             return self.w.t(name[7:])
         if name and name.startswith("Menu:"):

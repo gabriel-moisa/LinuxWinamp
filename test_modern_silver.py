@@ -38,6 +38,50 @@ class TestModernSilver(WindowCase):
         QTest.mouseClick(panel, Qt.MouseButton.LeftButton, pos=point * panel.scale)
         self.app.processEvents()
 
+    def test_config_arrow_and_label_toggle_the_eq_panel_during_playback(self):
+        w = self.w
+        with patch.object(w, "preferences") as preferences:
+            main = self.open()
+            w.desk.modern_layout("library")
+            eq = w.desk.panels["eq"]
+            w.queue[:] = [DEMO]
+            w.start(0)
+            wait_for(lambda: w.engine.position > 0.1)
+            w.apply_eq_preset("Rock")
+            deck = w.engine.current
+            gains = w.s["eq"].copy()
+            self.assertFalse(eq.isVisible())
+            self.assertIn("Alt+G", main.describe_control("Config"))
+            for y, visible in ((107, True), (97, False), (107, True)):
+                QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=QPoint(232, y) * main.scale)
+                self.app.processEvents()
+                self.assertEqual(eq.isVisible(), visible)
+                self.assertTrue(w.desk.panels["library"].isVisible())
+            self.click(eq, "Config")
+            self.assertFalse(eq.isVisible())
+            self.assertTrue(w.s["enabled"])
+            self.assertEqual(w.s["eq"], gains)
+            self.assertIs(w.engine.current, deck)
+            preferences.assert_not_called()
+
+    def test_config_reopens_floating_eq_with_visualizations_expanded(self):
+        main = self.open(True)
+        d = self.w.desk
+        d.detach("eq")
+        eq = d.panels["eq"]
+        size = eq.size()
+        self.click(main, "Config")
+        self.assertFalse(eq.isVisible())
+        QTest.keyClick(main, Qt.Key.Key_G, Qt.KeyboardModifier.AltModifier)
+        self.app.processEvents()
+        self.assertTrue(eq.isVisible())
+        self.click(eq, "Hide")
+        self.click(main, "Config")
+        self.assertTrue(main.expanded)
+        self.assertTrue(eq.isVisible() and eq.isWindow())
+        self.assertEqual(eq.size(), size)
+        self.assertEqual(self.w.s["skin_module_scales"]["eq"], 167)
+
     def test_select_preview_restart_and_switch_without_an_archive(self):
         w = self.w
         w.s["skin_scale"] = 130

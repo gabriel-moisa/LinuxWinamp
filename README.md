@@ -275,7 +275,8 @@ Press **Ctrl+Alt+W** and choose **Modern Silver**. You can also preview it in **
 Choose **Options → Layouts → Modern Silver** to try one of three arrangements. **Media Library** puts the playlist beside the player and the Library below. **Equalizer** puts the EQ below the transport. **Visualizations** opens the larger display above the player and includes the EQ, playlist and Library. Choosing an arrangement docks the included panels. To keep a custom arrangement for later, choose **Layouts → Save layout** first.
 
 * **VIS** opens or closes the large display. Click the small analyzer to switch between spectrum and waveform. For video playback, **VIDEO** brings the picture into the player. **Detach** opens a separate video window, **Dock** brings it back, and clicking the picture enters full screen.
-* **EQ**, **PL** and **ML** toggle the equalizer, playlist and Library. The EQ offers presets, balance, crossfade and color settings. **Alt+F** starts at File and the arrow keys move through the menus.
+* Click **CONFIG** or its arrow to show or hide the panel with **Equalizer**, **Options** and **Color Themes**. The lower arrow closes the panel. **EQ** and **Alt+G** toggle the same panel, even when detached. Hiding it keeps your sound settings active. Use **ON** to switch EQ processing on or off.
+* **PL** and **ML** toggle the playlist and Library. **Ctrl+P** opens preferences. **Alt+F** starts at File and the arrow keys move through the menus.
 * The Library sidebar offers Audio, Video, Streams, Smart Views, Playlists, Favorites, History and Queue. Narrow windows switch back to tabs. The search field filters the active collection.
 * Use **Ctrl+Alt+W → LinuxWinamp** to restore the regular player. The existing Classic archives remain available in the same menu.
 

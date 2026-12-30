@@ -123,7 +123,9 @@ Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încar
 
 În **Modern Silver**, deschide meniul **Opțiuni**, apoi submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea mare. Aceste aranjamente alipesc modulele și păstrează procentele de scalare alese. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
 
-Apasă **VIS** pentru afișajul mare sau apasă pe analizorul mic pentru a comuta între spectru și forma de undă. La redarea unui videoclip, **VIDEO** aduce imaginea deasupra playerului. Poți desprinde fereastra video și o poți alipi din nou. **EQ**, **PL** și **ML** deschid egalizatorul, playlistul și biblioteca. Modern Silver este desenat de LinuxWinamp. Importul pachetelor externe `.wal` rămâne indisponibil.
+Apasă pe **CONFIG** sau pe săgeata de sub el ca să afișezi sau să ascunzi panoul cu **Equalizer**, **Options** și **Color Themes**. Săgeata din partea de jos a panoului îl ascunde. **EQ** și **Alt+G** comută vizibilitatea aceluiași panou, inclusiv atunci când este desprins. Sunetul rămâne neschimbat când ascunzi panoul. Folosește **ON** ca să activezi sau să dezactivezi egalizatorul. **Ctrl+P** deschide preferințele.
+
+Apasă **VIS** pentru afișajul mare sau apasă pe analizorul mic pentru a comuta între spectru și forma de undă. La redarea unui videoclip, **VIDEO** aduce imaginea deasupra playerului. Poți desprinde fereastra video și o poți alipi din nou. **PL** și **ML** deschid playlistul și biblioteca. Modern Silver este desenat de LinuxWinamp. Importul pachetelor externe `.wal` rămâne indisponibil.
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
 
