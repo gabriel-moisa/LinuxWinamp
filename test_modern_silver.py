@@ -85,6 +85,40 @@ class TestModernSilver(WindowCase):
                 self.assertFalse(self.w.s["mute"])
                 self.assertAlmostEqual(self.w.s["volume"], value, delta=5)
 
+    def test_live_palette_switch_recolors_both_slider_grips_in_full_and_compact_mode(self):
+        w = self.w
+        w.s.update(modern_width=500, skin_scale=130, skin_panels=[])
+        w.s["custom_themes"]["Pink"] = ["#102030", "#080808", "#eeeeee", "#ff2088"]
+        w.set_skin(MODERN)
+        main = w.desk.panels["main"]
+        w.set_volume(50)
+        w.engine.position, w.engine.duration = 60, 120
+
+        def grip_hue(image, key):
+            # At half travel, sample around the center to avoid the dark grip grooves.
+            point = main.controls[key][0].center() * (main.scale * image.devicePixelRatio())
+            pixels = (
+                image.pixelColor(point + QPoint(x, y)) for x in range(-3, 4) for y in (-1, 0, 1)
+            )
+            return max(pixels, key=lambda c: c.saturation() * c.value()).hsvHue()
+
+        for compact in (False, True):
+            if compact:
+                w.desk.shade("main")
+            main.grab()
+            for name, hue in (("Good Ol' Winamp", 120), ("Blues", 215), ("Pink", 332), ("", 215)):
+                with self.subTest(compact=compact, theme=name):
+                    w.set_colors(name)
+                    self.app.processEvents()
+                    # Check the cached volume control before a full grab can repaint it.
+                    if not compact:
+                        self.assertAlmostEqual(
+                            grip_hue(main.backdrop.toImage(), "Volume"), hue, delta=25
+                        )
+                    image = main.grab().toImage()
+                    for key in ("Volume", "Jump to time"):
+                        self.assertAlmostEqual(grip_hue(image, key), hue, delta=25, msg=key)
+
     def test_config_reopens_floating_eq_with_visualizations_expanded(self):
         main = self.open(True)
         d = self.w.desk

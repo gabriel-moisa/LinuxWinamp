@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QRadialGradient
 from PyQt6.QtSvg import QSvgRenderer
 
 from media import ROOT
-from modern_art import color, contrast
+from modern_art import color, contrast, luminance
 from skin_render import gradient
 from themes import blend
 from ui_graphics import WINDOW, draw_caption, symbol, ui_font
@@ -105,6 +105,31 @@ def pill(
     p.restore()
 
 
+def _slider_accent(p):
+    # Use the blue from the original player/progressbar.png for the same
+    # gamma transformation as the rest of the skin.
+    return getattr(p, "modern_accent", None) or color(
+        getattr(p, "modern_groups", {}), "ProgressBar", "#5681d4"
+    )
+
+
+@lru_cache(maxsize=256)
+def _slider_colors(accent, pressed, hovered):
+    # Keep the direction of the bevel visible even on near-black or white themes.
+    if luminance(accent) < 0.16:
+        accent = blend(accent, "#ffffff", 0.32)
+    dark = "#080d19"
+    rail = (blend(accent, "#ffffff", 0.42), blend(accent, dark, 0.12))
+    if pressed:
+        tones = (blend(accent, dark, 0.46), blend(accent, dark, 0.12), rail[0])
+    elif hovered:
+        tones = (blend(accent, "#ffffff", 0.86), rail[0], rail[1])
+    else:
+        tones = (blend(accent, "#ffffff", 0.68), accent, blend(accent, dark, 0.36))
+    edge = blend(accent, dark, 0.84)
+    return rail, tones, edge, contrast(tones[1], edge)
+
+
 def slider_handle(p, rect, *, pressed, hovered, rail_start=None):
     """Draw the playhead and volume grip at the actual display resolution."""
     p.save()
@@ -112,24 +137,19 @@ def slider_handle(p, rect, *, pressed, hovered, rail_start=None):
     p.setPen(Qt.PenStyle.NoPen)
     center = QRectF(rect).center()
     x, y = center.x(), center.y()
+    rail, tones, edge, ink = _slider_colors(_slider_accent(p), pressed, hovered)
     if rail_start is not None:
-        p.setBrush(gradient(y - 1, 2, "#ffe077", "#ff8c12"))
+        p.setBrush(gradient(y - 1, 2, *rail))
         p.drawRoundedRect(QRectF(rail_start, y - 1, x - rail_start, 2), 1, 1)
     body = QRectF(rect).adjusted(2, 1.65, -2, -1.65)
     radius = body.height() / 2
     p.setBrush(QColor(0, 0, 12, 118))
     p.drawRoundedRect(body.translated(0, 0.9), radius, radius)
-    if pressed:
-        tones = ("#d56707", "#ffab16", "#ffd75a")
-    elif hovered:
-        tones = ("#fffbd8", "#ffe367", "#ff9910")
-    else:
-        tones = ("#ffec9b", "#ffb52e", "#eb7006")
     p.setBrush(gradient(body.top(), body.height(), *tones))
-    p.setPen(QPen(QColor("#27190c"), 1.05))
+    p.setPen(QPen(QColor(edge), 1.05))
     p.drawRoundedRect(body, radius, radius)
     p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor("#69350b"))
+    p.setBrush(QColor(ink))
     for dx in (-3, 0, 3) if body.width() >= 16 else (-1.5, 1.5):
         half = body.height() * 0.23
         p.drawRoundedRect(QRectF(x + dx - 0.6, y - half, 1.2, 2 * half), 0.5, 0.5)
@@ -195,7 +215,8 @@ def eq_fader(p, x, y, *, pressed, hovered, enabled):
     p.setBrush(QColor(255, 255, 255, 95 if pressed else 150))
     p.drawRoundedRect(QRectF(x - 2.2, y - 6, 1.4, 11.5), 0.7, 0.7)
     if pressed or hovered:
-        p.setBrush(QColor("#704207" if pressed else "#e89316"))
+        ink = contrast(mid, "#090d18")
+        p.setBrush(QColor(blend(_slider_accent(p), ink, 0.58 if pressed else 0.33)))
         p.drawRoundedRect(QRectF(x - 2.7, y - 0.65, 5.4, 1.3), 0.65, 0.65)
     p.restore()
 

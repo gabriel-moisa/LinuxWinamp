@@ -10,7 +10,7 @@ from PyQt6.QtGui import QImage, QPainter
 import modern
 import modern_controls as controls
 import skin_render
-from modern_art import PROFILES
+from modern_art import PROFILES, color, palette, prepare
 from skin import MODERN
 from test_linuxwinamp import WindowCase
 
@@ -43,7 +43,7 @@ def bounds(image, base=None):
 
 
 class TestModernControls(WindowCase):
-    def test_slim_silver_grips_keep_the_amber_accent_for_the_active_band(self):
+    def test_slim_silver_grips_show_the_theme_accent_on_the_active_band(self):
         for theme in ({}, DARK):
             for zoom, dpr in ((1, 1), (1.3, 1), (1.5, 2)):
                 frames = []
@@ -69,7 +69,10 @@ class TestModernControls(WindowCase):
                         self.assertNotIn(frame, frames)
                         frames.append(frame)
                         center = frame.pixelColor(frame.rect().center())
-                        self.assertEqual(center.red() > center.blue() + 40, hovered)
+                        channels = center.getRgb()[:3]
+                        self.assertEqual(max(channels) - min(channels) > 24, hovered)
+                        if hovered:
+                            self.assertEqual(channels.index(max(channels)), 1 if theme else 2)
 
     def test_symbols_have_a_clear_margin_when_lit_hovered_and_pressed(self):
         for zoom in (1, 1.25, 1.30, 1.5, 2):
@@ -166,7 +169,7 @@ class TestModernControls(WindowCase):
             main.grab()
             paint.assert_not_called()
 
-    def test_amber_seek_handle_and_played_line_stay_inside_the_rail(self):
+    def test_themed_seek_handle_and_played_line_stay_inside_the_rail(self):
         engine = SimpleNamespace(position=0, duration=0)
         panel = SimpleNamespace(
             logical_width=354,
@@ -181,14 +184,8 @@ class TestModernControls(WindowCase):
             panel.p = p
             modern.live_field(panel, "seek")
 
-        def amber_columns(image, y):
-            return {
-                x
-                for x in range(image.width())
-                if (c := image.pixelColor(x, y)).red() > 180
-                and c.red() - c.blue() > 90
-                and c.green() - c.blue() > 40
-            }
+        def changed_columns(image, base, y):
+            return {x for x in range(image.width()) if image.pixel(x, y) != base.pixel(x, y)}
 
         for theme in ({}, DARK):
             for zoom in (1, 1.30):
@@ -196,7 +193,6 @@ class TestModernControls(WindowCase):
                 engine.duration = 0
                 rail = render(paint, 266, 19, zoom, groups=theme)
                 self.assertFalse(bounds(rail).isEmpty())
-                self.assertFalse(any(amber_columns(rail, y) for y in range(rail.height())))
                 area = QRectF(6 * zoom, 3 * zoom, 254 * zoom, 13 * zoom).toAlignedRect()
                 engine.duration = 120
                 for position, left in ((0, 6), (60, 115), (120, 224)):
@@ -204,19 +200,34 @@ class TestModernControls(WindowCase):
                         engine.position = position
                         image = render(paint, 266, 19, zoom, groups=theme)
                         self.assertTrue(area.contains(bounds(image, rail)))
-                        # Above the thin played line only the 36-pixel handle is amber.
-                        top = amber_columns(image, int(7 * zoom))
+                        # Above the thin played line only the 36-pixel handle changes.
+                        top = changed_columns(image, rail, int(7 * zoom))
                         self.assertTrue(top)
                         self.assertAlmostEqual(
                             (min(top) + max(top) + 1) / 2, (left + 18) * zoom, delta=1
                         )
                         self.assertGreater(max(top) - min(top), 24 * zoom)
-                        middle = amber_columns(image, int(9.5 * zoom))
+                        middle = changed_columns(image, rail, int(9.5 * zoom))
                         self.assertTrue(set(range(round(11 * zoom), round(left * zoom))) <= middle)
                         self.assertTrue(middle)
                         start = 10 if position else left + 2
                         self.assertAlmostEqual(min(middle), start * zoom, delta=1.5)
                         self.assertLess(max(middle), round((left + 36) * zoom))
+
+    def test_slider_color_uses_every_progress_profile_and_resets_after_custom_colors(self):
+        image = QImage(100, 19, QImage.Format.Format_ARGB32_Premultiplied)
+        with QPainter(image) as p:
+            for name, groups in PROFILES.items():
+                with self.subTest(name=name):
+                    prepare(p, palette(groups))
+                    self.assertEqual(
+                        controls._slider_accent(p), color(groups, "ProgressBar", "#5681d4")
+                    )
+            for custom in ("#ac36ef", "#02d790", "#000000", "#ffffff"):
+                prepare(p, ("#303030", "#090909", "#cccccc", custom))
+                self.assertEqual(controls._slider_accent(p), custom)
+            prepare(p, None)
+            self.assertEqual(controls._slider_accent(p), "#5681d4")
 
     def test_volume_grip_has_three_distinct_states_and_stays_on_its_rail(self):
         for zoom in (1, 1.25, 1.30, 1.5, 2):

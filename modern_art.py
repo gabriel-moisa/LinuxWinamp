@@ -88,6 +88,9 @@ PALETTES = {palette(groups): groups for groups in PROFILES.values()}
 
 def prepare(p, colors):
     p.modern_groups = PALETTES.get(tuple(colors), {}) if colors else {}
+    # Factory profiles have a separate progress color. User palettes supply
+    # their own accent, including during a live preview in the color editor.
+    p.modern_accent = colors[3] if colors and not p.modern_groups else None
 
 
 @lru_cache(maxsize=144)

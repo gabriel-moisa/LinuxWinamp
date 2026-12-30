@@ -10,7 +10,7 @@ LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a
 
 **New in [0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · New profiles open in [Modern Silver](#modern-silver) with the **Good Ol' Winamp** color theme and automatic zoom. Upgrading keeps your saved skin, colors and zoom. For the regular single-window player, press **Ctrl+Alt+W** and choose **LinuxWinamp**.
 
-Modern Silver keeps its original EQ layout with sharper controls and live gain readings. You can also [save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists).
+Modern Silver keeps its original EQ layout with sharper controls and live gain readings. The seek and volume sliders follow the selected color theme in both the full and compact player. You can also [save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists).
 
 **New in [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Adjust one [EQ band](#equalizer-and-windows-presets) with the wheel or hold **Shift** for 0.1 dB steps. Modern Silver shows the live gain and active preset. When you [dock panels](#winamp-classic-skins-and-windows) above or below each other, they center automatically within a 10% margin.
 
@@ -442,7 +442,7 @@ Double-click the video or press **F** to toggle full screen. **Escape** restores
 
 **0.5.1** · In Classic and Modern Silver, hover over a band, its label or the preamp to see its gain. Turn the wheel for **0.5 dB** steps or hold **Shift** for **0.1 dB** steps. **Ctrl+wheel** still zooms the panel. Double-click a slider to reset it to zero.
 
-In Modern Silver, an amber mark highlights the band you’re adjusting. The line above **ON** shows the gain, then returns to the active preset or **Custom**. Click the name or **PRESETS** to open the menu. Hover over either to read the full name. If two presets have the same curve, the player remembers which one you selected after a restart.
+In Modern Silver, a colored mark highlights the band you’re adjusting. The line above **ON** shows the gain, then returns to the active preset or **Custom**. Click the name or **PRESETS** to open the menu. Hover over either to read the full name. If two presets have the same curve, the player remembers which one you selected after a restart.
 
 Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies in each layout follow the [Winamp playback settings](https://support.winamp.com/winamp-desktop-player-for-windows). Adjust sliders with the arrow keys in 0.1 dB steps or enter a value from −12 to +12 in the field above a slider. Double-click a slider to reset that band. The balance control always follows physical left and right.
 

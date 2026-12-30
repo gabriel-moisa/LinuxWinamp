@@ -8,7 +8,7 @@ LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singu
 
 **Noutăți în [0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · Pe un profil nou, playerul pornește cu [Modern Silver](#ferestre-skinuri-și-culori), tema de culori **Good Ol' Winamp** și scara automată. La actualizare se păstrează skinul, culorile și scara pe care le-ai ales. Pentru interfața obișnuită, cu o singură fereastră, apasă **Ctrl+Alt+W** și alege **LinuxWinamp**.
 
-Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio).
+Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Glisoarele pentru derulare și volum preiau culorile temei alese, inclusiv în modul compact. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio).
 
 **Noutăți în [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Reglează o bandă a [egalizatorului](#presetările-egalizatorului) cu rotița mouse-ului sau ține apăsat **Shift** pentru pași de 0,1 dB. Modern Silver afișează valoarea în dB și presetarea activă. Când lipești panourile unul deasupra altuia, ele se centrează automat în limita unei abateri de 10%.
 
@@ -230,7 +230,7 @@ Pe Wayland nativ, mediul desktop controlează poziționarea ferestrelor. Pentru 
 
 **0.5.1** · În Classic și Modern Silver, treci cu mouse-ul peste un glisor, peste frecvența lui sau peste **PREAMP** ca să vezi valoarea în dB. Rotița reglează câte **0,5 dB** la fiecare pas. Cu **Shift** apăsat, pasul scade la **0,1 dB**. **Ctrl + rotița** schimbă în continuare scara panoului. Un dublu clic pe glisor îl readuce la zero.
 
-În Modern Silver, marcajul portocaliu indică banda pe care o reglezi. Deasupra butonului **ON** vezi valoarea în dB în timpul reglajului, apoi numele presetării active sau **Personalizat**. Apasă pe nume sau pe **PRESETS** ca să deschizi meniul. Treci cu mouse-ul peste oricare dintre ele ca să vezi numele complet. Dacă două presetări au aceleași valori, playerul ține minte ce nume ai ales și după repornire.
+În Modern Silver, un marcaj colorat indică banda pe care o reglezi. Deasupra butonului **ON** vezi valoarea în dB în timpul reglajului, apoi numele presetării active sau **Personalizat**. Apasă pe nume sau pe **PRESETS** ca să deschizi meniul. Treci cu mouse-ul peste oricare dintre ele ca să vezi numele complet. Dacă două presetări au aceleași valori, playerul ține minte ce nume ai ales și după repornire.
 
 Deschide egalizatorul cu **Alt+G**. În fereastra obișnuită, apasă butonul cu filtru de lângă lista de presetări. În modul Classic, apasă **PRESETS** pe egalizator. Cele 50 de presetări includ **Flat** și șapte grupe. Presetarea activă apare bifată. Sunetul se schimbă la alegerea unei presetări.
 
