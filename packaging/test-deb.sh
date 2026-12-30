@@ -9,8 +9,8 @@ baseline=()
 if [[ -n ${2:-} ]]; then
     test "$(dpkg-deb -f "$2" Package)" = linuxwinamp
     case "$(dpkg-deb -f "$2" Version)" in
-        0.2.0|0.3.1|0.4.2|0.4.3|0.4.4|0.4.5) ;;
-        *) echo "Use a 0.2.0, 0.3.1, 0.4.2, 0.4.3, 0.4.4 or 0.4.5 baseline package." >&2; exit 1 ;;
+        0.2.0|0.3.1|0.4.2|0.4.3|0.4.4|0.4.5|0.5.0) ;;
+        *) echo "Use a 0.2.0, 0.3.1, 0.4.2, 0.4.3, 0.4.4, 0.4.5 or 0.5.0 baseline package." >&2; exit 1 ;;
     esac
     baseline=(--ro-bind "$2" /previous.deb)
 fi

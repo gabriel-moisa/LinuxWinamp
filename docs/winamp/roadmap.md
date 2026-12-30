@@ -12,7 +12,7 @@
 
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
 
-**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.5.0 are tentative. A checked box means the change is implemented in the project.
+**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.5.1 are tentative. A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 
@@ -117,7 +117,11 @@ The [comparison guide](modern-silver.md) tracks differences from the Windows scr
 
 See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 
-## After 0.5.0 · Proposed priorities
+## 0.5.1 · Docking
+
+- [x] Center a panel dropped above or below a target when the horizontal distance between centers is at most 10% of the target width. Keep Ctrl available for manual placement and preserve independent zoom. [Docking tests](../../test_docking.py)
+
+## After 0.5.1 · Proposed priorities
 
 The [inventory](README.md) compares Windows Winamp with LinuxWinamp **0.2.0**. Its counts describe that baseline. The checklists above track later work. The order below is a proposal, with no assigned versions or dates.
 

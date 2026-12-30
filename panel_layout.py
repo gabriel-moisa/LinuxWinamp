@@ -45,17 +45,22 @@ def combine(axis, a, b):
     return (axis, a, b)
 
 
-def relocate(node, source, target, edge):
+def relocate(node, source, target, edge, offset=0):
     """Remove a panel before splitting its new neighbour's slot."""
     if isinstance(node, str):
         if node == source:
             return None
         if node == target:
             pair = (source, target) if edge in ("left", "top") else (target, source)
-            return ("h" if edge in ("left", "right") else "v", *pair)
+            axis = "h" if edge in ("left", "right") else "v"
+            if offset:
+                axis += f"{-offset if edge == 'top' else offset:+d}"
+            return (axis, *pair)
         return node
     axis, a, b = node
-    return combine(axis, relocate(a, source, target, edge), relocate(b, source, target, edge))
+    return combine(
+        axis, relocate(a, source, target, edge, offset), relocate(b, source, target, edge, offset)
+    )
 
 
 def alongside(node, source, edge, offset):
@@ -439,7 +444,17 @@ def snap_target(moving, pointer, panels, margin=18):
     return fallback
 
 
-def seam(moving, edge, target, group, *, match=True, margin=18):
+def centered_left(edge, left, width, target_width):
+    """Target-local left edge for a stack within 10% of the target's center."""
+    if edge not in ("top", "bottom"):
+        return None
+    # Compare doubled centers before rounding, including at fractional zoom.
+    if 5 * abs(2 * left + width - target_width) > target_width:
+        return None
+    return (target_width - width) // 2
+
+
+def seam(moving, edge, target, group, *, match=True, margin=18, center=True):
     """Return displacement and the shared edge segments for a physical snap."""
     horizontal = edge in ("left", "right")
     opposite = {"left": "right", "right": "left", "top": "bottom", "bottom": "top"}[edge]
@@ -456,6 +471,15 @@ def seam(moving, edge, target, group, *, match=True, margin=18):
 
     start, end = span(moving)
     spans = {k: span(r) for k, r in group.items() if border(r, edge) == line}
+    # Correct the span before finding contacts. A small overhang should not
+    # stretch the playlist across the next panel in a row.
+    left = None
+    if center and not horizontal:
+        x = group[target].x()
+        left = centered_left(edge, start - x, moving.width(), group[target].width())
+        if left is not None:
+            start = x + left
+            end = start + moving.width()
     if match:
         # Extend only over contiguous panels touching the dragged edge.
         # Grazing the corner of the following panel shouldn't include it.
@@ -471,8 +495,11 @@ def seam(moving, edge, target, group, *, match=True, margin=18):
         for a, b in candidates:
             if a == last:
                 last = b
-        start, end = first, last
-    else:
+        # A single equal-width panel needs no stretching. Retain a deliberate
+        # offset outside the centering zone instead of aligning it a second time.
+        if horizontal or last - first != end - start or (first, last) != spans[target]:
+            start, end = first, last
+    elif left is None:
         # A few pixels of tolerance for aligning tops, bottoms and corners.
         shift = min((v for a, b in spans.values() for v in (a - start, b - end)), key=abs)
         if abs(shift) <= 6:

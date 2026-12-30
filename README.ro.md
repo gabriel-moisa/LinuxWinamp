@@ -204,6 +204,8 @@ Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în 
 | Mută tot grupul | Trage de bara de titlu a playerului principal. |
 | Revino la dimensiunea implicită a unui panou | Dublu clic pe colțul de redimensionare din dreapta jos. |
 
+**În versiunea de dezvoltare 0.5.1** · Când lipești un panou deasupra sau dedesubtul altuia, acesta se centrează automat dacă distanța pe orizontală dintre centre este de cel mult 10% din lățimea panoului fix. Pentru un panou de 500 de pixeli, marja este de 50 de pixeli spre stânga sau spre dreapta, inclusiv. Ține apăsat **Ctrl** pentru poziționare manuală sau **Shift** pentru deplasare liberă.
+
 La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își păstrează scara proprie. La prima deschidere a unui aranjament vechi, playerul corectează automat o mărire accidentală de peste 400% când dimensiunea corespunde exact unei laturi a listei.
 
 Cu clic dreapta pe bara de titlu poți salva aranjamentul în **Layouts → Save layout**. Din **Colors → Custom…** poți schimba rama, fundalul, textul și accentul. **Transparency** reglează transparența între 0% și 70%.

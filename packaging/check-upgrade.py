@@ -35,7 +35,7 @@ def main():
     store = StateStore(config_path())
     previous = root / "expected.json"
     if action == "seed":
-        assert VERSION in ("0.2.0", "0.3.1", "0.4.2", "0.4.3", "0.4.4", "0.4.5")
+        assert VERSION in ("0.2.0", "0.3.1", "0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0")
         shutil.copyfile(DEMO, song)
         stations = {f"https://radio.invalid/{i}": f"Station {i}" for i in range(5000)}
         first = next(iter(stations))
@@ -69,10 +69,14 @@ def main():
                 skin_scale=125,
                 skin_module_scales={"eq": 167},
             )
-        if VERSION in ("0.4.2", "0.4.3", "0.4.4", "0.4.5"):
+        if VERSION in ("0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0"):
             state.update(modern_lcd="vu", modern_width=807, modern_visual=True)
-        if VERSION in ("0.4.4", "0.4.5"):
+        if VERSION in ("0.4.4", "0.4.5", "0.5.0"):
             state["association_prompt_seen"] = True
+        if VERSION == "0.5.0":
+            state.update(
+                skin_layout="v-55 main v eq v playlist v library thinger", skin_keep_size=True
+            )
         store.load()
         store.write(state)
         loaded = store.load()

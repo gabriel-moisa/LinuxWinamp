@@ -656,7 +656,7 @@ class Classic(QWidget):
             self.w.raise_()
             self.w.activateWindow()
 
-    def attach_at(self, key, target, edge, offset=None, *, match=True, contacts=()):
+    def attach_at(self, key, target, edge, offset=None, *, match=True, contacts=(), centered=False):
         if key == target:
             return
         self.release_alignment()
@@ -672,14 +672,15 @@ class Classic(QWidget):
             else:
                 sizes.pop(key, None)
         self.s.update(skin_sizes=sizes, skin_free_sizes=free)
-        _, preferred, dimensions = fit(self.s)
+        # A drag can start from the attached group itself. Use the same
+        # origin as the preview, with the moving panel outside the group.
+        preview = self.s
+        if centered and offset is not None and key not in self.s["skin_floating"]:
+            preview = {**self.s, "skin_floating": [*self.s["skin_floating"], key]}
+        _, preferred, dimensions = fit(preview)
         self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
-        if offset is not None:
-            factor = (self.s["skin_scale"] or 200) / 100 / self.scale
-            layout = alongside(layout, key, edge, round(offset * factor))
-        else:
-            layout = relocate(layout, key, target, edge)
-        if match and self.match_edge(key, target, contacts):
+        match = match and self.match_edge(key, target, contacts)
+        if match:
             panel = self.panels[key]
             side = edge in ("left", "right")
             targets = [self.panels[k] for k in (contacts or (target,))]
@@ -708,6 +709,21 @@ class Classic(QWidget):
                     sizes[key] = self.panel_size(key, width, height, constrain=False)
                 if sizes.get(key, []) != previous:
                     free[key] = previous
+        # Docking can restore a free size or change the width of the Modern
+        # drawer. Calculate the saved displacement at the requested zoom.
+        local = 0
+        if centered and not (match and len(contacts) > 1):
+            _, _, docked = fit(self.s)
+            local = (docked[target][0] - docked[key][0]) // 2
+            if offset is not None:
+                offset = preferred[target].x() + local
+        elif offset is not None:
+            factor = (self.s["skin_scale"] or 200) / 100 / self.scale
+            offset = round(offset * factor)
+        if offset is None:
+            layout = relocate(layout, key, target, edge, local)
+        else:
+            layout = alongside(layout, key, edge, offset)
         self.change("skin_layout", encode(layout))
         self.w.raise_()
         self.w.activateWindow()
