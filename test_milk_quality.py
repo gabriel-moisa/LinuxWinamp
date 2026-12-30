@@ -17,7 +17,7 @@ def renderer(settings):
 
 class TestMilkQuality(unittest.TestCase):
     def test_ring_and_mesh_use_physical_aspect_in_landscape_and_portrait(self):
-        for width, height in ((1920, 1200), (331, 747)):
+        for width, height in ((1920, 1200), (331, 747), (3840, 2160), (5120, 1440)):
             with self.subTest(width=width, height=height):
                 obj = renderer("nWaveMode=0\nper_pixel_1=rot=ang*.001;")
                 self.assertTrue(obj.resize(width, height).isNull())

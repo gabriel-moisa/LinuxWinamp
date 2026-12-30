@@ -110,7 +110,67 @@ class TestAnimation(unittest.TestCase):
                 p.restore()
                 modern_vis.visual(p, panel, QRect(0, 0, 352, 160))
                 self.assertEqual(view.frame, first)
-                self.assertEqual(modern_vis.render_size(p, 3072, 1728), (2560, 1440))
+                self.assertEqual(modern_vis.render_size(p, 3072, 1728), (3840, 2160))
+
+    def test_native_output_sizes_include_scaled_uhd_ultrawide_and_rotated_displays(self):
+        canvas = QImage(32, 32, QImage.Format.Format_RGB32)
+        for width, height, dpr in (
+            (3440, 1440, 1.25),
+            (3840, 1600, 1),
+            (3840, 2160, 1.5),
+            (4096, 2160, 2),
+            (5120, 1440, 1.25),
+            (5120, 2160, 1),
+            (5120, 2880, 2),
+            (2160, 3840, 1.5),
+            (7680, 2160, 1.5),
+            (7680, 4320, 2),
+            (8192, 4320, 2),
+        ):
+            canvas.setDevicePixelRatio(dpr)
+            with self.subTest(width=width, height=height, dpr=dpr), QPainter(canvas) as p:
+                size = modern_vis.render_size(p, round(width / dpr), round(height / dpr))
+                self.assertEqual(size, (width, height))
+        canvas.setDevicePixelRatio(1)
+        with QPainter(canvas) as p:
+            self.assertEqual(modern_vis.render_size(p, 16384, 8640), (8192, 4320))
+            self.assertEqual(modern_vis.render_size(p, 32768, 2048), (16384, 1024))
+
+    def test_active_frames_follow_changes_between_4k_and_super_ultrawide(self):
+        scope = SimpleNamespace(live=True, spectrum_bins=[-38.0] * 257, data=[0.6] * 48)
+        engine = SimpleNamespace(visual_mode="preset", state="Playing")
+        panel = SimpleNamespace(
+            w=SimpleNamespace(engine=engine, scope=scope),
+            s={"modern_avs": "Stereo Glass", "modern_milk": "Northern Lights"},
+            preset_wave=([500, -500] * 80, [6100, -6100] * 80),
+        )
+        for style in ("Pulse Ring", "Aurora", "AVS", "MilkDrop"):
+            panel.s["modern_effect"] = style
+            for width, height, dpr in ((3840, 2160, 2), (5120, 1440, 1.25), (550, 310, 1)):
+                canvas = QImage(width, height, QImage.Format.Format_RGB32)
+                canvas.setDevicePixelRatio(dpr)
+                box = QRect(0, 0, round(width / dpr), round(height / dpr))
+                with self.subTest(style=style, width=width), QPainter(canvas) as p:
+                    modern_vis.visual(p, panel, box)
+                    view = panel.preset_view if style in ("AVS", "MilkDrop") else panel.animation
+                    self.assertEqual(view.frame.size(), canvas.size())
+                    self.assertFalse(view.frame.isNull())
+
+    def test_warp_reuses_only_the_current_monitor_background(self):
+        scope = SimpleNamespace(live=True, spectrum_bins=[-38.0] * 257)
+        engine = SimpleNamespace(visual_mode="spectrum", state="Playing")
+        panel = SimpleNamespace(w=SimpleNamespace(engine=engine, scope=scope))
+        animation = modern_vis.Animation()
+        animation.image(panel, "Warp Drive", 3840, 2160)
+        sky = animation.audio.warp_background
+        self.assertIsNotNone(sky)
+        scope.spectrum_bins = [-27.0] * 257
+        animation.image(panel, "Warp Drive", 3840, 2160)
+        self.assertIs(animation.audio.warp_background, sky)
+        animation.image(panel, "Warp Drive", 5120, 1440)
+        self.assertIsNot(animation.audio.warp_background, sky)
+        animation.image(panel, "Afterglow", 5120, 1440)
+        self.assertIsNone(animation.audio.warp_background)
 
     def test_waveform_interpolates_short_buffers_and_spectrum_obeys_peak_setting(self):
         scope = SimpleNamespace(

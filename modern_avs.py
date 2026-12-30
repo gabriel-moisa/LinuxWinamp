@@ -379,30 +379,29 @@ def _fade(frame, amount, rgb):
 def _mirror(frame, mask, state, transition):
     w, h = frame.width(), frame.height()
     cx, cy = w // 2, h // 2
-    for bit, horizontal, start in (
-        (4, True, w - cx),
-        (8, True, 0),
-        (1, False, h - cy),
-        (2, False, 0),
+    for bit, horizontal, source in (
+        (4, True, QRect(0, 0, cx, h)),
+        (8, True, QRect(w - cx, 0, cx, h)),
+        (1, False, QRect(0, 0, w, cy)),
+        (2, False, QRect(0, h - cy, w, cy)),
     ):
         target = float(bool(mask & bit))
         value = state.get(bit, target)
         value += min(transition, max(-transition, target - value))
         state[bit] = value
-        if not value:
+        if not value or source.isEmpty():
             continue
-        area = QRect(start, 0, cx, h) if horizontal else QRect(0, start, w, cy)
-        if area.isEmpty():
-            continue
-        source = (
-            QRect(w - area.right() - 1, 0, cx, h)
-            if horizontal
-            else QRect(0, h - area.bottom() - 1, w, cy)
-        )
-        reflected = frame.copy(source).mirrored(horizontal, not horizontal)
+        # The two halves never overlap, even on odd-sized screens. Mirror
+        # directly into the opposite half without two UHD-sized scratch copies.
         with QPainter(frame) as p:
             p.setOpacity(value)
-            p.drawImage(area.topLeft(), reflected)
+            if horizontal:
+                p.translate(w, 0)
+                p.scale(-1, 1)
+            else:
+                p.translate(0, h)
+                p.scale(1, -1)
+            p.drawImage(source, frame, source)
 
 
 def _line(p, flags, samples):

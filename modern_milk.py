@@ -16,7 +16,7 @@ from pathlib import Path
 from PyQt6.QtCore import QPointF, QRectF, Qt
 from PyQt6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QTransform
 
-from modern_render import feedback_size
+from modern_render import draw_trace, feedback_size
 
 W, H = 480, 240
 MAX_FILE = 256 * 1024
@@ -493,6 +493,9 @@ class Renderer:
             pen.setJoinStyle(Qt.PenJoinStyle.RoundJoin)
             p.setPen(pen)
             for line in lines:
+                if width > 1 and not v["wave_dots"]:
+                    draw_trace(p, line)
+                    continue
                 draw = p.drawPoints if v["wave_dots"] else p.drawPolyline
                 if width == 0 and v["wave_thick"]:
                     # A wide, antialiased path with hundreds of intersections

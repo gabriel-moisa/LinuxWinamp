@@ -20,9 +20,11 @@ In Modern Silver, open **VIDEO/VIS** or press **Ctrl+Shift+K**. Click the style 
 
 **Full screen** · Press **F11** with the drawer open or click the picture. In a separate window, double-click or press **F** or **F11** to toggle full screen. Use **←** and **→** to switch effects, **R** for random selection and **Esc** to return to a window. Click **Reattach Visualizer** to dock it. The playback position and queue stay with the same player.
 
-**Picture quality** · LinuxWinamp accounts for skin zoom and display scaling when you open or resize the visualizer. At 1920 × 1200 the live waveform, rings, dots and bars use the full screen resolution. Spectrum shows falling peak markers in larger windows when analyzer peaks are enabled. Waveform connects the decoded samples directly.
+**Picture quality** · Press **F11** on the monitor you want to use. To change monitors, press **Esc**, move the detached visualizer and press **F11** again. The picture follows the size and scaling of the display that hosts the visualizer. The player's skin zoom stays unchanged. At 200% scaling, a 3840 × 2160 monitor still gets a 3840 × 2160 frame.
 
-The animated effects and presets use a maximum of about 3.7 million pixels per frame (2560 × 1440 at 16∶9), with a 4096-pixel limit on either dimension. Larger displays keep their proportions. MilkDrop and AVS render soft trails separately to keep the live traces responsive. Pausing freezes the animation and its audio history. Resizing a paused preset fits the last frame to the window until playback resumes.
+The live graphics support native UHD, DCI 4K, 5K, ultrawide and 8K output. The renderer uses the physical pixel size reported by Qt, including on rotated screens. Spectrum and Waveform draw directly into the window. Animated effects and presets allow up to 8192 × 4320 pixels in total and 16,384 pixels along either edge. Larger surfaces scale proportionally. Soft trails in MilkDrop and AVS use a smaller buffer. Frame rate depends on the CPU, effect and resolution.
+
+Spectrum shows falling peak markers in larger windows when analyzer peaks are enabled. Waveform connects the decoded samples directly. Pausing freezes the animation and its audio history. Resizing a paused preset fits the last frame to the window until playback resumes.
 
 The six new styles and Aurora use the player's post-volume spectrum every 40 ms. They hold the current frame on pause and settle within five silent readings after mute. Changing the small LCD's falloff has no effect on their response. See the [rendering and playback checks](../../test_modern_vis.py).
 

@@ -7,6 +7,7 @@ from PyQt6.QtCore import QLineF, QPointF, QRectF, Qt
 from PyQt6.QtGui import (
     QBrush,
     QColor,
+    QImage,
     QLinearGradient,
     QPainter,
     QPainterPath,
@@ -37,15 +38,8 @@ def _glow(p, x, y, radius, color):
     p.fillRect(QRectF(x - radius, y - radius, radius * 2, radius * 2), gradient)
 
 
-def warp(p, w, h, audio):
-    """Project approaching stars from a vanishing point that follows the music."""
-    p.save()
-    p.setClipRect(QRectF(0, 0, w, h), Qt.ClipOperation.IntersectClip)
-    phase = audio.phase
-    cx = w * (0.50 + 0.075 * sin(phase * 0.58))
-    cy = h * (0.49 + 0.069 * sin(phase * 0.89))
+def _space(p, w, h, cx, cy, rect):
     size = min(w, h)
-    scale = max(0.8, size / 350)
     sky = QRadialGradient(cx, cy, max(w, h) * 0.62)
     for at, color in (
         (0, "#e5ffff"),
@@ -56,9 +50,62 @@ def warp(p, w, h, audio):
         (1, "#020212"),
     ):
         sky.setColorAt(at, QColor(color))
-    p.fillRect(QRectF(0, 0, w, h), sky)
+    p.fillRect(rect, sky)
     _glow(p, cx - w * 0.19, cy + h * 0.14, size * 0.51, QColor(152, 15, 204, 48))
     _glow(p, cx + w * 0.20, cy - h * 0.12, size * 0.46, QColor(0, 114, 198, 50))
+
+
+def _backdrop(audio, w, h):
+    """Overscan just enough for the vanishing point's full range of motion."""
+    width, height = round(w * 1.16), round(h * 1.17)
+    image = getattr(audio, "warp_background", None)
+    if image is None or image.width() != width or image.height() != height:
+        image = QImage(width, height, QImage.Format.Format_RGB32)
+        with QPainter(image) as p:
+            _space(p, w, h, width // 2, height // 2, image.rect())
+        audio.warp_background = image
+    return image
+
+
+def _trails(p, lines, color, width, large):
+    if not large:
+        p.setPen(QPen(color, width))
+        p.drawLines(lines)
+        return
+    # Use a one-pixel alpha ramp on each edge. Qt's full path rasterizer
+    # otherwise spends most of a UHD frame antialiasing long diagonals.
+    fade = QColor(color)
+    fade.setAlpha(0)
+    margin = 1 / (width + 1)
+    for line in lines:
+        slope = (line.p2() - line.p1()) * ((width + 1) * 0.5 / line.length())
+        off = QPointF(-slope.y(), slope.x())
+        gradient = QLinearGradient(line.p1() - off, line.p1() + off)
+        gradient.setColorAt(0, fade)
+        gradient.setColorAt(margin, color)
+        gradient.setColorAt(1 - margin, color)
+        gradient.setColorAt(1, fade)
+        p.setPen(QPen(QBrush(gradient), width + 1, cap=Qt.PenCapStyle.FlatCap))
+        p.drawLine(line)
+
+
+def warp(p, w, h, audio):
+    """Project approaching stars from a vanishing point that follows the music."""
+    p.save()
+    p.setClipRect(QRectF(0, 0, w, h), Qt.ClipOperation.IntersectClip)
+    phase = audio.phase
+    cx = w * (0.50 + 0.075 * sin(phase * 0.58))
+    cy = h * (0.49 + 0.069 * sin(phase * 0.89))
+    size = min(w, h)
+    scale = max(0.8, size / 350)
+    large = w * h > 2560 * 1440 and scale >= 2
+    # Pan a single native-resolution sky. Bound the cache even on 8K screens.
+    if large and w * h <= 10_000_000:
+        image = _backdrop(audio, w, h)
+        p.drawImage(round(cx) - image.width() // 2, round(cy) - image.height() // 2, image)
+    else:
+        audio.warp_background = None
+        _space(p, w, h, cx, cy, QRectF(0, 0, w, h))
 
     # Project two depths per star, as if the shutter stayed open during flight.
     # Grouping by colour lets Qt paint hundreds of trails in a few calls.
@@ -96,16 +143,17 @@ def warp(p, w, h, audio):
             )
     p.setPen(QPen(QColor(160, 197, 255, 164), scale))
     p.drawPoints(dust)
+    if large:
+        p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
     for tint, lines, glow in zip(_COLORS, trails, glows):
         color = QColor(tint)
         color.setAlpha(50 + int(audio.pulse * 28))
         p.setPen(QPen(color, 3.6 * scale, cap=Qt.PenCapStyle.FlatCap))
         p.drawLines(glow)
         color.setAlpha(180 + int(audio.mid * 75))
-        p.setPen(QPen(color, scale))
-        p.drawLines(lines)
-    p.setPen(QPen(QColor(223, 250, 255, 226), 0.86 * scale))
-    p.drawLines(tips)
+        _trails(p, lines, color, scale, large)
+    _trails(p, tips, QColor(223, 250, 255, 226), 0.86 * scale, large)
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.setPen(QPen(QColor(212, 244, 255, 190), 0.68 * scale))
     p.drawLines(flares)
 
@@ -120,7 +168,7 @@ def _sky(p, w, h, audio):
     sky = QLinearGradient(0, 0, 0, 0.58 * h)
     for at, color in ((0, "#080726"), (0.32, "#291059"), (0.77, "#ac247f"), (1, "#ff9457")):
         sky.setColorAt(at, QColor(color))
-    p.fillRect(QRectF(0, 0, w, h), sky)
+    p.fillRect(QRectF(0, 0, w, 0.58 * h), sky)
     cx, cy = 0.5 * w, 0.397 * h
     r = min(w * 0.21, h * (0.219 + 0.014 * audio.bass))
     _glow(p, cx, cy, 1.88 * r, QColor(255, 68, 87, 98 + int(70 * audio.pulse)))
@@ -200,12 +248,16 @@ def peaks(p, w, h, audio):
         p.setBrush(QColor(10 + age * 2, 5, 37 + age * 3))
         # The antialiased wire covers the top edge of each solid face.
         p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
-        p.drawPolygon(QPolygonF([*row, QPointF(row[-1].x(), h + 1), QPointF(row[0].x(), h + 1)]))
+        # The next ridge covers every pixel below its own valley floor.
+        bottom = min(h + 1, h * (0.329 + 0.85 / (1 + (age - 1) / 7)) + 2)
+        p.drawPolygon(QPolygonF([*row, QPointF(row[-1].x(), bottom), QPointF(row[0].x(), bottom)]))
         p.setRenderHint(QPainter.RenderHint.Antialiasing)
         p.setPen(wire)
         ridge = QPolygonF(row)
         p.drawPolyline(ridge)
-        if scale > 1.5:
+        # On large screens, draw the brighter second stroke in the foreground
+        # and let the more distant wires recede to one physical pixel.
+        if scale > 1.5 and (w * h <= 2560 * 1440 or age < 7):
             p.drawPolyline(ridge.translated(0, -1))
         previous = row
     p.restore()

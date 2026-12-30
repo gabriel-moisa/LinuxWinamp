@@ -161,18 +161,43 @@ def _palette():
     return [ramp.pixel(i, 0) for i in range(256)]
 
 
-def _ripple(source, margin, width, height, shift):
+@lru_cache(maxsize=3)
+def _wave_basis(count, frequencies):
+    """One table per pass. Each scanline keeps its own exact wave samples."""
+    from math import cos
+
+    return tuple(
+        tuple(value for f in frequencies for value in (sin(f * x), cos(f * x)))
+        for x in (i / count for i in range(count))
+    )
+
+
+def _ripple(source, margin, width, height, scale, waves):
     """Warp and resize in one pass. Bilinear sampling smooths bright edges."""
+    import math
+    from operator import mul
+
+    # Expand sin(f*x + phase) so that only the phase and amplitude terms
+    # change per frame, even on a 5120-column display.
+    basis = _wave_basis(height, tuple(f for _, f, _ in waves))
+    weights = tuple(
+        value
+        for amplitude, _, phase in waves
+        for value in (amplitude * math.cos(phase), amplitude * sin(phase))
+    )
+    dot = getattr(math, "sumprod", None)  # Available since Python 3.12
     out = QImage(width, height, source.format())
     span = source.width() - 2 * margin
     dy = source.height() / height
     with QPainter(out) as painter:
         painter.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
+        painter.setCompositionMode(QPainter.CompositionMode.CompositionMode_Source)
         destination = QRectF(0, 0, width, 1)
         sample = QRectF(0, 0, span, dy)
-        for i in range(height):
+        for i, row in enumerate(basis):
+            shift = dot(row, weights) if dot else sum(map(mul, row, weights))
             destination.moveTop(i)
-            sample.moveTo(margin + shift(i / height), i * dy)
+            sample.moveTo(margin + scale * shift, i * dy)
             painter.drawImage(destination, source, sample)
     return out
 
@@ -233,41 +258,39 @@ def _flow(t, bass, mid, treble, width=600, height=204):
         side,
         columns + 2 * fringe,
         rows + 2 * top,
-        lambda y: (
-            (columns / 600)
-            * (
-                (8 + 16 * bass) * sin(23 * y + t)
-                + (7 + 7 * mid) * sin(37 * y - 2 * t)
-                + 4.5 * sin(58 * y + t)
-                + 2 * sin(98 * y - 1.5 * t)
-                + 1.5 * sin(172 * y + 2 * t)
-                + 0.8 * sin(296 * y + 2 * t)
-                + 0.4 * sin(479 * y - 2.2 * t)
-            )
+        columns / 600,
+        (
+            (8 + 16 * bass, 23, t),
+            (7 + 7 * mid, 37, -2 * t),
+            (4.5, 58, t),
+            (2, 98, -1.5 * t),
+            (1.5, 172, 2 * t),
+            (0.8, 296, 2 * t),
+            (0.4, 479, -2.2 * t),
         ),
     )
+    # Rotate while the image still uses one byte per pixel. The column
+    # pass can then use the same contiguous scanline renderer.
+    field = field.transformed(QTransform().rotate(90))
     field.reinterpretAsFormat(QImage.Format.Format_Indexed8)
     field.setColorTable(_palette())
     field = field.convertToFormat(QImage.Format.Format_RGB32)
 
-    # Rotate first to keep the column pass on contiguous scanlines too.
     overscan = 1 + int(width * 0.045)
     field = _ripple(
-        field.transformed(QTransform().rotate(90)),
+        field,
         top,
         rows,
         width + 2 * overscan,
-        lambda x: (
-            (rows / 204)
-            * (
-                7.5 * sin(27 * x + t)
-                + 3 * sin(39 * x - 1.4 * t)
-                + 1.5 * sin(92 * x + t)
-                + (0.5 + treble) * sin(187 * x - 1.5 * t)
-                + 0.45 * sin(323 * x + 1.6 * t)
-                + 0.25 * sin(596 * x + 1.2 * t)
-                + 0.13 * sin(960 * x - 1.65 * t)
-            )
+        rows / 204,
+        (
+            (7.5, 27, t),
+            (3, 39, -1.4 * t),
+            (1.5, 92, t),
+            (0.5 + treble, 187, -1.5 * t),
+            (0.45, 323, 1.6 * t),
+            (0.25, 596, 1.2 * t),
+            (0.13, 960, -1.65 * t),
         ),
     )
     return _ripple(
@@ -275,17 +298,15 @@ def _flow(t, bass, mid, treble, width=600, height=204):
         overscan,
         width,
         height,
-        lambda y: (
-            (width / 600)
-            * (
-                (6 + 8 * bass) * sin(17 * y - 1.6 * t)
-                + 4.5 * sin(32 * y + 1.54 * t)
-                + 1.5 * sin(64 * y - t)
-                + (1 + 3 * treble) * sin(113 * y + 2 * t)
-                + 0.66 * sin(206 * y + 1.5 * t)
-                + 0.36 * sin(457 * y - 1.3 * t)
-                + 0.18 * sin(735 * y + 2.8 * t)
-            )
+        width / 600,
+        (
+            (6 + 8 * bass, 17, -1.6 * t),
+            (4.5, 32, 1.54 * t),
+            (1.5, 64, -t),
+            (1 + 3 * treble, 113, 2 * t),
+            (0.66, 206, 1.5 * t),
+            (0.36, 457, -1.3 * t),
+            (0.18, 735, 2.8 * t),
         ),
     )
 
@@ -298,6 +319,7 @@ class Audio:
     def __init__(self):
         self.bands = self.peaks = (0.0,) * 48
         self.history = deque(maxlen=96)
+        self.warp_background = None
         self.bass = self.mid = self.treble = self.pulse = self.phase = 0.0
         self.average = 0.0
         self.hold = 0
@@ -373,8 +395,12 @@ class Animation:
         key = selected, width, height
         if self.key == key and not changed:
             return self.frame
-        self.key = key
         a = self.audio
+        if key != self.key:
+            # Release the previous display's full-size backdrop before allocating
+            # a frame for another output or style.
+            a.warp_background = None
+        self.key = key
         if selected == "Aurora":
             self.frame = _flow(
                 a.phase, min(1, a.bass + 0.25 * a.pulse), a.mid, a.treble, width, height

@@ -16,6 +16,7 @@ from PyQt6.QtGui import (
     QRadialGradient,
 )
 
+from modern_render import draw_trace
 from modern_space import peaks, warp
 from skin_render import gradient, polygon
 
@@ -230,9 +231,9 @@ def waterfall(p, w, h, audio):
             QRectF(0, 0.65 * h, w, 0.35 * h), gradient(0.65 * h, 0.35 * h, "#00081934", "#bf030b21")
         )
     p.setPen(QPen(QColor(12, 31, 72, 152), max(3, h * 0.008)))
-    p.drawPolyline(points)
+    draw_trace(p, points)
     p.setPen(QPen(QColor("#cffcfa"), max(1.0, h * 0.003)))
-    p.drawPolyline(points)
+    draw_trace(p, points)
     if h >= 360:
         p.setPen(QPen(QColor("#ffffff"), h * 0.006, cap=Qt.PenCapStyle.RoundCap))
         p.drawPoints(points)

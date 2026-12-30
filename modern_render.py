@@ -7,9 +7,9 @@ from PyQt6.QtCore import QLineF, Qt
 from PyQt6.QtGui import QPainter
 
 
-def _fit(w, h, pixels):
+def _fit(w, h, pixels, longest):
     # Bound both area and scanline length for tall and ultrawide windows.
-    scale = min(1, 4096 / max(w, h), sqrt(pixels / (w * h)))
+    scale = min(1, longest / max(w, h), sqrt(pixels / (w * h)))
     return max(1, round(w * scale)), max(1, round(h * scale))
 
 
@@ -18,12 +18,14 @@ def render_size(p, width, height):
     transform = p.deviceTransform()
     w = max(1, width * abs(transform.m11()))
     h = max(1, height * abs(transform.m22()))
-    return _fit(w, h, 2560 * 1440)
+    # Allow DCI 8K and wide multi-panel desktops. Keep a bound on the RGB32
+    # allocation for oversized virtual screens and extreme zoom combinations.
+    return _fit(w, h, 8192 * 4320, 16384)
 
 
 def feedback_size(width, height):
     """Only the soft echo and blur passes use this smaller surface."""
-    return _fit(width, height, 960 * 540)
+    return _fit(width, height, 960 * 540, 4096)
 
 
 def draw_trace(p, points):

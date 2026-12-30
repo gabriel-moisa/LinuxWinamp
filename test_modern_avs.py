@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from PyQt6.QtCore import QSize
+from PyQt6.QtGui import QImage
 
 import modern_avs
 
@@ -85,6 +86,29 @@ class TestAVSPresets(unittest.TestCase):
         frame = renderer.render([0] * 512, [], 0.04)
         values = [frame.pixelColor(x, 600).blue() for x in range(10, 1910)]
         self.assertLessEqual(max(values) - min(values), 2)
+
+    def test_mirror_preserves_source_and_odd_center_on_both_axes(self):
+        for w, h in ((10, 8), (9, 7), (1, 3), (3, 1)):
+            original = QImage(w, h, QImage.Format.Format_RGB32)
+            for y in range(h):
+                for x in range(w):
+                    original.setPixel(x, y, 0xFF000000 | (x * 20 << 8) | y * 20)
+            for bit in (1, 2, 4, 8):
+                with self.subTest(size=(w, h), bit=bit):
+                    frame = original.copy()
+                    modern_avs._mirror(frame, bit, {}, 1)
+                    for y in range(h):
+                        for x in range(w):
+                            sx, sy = x, y
+                            if bit == 4:
+                                sx = min(x, w - x - 1)
+                            elif bit == 8:
+                                sx = max(x, w - x - 1)
+                            elif bit == 1:
+                                sy = min(y, h - y - 1)
+                            else:
+                                sy = max(y, h - y - 1)
+                            self.assertEqual(frame.pixel(x, y), original.pixel(sx, sy))
 
     def test_real_legacy_fields_stereo_and_channel_mix(self):
         # A Simple line scope centered vertically, with one red palette entry.
