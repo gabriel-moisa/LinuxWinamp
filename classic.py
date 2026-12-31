@@ -656,7 +656,9 @@ class Classic(QWidget):
             self.w.raise_()
             self.w.activateWindow()
 
-    def attach_at(self, key, target, edge, offset=None, *, match=True, contacts=(), centered=False):
+    def attach_at(
+        self, key, target, edge, offset=None, *, match=True, contacts=(), aligned=False, local_y=0
+    ):
         if key == target:
             return
         self.release_alignment()
@@ -675,14 +677,14 @@ class Classic(QWidget):
         # A drag can start from the attached group itself. Use the same
         # origin as the preview, with the moving panel outside the group.
         preview = self.s
-        if centered and offset is not None and key not in self.s["skin_floating"]:
+        if aligned and offset is not None and key not in self.s["skin_floating"]:
             preview = {**self.s, "skin_floating": [*self.s["skin_floating"], key]}
         _, preferred, dimensions = fit(preview)
         self.s["skin_floating"] = [k for k in self.s["skin_floating"] if k not in (key, target)]
         match = match and self.match_edge(key, target, contacts)
+        side = edge in ("left", "right")
         if match:
             panel = self.panels[key]
-            side = edge in ("left", "right")
             targets = [self.panels[k] for k in (contacts or (target,))]
             # Only change the dragged panel. Do not save the height of a
             # collapsed title bar as the expanded height.
@@ -712,14 +714,17 @@ class Classic(QWidget):
         # Docking can restore a free size or change the width of the Modern
         # drawer. Calculate the saved displacement at the requested zoom.
         local = 0
-        if centered and not (match and len(contacts) > 1):
-            _, _, docked = fit(self.s)
-            local = (docked[target][0] - docked[key][0]) // 2
+        factor = (self.s["skin_scale"] or 200) / 100 / self.scale
+        if aligned and not (match and len(contacts) > 1):
+            if not side:
+                _, _, docked = fit(self.s)
+                local = (docked[target][0] - docked[key][0]) // 2
             if offset is not None:
-                offset = preferred[target].x() + local
+                offset = preferred[target].y() if side else preferred[target].x() + local
         elif offset is not None:
-            factor = (self.s["skin_scale"] or 200) / 100 / self.scale
             offset = round(offset * factor)
+        elif side and not match:
+            local = round(local_y * factor)
         if offset is None:
             layout = relocate(layout, key, target, edge, local)
         else:

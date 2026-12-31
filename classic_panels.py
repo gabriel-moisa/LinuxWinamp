@@ -5,7 +5,7 @@ from functools import partial
 from math import ceil
 from pathlib import Path
 
-from PyQt6.QtCore import QMimeData, QPoint, QRect, QRectF, Qt
+from PyQt6.QtCore import QMimeData, QPoint, QPointF, QRect, QRectF, Qt
 from PyQt6.QtGui import (
     QColor,
     QCursor,
@@ -31,7 +31,7 @@ import skin_render as render
 from columns import DEFAULT_COLUMNS, field_value
 from eq_dialog import preset_menu
 from equalizer import frequencies
-from panel_layout import centered_left, drop_edge, seam, snap_target
+from panel_layout import dock_alignment, drop_edge, seam, snap_target
 from player import clock
 from playlists import web
 from skin import GLYPHS, MODERN, glyphs
@@ -465,14 +465,20 @@ class Panel(QWidget):
             offset, contacts = seam(
                 moving, edge, key, group, match=match, margin=distance, center=not manual
             )
-        # A pointer drop on a floating or interior target has no external seam.
-        # Preview the same centering rule for both kinds of placement.
-        left = None
-        if key and not manual:
+        # Floating targets and direct drops may have no shared group seam.
+        aligned = None
+        local_y = 0
+        if key:
             target = targets[key]
-            left = centered_left(edge, moving.x() - target.x(), moving.width(), target.width())
-            if left is not None:
-                moving.moveLeft(target.x() + left)
+            delta = moving.topLeft() - target.topLeft()
+            local_y = delta.y()
+            if not manual:
+                aligned = dock_alignment(edge, delta, moving.size(), target.size())
+                if aligned is not None:
+                    if edge in ("left", "right"):
+                        moving.moveTop(target.top() + aligned)
+                    else:
+                        moving.moveLeft(target.left() + aligned)
         for other, panel in self.desk.panels.items():
             highlight = (
                 edge
@@ -494,7 +500,8 @@ class Panel(QWidget):
                     offset,
                     match=match,
                     contacts=contacts,
-                    centered=left is not None,
+                    aligned=aligned is not None,
+                    local_y=local_y,
                 )
                 return
             self.desk.detach(self.key, dragging=True)
@@ -847,16 +854,17 @@ class Panel(QWidget):
                 edge = self.drop_edge(event.position())
                 manual = bool(event.modifiers() & Qt.KeyboardModifier.ControlModifier)
                 # Native Wayland supplies a local drop position, never a global
-                # window origin. Subtract the title-bar grip to find the left edge.
-                left = event.position().x() - source.grip.x()
+                # window origin. Recover the panel origin from the title grip.
+                delta = event.position() - QPointF(source.grip)
                 event.acceptProposedAction()
                 self.desk.attach_at(
                     source.key,
                     self.key,
                     edge,
                     match=not manual,
-                    centered=not manual
-                    and centered_left(edge, left, source.width(), self.width()) is not None,
+                    aligned=not manual
+                    and dock_alignment(edge, delta, source.size(), self.size()) is not None,
+                    local_y=delta.y(),
                 )
             else:
                 event.ignore()

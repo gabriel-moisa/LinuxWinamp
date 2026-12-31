@@ -8,7 +8,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from classic_panels import PANEL_TYPE
-from panel_layout import centered_left, fit, seam
+from panel_layout import centered_left, fit, seam, snap_target
 from skin import MODERN
 from state import valid_layout, validate
 from test_linxamp import WindowCase
@@ -48,6 +48,108 @@ class TestFixedPanels(WindowCase):
             self.assertIsNone(centered_left(edge, 102, 344, 455))
         for edge in ("left", "right"):
             self.assertIsNone(centered_left(edge, 5, 450, 450))
+
+    def test_top_alignment_corrects_before_contact_and_handles_short_targets(self):
+        for height in (14, 25, 116, 200, 413):
+            group = {"main": QRect(-500, -210, 300, height)}
+            for side, x in (("left", -810), ("right", -190)):
+                limit = height // 10
+                for dy in (-limit - 1, -limit, limit, limit + 1):
+                    moving = QRect(x, -210 + dy, 300, height)
+                    with self.subTest(side=side, height=height, dy=dy):
+                        expected = 0 if abs(dy) <= limit else dy
+                        if not expected:
+                            self.assertEqual(
+                                snap_target(moving, moving.center(), group), ("main", side)
+                            )
+                        for match in (True, False):
+                            self.assertEqual(
+                                seam(moving, side, "main", group, match=match),
+                                (
+                                    expected,
+                                    {"main": (max(0, expected), min(height, height + expected))},
+                                ),
+                            )
+                        self.assertEqual(
+                            seam(moving, side, "main", group, match=False, center=False)[0], dy
+                        )
+                        self.assertEqual(seam(moving, side, "main", group, margin=9), (None, {}))
+        # A small overhang into the next panel must not grow the playlist.
+        column = {"main": QRect(0, 0, 350, 300), "eq": QRect(0, 300, 350, 116)}
+        self.assertEqual(
+            seam(QRect(351, 30, 400, 300), "right", "main", column),
+            (0, {"main": (0, 300)}),
+        )
+
+    def test_side_drag_matches_top_in_preview_on_release_and_after_restore(self):
+        desk = self.open(
+            skin=MODERN,
+            skin_keep_size=True,
+            skin_panels=["playlist"],
+            skin_module_scales={"playlist": 110},
+            skin_floating=["playlist"],
+        )
+        pl, main = desk.panels["playlist"], desk.panels["main"]
+        original = pl.size()
+        grip = QPoint(95, 10)
+        button = Qt.MouseButton.LeftButton
+        ctrl = Qt.KeyboardModifier.ControlModifier
+        plain = Qt.KeyboardModifier.NoModifier
+        limit = main.height() // 10
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            for side in ("left", "right"):
+                for dy, mod in (
+                    (-limit, plain),
+                    (limit, plain),
+                    (limit + 1, plain),
+                    (-limit - 1, plain),
+                    (5, ctrl),
+                ):
+                    with self.subTest(side=side, dy=dy, modifier=mod):
+                        desk.detach("playlist")
+                        origin = main.mapToGlobal(QPoint())
+                        pl.move(origin + QPoint(40, 35))
+                        self.app.processEvents()
+                        x = main.width() if side == "right" else -pl.width()
+                        dest = origin + QPoint(x + (5 if x > 0 else -5), dy) + grip
+                        QTest.mousePress(pl, button, mod, grip)
+                        QTest.mouseMove(pl, pl.mapFromGlobal(dest))
+                        expected = dy if mod == ctrl or abs(dy) > limit else 0
+                        if mod == plain:
+                            self.assertEqual(pl.mapToGlobal(QPoint()).y() - origin.y(), expected)
+                            self.assertEqual(main.contact, (max(0, expected), main.height()))
+                        QTest.mouseRelease(pl, button, mod, pl.mapFromGlobal(dest))
+                        self.assertFalse(pl.isWindow())
+                        self.assertEqual(pl.pos() - main.pos(), QPoint(x, expected))
+                        self.assertEqual(pl.size(), original)
+                        self.assertEqual(fit(validate(self.w.s))[1]["playlist"], pl.geometry())
+
+    def test_native_side_drop_uses_title_grip_and_keeps_target_row(self):
+        desk = self.open(
+            skin_floating=["playlist"], skin_keep_size=True, skin_sizes={"playlist": [455, 300]}
+        )
+        pl, eq = desk.panels["playlist"], desk.panels["eq"]
+        mime = QMimeData()
+        mime.setData(PANEL_TYPE, b"playlist")
+        pl.grip = QPoint(123, 10)
+        for side in ("left", "right"):
+            for dy, manual in ((14, False), (15, False), (-5, True)):
+                with self.subTest(side=side, dy=dy, manual=manual):
+                    desk.detach("playlist")
+                    event = QDropEvent(
+                        QPointF(25 if side == "left" else eq.width() - 25, dy + pl.grip.y()),
+                        Qt.DropAction.MoveAction,
+                        mime,
+                        Qt.MouseButton.LeftButton,
+                        Qt.KeyboardModifier.ControlModifier
+                        if manual
+                        else Qt.KeyboardModifier.NoModifier,
+                    )
+                    with patch.object(desk, "drag_source", pl):
+                        eq.dropEvent(event)
+                    self.assertTrue(event.isAccepted())
+                    self.assertEqual(pl.y() - eq.y(), 0 if dy == 14 else dy)
+                    self.assertEqual(pl.x() - eq.x(), -pl.width() if side == "left" else eq.width())
 
     def test_centering_precedes_corner_alignment_and_respects_the_snap_distance(self):
         group = {"main": QRect(-510, 100, 500, 140)}

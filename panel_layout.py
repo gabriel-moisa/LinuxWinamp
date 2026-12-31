@@ -54,7 +54,7 @@ def relocate(node, source, target, edge, offset=0):
             pair = (source, target) if edge in ("left", "top") else (target, source)
             axis = "h" if edge in ("left", "right") else "v"
             if offset:
-                axis += f"{-offset if edge == 'top' else offset:+d}"
+                axis += f"{-offset if edge in ('top', 'left') else offset:+d}"
             return (axis, *pair)
         return node
     axis, a, b = node
@@ -428,7 +428,9 @@ def snap_target(moving, pointer, panels, margin=18):
             ):
                 if abs(gap) <= margin:
                     hits.append((abs(gap), abs(moving.left() - rect.left()), -overlap_x, key, edge))
-        if overlap_y >= min(24, rect.height(), moving.height()):
+        if overlap_y >= min(24, rect.height(), moving.height()) or (
+            overlap_y > 0 and near_top(moving.top() - rect.top(), rect.height())
+        ):
             for gap, edge in (
                 (moving.left() - rect.right() - 1, "right"),
                 (rect.left() - moving.right() - 1, "left"),
@@ -444,6 +446,11 @@ def snap_target(moving, pointer, panels, margin=18):
     return fallback
 
 
+def near_top(delta, target_height):
+    """Compare top edges before rounding, using the visible target height."""
+    return 10 * abs(delta) <= target_height
+
+
 def centered_left(edge, left, width, target_width):
     """Target-local left edge for a stack within 10% of the target's center."""
     if edge not in ("top", "bottom"):
@@ -452,6 +459,13 @@ def centered_left(edge, left, width, target_width):
     if 5 * abs(2 * left + width - target_width) > target_width:
         return None
     return (target_width - width) // 2
+
+
+def dock_alignment(edge, delta, size, target_size):
+    """Return the corrected target-local offset along the touching edges."""
+    if edge in ("left", "right"):
+        return 0 if near_top(delta.y(), target_size.height()) else None
+    return centered_left(edge, delta.x(), size.width(), target_size.width())
 
 
 def seam(moving, edge, target, group, *, match=True, margin=18, center=True):
@@ -473,13 +487,15 @@ def seam(moving, edge, target, group, *, match=True, margin=18, center=True):
     spans = {k: span(r) for k, r in group.items() if border(r, edge) == line}
     # Correct the span before finding contacts. A small overhang should not
     # stretch the playlist across the next panel in a row.
-    left = None
-    if center and not horizontal:
-        x = group[target].x()
-        left = centered_left(edge, start - x, moving.width(), group[target].width())
-        if left is not None:
-            start = x + left
-            end = start + moving.width()
+    rect = group[target]
+    aligned = None
+    if center:
+        aligned = dock_alignment(
+            edge, moving.topLeft() - rect.topLeft(), moving.size(), rect.size()
+        )
+        if aligned is not None:
+            start = spans[target][0] + aligned
+            end = start + (moving.height() if horizontal else moving.width())
     if match:
         # Extend only over contiguous panels touching the dragged edge.
         # Grazing the corner of the following panel shouldn't include it.
@@ -495,12 +511,12 @@ def seam(moving, edge, target, group, *, match=True, margin=18, center=True):
         for a, b in candidates:
             if a == last:
                 last = b
-        # A single equal-width panel needs no stretching. Retain a deliberate
+        # An equal-length edge needs no stretching. Retain a deliberate
         # offset outside the centering zone instead of aligning it a second time.
-        if horizontal or last - first != end - start or (first, last) != spans[target]:
+        if last - first != end - start or (first, last) != spans[target]:
             start, end = first, last
-    elif left is None:
-        # A few pixels of tolerance for aligning tops, bottoms and corners.
+    elif center and aligned is None and not horizontal:
+        # Keep the existing tolerance for the corners of a vertical stack.
         shift = min((v for a, b in spans.values() for v in (a - start, b - end)), key=abs)
         if abs(shift) <= 6:
             start += shift

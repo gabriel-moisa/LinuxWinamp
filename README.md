@@ -435,7 +435,7 @@ Search results update as tracks arrive and titles load. Appending tracks keeps t
 
 During a drag, a small arrow in the skin’s colors marks each edge that will join. The arrows disappear on release or cancellation. On X11 and XWayland, reopening a detached panel brings it forward. If other panels completely cover its saved position, LinxAmp looks for free space on the same display.
 
-**0.5.1** · Drag a panel above or below another to center it. The player corrects a horizontal offset of up to 10% of the target panel’s width, measured between the two centers. For example, a 500-pixel target allows 50 pixels to either side. Hold **Ctrl** for manual placement. **Shift** still lets you move freely.
+**0.5.1** · Drag a panel above or below another to center it. The player corrects a horizontal offset of up to 10% of the target panel’s width, measured between the two centers. For example, a 500-pixel target allows 50 pixels to either side. When docking on the left or right, the top edges line up if their vertical offset is at most 10% of the target height. This also works with **Keep size when docking**. Hold **Ctrl** for manual placement. **Shift** still lets you move freely.
 
 **Scale → Module scale** lets you choose a separate percentage for the EQ, Queue, Library or Thinger. **Follow player scale** restores linked zoom. **On screen** shows the rendered percentage while the check mark preserves your choice, even when a small display temporarily limits the group. Turn on **Layouts → Keep size when docking** to keep list views from stretching along an edge. On X11 and XWayland press **Esc** during a title drag to cancel.
 
