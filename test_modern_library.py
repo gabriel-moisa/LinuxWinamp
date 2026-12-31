@@ -5,8 +5,8 @@ from shutil import copyfile
 from threading import Event, get_ident
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPoint, Qt
-from PyQt6.QtGui import QImage
+from PyQt6.QtCore import QEvent, QPoint, QPointF, Qt
+from PyQt6.QtGui import QEnterEvent, QHoverEvent, QImage, QMouseEvent
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QStyle, QStyleOptionButton
 
@@ -526,6 +526,32 @@ class TestModernLibrary(WindowCase):
                 contents.search_label.palette().windowText().color().name(), ui["frame_text"]
             )
 
+    def hover_widget(self, widget, point):
+        if self.app.platformName().startswith("wayland"):
+            # A Wayland client cannot warp the global mouse cursor. Route
+            # the same local hover event Qt would receive from the seat.
+            pos = QPointF(point)
+            widget.setAttribute(Qt.WidgetAttribute.WA_UnderMouse)
+            self.app.sendEvent(
+                widget,
+                QEnterEvent(pos, widget.mapTo(widget.window(), pos), widget.mapToGlobal(pos)),
+            )
+            self.app.sendEvent(
+                widget,
+                QMouseEvent(
+                    QEvent.Type.MouseMove,
+                    pos,
+                    widget.mapToGlobal(pos),
+                    Qt.MouseButton.NoButton,
+                    Qt.MouseButton.NoButton,
+                    Qt.KeyboardModifier.NoModifier,
+                ),
+            )
+            for event in (QEvent.Type.HoverEnter, QEvent.Type.HoverMove):
+                self.app.sendEvent(widget, QHoverEvent(event, pos, QPointF()))
+        else:
+            QTest.mouseMove(widget, point)
+
     def test_hover_colors_on_buttons_and_sidebar_keep_selection_and_pressed_state(self):
         self.songs()
         w, c = self.w, self.panel.contents
@@ -539,7 +565,7 @@ class TestModernLibrary(WindowCase):
             for button in (c.library, c.play, c.enqueue, c.clear, *c.tools):
                 if not button.isEnabled():
                     continue
-                QTest.mouseMove(button, button.rect().center())
+                self.hover_widget(button, button.rect().center())
                 wait_for(button.underMouse)
                 image = button.grab().toImage()
                 self.assertEqual(image.pixelColor(3, 3).name(), fill, button.accessibleName())
@@ -551,7 +577,7 @@ class TestModernLibrary(WindowCase):
                 button.setEnabled(True)
             nav = self.nav.viewport()
             row = self.nav.visualItemRect(self.nav.links[("kind", "video")])
-            QTest.mouseMove(nav, row.center())
+            self.hover_widget(nav, row.center())
             wait_for(nav.underMouse)
             image = nav.grab().toImage()
             point = QPoint(nav.width() - 6, row.center().y()) * image.devicePixelRatio()
@@ -569,7 +595,7 @@ class TestModernLibrary(WindowCase):
         fill, _ = theme_hover(w.colors)
         for y in (5, bar.height() - 6):
             point = QPoint(3, y)
-            QTest.mouseMove(bar, point)
+            self.hover_widget(bar, point)
             wait_for(lambda point=point: self.panel.contents.scroll_hover == (bar, point))
             image = bar.grab().toImage()
             z = image.devicePixelRatio()

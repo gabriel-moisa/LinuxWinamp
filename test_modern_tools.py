@@ -83,10 +83,14 @@ class TestModernPresets(WindowCase):
         names.setCurrentRow(0)
         names.scrollToTop()
         viewport = names.viewport()
-        first, second = [names.visualItemRect(names.item(i)) for i in (0, 1)]
-        selected = viewport.grab(first).toImage()
         for theme in ("Good Ol' Winamp", ""):
             self.w.set_colors(theme)
+            self.app.processEvents()
+            names.scrollToTop()
+            # A theme change can repolish or resize the entire list. Compare
+            # the selection before and after hover within the same theme.
+            first, second = [names.visualItemRect(names.item(i)) for i in (0, 1)]
+            selected = viewport.grab(first).toImage()
             fill, _ = theme_hover(self.w.colors)
             # Send widget-local events so this works with a Wayland compositor.
             viewport.setAttribute(Qt.WidgetAttribute.WA_UnderMouse)
