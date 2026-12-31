@@ -2,7 +2,7 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-LinuxWinamp mixes through GStreamer. The current processing path converts to stereo 48 kHz float, then applies ReplayGain, EQ preamp, ten filters, balance, a peak limiter and master gain with fades. Desktop routing and the final converter determine the output device format.
+LinxAmp mixes through GStreamer. The current processing path converts to stereo 48 kHz float, then applies ReplayGain, EQ preamp, ten filters, balance, a peak limiter and master gain with fades. Desktop routing and the final converter determine the output device format.
 
 Check the Linux side in [`equalizer.py`](../../equalizer.py), [`eq_dialog.py`](../../eq_dialog.py), [`replaygain.py`](../../replaygain.py), [`media.py`](../../media.py), [`player.py`](../../player.py), [`classic_panels.py`](../../classic_panels.py).
 
@@ -12,7 +12,7 @@ Check the Linux side in [`equalizer.py`](../../equalizer.py), [`eq_dialog.py`](.
 
 Review the suggested gain at −18 LUFS and the sample peaks. Click a filename to toggle it or use **Check album**. Only **Save checked files** writes tags. Audio samples stay unchanged. WAV is preview-only. Opus stores R128 gains and shows peaks in the preview. Reload a track to hear the new tags with ReplayGain enabled. See the [measurement and write checks](../../test_gain_scan.py) and [review dialog checks](../../test_gain_dialog.py).
 
-**Audio output** lists PulseAudio and PipeWire-Pulse devices through GStreamer. Choose an output from the playback menu for an immediate switch, or open **Ctrl+P** and save the setting. The choice belongs to LinuxWinamp. Removing the selected device returns both decks to **System default** with a notice. Other backends keep automatic routing. Run [test-pipewire.sh](../../test-pipewire.sh) to switch between two private sinks during playback, pause and crossfade and verify fallback, volume, balance and the unchanged desktop default.
+**Audio output** lists PulseAudio and PipeWire-Pulse devices through GStreamer. Choose an output from the playback menu for an immediate switch, or open **Ctrl+P** and save the setting. The choice belongs to LinxAmp. Removing the selected device returns both decks to **System default** with a notice. Other backends keep automatic routing. Run [test-pipewire.sh](../../test-pipewire.sh) to switch between two private sinks during playback, pause and crossfade and verify fallback, volume, balance and the unchanged desktop default.
 
 The comparison tables below keep the 0.2.0 baseline.
 

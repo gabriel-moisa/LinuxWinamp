@@ -320,7 +320,7 @@ class SkinManager(PlayerDialog):
         for i, path in enumerate(self.paths):
             self.list.addItem(("★ " if i < len(first) else "") + path.stem)
             self.list.item(i).setToolTip(str(path))
-        self.list.addItem(MODERN_NAME + " · LinuxWinamp")
+        self.list.addItem(MODERN_NAME + " · LinxAmp")
         default = len(self.paths) if str(selected) == MODERN else 0
         self.list.setCurrentRow(self.paths.index(selected) if selected in self.paths else default)
         self.list.blockSignals(False)
@@ -338,10 +338,10 @@ class SkinManager(PlayerDialog):
             self.status.setText(self.t("No results"))
             return
         if str(path) == MODERN:
-            self.status.setText("LinuxWinamp")
+            self.status.setText("LinxAmp")
             self.preview.display(Skin(MODERN))
             self.info.setPlainText(
-                MODERN_NAME + "\n" + self.t("Author") + " · Winamp Modern++ (WACUP) / LinuxWinamp"
+                MODERN_NAME + "\n" + self.t("Author") + " · Winamp Modern++ (WACUP) / LinxAmp"
             )
             self.use.setEnabled(True)
             return

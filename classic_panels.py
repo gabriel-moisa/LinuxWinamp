@@ -39,7 +39,7 @@ from themes import ink as contrast_ink
 from ui_graphics import display_text, symbol
 from widgets import icon
 
-PANEL_TYPE = "application/x-linuxwinamp-panel"
+PANEL_TYPE = "application/x-linxamp-panel"
 
 
 def clamp(n, high, low=0):
@@ -327,7 +327,7 @@ class Panel(QWidget):
 
     def describe_control(self, name):
         if name == "Menu" and self.modern and self.key == "main":
-            return "LinuxWinamp · " + self.w.t("Menu")
+            return "LinxAmp · " + self.w.t("Menu")
         if name in ("LCD", "Beat"):
             return modern_lcd.description(self, name)
         if name == "Equalizer" and self.modern and self.key == "main":
@@ -1043,6 +1043,8 @@ class Main(Panel):
             else:
                 draw()
             p.restore()
+        if self.modern:
+            modern.display_feedback(self, p)
 
     def draw(self):
         w, s, e = self.w, self.s, self.w.engine
@@ -1555,6 +1557,7 @@ class Editor(Panel):
     def __init__(self, desk, key):
         super().__init__(desk, key)
         self.top = 0
+        self.hover_slot = None
         self.scroll_grab = modern_playlist.THUMB / 2
         self.selection = {}
         self.anchor = self.lead = None
@@ -1745,6 +1748,8 @@ class Editor(Panel):
                 self.p.fillRect(
                     area.x(), y, area.width(), height, self.desk.playlist_colors["selectedbg"]
                 )
+            if self.modern and self.hover_slot == i - self.top:
+                modern_playlist.highlight_row(self, area, y, selected, i == self.w.index)
             self.line(
                 area.x() + 3, y, area.width() - 5, title, i == self.w.index, duration, selected
             )
@@ -1797,6 +1802,23 @@ class Editor(Panel):
             super().wheelEvent(event)
         else:
             self.shift(-round(event.angleDelta().y() / 40))
+
+    def mouseMoveEvent(self, event):
+        if self.modern:
+            row = self.row(self.local(event)) if not self.down and not self.armed else None
+            # Keep the highlight under the pointer when the wheel scrolls past
+            # duplicate tracks. The selection and its keyboard anchor stay put.
+            slot = row - self.top if row is not None else None
+            if self.hover_slot != slot:
+                self.hover_slot = slot
+                self.update()
+        super().mouseMoveEvent(event)
+
+    def leaveEvent(self, event):
+        if self.hover_slot is not None:
+            self.hover_slot = None
+            self.update()
+        super().leaveEvent(event)
 
     def row(self, pos):
         area = self.rows_rect()
@@ -2085,7 +2107,7 @@ class Editor(Panel):
 
 
 class Extension(Panel):
-    """Generic Winamp frame for the LinuxWinamp media library and module shortcuts."""
+    """Generic Winamp frame for the LinxAmp media library and module shortcuts."""
 
     def foreground(self, role="text", background="card"):
         ui = self.desk.ui
@@ -2143,6 +2165,9 @@ class Extension(Panel):
             color = self.foreground(
                 "accent" if visible else "text", "selected" if pressed or visible else "bg"
             )
+            if self.modern and self.hover == name and not pressed:
+                fill, color = modern.hover_colors(self.p)
+                modern.panel_box(self.p, QRect(x, 20, 31, 27), fill, None, 3)
             self.p.drawPixmap(
                 QRect(x + 4, 21 + pressed, 24, 24),
                 icon(image, color).pixmap(size, size),

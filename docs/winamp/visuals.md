@@ -34,7 +34,7 @@ Press **Ctrl+Alt+W → Modern Silver**, play a track, then open **View → Visua
 
 - Use **Prev** and **Next** to browse the current group. **Random** switches immediately during playback and then every 15 seconds while the display is active.
 - **Detach** opens a separate window. Press **Left** or **Right** there to change presets or **R** to toggle random playback of effects. Double-click to toggle full screen. **Escape** exits full screen. **Dock** returns to the player.
-- In the MilkDrop or AVS submenu use **Save…** to export a built-in example and **Open files…** to load a local preset. The file chooser starts in your music folder. LinuxWinamp remembers up to twelve recent file paths across both formats. **Clear** forgets that format's paths and leaves the files on disk.
+- In the MilkDrop or AVS submenu use **Save…** to export a built-in example and **Open files…** to load a local preset. The file chooser starts in your music folder. LinxAmp remembers up to twelve recent file paths across both formats. **Clear** forgets that format's paths and leaves the files on disk.
 - A failed import keeps the current effect and track playing. If the last preset is missing on restart, the first built-in example takes its place.
 
 ### File support
@@ -47,7 +47,7 @@ These are native interpretations of a subset of the original formats. Timing, de
 
 Use the [round-trip tests](../../test_modern_presets.py) and [AVS fixtures](../../test_modern_avs.py) to check compatibility. The inventory tables below retain the original **0.2.0** baseline.
 
-Check the Linux side in [`widgets.py`](../../widgets.py), [`classic_panels.py`](../../classic_panels.py), [`media.py`](../../media.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`skin_render.py`](../../skin_render.py).
+Check the Linux side in [`widgets.py`](../../widgets.py), [`classic_panels.py`](../../classic_panels.py), [`media.py`](../../media.py), [`linxamp.py`](../../linxamp.py), [`skin_render.py`](../../skin_render.py).
 
 ## Built-in visualization
 

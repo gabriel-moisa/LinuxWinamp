@@ -2,11 +2,13 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-The Windows versions used Explorer, the taskbar, the notification area and native control APIs. LinuxWinamp uses desktop entries, the session bus, MPRIS, Qt and desktop-specific tray support. A Linux alternative can satisfy the listening workflow even when the Windows interface has no direct counterpart.
+The Windows versions used Explorer, the taskbar, the notification area and native control APIs. LinxAmp uses desktop entries, the session bus, MPRIS, Qt and desktop-specific tray support. A Linux alternative can satisfy the listening workflow even when the Windows interface has no direct counterpart.
 
-Check the Linux side in [`desktop.py`](../../desktop.py), [`tray.py`](../../tray.py), [`gnome_click.py`](../../gnome_click.py), [`linux_session.py`](../../linux_session.py), [`launcher.py`](../../launcher.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`languages.py`](../../languages.py), [`update.py`](../../update.py).
+Check the Linux side in [`desktop.py`](../../desktop.py), [`tray.py`](../../tray.py), [`gnome_click.py`](../../gnome_click.py), [`linux_session.py`](../../linux_session.py), [`launcher.py`](../../launcher.py), [`linxamp.py`](../../linxamp.py), [`languages.py`](../../languages.py), [`update.py`](../../update.py).
 
 ## Launching and file associations
+
+**0.6.0** uses `linxamp.desktop` in the application menu. Its hidden compatibility entry, `linuxwinamp.desktop`, preserves defaults previously assigned to LinuxWinamp. [Upgrade instructions](../../README.md#update-linxamp) cover both packages and per-user installations. On a private desktop, check that a previously associated track opens in LinxAmp and a format assigned to another player stays with that player.
 
 **0.4.4** introduced the optional [file association chooser](../../README.md#commands-and-file-associations) with every box initially empty. The [desktop launcher](../../launcher.py) omits a blanket MIME list because file managers can use registered applications as [fallback defaults](https://specifications.freedesktop.org/mime-apps/latest/default.html). The player remembers that it offered the choice, so upgrades leave a dismissed prompt closed.
 
@@ -16,7 +18,7 @@ Only **Set as default** asks [GIO](https://docs.gtk.org/gio/method.AppInfo.set_a
 
 On desktops where `audio/x-m4b` is a subtype of `audio/mp4`, GIO can use the M4A handler for M4B audiobooks that have no explicit default. An explicit M4B choice takes precedence. The suggested selection writes no M4B entry.
 
-The [Windows setup guide, screen 9](https://support.winamp.com/winamp-desktop-player-for-windows) separates audio, playlist and video formats. LinuxWinamp suggests its own set of 11 audio rows. The table retains the 0.2.0 baseline.
+The [Windows setup guide, screen 9](https://support.winamp.com/winamp-desktop-player-for-windows) separates audio, playlist and video formats. LinxAmp suggests its own set of 11 audio rows. The table retains the 0.2.0 baseline.
 
 Use a temporary profile, a private session bus and a disposable desktop-entry directory. Keep the system’s default player under user control. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [General Preferences](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm).
 
@@ -83,6 +85,7 @@ Keep operating-system choices distinct from settings that can be handled entirel
 
 ### Linux desktop acceptance
 
+* **KDE Plasma**. Left-click the tray icon to hide and restore the player during playback on both X11 and Wayland. Check the visibility and zoom of each window. On native Wayland, KWin may change the positions of detached panels.
 * **Xfce on X11**. Use Xfwm with composition on and off, a private Xfconf profile and the Status Tray. Exercise right-click menus, middle click, hide, restart the panel and terminate it. Verify playback and restored panels.
 * **GNOME**. Check an indicator host with and without the optional click extension and with the menu binding unavailable. A missing host must leave a reachable player.
 * **Wayland**. Test a native Qt surface without an X display, then XWayland. Check focus, menus, keyboard navigation and rejoining detached tools. Position assertions belong only to backends that expose global coordinates.

@@ -10,7 +10,7 @@ from PyQt6.QtTest import QTest
 import skin_render as render
 from classic_panels import Main
 from skin import GLYPHS, glyphs
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from ui_graphics import display_text
 
 

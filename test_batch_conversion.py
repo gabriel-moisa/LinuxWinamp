@@ -64,7 +64,7 @@ class TestBatchConversion(unittest.TestCase):
             task.wait()
             self.fail("Batch did not finish")
         self.assertEqual(len(task.results), len(rows))
-        self.assertFalse(list(self.root.rglob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.rglob(".linxamp-*")))
         return task.results
 
     def test_validate_only_supported_encoder_choices(self):
@@ -229,7 +229,7 @@ class TestBatchConversion(unittest.TestCase):
             task.start()
             deadline = monotonic() + 6
             while task.isRunning() and monotonic() < deadline:
-                if Path(rows[0].path).exists() and list(self.out.glob(".linuxwinamp-*/audio.flac")):
+                if Path(rows[0].path).exists() and list(self.out.glob(".linxamp-*/audio.flac")):
                     break
                 sleep(0.01)
             task.cancel()

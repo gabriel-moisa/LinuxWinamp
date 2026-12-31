@@ -7,6 +7,7 @@ from gi.repository import Gio, GLib
 from PyQt6.QtCore import QProcess, QTimer
 from PyQt6.QtWidgets import QApplication, QSystemTrayIcon
 
+from gnome_click import legacy_click
 from launcher import APP_TITLE, PREVIEW
 from linux_session import desktop_name
 from media import ROOT
@@ -52,12 +53,15 @@ class Indicator:
         self.registration_retry.timeout.connect(self.register_item)
         self.click_job = None
         self.bus = Gio.bus_get_sync(Gio.BusType.SESSION)
+        item_id = APP_TITLE.lower().replace(" ", "-")
+        if not PREVIEW and legacy_click():
+            item_id = "linuxwinamp"
         self.properties = {
-            "Id": GLib.Variant("s", APP_TITLE.lower().replace(" ", "-")),
+            "Id": GLib.Variant("s", item_id),
             "Category": GLib.Variant("s", "ApplicationStatus"),
             "Status": GLib.Variant("s", "Active"),
             "Title": GLib.Variant("s", APP_TITLE),
-            "IconName": GLib.Variant("s", str(ROOT / "linuxwinamp.svg")),
+            "IconName": GLib.Variant("s", str(ROOT / "linxamp.svg")),
             "Menu": GLib.Variant("o", MENU),
             "ItemIsMenu": GLib.Variant("b", False),
         }
@@ -104,7 +108,7 @@ class Indicator:
         job.finished.connect(finish)
         job.errorOccurred.connect(failed)
         option = "--enable-tray-click" if enabled else "--disable-tray-click"
-        job.start(sys.executable, ["-B", str(ROOT / "linuxwinamp.py"), option])
+        job.start(sys.executable, ["-B", str(ROOT / "linxamp.py"), option])
 
     def activate(self, bus, sender, path, interface, method, params, invocation):
         invocation.return_value(None)

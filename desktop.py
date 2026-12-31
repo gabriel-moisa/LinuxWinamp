@@ -9,6 +9,8 @@ import dbus
 from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
 
+import launcher
+import profiles
 from launcher import APP_TITLE, MIME_TYPES, REMOTE, VERSION
 from launcher import BUS_NAME as NAME
 from launcher import BUS_PATH as PATH
@@ -17,7 +19,7 @@ from linux_session import desktop_name
 ROOT = "org.mpris.MediaPlayer2"
 PLAYER = ROOT + ".Player"
 PROPS = "org.freedesktop.DBus.Properties"
-SCRIPT = str(Path(__file__).resolve().with_name("linuxwinamp.py"))
+SCRIPT = str(Path(__file__).resolve().with_name("linxamp.py"))
 DBusGMainLoop(set_as_default=True)
 
 
@@ -94,13 +96,13 @@ class DesktopTheme:
             self.subscription = None
 
 
-def notify_import():
+def notify_import(name=NAME, interface=REMOTE):
     # Older instances and offline sessions will pick up the lists on next start.
     try:
         bus = dbus.SessionBus()
-        if bus.name_has_owner(NAME):
-            obj = bus.get_object(NAME, PATH, introspect=False)
-            dbus.Interface(obj, REMOTE).ImportPlaylists()
+        if bus.name_has_owner(name):
+            obj = bus.get_object(name, PATH, introspect=False)
+            dbus.Interface(obj, interface).ImportPlaylists()
             return True
     except dbus.DBusException:
         pass
@@ -110,11 +112,24 @@ def notify_import():
 def launch_request(args):
     """Resolve command-line work before loading the GUI and audio engine."""
     if args[:1] == ["--import-playlist"]:
+        # An older player may still be writing to its original profile.
+        name, interface = NAME, REMOTE
+        legacy = launcher.legacy_bus_name()
+        running = False
+        with suppress(dbus.DBusException):
+            bus = dbus.SessionBus()
+            if bus.name_has_owner(legacy):
+                name, interface = legacy, launcher.LEGACY_REMOTE
+                running = True
+            else:
+                running = bus.name_has_owner(NAME)
+        if not running:
+            profiles.migrate()
         from state import stage_playlists
 
         stage_playlists(args[1:])
-        if not notify_import():
-            print("LinuxWinamp — Playlists saved for next launch")
+        if not notify_import(name, interface):
+            print(f"{APP_TITLE} — Playlists saved for next launch")
         return None
     items = []
     if args:
@@ -122,12 +137,15 @@ def launch_request(args):
 
         items = [normalize(item) for item in args]
     name = connect(items)
-    return None if name is True else (name, items)
+    if name is True:
+        return None
+    profiles.migrate()
+    return name, items
 
 
-def activate_owner(bus, items):
-    obj = bus.get_object(NAME, PATH, introspect=False)
-    remote = dbus.Interface(obj, REMOTE)
+def activate_owner(bus, items, name=NAME, interface=REMOTE):
+    obj = bus.get_object(name, PATH, introspect=False)
+    remote = dbus.Interface(obj, interface)
     paths = dbus.Array(items, signature="s")
     token = os.environ.get("XDG_ACTIVATION_TOKEN")
     if token:
@@ -145,22 +163,25 @@ def connect(items):
         bus = dbus.SessionBus()
     except dbus.DBusException:
         return None
-    # Claim the name atomically. Two concurrent launches can both observe
-    # a free name if they check ownership before requesting it.
+    # Forward to a running pre-rename build without publishing a second
+    # MPRIS player. New launches still claim their own name atomically.
+    legacy = launcher.legacy_bus_name()
     for attempt in range(2):
+        name, interface = legacy, launcher.LEGACY_REMOTE
         try:
-            return service.BusName(NAME, bus=bus, do_not_queue=True)
+            if not bus.name_has_owner(legacy):
+                return service.BusName(NAME, bus=bus, do_not_queue=True)
         except dbus.exceptions.NameExistsException:
-            try:
-                activate_owner(bus, items)
-                return True
-            except dbus.DBusException:
-                # The owner may have exited between the request and activation.
-                # Never start a second writer while it still owns the name.
-                if attempt or bus.name_has_owner(NAME):
-                    raise
+            name, interface = NAME, REMOTE
         except dbus.DBusException:
             return None
+        try:
+            activate_owner(bus, items, name, interface)
+            return True
+        except dbus.DBusException:
+            # Retry only if the previous owner exited during activation.
+            if attempt or bus.name_has_owner(name):
+                raise
 
 
 class Mpris(service.Object):
@@ -171,7 +192,7 @@ class Mpris(service.Object):
         self.w.engine.seeked.connect(lambda pos: self.Seeked(int(pos * 1000000)))
 
     def track_id(self):
-        return dbus.ObjectPath("/org/linuxwinamp/track/" + str(self.w.serial))
+        return dbus.ObjectPath("/org/linxamp/track/" + str(self.w.serial))
 
     @service.method(REMOTE, out_signature="ss")
     def GetBuild(self):
@@ -295,7 +316,7 @@ class Mpris(service.Object):
                 "CanRaise": True,
                 "HasTrackList": False,
                 "Identity": APP_TITLE,
-                "DesktopEntry": "linuxwinamp",
+                "DesktopEntry": "linxamp",
                 "SupportedUriSchemes": ["file", "http", "https"],
                 "SupportedMimeTypes": list(MIME_TYPES),
             }

@@ -1,6 +1,6 @@
 """Modeless Modern tools for EQ presets and local album art."""
 
-from PyQt6.QtCore import QPoint, QRect, QRectF, Qt, QTimer
+from PyQt6.QtCore import QEvent, QPoint, QRect, QRectF, Qt, QTimer
 from PyQt6.QtGui import QColor, QPainter, QPen, QPolygon
 from PyQt6.QtWidgets import (
     QAbstractButton,
@@ -17,7 +17,7 @@ from dialogs import PlayerDialog
 from equalizer import PRESETS
 from media import basic_info
 from modern_art import blit, color, library_frame, prepare
-from modern_controls import window_button
+from modern_controls import theme_hover, window_button
 from modern_menus import title
 from skin_render import gradient
 from ui_graphics import FAMILY, draw_caption, ui_font
@@ -38,7 +38,7 @@ _LOAD = {
 }
 
 
-# The original order comes first. LinuxWinamp has separate Laptop Speakers
+# The original order comes first. LinxAmp has separate Laptop Speakers
 # and Headphones curves, so keep both names instead of implying a combined one.
 _FIRST = (
     "Classical",
@@ -66,6 +66,17 @@ _LABEL = {"Large Hall": "Large hall", "Soft Rock": "Soft rock"}
 class _ScrollBar(QScrollBar):
     """Draw the blue chevrons and thumb grip over Qt's working scrollbar."""
 
+    pointer = None
+
+    def event(self, event):
+        # QSS paints the hovered subcontrol, but initStyleOption() does not
+        # include it when we draw the chevrons and grip over the top.
+        if event.type() in (QEvent.Type.HoverEnter, QEvent.Type.HoverMove):
+            self.pointer = event.position().toPoint()
+        elif event.type() == QEvent.Type.HoverLeave:
+            self.pointer = None
+        return super().event(event)
+
     def paintEvent(self, event):
         super().paintEvent(event)
         option = QStyleOptionSlider()
@@ -80,12 +91,19 @@ class _ScrollBar(QScrollBar):
         with QPainter(self) as p:
             p.setRenderHint(QPainter.RenderHint.Antialiasing)
             unit = self.width() / 17
-            p.setPen(QPen(QColor("#48628c"), 2 * unit))
+
+            def ink(area, normal):
+                if self.pointer is not None and area.contains(self.pointer):
+                    return self.window().hover_ink
+                return normal
+
             for part, direction in (
                 (parts.SC_ScrollBarSubLine, -1),
                 (parts.SC_ScrollBarAddLine, 1),
             ):
-                center = rect(part).center()
+                area = rect(part)
+                p.setPen(QPen(QColor(ink(area, "#48628c")), 2 * unit))
+                center = area.center()
                 d = round(3 * unit)
                 p.drawPolyline(
                     QPolygon(
@@ -99,10 +117,11 @@ class _ScrollBar(QScrollBar):
             thumb = rect(parts.SC_ScrollBarSlider)
             if thumb.height() >= self.width():
                 p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
+                lines = ((1, "#ffffff"), (0, ink(thumb, "#8ca3c8")))
                 for y in (-3, 0, 3):
-                    for dy, ink in ((1, "#ffffff"), (0, "#8ca3c8")):
+                    for dy, stroke in lines:
                         start = thumb.center() + QPoint(round(-3 * unit), round((y + dy) * unit))
-                        p.setPen(QPen(QColor(ink), unit))
+                        p.setPen(QPen(QColor(stroke), unit))
                         p.drawLine(start, start + QPoint(round(6 * unit), 0))
 
 
@@ -124,7 +143,7 @@ class PresetDialog(PlayerDialog):
 
         self.setFixedSize(px(264), px(296))
         self.setFont(ui_font(px(11)))
-        self.setStyleSheet(f"""
+        self.base_style = f"""
             QDialog {{ background:transparent; }}
             QListWidget, QPushButton {{
                 color:#111; font:{px(11)}px "{FAMILY}"; padding:0; min-height:0;
@@ -146,7 +165,6 @@ class PresetDialog(PlayerDialog):
             }}
             QScrollBar::sub-line:vertical {{subcontrol-position:top;}}
             QScrollBar::add-line:vertical {{subcontrol-position:bottom;}}
-            QScrollBar::handle:vertical:hover {{background:#b4cfed;}}
             QScrollBar::up-arrow:vertical, QScrollBar::down-arrow:vertical {{background:transparent;}}
             QPushButton {{
                 background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #fff,stop:0.6 #f1f5fb,
@@ -155,11 +173,12 @@ class PresetDialog(PlayerDialog):
             }}
             QPushButton:default {{border:{max(1, px(2))}px solid #567fc1;}}
             QPushButton:focus {{border:1px dotted #132949;}}
-            QPushButton:hover {{background:#f9fbfe; border-color:#3370bb;}}
             QPushButton:pressed {{background:#bdcfe6;}}
             QPushButton:disabled {{color:#8f95a0; border-color:#98a1ac;}}
-        """)
+        """
+        self.update_hover_style()
         names = self.names = QListWidget(self)
+        names.setMouseTracking(True)
         names.setObjectName("modernPresets")
         names.setAccessibleName(self.windowTitle())
         names.setGeometry(px(13), px(40), px(238), px(210))
@@ -178,6 +197,28 @@ class PresetDialog(PlayerDialog):
         names.itemActivated.connect(self.apply)
         self.load.clicked.connect(self.apply)
         self.cancel.clicked.connect(self.reject)
+
+    def update_hover_style(self):
+        fill, self.hover_ink = theme_hover(self.w.colors)
+        style = (
+            self.base_style
+            + f"""
+            QListWidget::item:hover:!selected,
+            QPushButton:enabled:hover:!pressed,
+            QScrollBar::handle:vertical:hover,
+            QScrollBar::sub-line:vertical:hover,
+            QScrollBar::add-line:vertical:hover {{
+                background:{fill}; color:{self.hover_ink};
+            }}
+        """
+        )
+        if self.styleSheet() != style:
+            self.setStyleSheet(style)
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.StyleChange and hasattr(self, "base_style"):
+            self.update_hover_style()
 
     def refresh_presets(self):
         """Keep the browsing position when the EQ editor changes the preset bank."""
@@ -258,6 +299,7 @@ def choose_preset(w):
 class ToolClose(QAbstractButton):
     def __init__(self, parent):
         super().__init__(parent)
+        self.setAttribute(Qt.WidgetAttribute.WA_Hover)
         self.setFocusPolicy(Qt.FocusPolicy.TabFocus)
         self.clicked.connect(parent.close)
 

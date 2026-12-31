@@ -1,5 +1,6 @@
 """Exercise the installed player on a clean profile and a disposable upgrade."""
 
+import hashlib
 import json
 import os
 import shutil
@@ -8,7 +9,7 @@ from pathlib import Path
 
 
 def main():
-    if not sys.flags.isolated or os.environ.get("LINUXWINAMP_TEST_SINK") != "1":
+    if not sys.flags.isolated or os.environ.get("LINXAMP_TEST_SINK") != "1":
         raise SystemExit("Run through the isolated packaging test.")
     action, folder = sys.argv[1:]
     root = Path(folder)
@@ -23,7 +24,7 @@ def main():
     elif action != "check" or not (root / "expected.json").is_file():
         raise SystemExit("Missing baseline profile.")
     os.environ["XDG_CONFIG_HOME"] = str(root)
-    install = Path("/usr/share/linuxwinamp")
+    install = Path("/usr/share") / ("linuxwinamp" if action == "seed" else "linxamp")
     sys.path.insert(0, str(install))
     from launcher import VERSION
     from media import DEMO
@@ -35,8 +36,19 @@ def main():
     store = StateStore(config_path())
     previous = root / "expected.json"
     if action == "seed":
-        assert VERSION in ("0.2.0", "0.3.1", "0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0", "0.5.1")
+        assert VERSION in (
+            "0.2.0",
+            "0.3.1",
+            "0.4.2",
+            "0.4.3",
+            "0.4.4",
+            "0.4.5",
+            "0.5.0",
+            "0.5.1",
+            "0.5.2",
+        )
         shutil.copyfile(DEMO, song)
+        (root / "song.sha256").write_text(hashlib.sha256(song.read_bytes()).hexdigest())
         stations = {f"https://radio.invalid/{i}": f"Station {i}" for i in range(5000)}
         first = next(iter(stations))
         tracks = [source, DEMO, source]
@@ -69,14 +81,17 @@ def main():
                 skin_scale=125,
                 skin_module_scales={"eq": 167},
             )
-        if VERSION in ("0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0", "0.5.1"):
+        if VERSION in ("0.4.2", "0.4.3", "0.4.4", "0.4.5", "0.5.0", "0.5.1", "0.5.2"):
             state.update(modern_lcd="vu", modern_width=807, modern_visual=True)
-        if VERSION in ("0.4.4", "0.4.5", "0.5.0", "0.5.1"):
+        if VERSION in ("0.4.4", "0.4.5", "0.5.0", "0.5.1", "0.5.2"):
             state["association_prompt_seen"] = True
-        if VERSION in ("0.5.0", "0.5.1"):
+        if VERSION in ("0.5.0", "0.5.1", "0.5.2"):
             state.update(
                 skin_layout="v-55 main v eq v playlist v library thinger", skin_keep_size=True
             )
+        if VERSION == "0.5.2":
+            # Make the explicit regular player choice distinguishable from fresh defaults.
+            state.update(skin="", color_theme="")
         store.load()
         store.write(state)
         loaded = store.load()
@@ -89,7 +104,7 @@ def main():
     from PyQt6.QtGui import QIcon, QImageReader
     from PyQt6.QtTest import QTest
 
-    from linuxwinamp import Window, application
+    from linxamp import Window, application
     from playlist_folder import scan
     from skin import MODERN
     from smart import PRESETS
@@ -122,6 +137,7 @@ def main():
     baseline = (root / "version").read_text()
     loaded = store.load()
     assert not store.damaged and not store.recovered
+    assert Path(expected["queue"][1]).samefile(DEMO)
     assert loaded["association_prompt_seen"] == expected.get("association_prompt_seen", False)
     for key, value in expected.items():
         assert loaded[key] == value, key
@@ -139,7 +155,7 @@ def main():
     assert store.catalog_path.is_file()
     app = application()
     assert b"svg" in [bytes(name) for name in QImageReader.supportedImageFormats()]
-    assert not QIcon(str(install / "linuxwinamp.svg")).pixmap(32).isNull()
+    assert not QIcon(str(install / "linxamp.svg")).pixmap(32).isNull()
     assert not app.windowIcon().pixmap(32).isNull()
     window = Window()
     try:
@@ -181,6 +197,9 @@ def main():
     expected.setdefault("smart_views", {})["Stars"] = PRESETS["Liked but overlooked"]
     expected["entry_titles"] = {"": {"2": [source, "Reprise"]}}
     expected["request_q"] = True
+    expected["request_lists"] = {"Evening": [[source, 1, 2]]}
+    expected["request_favorites"] = ["Evening"]
+    expected["startup_requests"] = "Evening"
     for key, value in expected.items():
         assert saved[key] == value, key
     assert saved["ratings"] == {source: 4}
@@ -196,7 +215,7 @@ def main():
         assert reopened.engine.current is None and reopened.index == 1
     finally:
         reopened.shutdown()
-    assert song.read_bytes() == Path(DEMO).read_bytes()
+    assert hashlib.sha256(song.read_bytes()).hexdigest() == (root / "song.sha256").read_text()
     print(f"Installed upgrade {baseline} to {VERSION} preserved settings and collections.")
 
 

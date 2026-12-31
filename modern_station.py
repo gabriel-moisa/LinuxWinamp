@@ -6,6 +6,7 @@ from PyQt6.QtWidgets import QApplication, QLabel, QLineEdit, QPushButton
 
 from dialogs import PlayerDialog
 from modern_art import blit, library_frame, prepare
+from modern_controls import theme_hover
 from modern_tools import ToolClose, tool_titlebar
 from radio import clean
 from skin_render import gradient
@@ -78,6 +79,7 @@ class StationInfo(PlayerDialog):
         self.scale = z
         self.setFixedSize(round(418 * z), round(230 * z))
         self.setFont(ui_font(max(10, 12 * z)))
+        fill, text = theme_hover(w.colors)
         self.setStyleSheet(
             f"""
             QDialog#stationInfo QWidget {{
@@ -93,7 +95,7 @@ class StationInfo(PlayerDialog):
                 background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #bbc4d7);
                 color:#101526; border:1px solid #131828; border-radius:0; min-height:0;
             }}
-            QDialog#stationInfo QPushButton#copy:hover {{background:white;}}
+            QDialog#stationInfo QPushButton#copy:hover {{background:{fill}; color:{text};}}
             QDialog#stationInfo QPushButton#copy:pressed {{background:#9daac5;}}
             """
         )

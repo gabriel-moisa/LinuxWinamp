@@ -8,7 +8,7 @@ from PyQt6.QtTest import QTest
 import modern_station
 from radio import StreamSession
 from skin import MODERN
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestModernStation(WindowCase):

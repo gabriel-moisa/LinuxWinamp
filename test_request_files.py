@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QDialog
 
 import playlist_review
 from request_files import RequestFiles
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from watched import folder
 
 

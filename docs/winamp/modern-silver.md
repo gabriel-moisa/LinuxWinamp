@@ -1,10 +1,10 @@
 # Modern Silver comparison guide
 
-[Player guide](../../README.md#modern-silver) · [Window behavior](windows.md) · [Release checklist](roadmap.md#043--visualizations-and-album-art)
+[Player guide](../../README.md#modern-silver) · [Window behavior](windows.md) · [Release checklist](roadmap.md#060--linxamp-and-full-screen-visualizations)
 
 Use **Ctrl+Alt+W → Modern Silver**, choose **100%** scale and restore **Default** under **CONFIG → Color Themes**. For a side-by-side comparison use English labels and the original colors. Save an existing custom layout first. The three arrangements are under **Options → Layouts → Modern Silver**.
 
-The visual reference is the silver Winamp Modern desktop skin. The [Winamp Modern++ source](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8/xml) supplies the [player layout](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/player-normal-group.xml), [CONFIG drawer](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/configdrawer.xml) and [color groups](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/color-presets.xml). See [graphics and attribution](../../modern_art/README.md). LinuxWinamp draws the controls in Qt and uses its existing playback engine.
+The visual reference is the silver Winamp Modern desktop skin. The [Winamp Modern++ source](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8/xml) supplies the [player layout](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/player-normal-group.xml), [CONFIG drawer](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/configdrawer.xml) and [color groups](https://github.com/WACUP/Winamp-Modern-Skin/blob/14771ed2fa4960055a478f924d0a22d74dd966a8/xml/color-presets.xml). See [graphics and attribution](../../modern_art/README.md). LinxAmp draws the controls in Qt and uses its existing playback engine.
 
 ## Seven reference views
 
@@ -19,6 +19,10 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 | 7. Wide display | Choose **Visualizations**. Open **View → Visualizations → Aurora** and select **Audio** in the Library. Check the centered EQ, artist and album filters and track information. | At 100% the wide preset uses an 807 × 394 player, a 116-pixel EQ and a 349-pixel Library. Explicit Library sizes take precedence. The [nine live styles](visuals.md#live-styles) follow the current track. Press F11 to check them in full screen. Try the [supported MilkDrop and AVS presets](visuals.md#modern-silver-in-043) in the drawer and in full screen. |
 
 ## Other checks
+
+- **0.6.0** · Compare **320 Hz**, **Balance**, **Crossfade**, **ON**, **AUTO** and **PRESETS** in both the docked and detached EQ. Hover over the main transport, menus, visualizer, library and compact player. Each target should use the current theme’s accent. Change colors and repeat. Hovering over a playlist row should leave the playing track and keyboard selection intact. [Control tests](../../test_modern_controls.py) · [Playlist tests](../../test_modern_playlist.py)
+
+- **0.6.0** · Open **VIDEO/VIS**, choose [Pulse Ring](visuals.md#live-styles) and press **F11**. On a 4K or ultrawide display the ring stays round. Use **←** and **→** to switch effects. Press **Esc**, move the floating visualizer to another display and press **F11** again. Return to the player with **Esc** and **Reattach Visualizer**. The song and queue should stay in place.
 
 - **0.5.2** · Open **CONFIG → Equalizer** at 130% in **Good Ol' Winamp**. Check the original recessed tracks and slim silver grips. Select **Full Bass & Treble**. Its full name should fit above **ON**. Hover over **320 Hz** to see **320 +0.0 dB** and a green mark on that slider. Move away and click the restored name to reopen the preset menu. Check again with the EQ detached.
 
@@ -43,4 +47,4 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 
 ## Remaining visual differences
 
-The main title reads **LinuxWinamp**. Qt draws localized text, title labels, menus and dialogs. Font availability, fractional zoom and desktop scaling can change the pixels. The Library uses LinuxWinamp's media types, metadata and Smart Views. Its navigation icons and the fallback cover differ from the Windows player. Only the bundled skin is supported here. The renderer does not execute MAKI scripts or import arbitrary Modern or Bento packages.
+The main title reads **LinxAmp**. Qt draws localized text, title labels, menus and dialogs. Font availability, fractional zoom and desktop scaling can change the pixels. The Library uses LinxAmp's media types, metadata and Smart Views. Its navigation icons and the fallback cover differ from the Windows player. Only the bundled skin is supported here. The renderer does not execute MAKI scripts or import arbitrary Modern or Bento packages.

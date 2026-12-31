@@ -15,7 +15,7 @@ import tag_editor
 from media import DEMO, metadata
 from skin import MODERN
 from tag_dialog import BatchTagDialog, CoverChoice
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestTagDialog(WindowCase):

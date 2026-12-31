@@ -3,8 +3,9 @@
 from PyQt6.QtCore import QRect, QRectF, Qt
 from PyQt6.QtGui import QColor, QPainter
 
-from modern_art import blit, color, contrast
-from modern_controls import pill
+from modern_art import blit, color, contrast, pix
+from modern_controls import hover_colors, pill
+from themes import blend
 from ui_graphics import display_text, draw_caption, ui_font
 
 ROW_HEIGHT = 14
@@ -16,6 +17,18 @@ CLOCK = "player/pe_time.png"
 
 def rows_rect(panel):
     return QRect(6, 40, panel.logical_width - 25, panel.logical_height - 65)
+
+
+def highlight_row(panel, area, y, selected, current):
+    colors = panel.desk.playlist_colors
+    accent, _ = hover_colors(panel.p)
+    # Large rows use a subtler wash. Keep the playing track's distinctive
+    # foreground and multi-selection background, with a mark at the left.
+    if not selected and not current:
+        tint = blend(colors["normalbg"], accent, 0.16)
+        if contrast(tint, colors["normal"]) == colors["normal"]:
+            panel.p.fillRect(area.x(), y, area.width(), ROW_HEIGHT, QColor(tint))
+    panel.p.fillRect(area.x(), y, 2, ROW_HEIGHT, QColor(accent))
 
 
 def line(panel, x, y, width, value, current=False, duration="", selected=False):
@@ -70,16 +83,6 @@ def scroll_fraction(panel, pos):
     return (pos.y() - track.y() - panel.scroll_grab) / (track.height() - THUMB)
 
 
-def hover(p, rect):
-    # The reference reuses the normal sprite with a brighter hover palette.
-    p.save()
-    p.setPen(Qt.PenStyle.NoPen)
-    p.setBrush(QColor(255, 255, 255, 40))
-    radius = min(rect.width(), rect.height()) / 2
-    p.drawRoundedRect(rect, radius, radius)
-    p.restore()
-
-
 def scrollbar(panel):
     p = panel.p
     rect = rail(panel)
@@ -90,9 +93,13 @@ def scrollbar(panel):
     x, y = rect.x() + 5, round(thumb_y(panel))
     p.fillRect(x, rect.y(), 8, rect.height(), QColor("#000000"))
     blit(p, sheet, x, y, 40 if down else 20, 0, 13, 31, dw=8, dh=THUMB)
-    blit(p, "window/scrollgrips.png", x + 1, y + 4, 0, 0, 6, 8)
     if not down and panel.hover == "Queue":
-        hover(p, QRect(x, y, 8, THUMB))
+        fill, ink = hover_colors(p)
+        p.fillRect(x, y + 1, 8, THUMB - 2, QColor(fill))
+        for offset in (5, 8, 11):
+            p.fillRect(x + 2, y + offset, 4, 1, QColor(ink))
+    else:
+        blit(p, "window/scrollgrips.png", x + 1, y + 4, 0, 0, 6, 8)
 
 
 def clock_rect(panel):
@@ -123,24 +130,35 @@ def draw_clock(panel):
         blit(p, CLOCK, x - 35, y + 4, 5, 34, 50, 11)
     text = panel.w.elapsed.text() + "/" + panel.w.total.text()
     display = area.adjusted(7, 6, -7, -6)
+    hot = panel.hover == "Remaining time" and not panel.down and not panel.armed
+    if hot:
+        fill, ink = hover_colors(p)
+        p.save()
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(fill))
+        p.drawRoundedRect(display.adjusted(-2, -2, 2, 2), 3, 3)
+        p.restore()
     if scale == 1 and len(text) * 4 <= display.width() and all(ch in GLYPHS for ch in text):
+        # Preserve the bitmap digits and their alignment on a native-size LCD.
+        if hot:
+            mask = pix("player/pe_time_font.png").mask()
+            p.save()
+            p.setPen(QColor(ink))
         for i, ch in enumerate(text):
-            blit(
-                p,
-                "player/pe_time_font.png",
-                display.x() + 4 * i,
-                display.y(),
-                GLYPHS[ch] * 4,
-                8,
-                4,
-                8,
-            )
+            x, y, sx = display.x() + 4 * i, display.y(), GLYPHS[ch] * 4
+            if hot:
+                p.drawPixmap(x, y, mask, sx, 8, 4, 8)
+            else:
+                blit(p, "player/pe_time_font.png", x, y, sx, 8, 4, 8)
+        if hot:
+            p.restore()
     else:
         # Keep hour-long remaining and total times visible in the small display.
-        ink = contrast(
-            color(p.modern_groups, "Backgrounds", "#1c3d7d"),
-            color(p.modern_groups, "DisplayElements", "#ffffff"),
-        )
+        if not hot:
+            ink = contrast(
+                color(p.modern_groups, "Backgrounds", "#1c3d7d"),
+                color(p.modern_groups, "DisplayElements", "#ffffff"),
+            )
         draw_caption(p, display.adjusted(0, -1, 0, 1), text, ink, size=8.5)
 
 
@@ -160,7 +178,9 @@ def footer(panel):
         blit(p, BUTTONS, x - left, y, sx - left, 36, width + left + 4, 21)
         rect = QRect(x, y + 4, width, 13)
         down = panel.control(key, *rect.getRect(), fn)
-        pill(p, rect, title, glyph=icon, pressed=down, hovered=panel.hover == key)
+        pill(
+            p, rect, title, glyph=icon, pressed=down, hovered=panel.hover == key and not panel.armed
+        )
     blit(p, "player/resize_pl.png", w - 19, y + 4, 0, 0, 15, 15)
     clock = clock_rect(panel)
     panel.control("Remaining time", *clock.getRect(), panel.w.toggle_time)

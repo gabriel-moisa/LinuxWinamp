@@ -11,7 +11,7 @@ from PyQt6.QtWidgets import QLineEdit, QMenu
 
 from media import DEMO, basic_info
 from state import snapshot, validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 ALT = Qt.KeyboardModifier.AltModifier
 LEFT = Qt.MouseButton.LeftButton

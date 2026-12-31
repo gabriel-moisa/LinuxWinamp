@@ -8,7 +8,7 @@ from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QApplication
 
 from media import DEMO
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 UP = Qt.Key.Key_Up
 DOWN = Qt.Key.Key_Down

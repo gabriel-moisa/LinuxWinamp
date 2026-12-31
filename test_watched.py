@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QFileDialog, QMessageBox
 from languages import LANGS
 from media import DEMO
 from state import snapshot, validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from watch_dialog import WatchDialog
 from watched import INDEX, FolderScan, folder, observations
 

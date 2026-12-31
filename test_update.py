@@ -111,9 +111,7 @@ class TestUpdate(unittest.TestCase):
 
     def setup_package(self, *, mismatch=False, arch_release=None):
         package = (
-            f"linuxwinamp-{arch_release}-any.pkg.tar.zst"
-            if arch_release
-            else "linuxwinamp_1.1_all.deb"
+            f"linxamp-{arch_release}-any.pkg.tar.zst" if arch_release else "linxamp_1.1_all.deb"
         )
         script = self.repo / "packaging" / ("arch/build.sh" if arch_release else "build-deb.sh")
         script.parent.mkdir(exist_ok=True)
@@ -201,6 +199,34 @@ class TestUpdate(unittest.TestCase):
         self.git("branch", "--unset-upstream", folder=self.clone)
         self.assertIn("No upstream", self.update("--check", success=False))
         self.assertEqual(self.head(), self.start)
+
+    def test_legacy_updater_gets_its_filename_and_checksum_only_in_its_archive(self):
+        helper = Path(__file__).parent / "packaging/legacy-update.sh"
+        for name in ("linxamp_0.6.0_all.deb", "linxamp-0.6.0-1-any.pkg.tar.zst"):
+            for prefix, archived in (
+                ("linuxwinamp-update-", False),
+                ("linuxwinamp-update-", True),
+                ("linxamp-update-", True),
+            ):
+                with tempfile.TemporaryDirectory(prefix=prefix) as tmp:
+                    checkout = Path(tmp)
+                    if archived:
+                        (checkout / "source.tar").touch()
+                    folder = checkout / "package dir"
+                    folder.mkdir()
+                    package = folder / name
+                    package.write_text("verified artifact")
+                    subprocess.run(["sh", helper, checkout, folder, name], check=True)
+                    old = package.with_name(name.replace("linxamp", "linuxwinamp"))
+                    legacy = archived and prefix == "linuxwinamp-update-"
+                    self.assertEqual(old.is_file(), legacy)
+                    if legacy:
+                        self.assertEqual(old.read_bytes(), package.read_bytes())
+                        subprocess.run(
+                            ["sha256sum", "--check", "--status", old.name + ".sha256"],
+                            cwd=folder,
+                            check=True,
+                        )
 
     def test_core_probe_never_installs_dependencies(self):
         for missing, expected in (({"indicator"}, 0), ({"qt"}, 1)):

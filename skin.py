@@ -12,6 +12,8 @@ from pathlib import Path
 from PyQt6.QtCore import QBuffer, QIODevice, QPoint
 from PyQt6.QtGui import QColor, QImageReader, QPixmap, QPolygon, QRegion
 
+import profiles
+
 # A stable profile identifier. It is never resolved as a filesystem path.
 MODERN = ":modern-silver"
 MODERN_NAME = "Modern Silver"
@@ -47,10 +49,7 @@ def directory(settings=None):
                 return path
         except (OSError, ValueError):
             pass
-    base = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
-    current = base / "linuxwinamp/skins"
-    legacy = base / "unda/skins"
-    return legacy if not current.exists() and legacy.is_dir() else current
+    return profiles.directory("XDG_DATA_HOME") / "skins"
 
 
 def installed(settings=None):

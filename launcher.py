@@ -6,12 +6,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.5.2"
-APP_TITLE = "LinuxWinamp"
+VERSION = "0.6.0"
+APP_TITLE = "LinxAmp"
 PREVIEW = False
-BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp"
+BUS_NAME = "org.mpris.MediaPlayer2.linxamp"
 BUS_PATH = "/org/mpris/MediaPlayer2"
-REMOTE = "org.linuxwinamp.Player"
+REMOTE = "org.linxamp.Player"
+LEGACY_REMOTE = "org.linuxwinamp.Player"
+
+
+def legacy_bus_name():
+    return "org.mpris.MediaPlayer2.linuxwinamp" + (".windows_preview" if PREVIEW else "")
+
 
 MIME_TYPES = (
     "audio/mpeg",
@@ -71,8 +77,8 @@ def use_preview():
     if PREVIEW:
         return
     PREVIEW = True
-    APP_TITLE = "LinuxWinamp Preview"
-    BUS_NAME = "org.mpris.MediaPlayer2.linuxwinamp.windows_preview"
+    APP_TITLE = "LinxAmp Preview"
+    BUS_NAME = "org.mpris.MediaPlayer2.linxamp.windows_preview"
     for variable, default in (
         ("XDG_CONFIG_HOME", ".config"),
         ("XDG_DATA_HOME", ".local/share"),
@@ -82,11 +88,11 @@ def use_preview():
         base = Path(os.environ.get(variable, ""))
         if not base.is_absolute():
             base = Path.home() / default
-        os.environ[variable] = str(base / "linuxwinamp-windows-preview")
+        os.environ[variable] = str(base / "linxamp-windows-preview")
 
 
 def menu_entry(data):
-    return data / "applications/linuxwinamp.desktop"
+    return data / "applications/linxamp.desktop"
 
 
 def running_build():
@@ -97,10 +103,17 @@ def running_build():
         return "D-Bus unavailable"
     try:
         bus = dbus.SessionBus()
-        owner = bus.get_name_owner(BUS_NAME)
+        title, interface = APP_TITLE, REMOTE
+        try:
+            owner = bus.get_name_owner(BUS_NAME)
+        except dbus.DBusException as error:
+            if error.get_dbus_name() != "org.freedesktop.DBus.Error.NameHasNoOwner":
+                raise
+            owner = bus.get_name_owner(legacy_bus_name())
+            title, interface = ("LinuxWinamp Preview" if PREVIEW else "LinuxWinamp"), LEGACY_REMOTE
         obj = bus.get_object(owner, BUS_PATH, introspect=False)
-        version, script = dbus.Interface(obj, REMOTE).GetBuild(timeout=1)
-        return f"{APP_TITLE} {version} · {script}"
+        version, script = dbus.Interface(obj, interface).GetBuild(timeout=1)
+        return f"{title} {version} · {script}"
     except dbus.DBusException as error:
         name = error.get_dbus_name()
         if name == "org.freedesktop.DBus.Error.NameHasNoOwner":
@@ -116,13 +129,13 @@ def installation_status(source, data):
     print(f"Invoked    {APP_TITLE} {VERSION} · {source}")
     print("Running   ", running_build())
     if PREVIEW:
-        print("Profile    ", Path(os.environ["XDG_CONFIG_HOME"]) / "linuxwinamp")
+        print("Profile    ", Path(os.environ["XDG_CONFIG_HOME"]) / "linxamp")
         return
     if click := status():
         print("Tray click ", click)
-    command_path = shutil.which("linuxwinamp")
+    command_path = shutil.which("linxamp")
     print("Terminal  ", Path(command_path).resolve() if command_path else "not on PATH")
-    local = Path.home() / ".local/bin/linuxwinamp"
+    local = Path.home() / ".local/bin/linxamp"
     if local.is_symlink() and not local.exists():
         print(f"Broken link  {local} -> {local.readlink()}")
         print("Reinstall the package or run ./install.sh --no-deps from the checkout.")
@@ -132,7 +145,7 @@ def installation_status(source, data):
         if folder.is_absolute() and entry.is_file():
             print("Menu      ", entry)
             content = entry.read_bytes()
-            if matches_desktop_entry(content, "/usr/bin/linuxwinamp"):
+            if matches_desktop_entry(content, "/usr/bin/linxamp"):
                 print("Menu uses the system package.")
             elif matches_desktop_entry(content, str(source)):
                 print("Menu uses this checkout, even when a system package is installed.")
@@ -147,9 +160,7 @@ def installation_status(source, data):
         ("RPM", ["rpm", "-q"]),
     ):
         if shutil.which(query[0]):
-            pkg = subprocess.run(
-                [*query, "linuxwinamp"], capture_output=True, text=True, check=False
-            )
+            pkg = subprocess.run([*query, "linxamp"], capture_output=True, text=True, check=False)
             print(f"{label:<10}", pkg.stdout.strip() if pkg.returncode == 0 else "not installed")
 
 
@@ -170,14 +181,14 @@ def cli_info(option, script):
     if option != "--version":
         print("""
 Usage
-  linuxwinamp [FILE | FOLDER | URL | SKIN.wsz] ...
-  linuxwinamp --preview [FILE | FOLDER | URL | SKIN.wsz] ...  Use a separate preview profile
-  linuxwinamp --import-playlist PLAYLIST ...
-  linuxwinamp --enable-tray-click    Enable single-click integration for GNOME AppIndicators
-  linuxwinamp --disable-tray-click   Restore GNOME's default tray behavior
-  linuxwinamp --status
-  linuxwinamp --version
-  linuxwinamp --help
+  linxamp [FILE | FOLDER | URL | SKIN.wsz] ...
+  linxamp --preview [FILE | FOLDER | URL | SKIN.wsz] ...  Use a separate preview profile
+  linxamp --import-playlist PLAYLIST ...
+  linxamp --enable-tray-click    Enable single-click integration for GNOME AppIndicators
+  linxamp --disable-tray-click   Restore GNOME's default tray behavior
+  linxamp --status
+  linxamp --version
+  linxamp --help
 
 Import saves named playlists without replacing the queue.
 Press F1 in the running player for its version and keyboard shortcuts.
@@ -187,6 +198,13 @@ Press F1 in the running player for its version and keyboard shortcuts.
 def matches_desktop_entry(content, executable):
     """Recognize our exact current and pre-0.4.4 entries during upgrades."""
     entry = desktop_entry(executable)
+    if content in (entry.encode(), desktop_entry(executable, legacy=True).encode()):
+        return True
+    entry = (
+        entry.replace("\nName=LinxAmp\n", "\nName=LinuxWinamp\n")
+        .replace("\nIcon=linxamp-bolt\n", "\nIcon=linuxwinamp-bolt\n")
+        .replace("\nStartupWMClass=linxamp\n", "\nStartupWMClass=linuxwinamp\n")
+    )
     old_types = "MimeType=" + ";".join(MIME_TYPES) + ";\n"
     # Older launchers also repeated the application name in Keywords.
     for prefix in ("", "LinuxWinamp;"):
@@ -199,7 +217,7 @@ def matches_desktop_entry(content, executable):
     return False
 
 
-def desktop_entry(executable):
+def desktop_entry(executable, *, legacy=False):
     # A MimeType line can make even an unselected launcher the automatic
     # fallback. Register types per user only from the opt-in dialog.
     if any(c in executable for c in "\n\r"):
@@ -209,18 +227,18 @@ def desktop_entry(executable):
     executable = executable.replace("\\", "\\\\").replace("%", "%%")
     return f"""[Desktop Entry]
 Type=Application
-Name=LinuxWinamp
+Name=LinxAmp
 GenericName=Media Player
 GenericName[ro]=Player multimedia
 Comment=Play music, videos and radio
 Comment[ro]=Ascultă muzică, urmărește videoclipuri și redă posturi radio
 Exec="{executable}" %U
-Icon=linuxwinamp-bolt
+Icon=linxamp-bolt
 Terminal=false
-StartupWMClass=linuxwinamp
+StartupWMClass=linxamp
 Categories=AudioVideo;Audio;Player;
 Keywords=Music;Video;Radio;Playlist;Equalizer;
-"""
+""" + ("NoDisplay=true\n" if legacy else "")
 
 
 if __name__ == "__main__":

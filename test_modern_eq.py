@@ -14,7 +14,7 @@ from equalizer import PRESETS, frequencies
 from languages import LANGS
 from skin import MODERN, MODERN_NAME
 from state import validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 LEFT = Qt.MouseButton.LeftButton
 READOUT = QRect(23, 39, 67, 9)
@@ -97,6 +97,57 @@ class TestModernEqualizer(WindowCase):
                         self.assertEqual(self.captions()[readout], f"{label}  {value:+.1f} dB")
             self.eq.hover_control(None)
             self.assertEqual(self.captions()[readout], w.t("Custom"))
+
+    def test_left_controls_use_visible_hover_without_changing_lamps_or_settings(self):
+        self.w.option("fade", 3)
+        self.w.apply_eq_preset("Full Bass & Treble")
+        keys = ("balance", "fade", "enabled", "eq_auto", "eq_choice")
+        before = [self.w.s[k] for k in keys]
+        for zoom, theme in ((100, ""), (130, "Good Ol' Winamp"), (175, "Blues")):
+            if zoom == 175:
+                self.w.desk.detach("eq")
+            self.w.set_colors(theme)
+            self.w.desk.change("skin_scale", zoom)
+            self.eq.hover_control(None)
+            idle = self.eq.grab().toImage()
+            for name in (
+                "Balance",
+                "Crossfade",
+                "-1 s",
+                "+1 s",
+                "Preset display",
+                "EQ on/off",
+                "Auto EQ",
+                "Presets",
+                "Equalizer",
+                "Options",
+                "Color Themes",
+            ):
+                with self.subTest(zoom=zoom, name=name):
+                    rect = self.eq.controls[name][0]
+                    point = (QPointF(rect.center()) * self.eq.scale).toPoint()
+                    event = QMouseEvent(
+                        QEvent.Type.MouseMove,
+                        QPointF(point),
+                        QPointF(self.eq.mapToGlobal(point)),
+                        Qt.MouseButton.NoButton,
+                        Qt.MouseButton.NoButton,
+                        Qt.KeyboardModifier.NoModifier,
+                    )
+                    self.app.sendEvent(self.eq, event)
+                    self.assertEqual(self.eq.hover, name)
+                    lit = self.eq.grab().toImage()
+                    scale = self.eq.scale * idle.devicePixelRatio()
+                    box = QRectF(
+                        QPointF(rect.topLeft()) * scale, QSizeF(rect.size()) * scale
+                    ).toRect()
+                    self.assertNotEqual(lit.copy(box), idle.copy(box))
+                    for x, y in ((50, 32), (59, 53), (72, 67)):
+                        lamp = self.point(x, y) * idle.devicePixelRatio()
+                        self.assertEqual(lit.pixelColor(lamp), idle.pixelColor(lamp))
+                    self.assertEqual([self.w.s[k] for k in keys], before)
+                    self.app.sendEvent(self.eq, QEvent(QEvent.Type.Leave))
+                    self.assertEqual(self.eq.grab().toImage(), idle)
 
     def test_active_preset_name_balance_and_switches(self):
         w = self.w

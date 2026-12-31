@@ -66,7 +66,7 @@ class AssociationDialog(PlayerDialog):
         title.addWidget(label(self.windowTitle(), "brand"), 1)
         layout.addLayout(title)
         for text, style in (
-            ("Choose which files open in LinuxWinamp when you double-click them.", ""),
+            ("Choose which files open in LinxAmp when you double-click them.", ""),
             (
                 "Only checked types will change. You can return here from Settings (Ctrl+P).",
                 "minor",
@@ -196,7 +196,7 @@ def show_associations(window, settings=None):
             QMessageBox.information(
                 settings,
                 window.t("File associations"),
-                window.t("Install the LinuxWinamp desktop launcher first."),
+                window.t("Install the LinxAmp desktop launcher first."),
             )
         return
     dialog = AssociationDialog(window, settings or window, first=first)

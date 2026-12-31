@@ -9,10 +9,10 @@ export XDG_CONFIG_HOME="$(mktemp -d)"
 export XDG_RUNTIME_DIR="$XDG_CONFIG_HOME" HOME="$XDG_CONFIG_HOME"
 export XDG_DATA_HOME="$XDG_CONFIG_HOME/data" XDG_CACHE_HOME="$XDG_CONFIG_HOME/cache"
 export XDG_STATE_HOME="$XDG_CONFIG_HOME/state"
-export QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1
-./linuxwinamp.py &
+export QT_QPA_PLATFORM=offscreen LINXAMP_TEST_SINK=1
+./linxamp.py &
 pid=$!
-regular=org.mpris.MediaPlayer2.linuxwinamp
+regular=org.mpris.MediaPlayer2.linxamp
 preview="$regular.windows_preview"
 owner="$regular"
 preview_pid=
@@ -34,6 +34,10 @@ volume_is(){
 }
 gdbus wait --session -t 10 "$regular"
 sleep .3
+call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity | grep -q "'LinxAmp'"
+call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 DesktopEntry | grep -q "'linxamp'"
+call org.linxamp.Player.GetBuild | grep -q '/linxamp.py'
+getprop Metadata | grep -q '/org/linxamp/track/'
 getprop Metadata | grep -q 'Midnight Circuit'
 getprop PlaybackStatus | grep Stopped
 player Play
@@ -59,10 +63,10 @@ if getprop Unknown 2>"$XDG_CONFIG_HOME/invalid"; then exit 1; fi
 grep -q 'UnknownProperty' "$XDG_CONFIG_HOME/invalid"
 call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 SupportedMimeTypes | grep -q 'video/x-matroska'
 # Forwarding to an existing player must not start a second GUI.
-QT_QPA_PLATFORM=unavailable XDG_ACTIVATION_TOKEN=test-activation ./linuxwinamp.py
+QT_QPA_PLATFORM=unavailable XDG_ACTIVATION_TOKEN=test-activation ./linxamp.py
 getprop PlaybackStatus | grep Paused
 printf '#EXTM3U\n#EXTINF:-1,Radio test\nhttps://example.org/live\n' >"$XDG_CONFIG_HOME/RADIO.m3u8"
-./linuxwinamp.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"
+./linxamp.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"
 getprop PlaybackStatus | grep Paused
 getprop Metadata | grep -q 'Midnight Circuit'
 player Stop
@@ -76,7 +80,7 @@ image = QImage(1200, 600, QImage.Format.Format_RGB32)
 image.fill(0xFF00FF00)
 assert image.save(sys.argv[1])
 PY
-./linuxwinamp.py "$XDG_CONFIG_HOME/remote.mp3"
+./linxamp.py "$XDG_CONFIG_HOME/remote.mp3"
 sleep .5
 getprop Metadata | grep -q remote.mp3
 getprop PlaybackStatus | grep Playing
@@ -89,7 +93,7 @@ from urllib.parse import unquote, urlsplit
 import dbus
 from PyQt6.QtGui import QImage
 
-player = dbus.SessionBus().get_object("org.mpris.MediaPlayer2.linuxwinamp", "/org/mpris/MediaPlayer2")
+player = dbus.SessionBus().get_object("org.mpris.MediaPlayer2.linxamp", "/org/mpris/MediaPlayer2")
 props = dbus.Interface(player, "org.freedesktop.DBus.Properties")
 for _ in range(50):
     metadata = props.Get("org.mpris.MediaPlayer2.Player", "Metadata")
@@ -105,28 +109,28 @@ image = QImage(str(path))
 assert (image.width(), image.height()) == (512, 256)
 assert image.pixelColor(0, 0).name() == "#00ff00"
 PY
-./linuxwinamp.py "$PWD/demo.mp3"
+./linxamp.py "$PWD/demo.mp3"
 sleep .5
 getprop Metadata | grep -q demo.mp3
 if getprop Metadata | grep -q mpris:artUrl; then exit 1; fi
-test -z "$(find "$XDG_RUNTIME_DIR" -name 'linuxwinamp-art-*' -print -quit)"
-./linuxwinamp.py "$XDG_CONFIG_HOME/remote.mp3"
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'linxamp-art-*' -print -quit)"
+./linxamp.py "$XDG_CONFIG_HOME/remote.mp3"
 sleep .5
 getprop Metadata | grep -q mpris:artUrl
 # Two independently addressable players must coexist on the desktop bus.
 player Pause
-./linuxwinamp.py --preview &
+./linxamp.py --preview &
 preview_pid=$!
 gdbus wait --session -t 10 "$preview"
 sleep .3
 owner="$preview"
-call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity | grep -q 'LinuxWinamp Preview'
+call org.freedesktop.DBus.Properties.Get org.mpris.MediaPlayer2 Identity | grep -q 'LinxAmp Preview'
 getprop PlaybackStatus | grep Stopped
 getprop Metadata | grep -q 'Midnight Circuit'
 setprop Volume '<0.17>'
 cp "$XDG_CONFIG_HOME/RADIO.m3u8" "$XDG_CONFIG_HOME/Preview only.m3u8"
-QT_QPA_PLATFORM=unavailable ./linuxwinamp.py --preview --import-playlist "$XDG_CONFIG_HOME/Preview only.m3u8"
-QT_QPA_PLATFORM=unavailable ./linuxwinamp.py --preview "$PWD/demo.mp3"
+QT_QPA_PLATFORM=unavailable ./linxamp.py --preview --import-playlist "$XDG_CONFIG_HOME/Preview only.m3u8"
+QT_QPA_PLATFORM=unavailable ./linxamp.py --preview "$PWD/demo.mp3"
 sleep .5
 getprop Metadata | grep -q demo.mp3
 getprop PlaybackStatus | grep Playing
@@ -134,7 +138,7 @@ volume_is 0.17
 owner="$regular"
 getprop Metadata | grep -q remote.mp3
 getprop PlaybackStatus | grep Paused
-QT_QPA_PLATFORM=unavailable ./linuxwinamp.py
+QT_QPA_PLATFORM=unavailable ./linxamp.py
 owner="$preview"
 getprop PlaybackStatus | grep Playing
 call org.mpris.MediaPlayer2.Quit
@@ -160,11 +164,64 @@ assert list(read_playlist(music / "RADIO.m3u8")) == state["playlists"]["RADIO"]
 assert not (music / "Preview only.m3u8").exists()
 original = config_path()
 launcher.use_preview()
-assert config_path() == original.parents[1] / "linuxwinamp-windows-preview/linuxwinamp/state.json"
+assert config_path() == original.parents[1] / "linxamp-windows-preview/linxamp/state.json"
 preview = StateStore(config_path()).load()
 assert preview["playlists"]["Preview only"] == ["https://example.org/live"]
 assert "RADIO" not in preview["playlists"]
 assert preview["volume"] == 17
 PY
-test -z "$(find "$XDG_RUNTIME_DIR" -name 'linuxwinamp-art-*' -print -quit)"
+test -z "$(find "$XDG_RUNTIME_DIR" -name 'linxamp-art-*' -print -quit)"
+QT_QPA_PLATFORM=unavailable python3 - <<'PY'
+"""A running LinuxWinamp should receive launches and imports until it quits."""
+import os
+import subprocess
+import time
+from pathlib import Path
+
+import dbus
+from dbus import service
+from dbus.mainloop.glib import DBusGMainLoop
+from gi.repository import GLib
+
+
+class LegacyPlayer(service.Object):
+    @service.method("org.linuxwinamp.Player", in_signature="ass")
+    def ActivateWithToken(self, items, token):
+        events.append((list(items), token))
+
+    @service.method("org.linuxwinamp.Player")
+    def ImportPlaylists(self):
+        events.append("import")
+
+
+def forward(*args):
+    with subprocess.Popen(["./linxamp.py", *args], env=env) as process:
+        deadline = time.monotonic() + 8
+        while process.poll() is None:
+            if time.monotonic() > deadline:
+                process.kill()
+                raise AssertionError("Forwarding timed out")
+            GLib.MainContext.default().iteration(False)
+            time.sleep(.005)
+        assert process.returncode == 0
+
+
+DBusGMainLoop(set_as_default=True)
+bus = dbus.SessionBus()
+events = []
+name = service.BusName("org.mpris.MediaPlayer2.linuxwinamp", bus=bus, do_not_queue=True)
+old = LegacyPlayer(name, "/org/mpris/MediaPlayer2")
+root = Path.home() / "upgrade"
+legacy = root / "linuxwinamp"
+legacy.mkdir(parents=True)
+env = dict(os.environ, XDG_CONFIG_HOME=str(root), XDG_ACTIVATION_TOKEN="existing")
+track = str(root / "Șoapte.mp3")
+forward()
+forward(track, track)
+forward("--import-playlist", str(Path.home() / "RADIO.m3u8"))
+assert events == [([], "existing"), ([track, track], "existing"), "import"]
+assert len(list(legacy.glob("import-*.json"))) == 1
+assert not (root / "linxamp").exists()
+assert not bus.name_has_owner("org.mpris.MediaPlayer2.linxamp")
+PY
 echo 'MPRIS and second instance passed'

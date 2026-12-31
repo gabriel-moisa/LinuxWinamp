@@ -11,7 +11,11 @@ UNAVAILABLE = "Audio output unavailable. Using the system default."
 
 
 def testing():
-    return bool(os.getenv("LINUXWINAMP_TEST_SINK") or os.getenv("UNDA_TEST_SINK"))
+    return bool(
+        os.getenv("LINXAMP_TEST_SINK")
+        or os.getenv("LINUXWINAMP_TEST_SINK")
+        or os.getenv("UNDA_TEST_SINK")
+    )
 
 
 def description(name):

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from media import DEMO
 from playback_order import PlaybackRequests, ShuffleOrder
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestRequestOrder(unittest.TestCase):

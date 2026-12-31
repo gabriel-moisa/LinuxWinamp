@@ -4,7 +4,7 @@
 
 These are the first proposed library changes. A **favorite** is a quick link. A **rating** expresses preference on a five-star scale. A **play** is a listening event. Each should remain useful when the others are disabled.
 
-Check the Linux side in [`player.py`](../../player.py), [`state.py`](../../state.py), [`columns.py`](../../columns.py), [`media.py`](../../media.py), [`linuxwinamp.py`](../../linuxwinamp.py).
+Check the Linux side in [`player.py`](../../player.py), [`state.py`](../../state.py), [`columns.py`](../../columns.py), [`media.py`](../../media.py), [`linxamp.py`](../../linxamp.py).
 
 ## Ratings
 

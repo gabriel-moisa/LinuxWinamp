@@ -1,26 +1,39 @@
-# LinuxWinamp
+# LinxAmp
 
 **Built with OpenAI Codex** · [Ghid în limba română](README.ro.md)
 
-LinuxWinamp is a Linux desktop player for music, video and internet radio. Use a single window or load a classic Winamp `.wsz` skin to arrange the player, ten-band equalizer, playlist and library as separate, dockable panels.
+LinxAmp is a Linux desktop player for music, video and internet radio. Use a single window or load a classic Winamp `.wsz` skin to arrange the player, ten-band equalizer, playlist and library as separate, dockable panels.
 
-[@gabriel-moisa](https://github.com/gabriel-moisa) built LinuxWinamp with OpenAI Codex. Codex helped implement the player, write and run tests, build the Debian package and prepare this documentation. Playback runs locally using PyQt6, GStreamer and FFmpeg. You can use the player without an OpenAI account or API key.
+[@gabriel-moisa](https://github.com/gabriel-moisa) built LinxAmp with OpenAI Codex. Codex helped implement the player, write and run tests, build the Debian package and prepare this documentation. Playback runs locally using PyQt6, GStreamer and FFmpeg. You can use the player without an OpenAI account or API key.
 
 ## Quick start
 
-**New in [0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · New profiles open in [Modern Silver](#modern-silver) with the **Good Ol' Winamp** color theme and automatic zoom. Upgrading keeps your saved skin, colors and zoom. For the regular single-window player, press **Ctrl+Alt+W** and choose **LinuxWinamp**.
+**[LinxAmp 0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · LinuxWinamp is now LinxAmp. Use `linxamp` to launch it. [Upgrading](#update-linxamp) keeps your library, playlists, skins, window layout and file associations.
+
+Play a track in [Modern Silver](#modern-silver), press **Ctrl+Shift+K** and click the style name beside **Random**. Try the six new [audio-reactive visualizations](docs/winamp/visuals.md#live-styles), including **Pulse Ring** and **Neon Peaks**. **F11** opens the picture at your display’s resolution, including 4K UHD, ultrawide and 8K. Use **←** and **→** to switch effects, **Esc** to return to a window and **Reattach Visualizer** to dock it. See [tray controls](#tray-clicks) for KDE Plasma, Xfce and GNOME.
+
+Hover over a control in Modern Silver to see the current theme’s accent. Try **AUTO**, a frequency band, a menu and the playlist. The EQ lamps still show which switches are on.
+
+New profiles open in Modern Silver with the **Good Ol' Winamp** color theme and automatic zoom. Press **Ctrl+Alt+W → LinxAmp** for the regular single-window player.
+
+![LinxAmp 0.6.0 with the Modern Silver skin](docs/winamp/linxamp-0.6.0.png)
+
+<details>
+<summary>Earlier LinuxWinamp releases</summary>
+
+**New in [0.5.2](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.2)** · Modern Silver became the default for new profiles. Existing profiles kept their skin, colors and zoom.
 
 Modern Silver keeps its original EQ layout with sharper controls and live gain readings. The seek and volume sliders follow the selected color theme in both the full and compact player. You can also [save requests](#one-off-requests), send a Smart View to the player or [preview a folder of playlists](#saved-playlists).
 
-**New in [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Adjust one [EQ band](#equalizer-and-windows-presets) with the wheel or hold **Shift** for 0.1 dB steps. Modern Silver shows the live gain and active preset. When you [dock panels](#winamp-classic-skins-and-windows) above or below each other, they center automatically within a 10% margin.
+**New in [0.5.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.1)** · Adjust one [EQ band](#equalizer-and-windows-presets) with the wheel or hold **Shift** for 0.1 dB steps. Modern Silver shows the live gain and active preset. When you [dock panels](#winamp-classic-skins-and-windows) above or below each other, they center automatically within a 10% margin.
 
-**New in [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Select several tracks to [edit tags and covers](#editing-tags-and-artwork), [convert files or scan ReplayGain](#audio-tools). Switch audio outputs during playback. Modern Silver has sharper buttons and an amber seek handle. There’s now a [pacman package for Arch Linux and CachyOS](#install-on-arch-linux-or-cachyos).
+**New in [0.5.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.0)** · Select several tracks to [edit tags and covers](#editing-tags-and-artwork), [convert files or scan ReplayGain](#audio-tools). Switch audio outputs during playback. Modern Silver has sharper buttons and an amber seek handle. There’s now a [pacman package for Arch Linux and CachyOS](#install-on-arch-linux-or-cachyos).
 
-**New in [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, the [file association chooser](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults. If you saw the prompt in 0.4.4, use **Ctrl+P → File associations → Choose file types… → Common audio**.
+**New in [0.4.5](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.4.5)** · [Modern Silver](docs/winamp/modern-silver.md#other-checks) has sharper text at fractional zoom and a themed lower edge around CONFIG. On first launch, the [file association chooser](#commands-and-file-associations) suggests 11 common audio formats. Only **Set as default** changes your desktop defaults. If you saw the prompt in 0.4.4, use **Ctrl+P → File associations → Choose file types… → Common audio**.
 
 **New in 0.4.3** · Try nine original [MilkDrop and AVS visualizations](docs/winamp/visuals.md#modern-silver-in-043) in Modern Silver. Click a Library cover to follow the selected track in a resizable Album Art window. Right-click the LCD to adjust the meters.
 
-![LinuxWinamp Modern Silver with Northern Lights, the equalizer and a sample library](docs/winamp/linuxwinamp-0.4.3.png)
+![LinuxWinamp 0.4.3 Modern Silver with Northern Lights, the equalizer and a sample library](docs/winamp/linuxwinamp-0.4.3.png)
 
 **New in 0.4.2** · Press **Ctrl+Alt+W → Modern Silver** for a built-in player with a playlist editor and a media library with a navigation tree. [Three layouts](#modern-silver) arrange these windows for music, EQ adjustments or video and visualizations.
 
@@ -34,7 +47,9 @@ Modern Silver keeps its original EQ layout with sharper controls and live gain r
 
 **New in 0.3.0** · Rate songs, browse your library by genre, artist and album, and save [Smart Views](#smart-views). [Watched folders](#watched-folders) can scan at startup or on a schedule. Hold **Shift+↑** or **Shift+↓** to select tracks. Each [Classic panel](#winamp-classic-skins-and-windows) can keep its own zoom.
 
-To try a separate profile alongside your regular player, use `linuxwinamp --preview` after installation or `./linuxwinamp.py --preview` from this checkout. See the [window and tray guide](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md). Use **Ctrl+Q** to close the old player before upgrading. Keep a [profile backup](#settings-and-backups) if you might return to an older version. Older versions can discard new settings.
+</details>
+
+To try a separate profile alongside your regular player, use `linxamp --preview` after installation or `./linxamp.py --preview` from this checkout. See the [window and tray guide](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/window-preview.md). Use **Ctrl+Q** to close the old player before upgrading. Keep a [profile backup](#settings-and-backups) if you might return to an older version. Older versions can discard new settings.
 
 Choose one installation method. For a system-wide Ubuntu installation, [install the Debian package](#install-the-debian-package). On Arch Linux or CachyOS, [install the pacman package](#install-on-arch-linux-or-cachyos). For a per-user launcher, [install from a checkout](#install-from-a-checkout-on-linux) and keep the source folder in place.
 
@@ -46,42 +61,42 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 | Organize my music | [Library](#playback-and-library) · [Watched folders](#watched-folders) · [Smart Views](#smart-views) · [Columns](#columns) · [Saved playlists](#saved-playlists) |
 | Listen to a station or adjust the sound | [Internet radio](#internet-radio) · [Equalizer](#equalizer-and-windows-presets) · [ReplayGain](#replaygain) |
 | Set up a desktop or migrate a library | [Xubuntu and other desktops](#xubuntu-and-other-desktops) · [Moving music from Windows](#moving-music-from-windows) · [Backups](#settings-and-backups) |
-| Keep the player up to date | [Update instructions](#update-linuxwinamp) · [Check the running version](#which-copy-is-running) |
+| Keep the player up to date | [Update instructions](#update-linxamp) · [Check the running version](#which-copy-is-running) |
 | Find a command or test the player | [Keyboard shortcuts](#familiar-controls) · [Verification](#verify) · [Scope and credits](#scope-and-credits) |
-| Compare features with Windows Winamp | [Next releases](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/roadmap.md) · [Feature inventory and implementation plan](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md) · [Shortcut comparison](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/shortcuts.md) |
+| Compare features with Windows Winamp | [Next releases](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/roadmap.md) · [Feature inventory and implementation plan](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/README.md) · [Shortcut comparison](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/shortcuts.md) |
 
 ## Install the Debian package
 
-Save the [LinuxWinamp 0.5.2 package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
+Save the [LinxAmp 0.6.0 package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.5.2_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.5.2_all.deb
+sha256sum -c linxamp_0.6.0_all.deb.sha256 &&
+    sudo apt install ./linxamp_0.6.0_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
 
 ```sh
 sudo apt install git python3 dpkg desktop-file-utils
-git clone https://github.com/gabriel-moisa/LinuxWinamp.git
-cd LinuxWinamp
+git clone https://github.com/gabriel-moisa/LinxAmp.git
+cd LinxAmp
 ./packaging/build-deb.sh
 cd .build/release
 ```
 
-Open LinuxWinamp from the application menu or run `/usr/bin/linuxwinamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, the desktop launcher and the demo. Choose [file associations](#commands-and-file-associations) on first launch. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linuxwinamp`.
+Open LinxAmp from the application menu or run `/usr/bin/linxamp`. APT installs distribution versions of Qt, GStreamer and FFmpeg. The package includes the application, the lightning bolt icon, the desktop launcher and the demo. Choose [file associations](#commands-and-file-associations) on first launch. Personal playlists, saved skins and local plugin builds are excluded. Your settings and library remain in your home directory after `sudo apt remove linxamp`.
 
-If you also ran `./install.sh` from a checkout, the per-user menu entry and `~/.local/bin/linuxwinamp` can still point to that checkout. Quit the running player first and use `/usr/bin/linuxwinamp` to test the packaged copy. Both installations share one profile and one running instance.
+If you also ran `./install.sh` from a checkout, the per-user menu entry and `~/.local/bin/linxamp` can still point to that checkout. Quit the running player first and use `/usr/bin/linxamp` to test the packaged copy. Both installations share one profile and one running instance.
 
 From the project root, run `./test-install.sh --system` after installing the package to verify the launcher, playlist import and playback in a temporary profile with a silent output.
 
 ## Install on Arch Linux or CachyOS
 
-Save the [pacman package](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
+Save the [pacman package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
 
 ```sh
-sha256sum -c linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linuxwinamp-0.5.2-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.6.0-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linxamp-0.6.0-1-any.pkg.tar.zst
 ```
 
 For a local build and a list of dependencies, see the [Arch Linux and CachyOS guide](packaging/arch/README.md).
@@ -91,8 +106,8 @@ For a local build and a list of dependencies, see the [Arch Linux and CachyOS gu
 Run these commands as your desktop user with Git installed. Skip the first two lines if you are already in the project directory. The system interpreter must be Python 3.11 or newer and the runtime needs Qt 6.4 or newer with PyQt6.
 
 ```sh
-git clone https://github.com/gabriel-moisa/LinuxWinamp.git
-cd LinuxWinamp
+git clone https://github.com/gabriel-moisa/LinxAmp.git
+cd LinxAmp
 ./install.sh --dry-run
 ./install.sh
 ./install.sh --check
@@ -123,11 +138,11 @@ The session is checked at every launch. An explicit `QT_QPA_PLATFORM` takes prec
 
 Verification includes isolated Xfce sessions with Xfwm, Xfconf and the panel using Ubuntu 24.04 and 26.04 packages on x86-64, plus the Ubuntu 26.04 GNOME desktop. These checks do not cover every Xubuntu image, graphics driver, architecture or distribution.
 
-On Ubuntu 24.04, a GLib error when quitting the panel can come from the panel itself. With LinuxWinamp closed, the error appeared in all three trials with `xfce4-panel 4.18.4-1build2` and in none of three with `4.18.4-1ubuntu0.1` on the same system. Check `apt policy xfce4-panel` and apply the [Ubuntu panel update](https://www.ubuntuupdates.org/package/core/noble/universe/updates/xfce4-panel) if needed.
+On Ubuntu 24.04, a GLib error when quitting the panel can come from the panel itself. With LinxAmp closed, the error appeared in all three trials with `xfce4-panel 4.18.4-1build2` and in none of three with `4.18.4-1ubuntu0.1` on the same system. Check `apt policy xfce4-panel` and apply the [Ubuntu panel update](https://www.ubuntuupdates.org/package/core/noble/universe/updates/xfce4-panel) if needed.
 
 ### Optional private codecs on Ubuntu 26.04
 
-For a checkout with the desktop dependencies and toolchain already present, run `./prepare-local.sh` to prepare local codecs, then run `./linuxwinamp.py`. Skip this step when the distribution provides the plugins. A local binary bundle built for a newer GStreamer minor release is ignored on an older runtime.
+For a checkout with the desktop dependencies and toolchain already present, run `./prepare-local.sh` to prepare local codecs, then run `./linxamp.py`. Skip this step when the distribution provides the plugins. A local binary bundle built for a newer GStreamer minor release is ignored on an older runtime.
 
 The preparation script checks for Mutagen and the required codecs. Missing dependencies go under `vendor/`. On Ubuntu 26.04, `build-codecs.sh` uses curl, the public Ubuntu package indexes and a temporary build directory. It verifies checksums for three [GStreamer 1.28.10 source archives](https://gstreamer.freedesktop.org/releases/1.28/), builds the libav, ASF, MPEG and OpenMPT plugins and checks that they load against existing runtime libraries. It runs without sudo. Development packages are unpacked only in the temporary directory. The private bundle includes the upstream licenses and is specific to the local architecture and runtime ABI. Run `./build-codecs.sh` again after changing the shared libraries. Close the player before removing an old bundle. Bundled plugins need separate updates when new upstream versions are released.
 
@@ -143,9 +158,15 @@ gstreamer1.0-libav gstreamer1.0-pipewire gstreamer1.0-x gstreamer1.0-tools ffmpe
 desktop-file-utils dbus-daemon libglib2.0-bin
 ```
 
-## Update LinuxWinamp
+## Update LinxAmp
 
-Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Git clone includes an updater. Run it from the project directory as your normal user. It contacts the upstream configured for the current branch only when you request an update or check.
+Run `linxamp --status` to check which copy you use. On a version before 0.6.0, use `linuxwinamp --status`. Close the old player with **Ctrl+Q** before switching to LinxAmp.
+
+* **System package** · Follow the [Debian](#install-the-debian-package) or [Arch and CachyOS](#install-on-arch-linux-or-cachyos) instructions. The `linxamp` package replaces `linuxwinamp`. Your package manager may ask you to confirm removal of the old package.
+* **Git checkout** · Keep the existing folder. Use `git remote -v` to check the upstream. If `origin` still points to the former public HTTPS URL, run `git remote set-url origin https://github.com/gabriel-moisa/LinxAmp.git`. Keep your own fork or SSH setup if you use one.
+* **Building a package from a 0.5.2 checkout** · The 0.5.2 updater writes a package and checksum with the old `linuxwinamp` filename prefix. The package itself installs LinxAmp. To get the new filenames immediately, run `./update.py` first, then `./update.py --deb` or `./update.py --arch`.
+
+Run the updater as your normal user from the project directory. It contacts the upstream configured for the current branch only when you request an update or check.
 
 | Command | What it does |
 | --- | --- |
@@ -154,17 +175,17 @@ Run `linuxwinamp --status` to check which copy you use. From version 0.1.4, a Gi
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 | `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.5.2** · Refresh the menu entry once so an older launcher no longer advertises every format as a fallback. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.6.0** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
 ```
 
-Quit the running player with **Ctrl+Q**, reopen it and use `linuxwinamp --status` to check the running version. Your explicit desktop choices remain in place. If you have never set a default for a format, the desktop may choose a different fallback. Select the formats you want in the first-launch dialog.
+Open LinxAmp and use `linxamp --status` to check the running version. Your explicit desktop choices remain in place. If you have never set a default for a format, the desktop may choose a different fallback. Use [File associations](#commands-and-file-associations) to change individual formats.
 
 For either package format the updater stages both files on the destination drive and checks the package name and SHA-256 digest before advancing the checkout. If the disk is full, an output is blocked or the checksum is wrong, correct the problem and repeat the same command.
 
-For a Debian installation, run the printed command to upgrade the system copy. APT resolves its dependencies. The updater can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`. If you already have a newer local package, use `sudo apt install ./linuxwinamp_0.5.2_all.deb` in its folder, substituting the actual file name.
+To upgrade the system copy, run the APT or pacman command printed by the updater. It can rebuild the package even when the checkout is current. The package and checksum go into `.build/release/`.
 
 The updater leaves the chosen launcher and running player alone. Choose **Quit** when you are ready, then reopen the player and press **F1** to verify the version. An older checkout without the updater can get it with `git pull --ff-only --no-overwrite-ignore` from a clean working tree.
 
@@ -174,9 +195,9 @@ Local edits to tracked files, divergent commits or a conflict with a local file 
 
 ### Which copy is running?
 
-From version 0.1.2, press **F1** for the running version, Qt version and display backend. Hover over the version to see the script path. In a terminal, `linuxwinamp --version` identifies the copy the shell would start. Both `--version` and `--help` work without a display and leave the running player alone.
+From version 0.1.2, press **F1** for the running version, Qt version and display backend. Hover over the version to see the script path. In a terminal, `linxamp --version` identifies the copy the shell would start. Both `--version` and `--help` work without a display and leave the running player alone.
 
-`linuxwinamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the installed package version. It checks available Debian, pacman and RPM databases. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
+`linxamp --status` shows the invoked copy, the running player, the terminal path, the desktop entry and the installed package version. It checks available Debian, pacman and RPM databases. It queries the existing session over D-Bus without activating the window. An older player can report its presence without a version. If you have an older command on your PATH, use `./install.sh --status` from an updated checkout.
 
 After switching launchers, **Invoked** may show the package while **Running** still shows the checkout. Choose **Quit** when you are ready to stop playback, then reopen the player. Both copies share one profile.
 
@@ -185,7 +206,7 @@ If the menu still opens your checkout after an APT update, run the following fro
 | Command | Effect |
 | --- | --- |
 | `./install.sh --status` | Show the checkout, terminal target, menu entry and system package version without changing them. |
-| `./install.sh --use-system` | Use the installed package in the menu and redirect this checkout’s existing command links to `/usr/bin/linuxwinamp`. |
+| `./install.sh --use-system` | Use the installed package in the menu and redirect this checkout’s existing command links to `/usr/bin/linxamp`. |
 | `./install.sh --no-deps` | Register this checkout again without installing packages. |
 
 Both installation directions preserve custom desktop entries. If you move the checkout, rerun the installer from its new directory. It recognizes the previous launcher when the old path is gone and the old command link and generated menu entry agree.
@@ -194,7 +215,7 @@ If removing the Debian package leaves a broken command link, run `./install.sh -
 
 ### Commands and file associations
 
-The orange lightning bolt identifies LinuxWinamp in the dock, task switcher and notification area. Run `./install.sh` to add the checkout to your application menu. Repeat installation if you move it. You can also run `~/.local/bin/linuxwinamp` or `lw` with file paths, folders or HTTP(S) URLs.
+The [lightning bolt](linxamp.svg) identifies LinxAmp in the dock, task switcher and notification area. Run `linxamp` with file paths, folders or HTTP(S) URLs. The `linuxwinamp` command still works, and a hidden `linuxwinamp.desktop` entry keeps existing file associations working. The per-user installer also provides `lw` and `unda` if those names are free. Run `./install.sh` to add the checkout to your application menu. Repeat installation if you move it.
 
 The installed player offers **File associations** once per profile and shows the current app for each format. The first 11 audio rows, from MP3 through APE, start checked. Playlists and video stay unchecked. If you saw the prompt in 0.4.4, it won’t appear again after upgrading.
 
@@ -202,49 +223,53 @@ The installed player offers **File associations** once per profile and shows the
 * Click **Set as default** to apply the checked formats to your account. To keep your defaults, click **Skip**, press **Esc** or close the window. Preview profiles and command-line imports never set associations.
 * Open **Settings (Ctrl+P) → File associations → Choose file types…** to start with empty boxes. Click **Common audio** to replace the current selection with the 11 suggestions. Clearing a box never removes an existing default.
 
-Linux file managers use content types, so some extensions share one choice, such as M3U and M3U8. Double-clicking an associated file plays it unless you enabled **Enqueue on double-click**. To switch back, choose another default in your file manager. LinuxWinamp respects that choice on future launches.
+Linux file managers use content types, so some extensions share one choice, such as M3U and M3U8. Double-clicking an associated file plays it unless you enabled **Enqueue on double-click**. To switch back, choose another default in your file manager. LinxAmp respects that choice on future launches.
 
-LinuxWinamp 0.3.0 also lists SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) in the file picker and folder scans. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
+LinuxWinamp 0.3.0 added SND, VOC, Wave64 (`.w64`), ASF and MPEG-2 elementary video (`.m2v`) to the file picker and folder scans. Some file managers label Wave64 as generic data. Use **Add → Files** in that case. Raw M2V can play without a reported duration or a working seek bar. Playback depends on the codecs inside the file and your installed plugins.
 
-If Left or Right near the start of a local FLAC gives **Internal data stream error** on GStreamer 1.28, upgrade to 0.3.0. LinuxWinamp now indexes the first audio frame in memory. It leaves the file and its tags untouched. After updating, press **Ctrl+Q** and restart the player to load the fix.
+If Left or Right near the start of a local FLAC gives **Internal data stream error** on GStreamer 1.28, upgrade to 0.3.0 or later. LinxAmp indexes the first audio frame in memory. It leaves the file and its tags untouched. After updating, press **Ctrl+Q** and restart the player to load the fix.
 
 ## Settings and backups
 
-Settings and collections live in `$XDG_CONFIG_HOME/linuxwinamp/state.json` or `~/.config/linuxwinamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
+On the first launch after upgrading, LinxAmp moves your profile from `~/.config/linuxwinamp/` to `~/.config/linxamp/` and your data from `~/.local/share/linuxwinamp/` to `~/.local/share/linxamp/`. Symbolic links keep the old paths working. If a destination folder already exists, LinxAmp uses it and leaves the old folder separate. If the filesystem prevents the move, the player can still read the old folder.
 
-Auto-save runs in the background. During a long import, LinuxWinamp saves progress at least every ten seconds while the interface is responsive. Closing the player flushes the latest changes. Each successful save replaces the settings file atomically and keeps a previous snapshot in `state.json.bak`. If settings are unreadable, LinuxWinamp tries the backup and keeps the damaged file under `state-damaged-*.json` on the next save. These files can include local paths and private stream URLs.
+To make a backup, close LinxAmp and copy both the configuration and data folders, including `skins/`. Check any separate older copies too. If you set `XDG_CONFIG_HOME` or `XDG_DATA_HOME`, look for the `linxamp` folders there. Back up your music separately.
 
-For collections with 4,096 or more named streams, LinuxWinamp stores station names and large lists in private `catalog-*.json` files next to the settings. This lets volume, theme and history updates reuse the saved list. When two snapshots share the same catalog, LinuxWinamp keeps a separate `.json.bak` copy and verifies the catalog checksum when loading. Back up the entire LinuxWinamp configuration folder to keep both current and previous catalogs. To move a playlist to a different player or an older LinuxWinamp release, export it as M3U8.
+Settings and collections live in `$XDG_CONFIG_HOME/linxamp/state.json` or `~/.config/linxamp/state.json`. Tracks are referenced by location. Removing entries from a list leaves the files intact. Saving edited tags changes the selected file. Conversion uses FFmpeg and refuses existing output paths.
+
+Auto-save runs in the background. During a long import, LinxAmp saves progress at least every ten seconds while the interface is responsive. Closing the player flushes the latest changes. Each successful save replaces the settings file atomically and keeps a previous snapshot in `state.json.bak`. If settings are unreadable, LinxAmp tries the backup and keeps the damaged file under `state-damaged-*.json` on the next save. These files can include local paths and private stream URLs.
+
+For collections with 4,096 or more named streams, LinxAmp stores station names and large lists in private `catalog-*.json` files next to the settings. This lets volume, theme and history updates reuse the saved list. When two snapshots share the same catalog, LinxAmp keeps a separate `.json.bak` copy and verifies the catalog checksum when loading. Back up the entire LinxAmp configuration folder to keep both current and previous catalogs. To move a playlist to a different player or an older LinxAmp release, export it as M3U8.
 
 ### Large libraries
 
-LinuxWinamp displays saved paths immediately and loads tags for the remaining tracks in the background. The scanner stores local file paths, sizes, modification times and tags in `metadata.sqlite3` next to `state.json`. It rechecks files when reopening the player or importing them again. Stream URLs are excluded from this index. Removing entries from the library may leave cached tags. To clear the index, close LinuxWinamp and remove `metadata.sqlite3`. LinuxWinamp rebuilds it from the saved collections.
+LinxAmp displays saved paths immediately and loads tags for the remaining tracks in the background. The scanner stores local file paths, sizes, modification times and tags in `metadata.sqlite3` next to `state.json`. It rechecks files when reopening the player or importing them again. Stream URLs are excluded from this index. Removing entries from the library may leave cached tags. To clear the index, close LinxAmp and remove `metadata.sqlite3`. LinxAmp rebuilds it from the saved collections.
 
 ## Music folder
 
 Open music, add folders, import or save playlists, convert audio and import or export EQ presets starting in `~/Music`. You can still choose another location. Editing a watched folder starts at its current path. A bare filename on the command line is looked up in the current directory first, then in `~/Music`. Explicit paths and paths relative to a playlist keep their usual meaning.
 
-Choose **Add → Add to library → ~/Music** for a one-time scan. This keeps the queue and skips playlist files. Use **Watched folders** if you want automatic scans. LinuxWinamp creates the folder when needed. If the path is blocked, the file pickers open in your home directory and the shortcut reports the problem.
+Choose **Add → Add to library → ~/Music** for a one-time scan. This keeps the queue and skips playlist files. Use **Watched folders** if you want automatic scans. LinxAmp creates the folder when needed. If the path is blocked, the file pickers open in your home directory and the shortcut reports the problem.
 
 ## Playback and library
 
 * Use **Add → Files** or drag files into the window to append tracks. **Open files** replaces the queue and starts playback. **Open playlist** accepts M3U, M3U8, PLS, XSPF and common XML-based WPL, ASX and B4S files. Export to M3U, M3U8, PLS or XSPF.
 * Choose **Add → Add to library → Files** or **Folder** to index music without changing what is playing. Reimporting a path refreshes its tags and keeps one library entry. The current queue, selection, named playlists and playback position stay in place.
 * In **Library**, narrow the list by **Audio**, **Video** or **Streams**, then genre, artist and album. **Unknown** selects a missing tag. The next choices follow your selection from left to right. Search narrows the results further. **Reset** clears the dropdowns and keeps the search text. The same filters work in a detached Classic library.
-* Selecting **Audio** or **Video** starts a background check of local containers such as MP4. LinuxWinamp uses FFprobe to distinguish a movie from an audio track with cover art, then caches the result by path, size and modification time. Reimport a changed file to refresh it. An unreadable or unidentified container stays in **All media**. **Streams** lists HTTP and HTTPS sources without connecting to them.
+* Selecting **Audio** or **Video** starts a background check of local containers such as MP4. LinxAmp uses FFprobe to distinguish a movie from an audio track with cover art, then caches the result by path, size and modification time. Reimport a changed file to refresh it. An unreadable or unidentified container stays in **All media**. **Streams** lists HTTP and HTTPS sources without connecting to them.
 * Opening a file through Ubuntu reuses the running instance through the session bus. Enable **Enqueue on double-click** to append external files and library selections.
-* Use **Add → Import playlists** or `linuxwinamp --import-playlist RADIO.m3u8` to save named playlists while keeping your queue, library and playback intact. You can select multiple files. The running player reads imports in the background. Playback controls remain available while the command waits for the player to merge the lists. If the player closes before it saves the import, LinuxWinamp keeps a private copy for the next launch. An identical list with the same name is reused. Different lists with the same name get a numbered suffix.
+* Use **Add → Import playlists** or `linxamp --import-playlist RADIO.m3u8` to save named playlists while keeping your queue, library and playback intact. You can select multiple files. The running player reads imports in the background. Playback controls remain available while the command waits for the player to merge the lists. If the player closes before it saves the import, LinxAmp keeps a private copy for the next launch. An identical list with the same name is reused. Different lists with the same name get a numbered suffix.
 * Search ignores case and common accents. Saved playlists with station names starting with country tags show a country selector with station counts. Switching countries or choosing **All countries** keeps your search phrase. You can also type `[RO] bucuresti` or `[US] smooth jazz`. In a filtered named playlist, **Play** and **Add to queue** use the visible results. Clearing the search restores the full list.
-* Linux desktop controls can show the current cover through MPRIS. When artwork is available, LinuxWinamp writes a PNG preview up to 512 pixels wide or tall in a private temporary directory. It removes its preview when you change tracks or quit normally. Desktop clients may keep their own copies.
+* Linux desktop controls can show the current cover through MPRIS. When artwork is available, LinxAmp writes a PNG preview up to 512 pixels wide or tall in a private temporary directory. It removes its preview when you change tracks or quit normally. Desktop clients may keep their own copies.
 * Right-click tracks to reorder, play next, edit tags or convert audio. Drag selected rows to rearrange the queue. Click a column heading to sort. The library collects opened tracks. Favorites and the 500 most recent distinct plays survive restart. Tracks enter History after playback begins.
-* **Convert** extracts the first audio track to FLAC, MP3, WAV, Opus or AAC. You can keep listening and cancel with Esc while FFmpeg runs. LinuxWinamp stages the result beside the destination, preserves existing files and adds successful conversions to the queue. Quitting waits for an active conversion to finish.
+* **Convert** extracts the first audio track to FLAC, MP3, WAV, Opus or AAC. You can keep listening and cancel with Esc while FFmpeg runs. LinxAmp stages the result beside the destination, preserves existing files and adds successful conversions to the queue. Quitting waits for an active conversion to finish.
 * Shuffle plays each queue entry once per pass, including duplicate entries. **Play next** moves selected tracks behind the current entry and gives them priority in shuffle. Repeat track keeps playing the current track until you advance or change the repeat mode. Previous retraces the shuffle order, including across queue edits.
 * Use the ten-band equalizer, preamp, balance, built-in presets and custom presets. The application volume, mute and fades apply after the equalizer and peak limiter.
 * Set **Crossfade** in Settings for sequential local audio. Pausing freezes both tracks and their relative levels. Seeking during an overlap keeps the new track. Seeking near the end of a song shortens the overlap to the time remaining. Shuffle and single-track repeat disable automatic crossfading. If the next track has an unknown duration or is shorter than or equal to the selected overlap, it waits until the current track ends.
-* If a local file is missing or cannot be decoded when the queue advances automatically, LinuxWinamp shows the filename and tries the next entry. The original queue stays intact. A full queue of consecutive failures stops playback even with playlist repeat enabled. Opening a failed track manually still shows the error.
+* If a local file is missing or cannot be decoded when the queue advances automatically, LinxAmp shows the filename and tries the next entry. The original queue stays intact. A full queue of consecutive failures stops playback even with playlist repeat enabled. Opening a failed track manually still shows the error.
 * Click the visualization to switch between spectrum and waveform.
 * If the desktop provides a tray, closing the window hides it by default. Choose **Quit** or press Ctrl+Q to exit. If no tray exists, the close control exits. Global media keys depend on the desktop's MPRIS support.
-* On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinuxWinamp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinuxWinamp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
+* On GNOME with an active indicator host and `gir1.2-dbusmenu-glib-0.4`, LinxAmp exports its menu directly. Playback and visibility commands avoid creating persistent launch notifications. If the panel goes away while LinxAmp is hidden, the window reappears. Other desktops and installations without the optional binding use the Qt tray.
 
 ### Audio tools
 
@@ -253,7 +278,7 @@ Select tracks in the playlist or library and right-click. The Modern Silver **Fi
 * **Convert selection…** saves copies in `~/Music` by default. Choose a format and use the field buttons to build a name such as `{album}/{track} - {title}`. Save the settings as a preset, then **Preview** the paths. Existing files are skipped. **Add to queue** appends only completed copies. [Conversion and metadata details](docs/winamp/tags.md#convert-a-selection)
 * **Scan ReplayGain** measures individual tracks or groups the selection by album. Select a whole album for an album measurement. Review the results, then choose **Save checked files** to update tags. WAV supports preview only. Opus stores R128 gains. [Scan and review](docs/winamp/sound.md#050)
 
-Use **Audio output** in the playback menu to switch devices immediately, or **Ctrl+P** to choose and save a device. LinuxWinamp remembers the choice on PulseAudio and PipeWire-Pulse and returns to the system default if the device disconnects. The desktop default stays unchanged.
+Use **Audio output** in the playback menu to switch devices immediately, or **Ctrl+P** to choose and save a device. LinxAmp remembers the choice on PulseAudio and PipeWire-Pulse and returns to the system default if the device disconnects. The desktop default stays unchanged.
 
 ### Editing tags and artwork
 
@@ -261,19 +286,19 @@ Press **Alt+3** for one local file, or select several tracks and choose **Edit s
 
 ### Tray clicks
 
-On KDE Plasma or Xfce with Status Tray, left-click the lightning bolt to hide or restore LinuxWinamp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.
+On KDE Plasma or Xfce with Status Tray, left-click the lightning bolt to hide or restore LinxAmp. Right-click for the menu. Middle-click toggles playback. Hiding keeps the audio playing and restores detached panels, the current **J** search, pending settings edits and any open video window when you return.
 
 KDE Plasma uses its built-in system tray. We verified left-click on Plasma 6.6.7 with X11 and with KWin on Wayland. On native Wayland, KWin can reposition detached windows when they return, so two panels may overlap.
 
-The checkout gives a restarting panel about two seconds to recover. If the tray stays unavailable, the hidden player reappears. This also covers legacy XEmbed trays on X11. The Classic search keeps the cursor and any selected text across a tray restore.
+The player gives a restarting panel about two seconds to recover. If the tray stays unavailable, the hidden player reappears. This also covers legacy XEmbed trays on X11. The Classic search keeps the cursor and any selected text across a tray restore.
 
-On Ubuntu, [GNOME AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) usually handles a single left click as a menu request. The optional **LinuxWinamp Tray Click** extension changes that button only on the LinuxWinamp indicator. It requires the AppIndicator host and `gir1.2-dbusmenu-glib-0.4`. Tested with GNOME Shell 46 and 50.
+On Ubuntu, [GNOME AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) usually handles a single left click as a menu request. The optional **LinxAmp Tray Click** extension changes that button only on the LinxAmp indicator. It requires the AppIndicator host and `gir1.2-dbusmenu-glib-0.4`. Tested with GNOME Shell 46 and 50.
 
-1. In **Settings**, select **Single click on tray icon (GNOME extension)** and press **Save**. You can also run `linuxwinamp --enable-tray-click` as your desktop user.
+1. In **Settings**, select **Single click on tray icon (GNOME extension)** and press **Save**. You can also run `linxamp --enable-tray-click` as your desktop user.
 2. Sign out of GNOME and back in when convenient.
-3. Run `linuxwinamp --status` and look for **Tray click  active**.
+3. Run `linxamp --status` and look for **Tray click  active**.
 
-GNOME loads the extension through a per-user link to the installation's `gnome` directory. Extension updates take effect at the next login. To restore the original click behavior, or before moving or uninstalling that copy, clear the checkbox and save, or run `linuxwinamp --disable-tray-click` from the same installation.
+GNOME loads the extension through a per-user link to the installation's `gnome` directory. Extension updates take effect at the next login. To restore the original click behavior, or before moving or uninstalling that copy, clear the checkbox and save, or run `linxamp --disable-tray-click` from the same installation.
 
 ### Columns
 
@@ -281,7 +306,7 @@ When a column checkbox has focus, press **Space** to toggle it, **Enter** to sav
 
 Click the **Columns** button beside Search or right-click a column heading. Choose the fields to show and click **Save**. The choice applies to the queue, library, playlists, favorites and history. **Reset** restores the five original fields and turns **Hide empty columns** back on.
 
-By default, a column appears when at least one visible entry has a value. LinuxWinamp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
+By default, a column appears when at least one visible entry has a value. LinxAmp checks again after filtering or reading more tags. If all chosen details are empty, the title stays visible so you can identify the tracks. Saved radio labels can supply a two-letter country code, format and bitrate without opening a connection. These values describe the saved station listing. Changing columns leaves the original files and playlist titles intact.
 
 Choose **Rating** in the column selector to show stars in any collection. Select one or more tracks and open **Rating** from the right-click menu or **Shift+F10**. In the submenu, press **1–5** to set a rating, or **0** for **Unrated**. The Classic playlist editor offers the same menu. Click the column heading to sort. With **Hide empty columns** enabled, the column appears once a visible track has a rating.
 
@@ -291,7 +316,7 @@ The column selector also offers **Play count**, **Last played**, **Date added** 
 
 ### Listening history
 
-LinuxWinamp keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
+LinxAmp keeps the 500 most recent distinct items in **History**. A track enters History when playback begins. A play counts after 30 seconds or 50% of a known duration, whichever comes first. Change both thresholds in **Settings**. Set the percentage to **Off** to use elapsed playback alone. For live streams with no duration only the time threshold applies. Pause, stalls and jumping forward add no listening time. A reconnect continues one play. Repeating a track starts another. Each side of a crossfade can qualify once.
 
 **Remember local plays** and **Remember stream plays** control new history and play counts independently. Both start enabled. Turn both off to stop tracking. These options leave existing records in place. A stream record can contain its full URL. Clear the recent list separately from **History → ⋯ → Reset play statistics**, which clears all counts and last-played times across views, including filtered-out items. Ratings, library dates and Favorites remain. Older backups may contain earlier records.
 
@@ -330,17 +355,17 @@ Choose **Transparency** in the main menu or right-click a classic panel. Presets
 
 ### Windows
 
-Choose **Ctrl+Alt+W → LinuxWinamp** for the regular interface. The active palette follows you when you switch skins. Choose **Colors → Original colors** to use the regular player’s light or dark theme, which follows your desktop by default.
+Choose **Ctrl+Alt+W → LinxAmp** for the regular interface. The active palette follows you when you switch skins. Choose **Colors → Original colors** to use the regular player’s light or dark theme, which follows your desktop by default.
 
-The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the LinuxWinamp icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
+The top-right buttons minimize, maximize or restore, and close the player. Double-click empty space on the title bar to maximize or restore. Right-click it or use the LinxAmp icon for the window menu. **Alt+Space** can also open a desktop-provided window menu. Drag the title bar to move the window and use any edge or corner to resize it. The desktop controls snapping and tiling.
 
-LinuxWinamp remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
+LinxAmp remembers the normal window size and maximized state on exit. The equalizer opens in a separate window so you can browse and control playback during adjustments. Opening it again brings that window forward. Hiding the player in the tray also hides its equalizer.
 
 ### Modern Silver
 
 **0.5.0** · The full player and compact bar share the same playback symbols. Buttons keep a clear margin around each icon when you hover or press. The clock, menus, playlist and EQ labels follow both skin zoom and desktop scaling. Try [the visual checks](docs/winamp/modern-silver.md#other-checks) at 130% with **Good Ol' Winamp**.
 
-To try the 0.5.2 look in an existing profile, choose **Ctrl+Alt+W → Modern Silver**. In the **CONFIG** drawer, open **Color Themes** and double-click **Good Ol' Winamp**. Choose **Options → Scale → Automatic** to let the player fit your screen. Switching skins keeps the current track and queue.
+To try the default look in an existing profile, choose **Ctrl+Alt+W → Modern Silver**. In the **CONFIG** drawer, open **Color Themes** and double-click **Good Ol' Winamp**. Choose **Options → Scale → Automatic** to let the player fit your screen. Switching skins keeps the current track and queue.
 
 At **100%** the player starts at **354 × 164**. Drag its right edge to widen the display at the same zoom.
 
@@ -348,18 +373,18 @@ For the familiar two-column layout, choose **Options → Layouts → Modern Silv
 
 * **CONFIG** or the arrow below it opens and closes the lower drawer. The lower arrow closes it too. **Alt+G** takes you to the **Equalizer** tab or hides it when already selected. Hiding the drawer leaves the audio settings active.
 * The small **EQ** indicator on the main display and **ON** switch EQ processing on and off. **PRESETS → Browse presets…** opens the list. Double-click a name or press **Load** to apply it. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported curves keep their own preamp.
-* **Options** in the drawer controls docking, menu behavior, WindowShade and playback settings. In **Color Themes**, select a theme and press **Switch** or double-click it. **Default** restores Modern Silver’s original blue displays. The drawer includes 66 Winamp Modern variants along with LinuxWinamp and custom palettes.
+* **Options** in the drawer controls docking, menu behavior, WindowShade and playback settings. In **Color Themes**, select a theme and press **Switch** or double-click it. **Default** restores Modern Silver’s original blue displays. The drawer includes 66 Winamp Modern variants along with LinxAmp and custom palettes.
 * Click the analyzer on the right of the main display to cycle through **Spectrum Analyzer → Oscilloscope → VU Meter → Disabled**. Right-click it to adjust bar and peak speeds, VU smoothing or the oscilloscope style. The same menu is available on wide WindowShade strips. Hold **Ctrl+Alt+Shift** and click the meter to mirror it for this session. The VU bars follow left and right output levels, including balance and mute. Widen the player to 530 pixels at 100% to reveal **BEAT**. Click it to pause or resume those two meters.
 * **VIDEO/VIS** toggles the upper drawer. **Ctrl+Shift+K** opens the visualizer or closes it when active. Choose any of the [nine live styles](docs/winamp/visuals.md#live-styles) under **View → Visualizations** or click the current style name beside **Random**. Press **F11** for full screen. Use **←** and **→** to change styles and **Esc** to return to a window. Choose **MilkDrop** or **AVS** in the same menu to load a built-in effect or a [compatible local preset](docs/winamp/visuals.md#modern-silver-in-043). **CONFIG → Options → VIS BUTTON** also opens the controls. The arrow buttons cycle effects within the current group. **Random** changes the effect every 15 seconds during playback. **Detach** opens a separate window and **Dock** brings it back. **Alt+V** opens the video page even before a movie is playing. During video playback it toggles the separate video window. The TV button opens a stream address. Video supports 1×, 2× and full screen.
 * **PL** and **ML** toggle the playlist and Library. Double-click either the player or playlist title bar to switch to its 25-pixel WindowShade strip. Drag the seek handle on either strip to move through a track.
 * In the Library choose **Local Media → Audio** to browse artists and albums. Click column headings to sort by track count or year. Select a track to inspect its format, length and bitrate. **Clear Search** removes the text filter. **Play** starts a selection and **Enqueue** adds it to the queue. **Hide Info** frees up space for more rows. Narrow windows switch to tabs.
 * **Alt+F** opens File. Move between menus with the arrow keys. **Alt+A** opens Album Art for the focused Local Media track or the playing track. Click the Library thumbnail to enlarge the cover and follow your selection. Previews use embedded pictures or nearby image files and never contact an online artwork service. During radio playback choose **View → Station Info** to see stream details and copy its address. **Ctrl+P** opens preferences.
 
-LinuxWinamp renders the [Winamp Modern++ artwork and theme data](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8) with Qt. See the [credits and license](modern_art/README.md) and [comparison guide](docs/winamp/modern-silver.md). External `.wal` packages and skin scripts are unsupported.
+LinxAmp renders the [Winamp Modern++ artwork and theme data](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8) with Qt. See the [credits and license](modern_art/README.md) and [comparison guide](docs/winamp/modern-silver.md). External `.wal` packages and skin scripts are unsupported.
 
 ### Winamp Classic skins and windows
 
-Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `linuxwinamp /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/linuxwinamp/skins/` (usually `~/.local/share/linuxwinamp/skins/`). Choose **LinuxWinamp** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, LinuxWinamp opens its regular interface.
+Open **Skins** from the top bar or press **Ctrl+Alt+W**. Select a local Winamp Classic `.wsz` archive, drop it on the player or launch `linxamp /path/to/skin.wsz`. To list skins permanently, put the archives in `$XDG_DATA_HOME/linxamp/skins/` (usually `~/.local/share/linxamp/skins/`). Choose **LinxAmp** to return to the regular interface. The skin and panels share the active audio engine, queue and settings. If the saved file disappears or fails validation, LinxAmp opens its regular interface.
 
 Choose **Ctrl+Alt+W → Manage skins** to change the folder, rescan, preview a skin or read its author and description when available. Choose **Use skin** to apply it. **Import copy** saves a separate archive in the selected folder. Rename and Remove apply only to unchanged copies created by the manager. Removing the active copy returns to the regular layout and keeps playback running. If a custom folder goes offline, the menu uses the default folder until the chosen one returns.
 
@@ -408,7 +433,7 @@ In the classic queue search, **Enter** and **Ctrl+Enter** also work while the pl
 
 Search results update as tracks arrive and titles load. Appending tracks keeps the selected queue entry, including its exact occurrence among duplicates. A queue change while waiting for the first result cancels the pending command.
 
-During a drag, a small arrow in the skin’s colors marks each edge that will join. The arrows disappear on release or cancellation. On X11 and XWayland, reopening a detached panel brings it forward. If other panels completely cover its saved position, LinuxWinamp looks for free space on the same display.
+During a drag, a small arrow in the skin’s colors marks each edge that will join. The arrows disappear on release or cancellation. On X11 and XWayland, reopening a detached panel brings it forward. If other panels completely cover its saved position, LinxAmp looks for free space on the same display.
 
 **0.5.1** · Drag a panel above or below another to center it. The player corrects a horizontal offset of up to 10% of the target panel’s width, measured between the two centers. For example, a 500-pixel target allows 50 pixels to either side. Hold **Ctrl** for manual placement. **Shift** still lets you move freely.
 
@@ -420,19 +445,19 @@ Use **Layouts** to enable dragging from unused areas or dim inactive titles. **C
 
 The active skin or custom palette also sets the colors of the menus, search, settings, library and docking controls. On X11 and XWayland, new dialogs prefer the free space beside the player and the library prefers the area below. The window manager handles placement on native Wayland.
 
-The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinuxWinamp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within the distance set by **Layouts → Snap distance**. The default is 18 logical pixels. A line in the current accent color marks the destination. The playlist and library can stretch to the height or width of the highlighted edge, including the combined edge of adjacent panels. The EQ and Thinger keep their own scale beside a list. A default EQ can still align with the player alone. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
+The player, equalizer and Thinger keep their aspect ratios. The playlist and library can grow in either direction. LinxAmp remembers the sizes, order and arrangement of attached panels. If a group is too large, it scales to fit the screen. On X11 and XWayland the module follows the pointer. Bring an edge within the distance set by **Layouts → Snap distance**. The default is 18 logical pixels. A line in the current accent color marks the destination. The playlist and library can stretch to the height or width of the highlighted edge, including the combined edge of adjacent panels. The EQ and Thinger keep their own scale beside a list. A default EQ can still align with the player alone. Minimum sizes and screen limits still apply. You can resize each panel independently afterwards. Hold Shift to move without snapping. Dropping the pointer directly over a panel also works. Drop in the middle to stack below.
 
-The first load of an older custom layout repairs a specific docking error. If a proportional EQ or Thinger above 400% exactly shares a dimension with a saved playlist or library, LinuxWinamp restores the tool to the player scale. A deliberate resize after that first load is retained. Double-click the lower-right grip to reset an individual panel.
+The first load of an older custom layout repairs a specific docking error. If a proportional EQ or Thinger above 400% exactly shares a dimension with a saved playlist or library, LinxAmp restores the tool to the player scale. A deliberate resize after that first load is retained. Double-click the lower-right grip to reset an individual panel.
 
-On a Wayland desktop with a local X display, launching LinuxWinamp with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that LinuxWinamp process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
+On a Wayland desktop with a local X display, launching LinxAmp with a saved skin or a single `.wsz` argument prefers the Qt XCB backend through XWayland when available. This choice applies to that LinxAmp process and leaves desktop settings intact. An explicit `QT_QPA_PLATFORM` takes precedence. With native Wayland, drag the title onto the target panel itself. The compositor handles free movement and does not provide the global positions used for edge proximity. Switching skins while running keeps the current backend.
 
-**Scale → Smooth graphics** draws scalable versions of Base 2.91, Winamp3 Classified and Winamp5 Classified. Frames, controls, displays, EQ and playlist graphics are drawn at display resolution. These versions approximate the original artwork and keep its control positions. Recognition uses the Main.bmp checksum. Other skins use filtered bitmap scaling. Turn smoothing off for the original pixel artwork. The main title remains LinuxWinamp in both modes, even in compact view.
+**Scale → Smooth graphics** draws scalable versions of Base 2.91, Winamp3 Classified and Winamp5 Classified. Frames, controls, displays, EQ and playlist graphics are drawn at display resolution. These versions approximate the original artwork and keep its control positions. Recognition uses the Main.bmp checksum. Other skins use filtered bitmap scaling. Turn smoothing off for the original pixel artwork. The main title remains LinxAmp in both modes, even in compact view.
 
 The playlist editor shows the live queue while the library browses other collections. If showing the library would move or resize other panels, it opens separately. This applies to the lightning bolt, Ctrl+F, Alt+L, Alt+P and Ctrl+H. Drag the library title onto another panel to dock it. In the floating search box, Esc clears the text and Esc on an empty field closes the library. Double-click a track to play it. Right-click a track to play it next, toggle its favorite status, reorder the selection or add the selection to a named playlist. Use Ctrl or Shift to select several rows, drag to move them, or use the bottom buttons to add, remove, select, open and save lists. The default classic display combines artist and title and shows duration when known. **Columns** in the panel menu also applies to the classic editor. A track with no data in the selected fields falls back to its title or filename.
 
 Click the time for remaining time, or the analyzer for waveform and spectrum. Drag an EQ slider to change its gain and double-click to reset. **Presets → Settings** opens the full equalizer. With **Auto EQ** enabled, changing gains saves the curve for that file or stream. Starting it again recalls the saved curve. Switching Auto EQ off retains saved curves and stops automatic updates.
 
-The reader loads bitmap sheets, colours and region data from local ZIP archives. It never extracts executable content. Partial skins missing required sheets and Winamp Modern XML skins are unsupported. The library and Thinger use LinuxWinamp controls inside the skin's generic frame. The desktop compositor controls the placement of detached windows, particularly on Wayland. LinuxWinamp remembers which windows were detached and collapsed.
+The reader loads bitmap sheets, colours and region data from local ZIP archives. It never extracts executable content. Partial skins missing required sheets and Winamp Modern XML skins are unsupported. The library and Thinger use LinxAmp controls inside the skin's generic frame. The desktop compositor controls the placement of detached windows, particularly on Wayland. LinxAmp remembers which windows were detached and collapsed.
 
 ### Video
 
@@ -462,15 +487,15 @@ Press **Alt+G** to choose Classic or ISO frequencies. The ten center frequencies
 
 Try **Deep House** for stronger bass, **Clear Vocals** for voice or **Late Night** for gentler lows and highs. The names describe tonal choices. **Large Hall** only adjusts EQ. It adds no reverb. All 50 built-in presets set **Preamp** to **0.0 dB**. Saved and imported presets keep their own preamp settings. Changing Classic to ISO moves the center frequencies while keeping the slider positions. Use **Enabled** to compare with the original sound.
 
-If a new built-in shares a name with one of your saved curves, LinuxWinamp keeps your curve under the next available numbered name, for example **Deep House (2)**. When **Auto EQ** is on, selecting a preset also saves those gains for the current file or station.
+If a new built-in shares a name with one of your saved curves, LinxAmp keeps your curve under the next available numbered name, for example **Deep House (2)**. When **Auto EQ** is on, selecting a preset also saves those gains for the current file or station.
 
 Use the equalizer menu to import EQF files or a Winamp.q1 library. Importing adds presets without changing playback and gives repeated names a numbered suffix. Select a preset to hear it. Export writes the current curve to a single EQF. The [EQF format](https://www.npmjs.com/package/winamp-eqf) has 64 positions per control. Export rounds to the nearest supported position and uses UTF-8 for names. Older software may display non-ASCII names differently. The file stores the slider settings, so choose the matching frequency layout in the other player.
 
 ### ReplayGain
 
-Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinuxWinamp reads existing tags during playback. Use [Scan ReplayGain](#audio-tools) to measure files and review new tags before saving them.
+Open **Settings** with **Ctrl+P** and choose **Track** to level individual songs or **Album** to preserve volume differences within an album. ReplayGain starts **Off**. Saving changes updates playback, including both tracks during a crossfade. The format line shows the applied adjustment in dB and the source of the adjustment. LinxAmp reads existing tags during playback. Use [Scan ReplayGain](#audio-tools) to measure files and review new tags before saving them.
 
-If the selected gain is missing, LinuxWinamp tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
+If the selected gain is missing, LinxAmp tries the other type unless **Use only the selected gain type** is checked. For each type, R128 takes priority over ReplayGain and includes a +5 dB reference adjustment. **Untagged** sets the fallback level (−6 dB by default). **Preamp** adds the same offset to tagged and untagged sources, including streams. Both controls accept −12 to +12 dB.
 
 **Prevent clipping** limits gain using the peak tag for the chosen type. Without a peak tag, it prevents boosts above 0 dB. The equalizer, its separate preamp and the output limiter follow ReplayGain. The master volume and mute remain independent.
 
@@ -480,19 +505,19 @@ HLS manifests use GStreamer's `playbin3` and `hlsdemux2` when available. URLs wi
 
 Press **Ctrl+L** to play an HTTP or HTTPS URL. Stations that send ICY metadata can supply a name, genre, artist and current title. The queue keeps the station name for the session. Track details also appear in desktop media controls.
 
-LinuxWinamp allows 12 seconds without progress while connecting or when playback stalls on ICY and live HLS stations with a moving time window. Each new high in startup buffering gives the connection more time. After a temporary failure the player can reconnect up to three times, waiting one, two and four seconds. A longer HTTP retry hint can extend the wait to a minute. Thirty seconds of playback restores the retry allowance.
+LinxAmp allows 12 seconds without progress while connecting or when playback stalls on ICY and live HLS stations with a moving time window. Each new high in startup buffering gives the connection more time. After a temporary failure the player can reconnect up to three times, waiting one, two and four seconds. A longer HTTP retry hint can extend the wait to a minute. Thirty seconds of playback restores the retry allowance.
 
-Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to turn off player retries. GStreamer can also retry individual downloads. LinuxWinamp requests increasing delays where the installed HLS plugin supports them. Ordinary HTTP files and HLS playlists with an end marker finish normally.
+Pause suspends recovery and resuming gives playback a fresh timeout. Stop or changing tracks cancels recovery. Disable **Reconnect to interrupted streams** in Settings to turn off player retries. GStreamer can also retry individual downloads. LinxAmp requests increasing delays where the installed HLS plugin supports them. Ordinary HTTP files and HLS playlists with an end marker finish normally.
 
-When the queue advances automatically to a named station that fails before playback, LinuxWinamp shows the station name and tries the next entry after any retries. At a station failure it stops after three consecutive failed starts or one pass through the queue, whichever comes first. Choosing a station manually, repeating a single track or losing an already playing station keeps the selection on that station if recovery fails. The playlist stays intact.
+When the queue advances automatically to a named station that fails before playback, LinxAmp shows the station name and tries the next entry after any retries. At a station failure it stops after three consecutive failed starts or one pass through the queue, whichever comes first. Choosing a station manually, repeating a single track or losing an already playing station keeps the selection on that station if recovery fails. The playlist stays intact.
 
 ### File details and cover art
 
 Select a track and press **Alt+3**. Edit title, artist, album, album artist, genre, date, track number and disc number on MP3, FLAC, M4A/M4B, Ogg Vorbis and Opus files. Other formats open in a read-only view. Search includes album artist, genre and date.
 
-LinuxWinamp writes edits to a temporary copy beside the original, reads back the changed fields, checks for intervening file changes and replaces the file on success. This needs enough free space for a copy. Editing a symbolic link updates its target. Replacing a file leaves other hard links on the previous version.
+LinxAmp writes edits to a temporary copy beside the original, reads back the changed fields, checks for intervening file changes and replaces the file on success. This needs enough free space for a copy. Editing a symbolic link updates its target. Replacing a file leaves other hard links on the previous version.
 
-Embedded front covers take priority over other embedded pictures. For an external picture, use the same base name as the song or name it cover, folder or front with a JPEG or PNG extension. Previews decode in the background. LinuxWinamp limits cover data to 16 MiB and previews to 48 megapixels of source image data.
+Embedded front covers take priority over other embedded pictures. For an external picture, use the same base name as the song or name it cover, folder or front with a JPEG or PNG extension. Previews decode in the background. LinxAmp limits cover data to 16 MiB and previews to 48 megapixels of source image data.
 
 ## Playlist editing and requests
 
@@ -516,7 +541,7 @@ Pending requests normally last for the current session. Replacing the playlist c
 
 * In **Requests**, choose **Save as…** to keep an independent copy. **Favorite** puts it at the top of the list. Choose **Load** to replace pending requests with matching rows from the current playlist. The player reports skipped entries. If nothing matches, it leaves your pending requests intact.
 * **Load on startup** is off by default. Choose a saved name to restore matching requests when the app opens. This leaves playback stopped. Deleting a saved copy also clears its startup preference.
-* Right-click a Library or playlist selection and open **Requests** to put it first, put it last or play it now. Use **Request results** in the Smart View menu for all visible results. LinuxWinamp reuses matching rows and appends any additional copies to the queue. The source view stays open.
+* Right-click a Library or playlist selection and open **Requests** to put it first, put it last or play it now. Use **Request results** in the Smart View menu for all visible results. LinxAmp reuses matching rows and appends any additional copies to the queue. The source view stays open.
 * While **Requests** is open, it checks local files in the background. Select a row marked **Missing** and choose **Locate file** to update references, including saved requests. Unavailable drives and streams stay unmarked.
 
 ## Saved playlists
@@ -533,21 +558,21 @@ Copies can contain private station URLs and local paths. Check the contents befo
 
 While a search or country filter is active, use the three-dot menu beside Search and choose **Save results as playlist** to create a separate named copy. It preserves the order and duplicate entries. **Save playlist** (Ctrl+S) exports the entire collection to disk.
 
-Sorting, moving and dragging filtered tracks rearranges only the matching positions. Hidden entries stay in place. **Remove results** asks for confirmation with the number of entries to remove and the size of the full list. If the collection changes while the question is open, LinuxWinamp cancels the removal.
+Sorting, moving and dragging filtered tracks rearranges only the matching positions. Hidden entries stay in place. **Remove results** asks for confirmation with the number of entries to remove and the size of the full list. If the collection changes while the question is open, LinxAmp cancels the removal.
 
-Keep an exported playlist in the folder above your albums. LinuxWinamp writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
+Keep an exported playlist in the folder above your albums. LinxAmp writes relative paths for tracks in that folder and its subfolders so that you can move them together. Tracks outside the folder keep absolute paths. M3U, M3U8, PLS and XSPF exports include available titles and durations. Finish the initial library scan before exporting if you want all the available metadata.
 
-Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. LinuxWinamp checks for changes to the destination before replacing it and waits for an active export when quitting.
+Export runs in the background using a snapshot of the list and the available metadata. You can keep listening and rearrange tracks while the file is written. LinxAmp checks for changes to the destination before replacing it and waits for an active export when quitting.
 
-On import, LinuxWinamp reads station names from M3U and M3U8 `#EXTINF` lines, PLS `TitleN` fields, XSPF and ASX titles, B4S names and WPL media titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
+On import, LinxAmp reads station names from M3U and M3U8 `#EXTINF` lines, PLS `TitleN` fields, XSPF and ASX titles, B4S names and WPL media titles. The most recently imported nonempty name for a URL applies across collections. You can search for it without opening a connection. Local files still use their own tags. The active session file retains an imported station name while a saved collection or history references its URL. The backup may contain earlier entries.
 
-An [XSPF track](https://xspf.org/spec) or [ASX entry](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wmp/ref-element) can list several locations for the same recording. LinuxWinamp keeps one row and selects the first existing file or well-formed HTTP(S) address. It makes no network requests during import. It also resolves inherited XSPF `xml:base` paths. If every local alternative is missing, you can still locate the first one manually.
+An [XSPF track](https://xspf.org/spec) or [ASX entry](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/wmp/ref-element) can list several locations for the same recording. LinxAmp keeps one row and selects the first existing file or well-formed HTTP(S) address. It makes no network requests during import. It also resolves inherited XSPF `xml:base` paths. If every local alternative is missing, you can still locate the first one manually.
 
-For filenames with line breaks or trailing spaces, use XSPF to exchange playlists with other players. LinuxWinamp can also move these files with an M3U or PLS playlist by writing an escaped relative `file:./` location. Other players may interpret this differently.
+For filenames with line breaks or trailing spaces, use XSPF to exchange playlists with other players. LinxAmp can also move these files with an M3U or PLS playlist by writing an escaped relative `file:./` location. Other players may interpret this differently.
 
 ### Moving music from Windows
 
-Keep the music folders beside the playlist. When a Windows drive or share is missing, LinuxWinamp tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across LinuxWinamp. This preserves duplicates and does not change the original playlist or music files.
+Keep the music folders beside the playlist. When a Windows drive or share is missing, LinxAmp tries progressively shorter folder suffixes under the playlist directory. It accepts backslashes, UTF-16 lists with a byte order mark, and common Windows encodings. Ambiguous case-insensitive matches stay unresolved. Right-click a missing track and choose **Locate file** to update its references across LinxAmp. This preserves duplicates and does not change the original playlist or music files.
 
 The [Winamp format list](https://support.winamp.com/winamp-desktop-player-for-windows) and [XSPF specification](https://xspf.org/spec) guided interoperability. XML import reads media locations. It does not interpret scripts, timing directives, DRM or all vendor extensions.
 
@@ -611,18 +636,18 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from 0.5.1 to 0.5.2, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 0.6.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linuxwinamp_0.5.2_all.deb ~/Downloads/linuxwinamp_0.5.1_all.deb
+./packaging/test-deb.sh .build/release/linxamp_0.6.0_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
 
 ## Scope and credits
 
-The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. LinuxWinamp uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
+The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. LinxAmp uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
 
-LinuxWinamp supports a [subset of MilkDrop and AVS presets](docs/winamp/visuals.md#modern-silver-in-043). Windows DLLs, external AVS components and MilkDrop shaders are unsupported. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
+LinxAmp supports a [subset of MilkDrop and AVS presets](docs/winamp/visuals.md#modern-silver-in-043). Windows DLLs, external AVS components and MilkDrop shaders are unsupported. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
-The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/icons/LICENSE).
+The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](https://github.com/gabriel-moisa/LinxAmp/blob/main/icons/LICENSE).

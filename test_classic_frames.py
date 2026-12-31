@@ -9,7 +9,7 @@ from PyQt6.QtGui import QColor, QImage, QPainter, QRegion
 from PyQt6.QtTest import QTest
 
 from skin import region
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 
 def rectangles(section, *rects):

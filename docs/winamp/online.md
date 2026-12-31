@@ -8,7 +8,7 @@ Check the Linux side in [`radio.py`](../../radio.py), [`playlists.py`](../../pla
 
 ## Radio and live media
 
-Directory search and direct playback are separate. LinuxWinamp supports direct web streams, offline station lists and its own recovery policy. See [Online Services guide](https://www.meggamusic.co.uk/winamp/docs/help/Online_Services.htm) and [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows).
+Directory search and direct playback are separate. LinxAmp supports direct web streams, offline station lists and its own recovery policy. See [Online Services guide](https://www.meggamusic.co.uk/winamp/docs/help/Online_Services.htm) and [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

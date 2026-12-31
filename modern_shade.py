@@ -3,10 +3,12 @@
 from functools import partial
 
 from PyQt6.QtCore import QRect, QRectF, Qt
+from PyQt6.QtGui import QPainter
 
 import modern_lcd
+from modern import panel_box
 from modern_art import blit, color
-from modern_controls import pill, slider_handle, transport, window_button
+from modern_controls import hover_colors, pill, slider_handle, transport, window_button
 from skin_render import TickerText
 from ui_graphics import draw_caption, symbol
 
@@ -262,19 +264,26 @@ def _wide_display(panel):
     else:
         blit(p, LIST, 289 + width, 0, 208, 0, 10, 22)
     _display(panel, 302, width - (16 if expandable else 5))
-    down = panel.control("Search", 306, 6, 10, 10, panel.w.jump)
     ink = color(p.modern_groups, "DisplaySongtickerShade", "#ffffff")
-    symbol(
-        p,
-        "search",
-        QRectF(306, 6, 10, 10).center(),
-        8 if down else 11 if panel.hover == "Search" else 10,
-        ink,
-    )
-    panel.control("Remaining time", 317, 4, 34, 11, panel.w.toggle_time)
+
+    def display_button(name, rect, fn):
+        down = panel.control(name, *rect.getRect(), fn)
+        if panel.hover != name and not down:
+            return ink
+        fill, text = hover_colors(p)
+        p.save()
+        p.setRenderHint(QPainter.RenderHint.Antialiasing)
+        panel_box(p, rect, fill, text if down else None, 2)
+        p.restore()
+        return text
+
+    search = QRect(306, 6, 10, 10)
+    tint = display_button("Search", search, panel.w.jump)
+    symbol(p, "search", QRectF(search).center(), 8 if panel.down == "Search" else 10, tint)
+    tint = display_button("Remaining time", QRect(317, 4, 34, 11), panel.w.toggle_time)
     # Keep long times and the minus sign inside the LCD when showing remaining time.
     clock = panel.w.elapsed.text().replace("−", "-")
-    draw_caption(p, QRect(317, 4, 34, 13), clock, ink, size=10, stretch=100, lcd=True)
+    draw_caption(p, QRect(317, 4, 34, 13), clock, tint, size=10, stretch=100, lcd=True)
     if panel.logical_width > 433:
         _title(panel, 352)
     if has_visual(panel):
@@ -284,6 +293,13 @@ def _wide_display(panel):
         modern_lcd.analyzer(panel, x + 3, 4, 54, 13)
         blit(p, sheet, x, 4, 0, 0, 60, 13)
         panel.control("LCD", x, 4, 60, 11, partial(modern_lcd.cycle, panel))
+        if panel.hover == "LCD" or panel.down == "LCD":
+            # Keep the meter itself visible, even against a custom skin color.
+            p.save()
+            panel_box(
+                p, QRectF(x + 0.5, 4.5, 59, 12), Qt.BrushStyle.NoBrush, hover_colors(p)[0], 1, 1
+            )
+            p.restore()
     _seek(panel, 300, width - (11 if expandable else 1))
     if extra:
         _extra_controls(panel, extra)

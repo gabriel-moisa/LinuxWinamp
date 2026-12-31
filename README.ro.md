@@ -1,26 +1,39 @@
-# LinuxWinamp
+# LinxAmp
 
-**Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Winamp feature inventory and implementation plan (English)](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/README.md)
+**Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Funcțiile Winamp și planul de implementare (în engleză)](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/README.md)
 
-LinuxWinamp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.
+LinxAmp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
-**Noutăți în [0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · Pe un profil nou, playerul pornește cu [Modern Silver](#ferestre-skinuri-și-culori), tema de culori **Good Ol' Winamp** și scara automată. La actualizare se păstrează skinul, culorile și scara pe care le-ai ales. Pentru interfața obișnuită, cu o singură fereastră, apasă **Ctrl+Alt+W** și alege **LinuxWinamp**.
+**[LinxAmp 0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · LinuxWinamp se numește acum LinxAmp. Îl poți porni cu `linxamp`. La [actualizare](#actualizare) îți păstrezi biblioteca, playlisturile, skinurile, aranjamentul ferestrelor și asocierile de fișiere.
+
+Pornește o piesă în [Modern Silver](#ferestre-skinuri-și-culori), apasă **Ctrl+Shift+K** și dă clic pe numele stilului de lângă **Random**. Încearcă cele șase [vizualizări noi](docs/winamp/visuals.md#live-styles) care reacționează la muzică, printre care **Pulse Ring** și **Neon Peaks**. Cu **F11** vezi imaginea la rezoluția ecranului, inclusiv 4K UHD, ultrawide și 8K. Schimbă efectul cu **←** și **→**. Apasă **Esc** ca să revii la fereastră, apoi folosește butonul de reatașare ca să readuci vizualizarea în player. Vezi și [comenzile din panou](#pictograma-din-panou) pentru KDE Plasma, Xfce și GNOME.
+
+În Modern Silver, când treci cu mouse-ul peste o comandă, aceasta se luminează în culoarea temei. Încearcă **AUTO**, o bandă de frecvență, meniurile și playlistul. Indicatoarele egalizatorului arată în continuare ce funcții sunt active.
+
+Pe un profil nou, playerul pornește cu Modern Silver, tema de culori **Good Ol' Winamp** și scara automată. Pentru interfața obișnuită, cu o singură fereastră, alege **Ctrl+Alt+W → LinxAmp**.
+
+![LinxAmp 0.6.0 cu skinul Modern Silver](docs/winamp/linxamp-0.6.0.png)
+
+<details>
+<summary>Versiuni anterioare LinuxWinamp</summary>
+
+**Noutăți în [0.5.2](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.2)** · Modern Silver a devenit skinul implicit pentru profilurile noi. Profilurile existente și-au păstrat skinul, culorile și scara.
 
 Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai clare și afișarea valorilor în dB. Glisoarele pentru derulare și volum preiau culorile temei alese, inclusiv în modul compact. Poți [salva cereri](#cereri-și-editarea-playlistului) și [verifica playlisturi înainte de import](#playlisturi-și-radio).
 
-**Noutăți în [0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · Reglează o bandă a [egalizatorului](#presetările-egalizatorului) cu rotița mouse-ului sau ține apăsat **Shift** pentru pași de 0,1 dB. Modern Silver afișează valoarea în dB și presetarea activă. Când lipești panourile unul deasupra altuia, ele se centrează automat în limita unei abateri de 10%.
+**Noutăți în [0.5.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.1)** · Reglează o bandă a [egalizatorului](#presetările-egalizatorului) cu rotița mouse-ului sau ține apăsat **Shift** pentru pași de 0,1 dB. Modern Silver afișează valoarea în dB și presetarea activă. Când lipești panourile unul deasupra altuia, ele se centrează automat în limita unei abateri de 10%.
 
-**Noutăți în [0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · Poți edita etichete și coperte, converti fișiere și analiza nivelul sonor cu ReplayGain pentru mai multe piese deodată. Poți schimba ieșirea audio în timpul redării. Modern Silver are butoane mai clare și un cursor portocaliu pentru derulare. Acum poți instala și [pachetul pentru Arch Linux și CachyOS](#instalare-pe-arch-linux-și-cachyos).
+**Noutăți în [0.5.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.0)** · Poți edita etichete și coperte, converti fișiere și analiza nivelul sonor cu ReplayGain pentru mai multe piese deodată. Poți schimba ieșirea audio în timpul redării. Modern Silver are butoane mai clare și un cursor portocaliu pentru derulare. Acum poți instala și [pachetul pentru Arch Linux și CachyOS](#instalare-pe-arch-linux-și-cachyos).
 
-**Noutăți în [0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**. Dacă ai văzut fereastra în 0.4.4, folosește **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere… → Audio uzual**.
+**Noutăți în [0.4.5](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.4.5)** · În [Modern Silver](docs/winamp/modern-silver.md#other-checks), textul e mai clar la scară fracționară, iar marginea de jos din jurul butonului CONFIG preia culorile temei. La prima pornire, fereastra [Asocieri de fișiere](#asocieri-de-fișiere) îți propune 11 formate audio uzuale. Aplicațiile implicite se schimbă doar când apeși **Setează ca implicită**. Dacă ai văzut fereastra în 0.4.4, folosește **Ctrl+P → Asocieri de fișiere → Alege tipurile de fișiere… → Audio uzual**.
 
 **Noutăți în 0.4.3** · Modern Silver include nouă [vizualizări MilkDrop și AVS](docs/winamp/visuals.md#modern-silver-in-043). Dă clic pe coperta din bibliotecă pentru a o mări sau clic dreapta pe analizor pentru a regla indicatoarele.
 
-![LinuxWinamp Modern Silver cu Northern Lights, egalizator și bibliotecă demonstrativă](docs/winamp/linuxwinamp-0.4.3.png)
+![LinuxWinamp 0.4.3 Modern Silver cu Northern Lights, egalizator și bibliotecă demonstrativă](docs/winamp/linuxwinamp-0.4.3.png)
 
-**Noutăți în 0.4.2** · Apasă **Ctrl+Alt+W** și alege **Modern Silver**. Skinul are meniuri, egalizator și bibliotecă cu navigare laterală. Este inclus în LinuxWinamp și nu necesită o arhivă.
+**Noutăți în 0.4.2** · Apasă **Ctrl+Alt+W** și alege **Modern Silver**. Skinul are meniuri, egalizator și bibliotecă cu navigare laterală. Nu trebuie să descarci o arhivă separată.
 
 **Noutăți în 0.4.1** · Poți previzualiza skinuri Classic și gestiona copiile importate. Cu **Alt+W** ascunzi doar playerul și lași celelalte ferestre deschise. Am îmbunătățit afișarea titlurilor lungi, a butoanelor și a ramelor pentru Bibliotecă și Thinger. Pentru piesele Apple Lossless fără bitrate declarat, playerul poate calcula media în kbps din datele audio.
 
@@ -32,46 +45,48 @@ Modern Silver păstrează aspectul inițial al egalizatorului, cu glisoare mai c
 
 **Noutăți în 0.3.0** · Poți acorda stele pieselor, poți filtra biblioteca după gen, artist și album și poți salva filtre dinamice. Egalizatorul și celelalte module pot păstra o scară proprie. Cu **Shift+↑** și **Shift+↓** extinzi sau restrângi selecția din playlist.
 
-Pentru un profil separat, folosește `linuxwinamp --preview` după instalare sau `./linuxwinamp.py --preview` din surse. [Ghidul în engleză](https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/window-preview.md) descrie comenzile pentru ferestre și pictograma din panou. Înainte de actualizare, închide playerul cu **Ctrl+Q** și păstrează o copie a profilului dacă vrei să revii la o versiune anterioară.
+</details>
+
+Pentru un profil separat, folosește `linxamp --preview` după instalare sau `./linxamp.py --preview` din surse. [Ghidul în engleză](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/window-preview.md) descrie comenzile pentru ferestre și pictograma din panou. Înainte de actualizare, închide playerul cu **Ctrl+Q** și păstrează o copie a profilului dacă vrei să revii la o versiune anterioară.
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Salvează [pachetul LinuxWinamp 0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp_0.5.2_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinxAmp 0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linuxwinamp_0.5.2_all.deb.sha256 &&
-    sudo apt install ./linuxwinamp_0.5.2_all.deb
+sha256sum -c linxamp_0.6.0_all.deb.sha256 &&
+    sudo apt install ./linxamp_0.6.0_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
 
 ```sh
 sudo apt install git python3 dpkg desktop-file-utils
-git clone https://github.com/gabriel-moisa/LinuxWinamp.git
-cd LinuxWinamp
+git clone https://github.com/gabriel-moisa/LinxAmp.git
+cd LinxAmp
 ./packaging/build-deb.sh
 cd .build/release
 ```
 
-Pornește **LinuxWinamp** din meniul de aplicații sau rulează `/usr/bin/linuxwinamp`. În bară îl recunoști după fulgerul portocaliu. Pentru dezinstalare folosește `sudo apt remove linuxwinamp`. Profilul tău rămâne în directorul personal.
+Pornește **LinxAmp** din meniul de aplicații sau rulează `/usr/bin/linxamp`. În bară îl recunoști după [pictograma cu fulger](linxamp.svg). Pentru dezinstalare folosește `sudo apt remove linxamp`. Profilul tău rămâne în directorul personal.
 
 ### Asocieri de fișiere
 
 După instalare, fereastra **Asocieri de fișiere** apare o singură dată pentru fiecare profil și arată aplicația curentă pentru fiecare format. Primele 11 rânduri audio, de la MP3 la APE, sunt bifate. Playlisturile și fișierele video rămân nebifate. Dacă ai văzut deja fereastra în 0.4.4, ea nu mai apare automat după actualizare.
 
 * Dă clic pe căsuță sau pe numele unui format ori al unei grupe pentru a schimba selecția. Săgeata extinde sau restrânge grupa.
-* Apasă **Setează ca implicită** pentru a folosi LinuxWinamp la deschiderea formatelor bifate. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, aplicațiile implicite rămân neschimbate.
+* Apasă **Setează ca implicită** pentru a folosi LinxAmp la deschiderea formatelor bifate. Schimbarea se aplică doar contului tău. Dacă apeși **Omite**, **Esc** sau închizi fereastra, aplicațiile implicite rămân neschimbate.
 * Când revii din **Setări (Ctrl+P) → Asocieri de fișiere → Alege tipurile de fișiere…**, toate căsuțele sunt nebifate. Butonul **Audio uzual** înlocuiește selecția cu cele 11 propuneri inițiale. Debifarea unei căsuțe păstrează asocierea existentă.
 
-Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinuxWinamp îți respectă alegerea la următoarele porniri.
+Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, fișierul se redă imediat, cu excepția cazului în care ai activat **Adaugă în coadă la dublu clic**. Pentru a reveni la alt player, schimbă aplicația implicită din managerul de fișiere. LinxAmp îți respectă alegerea la următoarele porniri.
 
 ## Instalare pe Arch Linux și CachyOS
 
-Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinuxWinamp/releases/download/v0.5.2/linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
+Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
 
 ```sh
-sha256sum -c linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linuxwinamp-0.5.2-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.6.0-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linxamp-0.6.0-1-any.pkg.tar.zst
 ```
 
 ## Instalare pentru utilizatorul curent
@@ -81,8 +96,8 @@ Pentru instalarea din surse ai nevoie de Git, Python 3.11 sau mai nou și Qt 6.4
 Pe **CachyOS** și Arch Linux poți folosi instalarea din surse sau poți [construi un pachet local pentru pacman](packaging/arch/README.md) cu `./packaging/arch/build.sh`. Pentru openSUSE Tumbleweed, scriptul de instalare folosește Zypper. Recunoaște direct și EndeavourOS, Manjaro, Garuda, Linux Mint, Pop!_OS, Zorin OS și KDE neon. Folosește depozitele configurate pe sistemul tău. Pe sistemele imuabile verifică întâi dependențele cu `./install.sh --check-core`.
 
 ```sh
-git clone https://github.com/gabriel-moisa/LinuxWinamp.git
-cd LinuxWinamp
+git clone https://github.com/gabriel-moisa/LinxAmp.git
+cd LinxAmp
 ./install.sh --dry-run
 ./install.sh
 ./install.sh --check
@@ -92,16 +107,16 @@ Prima rulare cu `--dry-run` afișează ce pachete lipsesc. Verifică lista înai
 
 ### Cum verifici versiunea care pornește
 
-Începând cu 0.1.2, apasă **F1** ca să vezi versiunea care rulează, versiunea Qt și interfața grafică folosită. Ține cursorul peste versiune pentru calea programului. În terminal, `linuxwinamp --version` arată copia pe care o va porni comanda. Atât `--version` cât și `--help` funcționează fără interfață grafică.
+Începând cu 0.1.2, apasă **F1** ca să vezi versiunea care rulează, versiunea Qt și interfața grafică folosită. Ține cursorul peste versiune pentru calea programului. În terminal, `linxamp --version` arată copia pe care o va porni comanda. Atât `--version` cât și `--help` funcționează fără interfață grafică.
 
-Din versiunea 0.1.3 poți rula `linuxwinamp --status` fără să aduci fereastra în prim-plan. **Invoked** indică versiunea și calea comenzii lansate. **Running** arată playerul care deține sesiunea D-Bus. Un player mai vechi nu poate raporta versiunea exactă. Dacă ai o comandă mai veche în terminal, rulează `./install.sh --status` din sursele actualizate.
+Din versiunea 0.1.3 poți rula `linxamp --status` fără să aduci fereastra în prim-plan. **Invoked** indică versiunea și calea comenzii lansate. **Running** arată playerul care deține sesiunea D-Bus. Un player mai vechi nu poate raporta versiunea exactă. Dacă ai o comandă mai veche în terminal, rulează `./install.sh --status` din sursele actualizate.
 
 Dacă ai instalat și din surse, și din pachetul Debian, rulează comenzile de mai jos din folderul proiectului, fără `sudo`.
 
 | Comandă | Ce face |
 | --- | --- |
 | `./install.sh --status` | Verifică sursele, comanda din terminal, intrarea din meniu și versiunea instalată prin APT, Pacman sau RPM. |
-| `./install.sh --use-system` | Activează intrarea din meniul sistemului și redirecționează scurtăturile create de proiect către `/usr/bin/linuxwinamp`. |
+| `./install.sh --use-system` | Activează intrarea din meniul sistemului și redirecționează scurtăturile create de proiect către `/usr/bin/linxamp`. |
 | `./install.sh --no-deps` | Revine la lansarea din surse fără să instaleze pachete. |
 
 Trecerea la pachetul de sistem elimină doar intrarea locală de meniu generată de acest proiect. Dacă detectează o intrare personalizată sau o altă comandă principală, operația se oprește. Muzica continuă să ruleze. Când vrei să folosești copia aleasă, închide complet playerul din meniu și pornește-l din nou.
@@ -110,7 +125,13 @@ Dacă dezinstalezi pachetul și comanda nu mai pornește, rulează `./install.sh
 
 ## Actualizare
 
-Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versiunea 0.1.4, poți rula comenzile de mai jos din folderul clonat cu Git, fără `sudo`. Dacă ai o copie mai veche fără `update.py` și nu ai modificări locale, descarcă prima actualizare cu `git pull --ff-only --no-overwrite-ignore`.
+Verifică întâi copia folosită cu `linxamp --status`. Pentru o versiune anterioară lui 0.6.0, folosește `linuxwinamp --status`. Închide playerul vechi cu **Ctrl+Q** înainte să treci la LinxAmp.
+
+* **Pachet de sistem** · Urmează pașii pentru [Ubuntu și Xubuntu](#instalare-pe-ubuntu-și-xubuntu) sau [Arch și CachyOS](#instalare-pe-arch-linux-și-cachyos). Pachetul `linxamp` înlocuiește `linuxwinamp`. Managerul de pachete îți poate cere să confirmi eliminarea pachetului vechi.
+* **Instalare din Git** · Păstrează folderul proiectului. Verifică sursa cu `git remote -v`. Dacă `origin` indică vechea adresă publică HTTPS, rulează `git remote set-url origin https://github.com/gabriel-moisa/LinxAmp.git`. Dacă folosești un fork propriu sau SSH, păstrează configurarea ta.
+* **Pachet construit din sursele versiunii 0.5.2** · Scriptul din 0.5.2 păstrează prefixul `linuxwinamp` în numele fișierelor pentru pachet și suma de control. Pachetul instalează LinxAmp. Pentru a obține direct noile nume, rulează `./update.py`, apoi `./update.py --deb` sau `./update.py --arch`.
+
+Rulează comenzile de mai jos din folderul clonat cu Git, fără `sudo`. Dacă ai o copie mai veche fără `update.py` și nu ai modificări locale, descarcă prima actualizare cu `git pull --ff-only --no-overwrite-ignore`.
 
 | Comandă | Ce face |
 | --- | --- |
@@ -119,21 +140,21 @@ Verifică întâi copia folosită cu `linuxwinamp --status`. Începând cu versi
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 | `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.5.2** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează intrarea din meniu, astfel încât lansatorul vechi să nu mai propună automat playerul pentru toate formatele.
+**Actualizarea instalării personale la 0.6.0** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
 
 ```sh
 ./update.py && ./install.sh --no-deps
 ```
 
-Închide playerul cu **Ctrl+Q**, redeschide-l și verifică versiunea cu `linuxwinamp --status`. Alegerile explicite rămân valabile. Pentru formatele fără o alegere explicită, sistemul poate folosi altă aplicație. Bifează în fereastra de la prima pornire formatele pe care vrei să le deschizi cu LinuxWinamp.
+Pornește LinxAmp și verifică versiunea cu `linxamp --status`. Comanda `linuxwinamp` rămâne disponibilă. Instalarea pentru utilizatorul curent adaugă și comenzile `lw` și `unda` dacă numele sunt libere. Intrarea ascunsă `linuxwinamp.desktop` păstrează asocierile de fișiere existente. Pentru formatele fără o alegere explicită, sistemul poate folosi altă aplicație.
 
-Pentru instalarea de sistem, execută și comanda APT afișată la final. Pachetul și suma SHA-256 se găsesc în `.build/release/`. Dacă ai descărcat deja fișierul, poți rula direct `sudo apt install ./linuxwinamp_0.5.2_all.deb` în folderul lui, adaptând numele la versiunea primită.
+Pentru instalarea de sistem, execută și comanda APT sau pacman afișată la final. Poți reconstrui pachetul chiar dacă ai deja cea mai recentă versiune a surselor. Pachetul și suma SHA-256 se găsesc în `.build/release/`.
 
 Actualizarea se oprește dacă ai editat fișiere urmărite de Git, dacă istoricul a deviat sau dacă un fișier local ar fi suprascris. În caz de dependențe lipsă, verifică lista afișată înainte să reîncerci. Poți verifica separat cerințele obligatorii ale copiei curente cu `./install.sh --check-core`.
 
-Înainte de actualizarea surselor, `./update.py --deb` pregătește ambele fișiere pe discul de destinație și verifică numele pachetului și suma SHA-256. Dacă nu e spațiu, destinația e blocată sau suma de control nu corespunde, remediază problema și rulează din nou comanda.
+Pentru ambele formate, înainte de actualizarea surselor, scriptul pregătește fișierele pe discul de destinație și verifică numele pachetului și suma SHA-256. Dacă nu e spațiu, destinația e blocată sau suma de control nu corespunde, remediază problema și rulează din nou comanda.
 
-Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune, alege **Quit**, redeschide LinuxWinamp și apasă **F1** pentru verificare.
+Playerul și scurtăturile rămân active. Când vrei să treci la noua versiune, alege **Quit**, redeschide LinxAmp și apasă **F1** pentru verificare.
 
 ## Primii pași
 
@@ -158,7 +179,7 @@ Selectează piesele din playlist sau bibliotecă și dă clic dreapta. În Moder
 * **Convertește selecția…** salvează copiile în `~/Music` în mod implicit. Alege formatul și folosește butoanele pentru a compune numele, de exemplu `{album}/{track} - {title}`. Poți salva setările ca presetare. Apasă **Previzualizare** pentru a verifica destinațiile. Fișierele existente sunt omise. În coadă poți adăuga automat doar copiile finalizate. [Detalii despre conversie](docs/winamp/tags.md#convert-a-selection)
 * **Analiză ReplayGain** măsoară fiecare piesă sau grupează selecția pe albume. Pentru o măsurătoare pe album selectează toate piesele lui. Verifică rezultatele și apasă **Salvează fișierele bifate** pentru a actualiza etichetele. La WAV poți doar previzualiza rezultatele. Pentru Opus se salvează câștigurile R128. [Detalii despre analiză](docs/winamp/sound.md#050)
 
-Din meniul de redare alege **Ieșire audio** pentru a schimba imediat dispozitivul. Poți alege și salva ieșirea și din **Ctrl+P**. Pe PulseAudio și PipeWire-Pulse, LinuxWinamp reține alegerea și revine la ieșirea implicită a sistemului dacă deconectezi dispozitivul. Setarea implicită a desktopului rămâne neschimbată.
+Din meniul de redare alege **Ieșire audio** pentru a schimba imediat dispozitivul. Poți alege și salva ieșirea și din **Ctrl+P**. Pe PulseAudio și PipeWire-Pulse, LinxAmp reține alegerea și revine la ieșirea implicită a sistemului dacă deconectezi dispozitivul. Setarea implicită a desktopului rămâne neschimbată.
 
 ### Etichete și coperte
 
@@ -170,32 +191,32 @@ Apasă **Alt+3** pentru un fișier local sau selectează mai multe piese și ale
 
 Pe KDE Plasma, pictograma folosește tava de sistem a desktopului. Am verificat clicul stânga pe Plasma 6.6.7 în X11 și pe Wayland cu KWin. Pe Wayland nativ, KWin poate repoziționa ferestrele desprinse la revenire, iar acestea se pot suprapune.
 
-Pe Ubuntu cu GNOME, [AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) rezervă de obicei clicul simplu pentru meniu. Pentru același comportament ca pe Xfce, poți activa extensia opțională **LinuxWinamp Tray Click** în contul tău. Ai nevoie de AppIndicators activ și de `gir1.2-dbusmenu-glib-0.4`. Am verificat integrarea cu GNOME Shell 46 și 50.
+Pe Ubuntu cu GNOME, [AppIndicators](https://github.com/ubuntu/gnome-shell-extension-appindicator/blob/master/indicatorStatusIcon.js) rezervă de obicei clicul simplu pentru meniu. Pentru același comportament ca pe Xfce, poți activa extensia opțională **LinxAmp Tray Click** în contul tău. Ai nevoie de AppIndicators activ și de `gir1.2-dbusmenu-glib-0.4`. Am verificat integrarea cu GNOME Shell 46 și 50.
 
-1. În **Setări**, bifează **Clic simplu pe pictogramă (extensie GNOME)** și apasă **Salvează**. Poți și să rulezi `linuxwinamp --enable-tray-click` fără `sudo`.
+1. În **Setări**, bifează **Clic simplu pe pictogramă (extensie GNOME)** și apasă **Salvează**. Poți și să rulezi `linxamp --enable-tray-click` fără `sudo`.
 2. Deconectează-te din GNOME și autentifică-te din nou când îți convine.
-3. Verifică dacă `linuxwinamp --status` afișează **Tray click  active**.
+3. Verifică dacă `linxamp --status` afișează **Tray click  active**.
 
-Extensia modifică doar clicul stânga pe pictograma LinuxWinamp. GNOME o încarcă printr-o legătură către folderul `gnome` din instalarea aleasă. Actualizările ei se încarcă la următoarea autentificare. Pentru a reveni la comportamentul inițial sau înainte să muți ori să dezinstalezi acea copie, debifează opțiunea și salvează sau rulează `linuxwinamp --disable-tray-click` din aceeași instalare.
+Extensia modifică doar clicul stânga pe pictograma LinxAmp. GNOME o încarcă printr-o legătură către folderul `gnome` din instalarea aleasă. Actualizările ei se încarcă la următoarea autentificare. Pentru a reveni la comportamentul inițial sau înainte să muți ori să dezinstalezi acea copie, debifează opțiunea și salvează sau rulează `linxamp --disable-tray-click` din aceeași instalare.
 
 ## Ferestre, skinuri și culori
 
 **0.5.0** · În Modern Silver, playerul și bara compactă folosesc aceleași pictograme de redare. Conturul butonului lasă spațiu în jurul pictogramei și când treci cu mouse-ul peste ea sau o apeși. Ceasul, meniurile, playlistul și etichetele egalizatorului țin cont atât de scara skinului, cât și de cea a desktopului. Poți [verifica aspectul](docs/winamp/modern-silver.md#other-checks) la 130% cu tema **Good Ol' Winamp**.
 
-Ca să încerci aspectul din 0.5.2 pe un profil existent, alege **Ctrl+Alt+W → Modern Silver**. În panoul **CONFIG**, deschide fila **Color Themes** și dă dublu clic pe **Good Ol' Winamp**. Alege **Opțiuni → Scară → Automat** pentru a adapta dimensiunea playerului la ecran.
+Ca să încerci aspectul implicit pe un profil existent, alege **Ctrl+Alt+W → Modern Silver**. În panoul **CONFIG**, deschide fila **Color Themes** și dă dublu clic pe **Good Ol' Winamp**. Alege **Opțiuni → Scară → Automat** pentru a adapta dimensiunea playerului la ecran.
 
-Cu **Ctrl+Alt+W → LinuxWinamp** revii la interfața obișnuită. Playerul păstrează paleta activă când schimbi skinul. Alege **Culori → Culori originale** pentru a folosi tema luminoasă sau întunecată a interfeței obișnuite.
+Cu **Ctrl+Alt+W → LinxAmp** revii la interfața obișnuită. Playerul păstrează paleta activă când schimbi skinul. Alege **Culori → Culori originale** pentru a folosi tema luminoasă sau întunecată a interfeței obișnuite.
 
 La **100%**, playerul pornește de la **354 × 164**. Trage de marginea din dreapta ca să lărgești afișajul fără să mărești butoanele. În meniul **Opțiuni**, deschide submeniul pentru aranjarea ferestrelor și alege **Modern Silver**. Poți pune biblioteca sub player și playlist, poți afișa egalizatorul sau poți deschide vizualizarea lată cu egalizatorul centrat și biblioteca dedesubt. Ultima variantă ascunde playlistul. Salvează mai întâi aranjamentul curent dacă vrei să revii la el.
 
 * **CONFIG** și săgeata de sub el afișează sau ascund panoul de jos. Săgeata din partea de jos îl închide. **Alt+G** deschide fila **Equalizer** sau o ascunde dacă e deja selectată. Ascunderea panoului păstrează reglajele audio.
 * **EQ** de pe afișajul principal și **ON** activează sau dezactivează procesarea sunetului. Apasă **PRESETS** și deschide lista de presetări. Dă dublu clic pe nume sau apasă **Încarcă**. Toate cele 50 de presetări incluse fixează preamplificarea la **0,0 dB**. Cele salvate sau importate păstrează valoarea proprie.
-* În **Options** poți regla alipirea, meniurile și modul compact. În **Color Themes** alege o temă și apasă **Switch** sau dă dublu clic pe ea. Ai la dispoziție 66 de variante Winamp Modern, pe lângă paletele LinuxWinamp și cele proprii. **Default** restabilește afișajele albastre originale din Modern Silver.
+* În **Options** poți regla alipirea, meniurile și modul compact. În **Color Themes** alege o temă și apasă **Switch** sau dă dublu clic pe ea. Ai la dispoziție 66 de variante Winamp Modern, pe lângă paletele LinxAmp și cele proprii. **Default** restabilește afișajele albastre originale din Modern Silver.
 * Dă clic pe analizorul din dreapta afișajului principal pentru a trece de la spectru la osciloscop, apoi la vumetru și la afișaj oprit. Cu clic dreapta reglezi viteza barelor și a vârfurilor, netezirea vumetrului și stilul osciloscopului. Ține apăsat **Ctrl+Alt+Shift** și dă clic pentru a oglindi afișajul în sesiunea curentă. Vumetrul urmărește separat cele două canale după reglarea volumului și a balansului. De la 530 de pixeli lățime la 100% apare și **BEAT**. Dă clic pe el pentru a opri sau a reporni indicatoarele.
 * **VIDEO/VIS** deschide panoul superior. **Ctrl+Shift+K** afișează sau ascunde vizualizarea. Alege unul dintre cele [nouă stiluri](docs/winamp/visuals.md#live-styles) din meniul de vizualizări sau dă clic pe numele stilului de lângă **Random**. Apasă **F11** pentru ecran complet, **←** și **→** pentru a schimba stilul și **Esc** pentru a reveni la fereastră. În meniul de vizualizări, alege **MilkDrop** sau **AVS** pentru a încărca presetări incluse sau fișiere locale compatibile. Presetările cu shadere, scripturi AVS sau module externe nu sunt acceptate. **Alt+V** deschide pagina video chiar înainte să alegi un film. În timpul redării video, comanda afișează sau ascunde fereastra video separată. Butonul TV deschide dialogul pentru adresa unui flux. **PL** și **ML** deschid playlistul și biblioteca. Dă dublu clic pe bara de titlu a playerului sau a playlistului pentru modul compact.
 * În bibliotecă alege **Audio** pentru a filtra după artist și album. **Alt+A** deschide coperta piesei selectate din biblioteca locală sau a celei redate. Dă clic pe miniatură pentru a urmări selecția într-o fereastră redimensionabilă. Imaginile provin din fișierele audio sau din folderul lor. În timpul redării unui post de radio, meniul **Vizualizare** îți permite să deschizi informațiile despre post și să copiezi adresa. **Ctrl+P** deschide preferințele.
 
-LinuxWinamp folosește grafica și paletele [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). Vezi [autorii și licența](modern_art/README.md). Pachetele externe `.wal` și scripturile de skin rămân indisponibile.
+LinxAmp folosește grafica și paletele [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). Vezi [autorii și licența](modern_art/README.md). Pachetele externe `.wal` și scripturile de skin rămân indisponibile.
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
 
@@ -203,7 +224,7 @@ Cu **Ctrl+Alt+W → Gestionează skinurile** alegi dosarul, previzualizezi fieca
 
 Cu **Alt+W** readuci playerul din orice modul Classic deschis. Poți folosi și **Fereastra principală** din meniul modulului sau pictograma din bara de sistem. Dacă închizi ultimul modul, playerul reapare automat.
 
-Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în dosarul ales, implicit `~/.local/share/linuxwinamp/skins/`. Scrie pe fiecare rând numele exact al unei arhive, inclusiv extensia `.wsz`. Când redeschizi meniul, celelalte skinuri apar în ordine alfabetică sub linia de separare.
+Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în dosarul ales, implicit `~/.local/share/linxamp/skins/`. Scrie pe fiecare rând numele exact al unei arhive, inclusiv extensia `.wsz`. Când redeschizi meniul, celelalte skinuri apar în ordine alfabetică sub linia de separare.
 
 | Acțiune | Comandă |
 | --- | --- |
@@ -276,9 +297,9 @@ Deschide meniul unui rând cu clic dreapta sau **Shift+F10**. În modul clasic a
 
 Când creezi, imporți sau modifici o listă cu nume, profilul principal scrie o copie M3U8 în `~/Music`. Pentru listele vechi, copia apare la următoarea modificare. Dacă există deja un alt fișier cu acel nume sau ai modificat copia în alt program, playerul alege un nume liber, de exemplu `Seară (2).m3u8`. Redenumirea sau ștergerea listei în player păstrează fișierele anterioare pe disc. Copiile pot conține adrese radio private. Verifică-le înainte de a le distribui.
 
-Folosește **Add → Import playlists** pentru a salva o listă fără să întrerupi redarea. Din terminal poți importa un fișier propriu cu `linuxwinamp --import-playlist RADIO.m3u8`. Pachetul nu include liste personale sau un catalog de posturi.
+Folosește **Add → Import playlists** pentru a salva o listă fără să întrerupi redarea. Din terminal poți importa un fișier propriu cu `linxamp --import-playlist RADIO.m3u8`. Pachetul nu include liste personale sau un catalog de posturi.
 
-LinuxWinamp preia numele posturilor din M3U, M3U8, PLS, XSPF, ASX, B4S și WPL. Când o piesă din XSPF sau ASX are mai multe surse, în listă apare o singură dată. Playerul alege primul fișier existent sau prima adresă HTTP(S) cu format valid. Importul nu contactează posturile.
+LinxAmp preia numele posturilor din M3U, M3U8, PLS, XSPF, ASX, B4S și WPL. Când o piesă din XSPF sau ASX are mai multe surse, în listă apare o singură dată. Playerul alege primul fișier existent sau prima adresă HTTP(S) cu format valid. Importul nu contactează posturile.
 
 Pentru a muta muzica, salvează lista în folderul care conține albumele, apoi mută tot folderul. La export, fișierele din acest folder și din subfoldere primesc căi relative. Dacă numele fișierelor conțin sfârșituri de linie sau spații la final, alege XSPF pentru compatibilitate cu alte playere.
 
@@ -288,7 +309,9 @@ Cu clic dreapta pe antetul listei alegi coloanele vizibile. Implicit, câmpurile
 
 ## Copii de siguranță și diagnostic
 
-Închide aplicația și copiază tot folderul `~/.config/linuxwinamp/` sau `$XDG_CONFIG_HOME/linuxwinamp/` dacă ai configurat această variabilă. Pentru colecții mari, fișierele `catalog-*.json` conțin o parte din date. Păstrează separat fișierele audio. Profilul poate conține căi locale și adrese radio private.
+La prima pornire după actualizare, LinxAmp mută profilul din `~/.config/linuxwinamp/` în `~/.config/linxamp/`, iar datele din `~/.local/share/linuxwinamp/` în `~/.local/share/linxamp/`, inclusiv folderul implicit `skins/`. Căile vechi rămân accesibile prin legături simbolice. Dacă un folder LinxAmp există deja, aplicația îl folosește și păstrează separat folderul vechi. Verifică-le pe amândouă înainte de a face o copie de siguranță. Dacă sistemul de fișiere împiedică mutarea, playerul poate citi în continuare folderul vechi.
+
+Închide aplicația și copiază folderele `~/.config/linxamp/` și `~/.local/share/linxamp/`. Dacă ai configurat `XDG_CONFIG_HOME` sau `XDG_DATA_HOME`, caută folderul `linxamp` în locațiile respective. Pentru colecții mari, fișierele `catalog-*.json` conțin o parte din date. Păstrează separat fișierele audio. Profilul poate conține căi locale și adrese radio private.
 
 Pe Debian sau Ubuntu, rulează `./verify.py` din folderul proiectului, fără `sudo`, pentru toate [verificările standard](README.md#verify). Ai nevoie și de dependențele pentru testarea pictogramei din bară și a pachetului Debian, descrise în ghid. Cu `./verify.py --skin /cale/skin.wsz` incluzi și o probă separată cu ferestre clasice. Probele de redare rulează în paralel și durează aproximativ zece minute.
 
@@ -300,4 +323,4 @@ Pentru Xfce, rulează `./verify.py --xfce` sau separat `./test-xfce.sh`. Ai nevo
 
 Poți verifica redarea cu un profil temporar și sunetul oprit. Din folderul proiectului, rulează `dbus-run-session -- ./soak.py --mixed --cycle-ui 20 --seconds 600`. Testul folosește FFmpeg și piesa demonstrativă. Timp de zece minute schimbă formatul, mută poziția și comută între modurile de afișare. Adaugă `--skin /cale/skin.wsz` pentru ferestrele clasice. Pentru măsurători cu playerul ascuns, înlocuiește `--cycle-ui 20` cu `--background`. Raportul include consumul CPU ca procent dintr-un nucleu, memoria și cea mai mare întârziere a temporizatorului din fiecare interval.
 
-Dacă întâmpini probleme, verifică [instrucțiunile de testare](README.md#verify). Într-o [sesizare pe GitHub](https://github.com/gabriel-moisa/LinuxWinamp/issues), include distribuția, versiunea, mediul desktop, tipul sesiunii X11 sau Wayland și pașii de reproducere. Elimină adresele private din exemple și capturi.
+Dacă întâmpini probleme, verifică [instrucțiunile de testare](README.md#verify). Într-o [sesizare pe GitHub](https://github.com/gabriel-moisa/LinxAmp/issues), include distribuția, versiunea, mediul desktop, tipul sesiunii X11 sau Wayland și pașii de reproducere. Elimină adresele private din exemple și capturi.

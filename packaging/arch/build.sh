@@ -19,15 +19,16 @@ work=$(mktemp -d)
 trap 'rm -rf -- "$work"' EXIT
 cp "$checkout/packaging/arch/PKGBUILD" "$work/"
 cd "$work"
-export LINUXWINAMP_SOURCE="$checkout" BUILDDIR="$PWD" PKGDEST="$PWD"
+export LINXAMP_SOURCE="$checkout" BUILDDIR="$PWD" PKGDEST="$PWD"
 export PKGEXT=.pkg.tar.zst
 export SOURCE_DATE_EPOCH="${SOURCE_DATE_EPOCH:-$(stat -c %Y "$checkout/launcher.py")}"
 makepkg
-set -- linuxwinamp-*-any.pkg.tar.zst
+set -- linxamp-*-any.pkg.tar.zst
 if [ "$#" -ne 1 ] || [ ! -f "$1" ]; then
-    echo "Expected one LinuxWinamp package." >&2
+    echo "Expected one LinxAmp package." >&2
     exit 1
 fi
 sha256sum "$1" > "$1.sha256"
 install -m 644 "$1" "$1.sha256" "$out/"
 printf '%s\n' "$out/$1"
+sh "$checkout/packaging/legacy-update.sh" "$checkout" "$out" "$1"

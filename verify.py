@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Run the LinuxWinamp release checks, keeping separate logs for each test."""
+"""Run the LinxAmp release checks, keeping separate logs for each test."""
 
 import argparse
 import asyncio
@@ -172,7 +172,7 @@ async def desktop_checks(folder, xfce, skin, pipewire=False):
     if pipewire:
         results.append(await run(folder, "pipewire", ["./test-pipewire.sh"], timeout=60))
     # Use a fresh destination so an old .deb can never make a failed build pass.
-    package = folder / f"linuxwinamp_{VERSION}_all.deb"
+    package = folder / f"linxamp_{VERSION}_all.deb"
     if not await run(
         folder,
         "build",
@@ -213,7 +213,7 @@ async def main():
     build = ROOT / ".build"
     build.mkdir(exist_ok=True)
     folder = Path(tempfile.mkdtemp(prefix="verify-", dir=build))
-    print(f"LinuxWinamp {VERSION} · Logs in {folder}", flush=True)
+    print(f"LinxAmp {VERSION} · Logs in {folder}", flush=True)
     results = await asyncio.gather(
         desktop_checks(folder, args.xfce, skin, pipewire=args.pipewire),
         *(playback(folder, *check) for check in playback_checks(skin, quick=args.quick)),

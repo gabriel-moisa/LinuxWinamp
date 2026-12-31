@@ -9,7 +9,7 @@ except ImportError:  # GLib before 2.80
 
 import launcher
 
-DESKTOP_ID = "linuxwinamp.desktop"
+DESKTOP_ID = "linxamp.desktop"
 
 # Preserve the first-run suggestion if the rows move or new formats are added.
 # Limit it to music, even for containers such as MPEG-4 and Ogg.

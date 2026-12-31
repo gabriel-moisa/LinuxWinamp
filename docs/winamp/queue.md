@@ -2,11 +2,11 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-The Playlist Editor controls the live list. LinuxWinamp’s Classic editor keeps editing that list even if a separate library window shows a saved playlist. Use two different lists in every focus test.
+The Playlist Editor controls the live list. LinxAmp’s Classic editor keeps editing that list even if a separate library window shows a saved playlist. Use two different lists in every focus test.
 
 **0.4.0** implements the 14 items marked **Next** in these baseline tables. Read the [current controls](../../README.md#playlist-editing-and-requests) and [regression coverage](README.md#040-playlist-editing-and-requests).
 
-Check the Linux side in [`classic_panels.py`](../../classic_panels.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`jump.py`](../../jump.py), [`player.py`](../../player.py), [`playback_order.py`](../../playback_order.py).
+Check the Linux side in [`classic_panels.py`](../../classic_panels.py), [`linxamp.py`](../../linxamp.py), [`jump.py`](../../jump.py), [`player.py`](../../player.py), [`playback_order.py`](../../playback_order.py).
 
 ## Selection, editing and cleanup
 

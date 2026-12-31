@@ -380,7 +380,7 @@ class ArtworkRequest(QObject):
             # MPRIS consumers need a URL, even for an embedded image. Encode the
             # bounded preview off the UI thread and give each request its own URL.
             root = Path(os.getenv("XDG_RUNTIME_DIR") or QDir.tempPath())
-            preview = QTemporaryDir(str(root / "linuxwinamp-art-XXXXXX"))
+            preview = QTemporaryDir(str(root / "linxamp-art-XXXXXX"))
             if not preview.isValid() or not image.save(preview.filePath("cover.png"), "PNG"):
                 preview = None
         if not self.cancelled:

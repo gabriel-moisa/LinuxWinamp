@@ -9,7 +9,7 @@ from PyQt6.QtWidgets import QMenu
 
 from classic import fill_skins
 from skin import SHEETS, Skin
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 
 class TestClassicSkins(WindowCase):

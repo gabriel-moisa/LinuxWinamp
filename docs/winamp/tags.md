@@ -4,7 +4,7 @@
 
 Use disposable tagged files with known audio, multiple pictures, blank fields, accented names and a tag outside the editor’s field set. Save originals for comparison. File changes are always separate from cosmetic display choices.
 
-Check the Linux side in [`tag_editor.py`](../../tag_editor.py), [`media.py`](../../media.py), [`columns.py`](../../columns.py), [`classic_panels.py`](../../classic_panels.py), [`conversion.py`](../../conversion.py), [`linuxwinamp.py`](../../linuxwinamp.py).
+Check the Linux side in [`tag_editor.py`](../../tag_editor.py), [`media.py`](../../media.py), [`columns.py`](../../columns.py), [`classic_panels.py`](../../classic_panels.py), [`conversion.py`](../../conversion.py), [`linxamp.py`](../../linxamp.py).
 
 ## 0.5.0
 
@@ -18,7 +18,7 @@ The comparison tables below keep the 0.2.0 baseline. See the [interactive checks
 
 ### Convert a selection
 
-Select local tracks, right-click and choose **Convert selection…**. Pick FLAC, WAV, MP3, AAC (M4A) or Opus. A preset saves the encoder settings and filename pattern. Each new dialog starts in `~/Music`. Click a field button to insert it at the cursor. For example, `{artist}/{album}/{track} - {title}` creates an artist folder and an album folder. Choose `{filename}` to reuse the original stem. LinuxWinamp supplies the extension.
+Select local tracks, right-click and choose **Convert selection…**. Pick FLAC, WAV, MP3, AAC (M4A) or Opus. A preset saves the encoder settings and filename pattern. Each new dialog starts in `~/Music`. Click a field button to insert it at the cursor. For example, `{artist}/{album}/{track} - {title}` creates an artist folder and an album folder. Choose `{filename}` to reuse the original stem. LinxAmp supplies the extension.
 
 **Preview** lists the proposed paths before any files are created. Try two sources with the same destination, a pre-existing file and a stream. The converter skips conflicts and streams. Select a row for details. **Back** lets you change the proposal. **Add to queue** appends only completed files. Cancel a long encode and check that earlier results remain and the partial output disappears.
 

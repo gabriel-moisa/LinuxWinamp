@@ -1,4 +1,4 @@
-"""Dock and undock Winamp-style panels around the existing LinuxWinamp player."""
+"""Dock and undock Winamp-style panels around the existing LinxAmp player."""
 
 from copy import deepcopy
 from functools import partial
@@ -82,7 +82,7 @@ def playlist_colors(colors):
 
 def fill_skins(w, menu):
     current = w.s["skin"]
-    action(menu, "LinuxWinamp", partial(w.set_skin, ""), not current)
+    action(menu, "LinxAmp", partial(w.set_skin, ""), not current)
     action(menu, MODERN_NAME, partial(w.set_skin, MODERN), current == MODERN)
     first, other = installed_groups(w.s)
     if current and current != MODERN and Path(current) not in first and Path(current) not in other:
@@ -1199,7 +1199,7 @@ class Classic(QWidget):
 
     def sync(self):
         info = self.w.now_info()
-        title = caption(info, "LinuxWinamp")
+        title = caption(info, "LinxAmp")
         if self.w.queue and self.s["skin_track_number"]:
             title = f"{self.w.index + 1}. {title}"
         if info.get("length"):

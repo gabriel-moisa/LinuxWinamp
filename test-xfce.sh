@@ -11,7 +11,7 @@ export HOME="$home" XDG_RUNTIME_DIR="$home/run" XDG_CONFIG_HOME="$home/.config"
 export XDG_DATA_HOME="$home/.local/share" XDG_CACHE_HOME="$home/.cache" XDG_STATE_HOME="$home/.local/state"
 export LC_ALL=C.UTF-8 GDK_SCALE=1 QT_SCALE_FACTOR=1
 export XDG_CURRENT_DESKTOP=XFCE XDG_SESSION_TYPE=x11 QT_QPA_PLATFORM=xcb
-export LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
+export LINXAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
 unset PYTHONOPTIMIZE WAYLAND_DISPLAY WAYLAND_SOCKET SESSION_MANAGER DBUS_SESSION_BUS_ADDRESS
 mkdir -m 700 "$XDG_RUNTIME_DIR"
 conf="$XDG_CONFIG_HOME/xfce4/xfconf/xfce-perchannel-xml"
@@ -40,7 +40,7 @@ xfwm4 --compositor=on --vblank=off &
 wm=$!
 trap 'kill "$wm" 2>/dev/null || true' EXIT
 
-LINUXWINAMP_TEST_PLATFORM=xcb ./test-install.sh
+LINXAMP_TEST_PLATFORM=xcb ./test-install.sh
 kill -0 "$wm"
 python3 - <<'PY'
 import os
@@ -51,7 +51,7 @@ from pathlib import Path
 from PyQt6.QtCore import QT_VERSION_STR, QTimer
 from PyQt6.QtTest import QTest
 from PyQt6.QtWidgets import QCheckBox, QSystemTrayIcon
-from linuxwinamp import application, Window
+from linxamp import application, Window
 from media import DEMO, Gst
 from skin import MODERN
 

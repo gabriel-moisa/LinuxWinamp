@@ -4,11 +4,11 @@ set -eu
 cd "$(dirname "$0")"
 root=$(mktemp -d)
 trap 'rm -rf -- "$root"' EXIT
-export HOME="$root/Acasă LinuxWinamp" XDG_RUNTIME_DIR="$root/run"
+export HOME="$root/Acasă LinxAmp" XDG_RUNTIME_DIR="$root/run"
 export XDG_DATA_HOME="$HOME/.local/share" XDG_CONFIG_HOME="$HOME/.config"
 export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
 export XDG_DATA_DIRS=/usr/share XDG_CONFIG_DIRS="$root/config"
-export QT_QPA_PLATFORM="${LINUXWINAMP_TEST_PLATFORM:-offscreen}" LINUXWINAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
+export QT_QPA_PLATFORM="${LINXAMP_TEST_PLATFORM:-offscreen}" LINXAMP_TEST_SINK=1 GIO_USE_VFS=local GSETTINGS_BACKEND=memory
 mkdir -m 700 "$HOME" "$XDG_RUNTIME_DIR" "$XDG_CONFIG_DIRS"
 mkdir -p "$XDG_CONFIG_HOME" "$XDG_DATA_HOME/applications"
 
@@ -41,14 +41,16 @@ for mime, expected in (("audio/mpeg", mpeg), ("audio/flac", "test-owner.desktop"
 PY
 python3 -B "$CHECK_DEFAULTS" before-install
 if [ "${1:-}" = --system ]; then
-    cd /usr/share/linuxwinamp
-    export launcher_data=/usr/share launcher_bin=/usr/bin/linuxwinamp
+    cd /usr/share/linxamp
+    export launcher_data=/usr/share launcher_bin=/usr/bin/linxamp
     test -x "$launcher_bin"
 else
     ./install.sh --no-deps
-    export launcher_data="$XDG_DATA_HOME" launcher_bin="$HOME/.local/bin/linuxwinamp"
-    test "$launcher_bin" -ef linuxwinamp.py
-    test "$HOME/.local/bin/lw" -ef linuxwinamp.py
+    export launcher_data="$XDG_DATA_HOME" launcher_bin="$HOME/.local/bin/linxamp"
+    test "$launcher_bin" -ef linxamp.py
+    for alias in linuxwinamp lw unda; do
+        test "$HOME/.local/bin/$alias" -ef linxamp.py
+    done
 fi
 python3 -B "$CHECK_DEFAULTS" installed
 # If there are no other players, GIO can choose the only registered handler
@@ -59,7 +61,8 @@ python3 -B "$CHECK_DEFAULTS" installed
     export XDG_CACHE_HOME="$HOME/.cache" XDG_STATE_HOME="$HOME/.local/state"
     if [ "${1:-}" = --system ]; then
         mkdir -p "$XDG_DATA_HOME/applications"
-        cp "$launcher_data/applications/linuxwinamp.desktop" "$XDG_DATA_HOME/applications/"
+        cp "$launcher_data/applications/linxamp.desktop" \
+           "$launcher_data/applications/linuxwinamp.desktop" "$XDG_DATA_HOME/applications/"
         update-desktop-database "$XDG_DATA_HOME/applications"
     else
         mkdir "$HOME"
@@ -72,20 +75,20 @@ python3 -B "$CHECK_DEFAULTS" installed
 from gi.repository import Gio
 from launcher import MIME_TYPES
 
-assert any(app.get_id() == "linuxwinamp.desktop" for app in Gio.AppInfo.get_all())
+assert any(app.get_id() == "linxamp.desktop" for app in Gio.AppInfo.get_all())
 for mime in MIME_TYPES:
     app = Gio.AppInfo.get_default_for_type(mime, False)
     assert app is None, ("unexpected fallback", mime, app.get_id())
 PY
 )
 version=$(python3 -B -c 'from launcher import VERSION; print(VERSION)')
-test "$("$launcher_bin" --version)" = "LinuxWinamp $version · $PWD/linuxwinamp.py"
+test "$("$launcher_bin" --version)" = "LinxAmp $version · $PWD/linxamp.py"
 "$launcher_bin" --help | grep -q -- '--import-playlist'
 "$launcher_bin" --help | grep -q -- '--enable-tray-click'
 test -r gnome/metadata.json
 test -r gnome/extension.js
 test ! -e "$XDG_DATA_HOME/gnome-shell/extensions/linuxwinamp-click@gabriel-moisa.github.io"
-cmp linuxwinamp.svg "$launcher_data/icons/hicolor/scalable/apps/linuxwinamp-bolt.svg"
+cmp linxamp.svg "$launcher_data/icons/hicolor/scalable/apps/linxamp-bolt.svg"
 printf '#EXTM3U\n%s\n%s\n' "$PWD/demo.mp3" "$PWD/demo.mp3" >"$HOME/Muzică locală.m3u8"
 dbus-run-session -- python3 -B - <<'PY'
 import os
@@ -109,12 +112,16 @@ from launcher import VERSION
 from media import DEMO
 from state import StateStore, config_path
 
-path = Path(os.environ["launcher_data"]) / "applications/linuxwinamp.desktop"
+path = Path(os.environ["launcher_data"]) / "applications/linxamp.desktop"
 launcher = GioUnix.DesktopAppInfo.new_from_filename(str(path))
-assert launcher and launcher.get_name() == "LinuxWinamp"
-assert "StartupWMClass=linuxwinamp" in path.read_text().splitlines()
-assert launcher.get_icon().to_string() == "linuxwinamp-bolt"
+assert launcher and launcher.get_name() == "LinxAmp"
+assert "StartupWMClass=linxamp" in path.read_text().splitlines()
+assert launcher.get_icon().to_string() == "linxamp-bolt"
 assert not launcher.get_supported_types()
+legacy = GioUnix.DesktopAppInfo.new("linuxwinamp.desktop")
+assert legacy and legacy.get_nodisplay() and not legacy.should_show()
+assert not legacy.get_supported_types()
+assert launcher.get_executable() == legacy.get_executable()
 assert {"audio/vnd.wave", "audio/x-wavpack", "application/vnd.apple.mpegurl",
         "audio/x-aiff", "video/ogg", "video/vnd.avi"} <= set(desktop.MIME_TYPES)
 bus = dbus.SessionBus()
@@ -145,8 +152,8 @@ def running():
     obj = bus.get_object(desktop.NAME, desktop.PATH, introspect=False)
     try:
         props = dbus.Interface(obj, desktop.PROPS)
-        assert props.Get(desktop.ROOT, "Identity") == "LinuxWinamp"
-        assert props.Get(desktop.ROOT, "DesktopEntry") == "linuxwinamp"
+        assert props.Get(desktop.ROOT, "Identity") == "LinxAmp"
+        assert props.Get(desktop.ROOT, "DesktopEntry") == "linxamp"
         assert set(props.Get(desktop.ROOT, "SupportedMimeTypes")) == set(desktop.MIME_TYPES)
         yield obj, props
     finally:
@@ -166,7 +173,7 @@ with running() as (obj, props):
         time.sleep(0.05)
     before = props.Get(desktop.PLAYER, "Position")
     report = status()
-    assert f"Running    LinuxWinamp {VERSION} · {Path.cwd() / 'linuxwinamp.py'}" in report, report
+    assert f"Running    LinxAmp {VERSION} · {Path.cwd() / 'linxamp.py'}" in report, report
     assert props.Get(desktop.PLAYER, "PlaybackStatus") == "Playing"
     assert props.Get(desktop.PLAYER, "Position") >= before
     player.Stop()
@@ -176,9 +183,16 @@ assert state["association_prompt_seen"]
 assert state["playlists"] == {"Muzică locală": [DEMO, DEMO]}
 assert state["queue"] == [DEMO]
 
+# Existing MIME choices may still refer to the ID shipped before 0.6.
+assert legacy.set_as_default_for_type("audio/mpeg")
+check_defaults("legacy MP3 association", "linuxwinamp.desktop")
+assert legacy.launch([], None)
+with running():
+    check_defaults("legacy launch", "linuxwinamp.desktop")
+
 failed = apply_defaults(["audio/mpeg"])
 assert not failed, failed
-check_defaults("explicit MP3 association", "linuxwinamp.desktop")
+check_defaults("explicit MP3 association", "linxamp.desktop")
 
 # Exercise the same default-handler route as a double-click. No Play command
 # is sent here, and the URI must survive spaces and non-ASCII characters.
@@ -186,7 +200,7 @@ song = Path.home() / "Piesă de încercare 01.mp3"
 shutil.copyfile(DEMO, song)
 uri = song.as_uri()
 handler = Gio.File.new_for_uri(uri).query_default_handler(None)
-assert handler.get_id() == "linuxwinamp.desktop", handler.get_id()
+assert handler.get_id() == "linxamp.desktop", handler.get_id()
 assert Gio.AppInfo.launch_default_for_uri(uri, None)
 with running() as (_, props):
     end = time.monotonic() + 10
@@ -198,7 +212,7 @@ with running() as (_, props):
             break
         assert time.monotonic() < end, (uri, playback, metadata)
         time.sleep(0.05)
-    check_defaults("file manager launch", "linuxwinamp.desktop")
+    check_defaults("file manager launch", "linxamp.desktop")
     previous = GioUnix.DesktopAppInfo.new("test-owner.desktop")
     assert previous.set_as_default_for_type("audio/mpeg")
     check_defaults("external choice while playing")

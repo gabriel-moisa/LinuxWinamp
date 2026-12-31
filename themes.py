@@ -200,7 +200,7 @@ class ColorEditor(PlayerDialog):
         )
         self.name.selectAll()
         layout.addWidget(self.name)
-        self.sample = QLabel("   LinuxWinamp    •    01:23")
+        self.sample = QLabel("   LinxAmp    •    01:23")
         self.sample.setMinimumHeight(57)
         layout.addWidget(self.sample)
         grid = QGridLayout()
@@ -277,7 +277,7 @@ class ColorEditor(PlayerDialog):
             f"background:{bg};color:{text};border:3px solid {frame};border-radius:8px;font-size:16px;"
         )
         self.sample.setText(
-            f"&nbsp;&nbsp;<b>LinuxWinamp</b> &nbsp; <span style='color:{accent}'>▮▮▮▮▮ &nbsp; 01:23</span>"
+            f"&nbsp;&nbsp;<b>LinxAmp</b> &nbsp; <span style='color:{accent}'>▮▮▮▮▮ &nbsp; 01:23</span>"
         )
         if list(self.w.colors or ()) != colors:
             self.w.preview_colors(colors)

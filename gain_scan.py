@@ -282,7 +282,7 @@ def _write(row, cancelled):
     temp = None
     try:
         with tempfile.NamedTemporaryFile(
-            dir=path.parent, prefix=".linuxwinamp-", suffix=path.suffix, delete=False
+            dir=path.parent, prefix=".linxamp-", suffix=path.suffix, delete=False
         ) as copy:
             temp = Path(copy.name)
             with path.open("rb") as stream:

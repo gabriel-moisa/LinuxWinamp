@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from launcher import installation_status, matches_desktop_entry, menu_entry
+from launcher import desktop_entry, installation_status, matches_desktop_entry, menu_entry
 from linux_session import desktop_name, platforms
 
 # Capability -> package(s). Use distro repositories, never mix Qt major
@@ -261,11 +261,9 @@ def inspect():
         missing.add("ffmpeg")
     if not all(shutil.which(x) for x in ("desktop-file-validate", "update-desktop-database")):
         missing.add("launcher")
-    print(
-        f"LinuxWinamp · {desktop} · {'/'.join(backends)} · Qt {qt or '—'} · GStreamer {gst or '—'}"
-    )
+    print(f"LinxAmp · {desktop} · {'/'.join(backends)} · Qt {qt or '—'} · GStreamer {gst or '—'}")
     if qt and tuple(map(int, qt.split(".")[:2])) < (6, 4):
-        raise SystemExit("LinuxWinamp requires Qt 6.4 or newer.")
+        raise SystemExit("LinxAmp requires Qt 6.4 or newer.")
     if missing:
         print("Missing capabilities:", ", ".join(sorted(missing)))
     return missing
@@ -277,51 +275,138 @@ def check_menu(entry, source, previous=None):
     if not entry.exists():
         return
     content = entry.read_bytes()
-    if matches_desktop_entry(content, str(source)):
+    if any(matches_desktop_entry(content, str(script)) for script in _scripts(source)):
         return
     # Moving a checkout leaves both the old command link and its exact menu
     # entry. Allow relocation only when the two agree and the old path is gone.
-    if (
-        previous
-        and previous.is_absolute()
-        and previous.name == "linuxwinamp.py"
-        and not previous.exists()
-        and matches_desktop_entry(content, str(previous))
-    ):
+    if _moved(previous) and matches_desktop_entry(content, str(previous)):
         return
     raise SystemExit(f"Preserving a custom desktop entry or another checkout at {entry}")
 
 
+def _scripts(source):
+    return source, source.with_name("linuxwinamp.py")
+
+
+def _moved(target):
+    return (
+        target is not None
+        and target.is_absolute()
+        and target.name in ("linxamp.py", "linuxwinamp.py")
+        and not target.exists()
+    )
+
+
+def _target(path):
+    return path.readlink() if path.is_symlink() else None
+
+
+def _launchers(source, data, bin_dir, prefix=Path("/usr")):
+    """Preflight both generations before replacing any per-user shortcut."""
+    canonical = menu_entry(data)
+    legacy = canonical.with_name("linuxwinamp.desktop")
+    managed = {*_scripts(source), prefix / "bin/linxamp", prefix / "bin/linuxwinamp"}
+    for entry in (canonical, legacy):
+        previous = _target(bin_dir / entry.stem)
+        check_menu(entry, source, previous)
+        if (
+            _moved(previous)
+            and entry.exists()
+            and matches_desktop_entry(entry.read_bytes(), str(previous))
+        ):
+            managed.add(previous)
+    links = []
+    for name in ("linxamp", "linuxwinamp", "lw", "unda"):
+        path = bin_dir / name
+        target = _target(path)
+        if (
+            target in managed
+            or (name == "unda" and target == source.with_name("unda.py"))
+            or (target is None and not path.exists())
+        ):
+            links.append(path)
+        elif name == "linxamp":
+            raise SystemExit(f"Preserving unrelated command at {path}")
+    return canonical, legacy, links
+
+
+def _link_commands(paths, target):
+    if paths:
+        with TemporaryDirectory(dir=paths[0].parent) as temp:
+            for path in paths:
+                (Path(temp) / path.name).symlink_to(target)
+            for path in paths:
+                (Path(temp) / path.name).replace(path)
+
+
+def _refresh(directory):
+    if shutil.which("update-desktop-database"):
+        subprocess.run(["update-desktop-database", str(directory)], check=True)
+
+
+def register(source, data, bin_dir):
+    """Publish validated launchers without touching the user's MIME preferences."""
+    canonical, legacy, links = _launchers(source, data, bin_dir)
+    icons = data / "icons/hicolor/scalable/apps"
+    for folder in (canonical.parent, icons, bin_dir):
+        folder.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(dir=canonical.parent) as temp:
+        for entry in (canonical, legacy):
+            stage = Path(temp) / entry.name
+            stage.write_text(desktop_entry(str(source), legacy=entry == legacy), encoding="utf-8")
+            stage.chmod(0o644)
+            subprocess.run(["desktop-file-validate", stage], check=True)
+        for name in ("linxamp.svg", "linxamp-bolt.svg"):
+            icon = icons / name
+            if not icon.is_symlink() and not icon.exists():
+                shutil.copyfile(source.with_suffix(".svg"), icon)
+        if not os.access(source, os.X_OK):
+            source.chmod(source.stat().st_mode | 0o111)
+        _link_commands(links, source)
+        for entry in (canonical, legacy):
+            (Path(temp) / entry.name).replace(entry)
+    _refresh(canonical.parent)
+
+
+def upgrade_launchers():
+    """Repair a managed pre-0.6 checkout after its old updater fast-forwards."""
+    source = Path(__file__).resolve().with_name("linxamp.py")
+    old = source.with_name("linuxwinamp.py")
+    data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
+    bin_dir = Path.home() / ".local/bin"
+    entry = menu_entry(data)
+    legacy = entry.with_name("linuxwinamp.desktop")
+    try:
+        if (
+            not entry.exists()
+            and not entry.is_symlink()
+            and _target(bin_dir / "linuxwinamp") == old
+            and not legacy.is_symlink()
+            and legacy.is_file()
+            and matches_desktop_entry(legacy.read_bytes(), str(old))
+        ):
+            register(source, data, bin_dir)
+    except (OSError, SystemExit, subprocess.CalledProcessError):
+        # A custom shortcut or read-only desktop must not prevent playback.
+        return
+
+
 def use_system(source, data, bin_dir, prefix=Path("/usr")):
     """Retire only shortcuts that this checkout can identify as its own."""
-    program = prefix / "bin/linuxwinamp"
+    program = prefix / "bin/linxamp"
     system_entry = menu_entry(prefix / "share")
     if not (program.is_file() and os.access(program, os.X_OK) and system_entry.is_file()):
-        raise SystemExit("Install the LinuxWinamp system package first.")
-    entry = menu_entry(data)
-    check_menu(entry, source)
-    links = []
-    for name in ("linuxwinamp", "lw", "unda"):
-        path = bin_dir / name
-        target = path.readlink() if path.is_symlink() else None
-        if target == source:
-            links.append(path)
-        elif name == "linuxwinamp" and target != program and (path.exists() or target):
-            raise SystemExit(f"Preserving unrelated command at {path}")
-    # Preflight all paths before switching. Keep shell aliases and cached
-    # executable paths usable. The system desktop entry follows APT updates.
-    if links:
-        with TemporaryDirectory(dir=bin_dir) as temp:
-            for path in links:
-                (Path(temp) / path.name).symlink_to(program)
-            for path in links:
-                (Path(temp) / path.name).replace(path)
-    if entry.exists():
-        entry.unlink()
-        if shutil.which("update-desktop-database"):
-            subprocess.run(["update-desktop-database", str(entry.parent)], check=True)
+        raise SystemExit("Install the LinxAmp system package first.")
+    canonical, legacy, links = _launchers(source, data, bin_dir, prefix)
+    # Keep shell aliases and cached executable paths usable. The system
+    # desktop entries follow package updates, including the old MIME ID.
+    _link_commands([path for path in links if path.is_symlink()], program)
+    if canonical.exists() or legacy.exists():
+        canonical.unlink(missing_ok=True)
+        legacy.unlink(missing_ok=True)
+        _refresh(canonical.parent)
     print(f"System launcher selected · {program}")
-    print("Quit LinuxWinamp before relaunching. The running player is unchanged.")
+    print("Quit LinxAmp before relaunching. The running player is unchanged.")
 
 
 def main():
@@ -346,7 +431,7 @@ def main():
         help="switch this checkout's launchers to the installed system package",
     )
     args = parser.parse_args()
-    source = Path(__file__).resolve().with_name("linuxwinamp.py")
+    source = Path(__file__).resolve().with_name("linxamp.py")
     data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
     if args.status or args.use_system:
         if args.status:
@@ -355,15 +440,11 @@ def main():
             use_system(source, data, Path.home() / ".local/bin")
         return 0
     if sys.version_info < (3, 11):  # noqa: UP036 - setup runs on older interpreters too
-        raise SystemExit("LinuxWinamp requires Python 3.11 or newer. Use the distribution Python.")
-    if not (args.check or args.check_core or args.dry_run):
-        command_path = Path.home() / ".local/bin/linuxwinamp"
-        previous = command_path.readlink() if command_path.is_symlink() else None
-        check_menu(menu_entry(data), source, previous)
-        if previous not in (source, Path("/usr/bin/linuxwinamp")) and (
-            command_path.exists() or (previous and previous.name != "linuxwinamp.py")
-        ):
-            raise SystemExit(f"Preserving unrelated command at {command_path}")
+        raise SystemExit("LinxAmp requires Python 3.11 or newer. Use the distribution Python.")
+    install = not (args.check or args.check_core or args.dry_run)
+    bin_dir = Path.home() / ".local/bin"
+    if install:
+        _launchers(source, data, bin_dir)
     try:
         release = platform.freedesktop_os_release()
     except OSError:
@@ -404,6 +485,8 @@ def main():
         print("Optional codecs or desktop integration are unavailable.")
     else:
         print("Runtime checks passed.")
+    if install:
+        register(source, data, bin_dir)
     return 0
 
 

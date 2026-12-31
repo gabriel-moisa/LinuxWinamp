@@ -5,6 +5,7 @@ from PyQt6.QtCore import (
     QEvent,
     QObject,
     QRect,
+    QRectF,
     QSignalBlocker,
     QSize,
     Qt,
@@ -13,6 +14,7 @@ from PyQt6.QtGui import QColor, QIcon, QLinearGradient, QPainter, QPen, QPixmap
 from PyQt6.QtWidgets import (
     QAbstractButton,
     QAbstractItemView,
+    QApplication,
     QFrame,
     QGridLayout,
     QHBoxLayout,
@@ -33,9 +35,10 @@ import modern_covers
 from columns import FIELDS
 from media import basic_info
 from modern_art import PALETTES, blit, color, contrast, library_frame, prepare
+from modern_controls import theme_hover
 from player import clock
 from themes import blend
-from ui_graphics import FAMILY, ui_font
+from ui_graphics import FAMILY, symbol, ui_font
 from widgets import Elided, icon
 
 _MEDIA = (
@@ -71,6 +74,7 @@ def _palette(colors):
     selected = color(groups, "ListSelBackground", "#6788c9")
     if colors and ("ListSelBackground" not in groups or selected == bg):
         selected = blend(bg, accent if accent != bg else text, 0.36)
+    hover, hover_ink = theme_hover(colors)
     return {
         "frame": frame,
         "frame_text": contrast(frame, text) if colors else text,
@@ -83,6 +87,10 @@ def _palette(colors):
         "header_text": contrast(header, "#000000"),
         "selected": selected,
         "selected_text": contrast(selected, text) if colors else text,
+        "row_hover": blend(bg, hover, 0.16),
+        "row_ink": contrast(blend(bg, hover, 0.16), text),
+        "hover": hover,
+        "hover_ink": hover_ink,
     }
 
 
@@ -103,6 +111,9 @@ _HEADER = """
         padding:1px 5px; border:1px solid #f6f6f8;
         border-right-color:#161a22; border-bottom-color:#161a22;
     }
+    QHeaderView::section:enabled:hover:!pressed {
+        background:%(hover)s; color:%(hover_ink)s;
+    }
     QScrollBar:vertical {width:13px; margin:17px 0;}
     QScrollBar::sub-line:vertical {height:17px; subcontrol-position:top; subcontrol-origin:margin;}
     QScrollBar::add-line:vertical {height:17px; subcontrol-position:bottom; subcontrol-origin:margin;}
@@ -113,6 +124,7 @@ _HEADER = """
         background:#ccd0d9; border:1px solid white;
         border-bottom-color:#596272; border-right-color:#596272; border-radius:0;
     }
+    QScrollBar::handle:enabled:hover:!pressed {background:%(hover)s;}
 """
 
 
@@ -130,6 +142,9 @@ def style(colors=None):
         QFrame#card QTableView::item, QFrame#card QTreeView::item {
             padding:0 2px; border-bottom:1px solid %(rule)s;
         }
+        QFrame#card QTableView::item:enabled:hover:!selected, QFrame#card QTreeView::item:enabled:hover:!selected {
+            background:%(row_hover)s; color:%(row_ink)s;
+        }
         QFrame#card QTreeView {alternate-background-color:%(alternate)s; outline:0;}
         QFrame#card #modernInfo {background:%(bg)s; border:1px solid #ccd0d9;}
         QFrame#card QLabel#modernTitle {
@@ -145,7 +160,11 @@ def style(colors=None):
         QFrame#card QPushButton#silverAction[iconOnly="true"] {padding:0;}
         QFrame#card QPushButton#silverAction:disabled {color:#707887;}
         QFrame#card QPushButton#silverAction:checked {background:#aeb8cb;}
-        QFrame#card QPushButton#silverAction:hover {background:#ffffff;}
+        QFrame#card QPushButton:enabled:hover:!pressed,
+        QFrame#card QPushButton#silverAction:enabled:hover:!pressed,
+        QFrame#card QComboBox:enabled:hover:!on {
+            background:%(hover)s; color:%(hover_ink)s;
+        }
         QFrame#card QPushButton#silverAction:pressed {background:#aeb8cb;}
         QFrame#card QPushButton#silverAction:focus {border:1px dotted #131c2c;}
         QFrame#card QLineEdit {padding:0 3px;}
@@ -221,8 +240,8 @@ class _Navigation(QTreeWidget):
             QTreeWidget::item {{
                 height: {round(font * 1.6)}px; padding: 0 1px;
             }}
-            QTreeWidget::item:hover {{
-                background: {blend(ui["bg"], ui["text"], 0.14)};
+            QTreeWidget::item:enabled:hover:!selected {{
+                background: {ui["hover"]}; color: {ui["hover_ink"]};
             }}
             QTreeWidget::item:selected {{
                 color: {ui["selected_text"]}; background: {ui["selected"]};
@@ -516,7 +535,10 @@ class _Thumbnail(QAbstractButton):
     def paintEvent(self, event):
         with QPainter(self) as p:
             modern_covers.paint(p, self.rect(), self.preview.pixmap, self.w.colors)
-            if self.hasFocus() or self.underMouse():
+            if self.underMouse() and self.isEnabled() and not self.isDown():
+                p.setPen(QPen(QColor(theme_hover(self.w.colors)[0]), 2))
+                p.drawRect(self.rect().adjusted(1, 1, -1, -1))
+            elif self.hasFocus() or self.underMouse():
                 p.setPen(QColor("#ccd8ed"))
                 p.drawRect(self.rect().adjusted(0, 0, -1, -1))
 
@@ -584,6 +606,7 @@ class _Contents(QObject):
             for view in (w.table, panel.navigation, *self.browsers.values())
             for bar in (view.horizontalScrollBar(), view.verticalScrollBar())
         ]
+        self.scroll_hover = None
         self.details = QFrame(panel)
         self.details.setObjectName("modernInfo")
         box = QVBoxLayout(self.details)
@@ -629,6 +652,10 @@ class _Contents(QObject):
         w.table.selectionModel().selectionChanged.connect(self.update_actions)
 
     def eventFilter(self, bar, event):
+        if event.type() in (QEvent.Type.HoverEnter, QEvent.Type.HoverMove):
+            self.scroll_hover = (bar, event.position().toPoint())
+        elif event.type() == QEvent.Type.HoverLeave:
+            self.scroll_hover = None
         if event.type() != QEvent.Type.Paint:
             return False
         # Keep Qt's range, mouse capture and page/line targets. Only change
@@ -643,6 +670,15 @@ class _Contents(QObject):
         sheet = "window/scrollbars.png"
         sc = QStyle.SubControl
         parts = (sc.SC_ScrollBarSubLine, sc.SC_ScrollBarAddLine, sc.SC_ScrollBarSlider)
+        point = None
+        if (
+            self.scroll_hover
+            and self.scroll_hover[0] is bar
+            and bar.isEnabled()
+            and not bar.isSliderDown()
+            and not QApplication.mouseButtons()
+        ):
+            point = self.scroll_hover[1]
         with QPainter(bar) as painter:
             prepare(painter, self.w.colors)
             painter.fillRect(bar.rect(), QColor(self.rail))
@@ -653,6 +689,9 @@ class _Contents(QObject):
                 if area.isEmpty():
                     continue
                 x, y, width, height = area.getRect()
+                hot = point is not None and area.contains(point)
+                if hot:
+                    fill, ink = theme_hover(self.w.colors)
                 if part == sc.SC_ScrollBarSlider:
                     if option.maximum == option.minimum:
                         continue
@@ -663,7 +702,7 @@ class _Contents(QObject):
                     stops.setColorAt(1, QColor("#909baf" if bar.isSliderDown() else "#c4ccda"))
                     painter.fillRect(
                         area.adjusted(1, 0, -1, 0) if vertical else area.adjusted(0, 1, 0, -1),
-                        stops,
+                        QColor(fill) if hot else stops,
                     )
                     blit(
                         painter,
@@ -675,6 +714,11 @@ class _Contents(QObject):
                         6 if vertical else 8,
                         8 if vertical else 6,
                     )
+                elif hot:
+                    back, forward = ("up", "down") if vertical else ("left", "right")
+                    direction = forward if part == sc.SC_ScrollBarAddLine else back
+                    painter.fillRect(area.adjusted(1, 1, -1, -1), QColor(fill))
+                    symbol(painter, "chevron-" + direction, QRectF(area).center(), 10, ink)
                 elif vertical:
                     blit(
                         painter,
@@ -745,6 +789,7 @@ class _Contents(QObject):
         self.cover.preview.select(None)
         for bar in self.scrollbars:
             bar.removeEventFilter(self)
+        self.scroll_hover = None
         w = self.w
         self.order_columns(self.original_order)
         self.beside_albums = False
@@ -876,10 +921,12 @@ class _Contents(QObject):
         self.play.setMinimumWidth(round(52 * z))
         self.enqueue.setMinimumWidth(round(52 * z))
         self.library.setFont(ui_font(font))
+        ui = _palette(w.colors)
         self.library.setStyleSheet(
             f"QPushButton {{font: {font}px '{FAMILY}';color:black;border:1px solid #151d2b;"
             "border-radius:0;background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #c1c8d6);padding:0;}"
-            "QPushButton:hover{background:#ffffff;} QPushButton:pressed{background:#bac7df;}"
+            f"QPushButton:enabled:hover:!pressed{{background:{ui['hover']};color:{ui['hover_ink']};}}"
+            "QPushButton:pressed{background:#bac7df;}"
         )
         self.library.setGeometry(bounds.x(), bounds.bottom() + 1 - height, width, height)
         self.panel.navigation.setGeometry(
@@ -889,7 +936,6 @@ class _Contents(QObject):
         bounds.adjust(0, 1, -round(4 * z), 0)
         w.table.verticalHeader().setMinimumSectionSize(font + 3)
         w.table.verticalHeader().setDefaultSectionSize(font + 3)
-        ui = _palette(w.colors)
         self.rail = blend(ui["bg"], "#000000", 0.48)
         w.empty.setStyleSheet(
             "background:{bg};color:{text};border:1px solid {header};".format(**ui)

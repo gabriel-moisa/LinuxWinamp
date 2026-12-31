@@ -339,7 +339,7 @@ class VectorSkin:
         else:
             right = w - (32 if main else 23)
         title = {
-            "main": "LinuxWinamp",
+            "main": "LinxAmp",
             "eq": "EQUALIZER",
             "thinger": "THINGER",
             "library": "MEDIA LIBRARY",
@@ -396,7 +396,7 @@ class VectorSkin:
                 label(
                     self.p,
                     QRectF(20 if main else start + 2, 1, 67 if main else 54 - start, 12),
-                    "LinuxWinamp" if main else "EQ",
+                    "LinxAmp" if main else "EQ",
                     8,
                     PAPER,
                 )
@@ -704,7 +704,7 @@ def bitmap_brand(p, skin, key, width, shaded):
     """Cover the text baked into a bitmap title strip without touching its controls."""
     style = skin.artwork
     if key == "main":
-        title = "LinuxWinamp"
+        title = "LinxAmp"
         cx = 53 if shaded else width / 2
         span = 68 if shaded else 80
     elif style == BASE and key in ("eq", "playlist") and not shaded:

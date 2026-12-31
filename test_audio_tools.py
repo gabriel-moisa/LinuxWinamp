@@ -14,7 +14,7 @@ from languages import LANGS
 from media import DEMO, metadata
 from skin import MODERN
 from state import validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestAudioTools(WindowCase):

@@ -11,7 +11,7 @@ from languages import LANGS
 from media import DEMO, Deck
 from skin import MODERN
 from state import valid_layout
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestModernLCD(WindowCase):

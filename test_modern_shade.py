@@ -5,8 +5,9 @@ from PyQt6.QtTest import QTest
 
 import modern_shade
 from media import DEMO
+from modern_controls import theme_hover
 from skin import MODERN
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 LEFT = Qt.MouseButton.LeftButton
 
@@ -38,6 +39,28 @@ class TestModernShade(WindowCase):
         self.assertEqual(panel.hit(center), key)
         QTest.mouseClick(panel, LEFT, pos=center * panel.scale)
         self.app.processEvents()
+
+    def test_search_clock_and_lcd_highlight_only_the_hovered_control(self):
+        main, _ = self.open_shades(806)
+        self.w.set_colors("Good Ol' Winamp")
+        fill, _ = theme_hover(self.w.colors)
+        main.hover_control(None)
+        for key in ("Search", "Remaining time", "LCD"):
+            with self.subTest(key=key):
+                box = main.controls[key][0]
+                idle = main.grab(box).toImage()
+                main.hover_control(key)
+                lit = main.grab(box).toImage()
+                self.assertNotEqual(lit, idle)
+                self.assertTrue(
+                    any(
+                        lit.pixelColor(x, y).name() == fill
+                        for y in range(lit.height())
+                        for x in range(lit.width())
+                    )
+                )
+                main.hover_control(None)
+                self.assertEqual(main.grab(box).toImage(), idle)
 
     def test_minimum_transport_keeps_playback_while_toggling_playlist_and_restoring(self):
         w = self.w

@@ -2,9 +2,9 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-The scope follows the Windows guide’s named extensions and input components. A filename can be selectable, discoverable in a folder, decodable, seekable, editable and associated with the desktop independently. LinuxWinamp tries explicitly opened files even when their extension is outside the scan list. “Available” below covers the stated sample, with the tested plugins installed.
+The scope follows the Windows guide’s named extensions and input components. A filename can be selectable, discoverable in a folder, decodable, seekable, editable and associated with the desktop independently. LinxAmp tries explicitly opened files even when their extension is outside the scan list. “Available” below covers the stated sample, with the tested plugins installed.
 
-Check the Linux side in [`media.py`](../../media.py), [`launcher.py`](../../launcher.py), [`install_deps.py`](../../install_deps.py), [`playlists.py`](../../playlists.py), [`test_linuxwinamp.py`](../../test_linuxwinamp.py).
+Check the Linux side in [`media.py`](../../media.py), [`launcher.py`](../../launcher.py), [`install_deps.py`](../../install_deps.py), [`playlists.py`](../../playlists.py), [`test_linxamp.py`](../../test_linxamp.py).
 
 ## Audio files
 
@@ -62,9 +62,9 @@ This section tests decoding. [Video windows](video.md) covers controls, aspect r
 
 ### Probe conditions
 
-The comparison used the 0.2.0 player code in isolated x86-64 Ubuntu 24.04 and 26.04 environments with GStreamer 1.24.2 and 1.28.2 respectively. The standard [TestCodecs suite](../../test_linuxwinamp.py) checks scanned containers and a silent MOD. Extra one-off probes used locally generated test tones, small video patterns, a single MIDI calibration event and a RIFF wrapper. The probes compared folder discovery with direct decoding, checked for end-of-stream, nonzero signal where expected and decoded video frames. A silent module tests delivery of buffers only.
+The comparison used the 0.2.0 player code in isolated x86-64 Ubuntu 24.04 and 26.04 environments with GStreamer 1.24.2 and 1.28.2 respectively. The standard [TestCodecs suite](../../test_linxamp.py) checks scanned containers and a silent MOD. Extra one-off probes used locally generated test tones, small video patterns, a single MIDI calibration event and a RIFF wrapper. The probes compared folder discovery with direct decoding, checked for end-of-stream, nonzero signal where expected and decoded video frames. A silent module tests delivery of buffers only.
 
-* Both environments returned audio from the MIDI event with a soundfont installed. The first 26.04 MIDI load also emitted GLib property-registration warnings. Running `gst-inspect-1.0 fluiddec` by itself reproduced the same warnings with the Ubuntu 1.28.2 `gst-plugins-bad` module. This happens before opening a file and without loading LinuxWinamp.
+* Both environments returned audio from the MIDI event with a soundfont installed. The first 26.04 MIDI load also emitted GLib property-registration warnings. Running `gst-inspect-1.0 fluiddec` by itself reproduced the same warnings with the Ubuntu 1.28.2 `gst-plugins-bad` module. This happens before opening a file and without loading LinxAmp.
 * Additional Linux formats exercised include M4B, Opus, WavPack, AC-3, MOV, OGV and MPEG transport stream. APE is discoverable but has no corresponding encoder fixture in the standard suite. A direct Speex-in-Ogg sample played with a .spx suffix outside the discovery list.
 * An extra M2TS check returned sound and pictures with AC-3, while the MP2 variant returned pictures only. This is why a container result never guarantees its other codec combinations.
 * Playlist formats M3U, M3U8, PLS, B4S, ASX and WPL are in [file exchange](playlists.md). ICY, HLS and protocols are in [radio and services](online.md). The guide’s [file list](https://support.winamp.com/winamp-desktop-player-for-windows) explicitly leaves some rare variants unnamed.

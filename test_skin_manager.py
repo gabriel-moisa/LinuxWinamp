@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QFileDialog, QInputDialog, QMessageBox
 
 from skin import directory, installed, installed_groups
 from skin_manager import SkinManager, copy_skin, details, managed, show_manager
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestSkinManager(WindowCase):

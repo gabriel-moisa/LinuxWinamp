@@ -2,15 +2,16 @@
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPoint, QRect, Qt
-from PyQt6.QtGui import QImage, QPainter, QPaintEvent
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PyQt6.QtGui import QImage, QMouseEvent, QPainter, QPaintEvent
 from PyQt6.QtTest import QTest
 
 import modern_playlist
 from media import DEMO, basic_info
 from modern_art import luminance
+from modern_controls import theme_hover
 from skin import MODERN
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 LEFT = Qt.MouseButton.LeftButton
 SHIFT = Qt.KeyboardModifier.ShiftModifier
@@ -161,6 +162,72 @@ class TestModernPlaylist(WindowCase):
                 e.paint_surface(p, QPaintEvent(e.clock_rect()))
             e.p = None
             self.assertEqual(image, after)
+
+    def test_track_hover_follows_pointer_without_shifting_selection(self):
+        e = self.editor()
+        e.select([1, 2])
+        e.hover_control(None)
+        self.w.set_transparency(0)
+        e.leaveEvent(QEvent(QEvent.Type.Leave))
+        idle = e.grab().toImage()
+        area = e.rows_rect()
+        initial = (e.anchor, e.lead, self.w.index)
+        for slot in (0, 1, 3):
+            y = area.y() + slot * e.row_height + 5
+            point = QPoint(50, y) * e.scale
+            event = QMouseEvent(
+                QEvent.Type.MouseMove,
+                QPointF(point),
+                QPointF(e.mapToGlobal(point)),
+                Qt.MouseButton.NoButton,
+                Qt.MouseButton.NoButton,
+                Qt.KeyboardModifier.NoModifier,
+            )
+            self.app.sendEvent(e, event)
+            lit = e.grab().toImage()
+            self.assertNotEqual(lit, idle)
+            self.assertEqual(e.hover_slot, slot)
+            self.assertEqual(list(e.selection), [1, 2])
+            self.assertEqual((e.anchor, e.lead, self.w.index), initial)
+            if slot in (0, 1):
+                right = QPoint(area.right() - 1, y) * (e.scale * lit.devicePixelRatio())
+                self.assertEqual(lit.pixelColor(right), idle.pixelColor(right))
+        self.app.sendEvent(e, QEvent(QEvent.Type.Leave))
+        self.assertEqual(e.grab().toImage(), idle)
+
+    def test_hover_clock_and_thumb_follow_theme_without_changing_selection(self):
+        e = self.editor(skin_panels=["playlist"], skin_floating=["playlist"])
+        self.w.set_transparency(0)
+        e.select([1, 2])
+        for scale, theme in ((100, "Good Ol' Winamp"), (130, "Glacier")):
+            e.desk.set_scale("main", scale)
+            self.w.set_colors(theme)
+            self.app.processEvents()
+            self.w.elapsed.setText("0:23")
+            self.w.total.setText("2:22")
+            fill, ink = theme_hover(self.w.colors)
+            e.hover_control(None)
+            original = e.grab().toImage()
+            z = e.scale * original.devicePixelRatio()
+            clock = modern_playlist.clock_rect(e)
+            rail = modern_playlist.rail(e)
+            for name, rect in (
+                ("Remaining time", clock),
+                ("Queue", QRect(rail.x() + 5, rail.y(), 8, modern_playlist.THUMB)),
+            ):
+                e.hover_control(name)
+                frame = e.grab().toImage()
+                colors = [
+                    frame.pixelColor(x, y).name()
+                    for x in range(round(rect.left() * z), round((rect.right() + 1) * z))
+                    for y in range(round(rect.top() * z), round((rect.bottom() + 1) * z))
+                ]
+                self.assertGreater(colors.count(fill), len(colors) // 3)
+                if z == 1:
+                    self.assertIn(ink, colors)
+                e.hover_control(None)
+                self.assertEqual(e.grab().toImage(), original)
+            self.assertEqual(list(e.selection), [1, 2])
 
     def test_hinted_row_keeps_duration_separate_at_fractional_zoom(self):
         e = self.editor()

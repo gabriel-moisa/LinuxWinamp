@@ -163,7 +163,7 @@ class TestGainScan(unittest.TestCase):
             gain_scan.save(rows[1:], cancelled=lambda: next(calls))[0].status, "cancelled"
         )
         self.assertEqual([f.read_bytes() for f in (first, second)], before)
-        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.glob(".linxamp-*")))
         calls = iter((False, False, False, True))
         self.assertEqual(gain_scan.scan([first], cancelled=lambda: next(calls)), [])
 

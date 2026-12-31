@@ -45,7 +45,7 @@ from dialogs import PlayerDialog
 from eq_dialog import EqualizerDialog
 from equalizer import BANDS, ISO_BANDS, PRESETS, export_preset, import_presets, read_presets
 from jump import Matches
-from linuxwinamp import LANGS, Window, application, classic_platform
+from linxamp import LANGS, Window, application, classic_platform
 from media import (
     AUDIO,
     DEMO,
@@ -172,20 +172,20 @@ class TestDesktop(unittest.TestCase):
             for option in ("--version", "--help", "-h", "--status"):
                 # Disable site packages to exercise the path before Qt, D-Bus and GStreamer.
                 result = subprocess.run(
-                    [sys.executable, "-BS", root / "linuxwinamp.py", option],
+                    [sys.executable, "-BS", root / "linxamp.py", option],
                     env={"HOME": temp},
                     capture_output=True,
                     text=True,
                     timeout=5,
                     check=True,
                 )
-                self.assertIn(f"LinuxWinamp {launcher.VERSION}", result.stdout)
-                self.assertIn(str(root / "linuxwinamp.py"), result.stdout)
+                self.assertIn(f"LinxAmp {launcher.VERSION}", result.stdout)
+                self.assertIn(str(root / "linxamp.py"), result.stdout)
                 self.assertEqual("--import-playlist" in result.stdout, option in ("--help", "-h"))
             self.assertFalse(list(Path(temp).iterdir()))
 
     def test_preview_profile_and_cli_stay_separate(self):
-        script = Path(__file__).resolve().with_name("linuxwinamp.py")
+        script = Path(__file__).resolve().with_name("linxamp.py")
         with tempfile.TemporaryDirectory() as temp:
             for base in ("", "relative", temp + "/My Config"):
                 result = subprocess.run(
@@ -197,10 +197,8 @@ class TestDesktop(unittest.TestCase):
                     check=True,
                 )
                 profile = Path(base) if base.startswith("/") else Path(temp) / ".config"
-                self.assertIn(f"LinuxWinamp Preview {launcher.VERSION}", result.stdout)
-                self.assertIn(
-                    str(profile / "linuxwinamp-windows-preview/linuxwinamp"), result.stdout
-                )
+                self.assertIn(f"LinxAmp Preview {launcher.VERSION}", result.stdout)
+                self.assertIn(str(profile / "linxamp-windows-preview/linxamp"), result.stdout)
             for option in ("--enable-tray-click", "--disable-tray-click"):
                 result = subprocess.run(
                     [sys.executable, "-BS", script, "--preview", option],
@@ -220,8 +218,8 @@ class TestDesktop(unittest.TestCase):
             data = home / "local data"
             entry = install_deps.menu_entry(data)
             entry.parent.mkdir(parents=True)
-            source = Path(__file__).resolve().with_name("linuxwinamp.py")
-            old = home / "previous checkout/linuxwinamp.py"
+            source = Path(__file__).resolve().with_name("linxamp.py")
+            old = home / "previous checkout/linxamp.py"
             old.parent.mkdir()
             old.touch()
             original = launcher.desktop_entry(str(old))
@@ -232,7 +230,7 @@ class TestDesktop(unittest.TestCase):
             install_deps.check_menu(entry, source, old)
             custom = original + "# Keep my preferences"
             entry.write_text(custom)
-            cmd = home / ".local/bin/linuxwinamp"
+            cmd = home / ".local/bin/linxamp"
             cmd.parent.mkdir(parents=True)
             cmd.symlink_to(old)
             result = subprocess.run(
@@ -251,15 +249,15 @@ class TestDesktop(unittest.TestCase):
     def test_system_launcher_switch_preserves_unmanaged_files(self):
         with tempfile.TemporaryDirectory() as temp:
             root = Path(temp)
-            source = root / "Acasă 100%/linuxwinamp.py"
+            source = root / "Acasă 100%/linxamp.py"
             user = root / "user"
             system = root / "usr"
             entry = install_deps.menu_entry(user)
             system_entry = install_deps.menu_entry(system / "share")
-            program = system / "bin/linuxwinamp"
+            program = system / "bin/linxamp"
             for folder in (user / "bin", entry.parent, program.parent, system_entry.parent):
                 folder.mkdir(parents=True)
-            command = user / "bin/linuxwinamp"
+            command = user / "bin/linxamp"
             alias = user / "bin/lw"
             legacy = user / "bin/unda"
             command.symlink_to(source)
@@ -390,12 +388,13 @@ class TestDesktop(unittest.TestCase):
             ),
             patch("desktop.dbus.Interface") as interface,
         ):
+            bus.return_value.name_has_owner.return_value = False
             for paths in (["/muzică/Șoapte.mp3", "/muzică/Șoapte.mp3"], []):
                 self.assertIs(desktop.connect(paths), True)
                 activation = interface.return_value.Activate.call_args.args[0]
                 self.assertEqual(list(activation), paths)
                 self.assertEqual(activation.signature, "s")
-            bus.return_value.name_has_owner.assert_not_called()
+            bus.return_value.name_has_owner.assert_called_with(launcher.legacy_bus_name())
 
     def test_existing_player_receives_launch_token_and_falls_back_only_for_old_builds(self):
         with (
@@ -449,7 +448,7 @@ class TestDesktop(unittest.TestCase):
             bus.return_value.name_has_owner.return_value = False
             self.assertIs(desktop.connect([]), owner)
             self.assertEqual(claim.call_count, 2)
-            bus.return_value.name_has_owner.return_value = True
+            bus.return_value.name_has_owner.side_effect = lambda name: name == desktop.NAME
             with self.assertRaises(desktop.dbus.DBusException):
                 desktop.connect([])
             self.assertEqual(claim.call_count, 3)
@@ -734,10 +733,10 @@ class TestPlaylistFormats(unittest.TestCase):
             export_list(target, [str(self.song)] * 6000 + ["https://example.org/a\nb"])
         self.assertEqual(target.read_text(), "before")
         writer = PlaylistWriter(target, [str(self.song)], {})
-        target.write_text("changed outside LinuxWinamp")
+        target.write_text("changed outside LinxAmp")
         writer.run()
         self.assertEqual(writer.error, "File changed")
-        self.assertEqual(target.read_text(), "changed outside LinuxWinamp")
+        self.assertEqual(target.read_text(), "changed outside LinxAmp")
         target.unlink()
         writer = PlaylistWriter(target, [str(self.song)], {})
         target.write_text("created during export")
@@ -808,7 +807,7 @@ class TestCodecs(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        env = patch.dict(os.environ, LINUXWINAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
+        env = patch.dict(os.environ, LINXAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
 
@@ -924,7 +923,7 @@ class TestCodecs(unittest.TestCase):
     def test_silent_tracker_module(self):
         path = self.root / "silent.mod"
         # One empty pattern, with no samples or notes.
-        header = b"LinuxWinamp silence".ljust(20, b"\x00") + (bytes(29) + b"\x01") * 31
+        header = b"LinxAmp silence".ljust(20, b"\x00") + (bytes(29) + b"\x01") * 31
         order = bytes([1, 0]) + bytes(128)
         path.write_bytes(header + order + b"M.K." + bytes(1024))
         self.assertIn(str(path), list(expand([str(self.root)])))
@@ -975,7 +974,7 @@ class TestSignalPath(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        env = patch.dict(os.environ, LINUXWINAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
+        env = patch.dict(os.environ, LINXAMP_TEST_SINK="1", XDG_CONFIG_HOME=temp.name)
         env.start()
         self.addCleanup(env.stop)
 
@@ -1337,7 +1336,7 @@ class TestState(unittest.TestCase):
         temp = tempfile.TemporaryDirectory()
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
-        self.path = self.root / "linuxwinamp" / "state.json"
+        self.path = self.root / "linxamp" / "state.json"
         self.store = StateStore(self.path)
         self.initial = self.store.load()
 
@@ -1786,7 +1785,7 @@ class TestTags(unittest.TestCase):
                 path = self.sample(fmt)
                 info = metadata(str(path))
                 self.assertEqual(info["title"], "Țară 🎧")
-                self.assertEqual(info["artist"], "LinuxWinamp Studio")
+                self.assertEqual(info["artist"], "LinxAmp Studio")
                 self.assertEqual(info["genre"], "Electronic")
                 self.assertEqual(info["date"], "2026")
                 with self.assertRaises(PermissionError):
@@ -1836,7 +1835,7 @@ class TestTags(unittest.TestCase):
             write_tags(path, {"title": "Stale edit"}, before)
         self.assertEqual(metadata(str(path))["artist"], "Another writer")
         self.assertEqual(metadata(str(path))["title"], "Țară 🎧")
-        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.glob(".linxamp-*")))
 
     def test_changed_during_copy_and_no_disk_space(self):
         path = self.sample("mp3")
@@ -1859,7 +1858,7 @@ class TestTags(unittest.TestCase):
         ):
             write_tags(path, {"artist": "new"}, signature(path))
         self.assertEqual(path.read_bytes(), b"another version")
-        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.glob(".linxamp-*")))
 
 
 class TestShuffleOrder(unittest.TestCase):
@@ -1965,7 +1964,7 @@ class WindowCase(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
-        os.environ["LINUXWINAMP_TEST_SINK"] = "1"
+        os.environ["LINXAMP_TEST_SINK"] = "1"
         # All window test classes share Qt's one application for this process.
         # Creating another can crash during interpreter shutdown.
         cls.app = QApplication.instance() or application()
@@ -2077,7 +2076,7 @@ class TestFirstSkin(WindowCase):
             self.assertEqual(classic_platform([]), [])
 
 
-class TestLinuxWinamp(WindowCase):
+class TestLinxAmp(WindowCase):
     def test_native_window_moves_are_independent_of_track_order(self):
         w = self.w
         w.queue[:] = [DEMO, "https://radio.example/test"]
@@ -2220,7 +2219,7 @@ class TestLinuxWinamp(WindowCase):
                     d.change("skin_shaded", shaded)
                     with patch("skin_render.label", wraps=skin_render.label) as draw:
                         main.grab()
-                    self.assertIn("LinuxWinamp", [c.args[2] for c in draw.call_args_list])
+                    self.assertIn("LinxAmp", [c.args[2] for c in draw.call_args_list])
                 for panel, x, y in ((main, 74, 56), (d.panels["playlist"], 80, 60)):
                     image = panel.grab().toImage()
                     color = image.pixelColor(round(x * panel.scale), round(y * panel.scale))
@@ -2430,7 +2429,7 @@ class TestLinuxWinamp(WindowCase):
         self.assertEqual(self.app.applicationVersion(), launcher.VERSION)
         self.assertEqual(len(seen), 1)
         self.assertIn(self.app.platformName(), seen[0][0])
-        self.assertEqual(Path(seen[0][1]), Path(__file__).resolve().with_name("linuxwinamp.py"))
+        self.assertEqual(Path(seen[0][1]), Path(__file__).resolve().with_name("linxamp.py"))
 
     def test_classic_jump_preserves_panel_layout(self):
         w = self.w
@@ -2723,10 +2722,10 @@ class TestLinuxWinamp(WindowCase):
 
     def test_classic_transparency_preview_and_restore(self):
         w = self.w
-        self.assertEqual(w.windowTitle(), "LinuxWinamp")
-        self.assertEqual(QApplication.applicationName(), "LinuxWinamp")
-        self.assertEqual(QApplication.applicationDisplayName(), "LinuxWinamp")
-        self.assertEqual(QApplication.desktopFileName(), "linuxwinamp")
+        self.assertEqual(w.windowTitle(), "LinxAmp")
+        self.assertEqual(QApplication.applicationName(), "LinxAmp")
+        self.assertEqual(QApplication.applicationDisplayName(), "LinxAmp")
+        self.assertEqual(QApplication.desktopFileName(), "linxamp")
         w.set_transparency(0)
         self.assertEqual(w.centralWidget().transparency, 0)
         w.set_skin(self.classic_skin())
@@ -3148,7 +3147,7 @@ class TestLinuxWinamp(WindowCase):
 import sys
 from PyQt6 import sip
 from PyQt6.QtCore import QTimer
-from linuxwinamp import application, Window, run_player
+from linxamp import application, Window, run_player
 from state import StateStore
 app=application()
 w=Window()
@@ -3171,7 +3170,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 os.environ,
                 XDG_CONFIG_HOME=str(self.root / "exit"),
                 QT_QPA_PLATFORM="offscreen",
-                LINUXWINAMP_TEST_SINK="1",
+                LINXAMP_TEST_SINK="1",
             ),
             check=True,
             timeout=10,
@@ -4123,7 +4122,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         tray = Indicator.__new__(Indicator)
         tray.window = w
         tray.click_job = None
-        (self.root / "linuxwinamp.py").write_text(
+        (self.root / "linxamp.py").write_text(
             "import sys\n"
             "if sys.argv[1:] != ['--enable-tray-click']:\n"
             "    print('Setup failed')\n"
@@ -4293,7 +4292,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         with (
             patch.object(w, "accept_dialog", side_effect=change),
-            patch("linuxwinamp.Skin", side_effect=AssertionError("Reloaded the active skin")),
+            patch("linxamp.Skin", side_effect=AssertionError("Reloaded the active skin")),
         ):
             w.preferences()
             self.assertIs(w.desk, desk)
@@ -4453,7 +4452,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertIs(w.desk.panels["playlist"], panel)
         self.assertIs(panel.windowHandle(), handle)
         self.assertEqual(panel.geometry(), geometry)
-        self.assertEqual(panel.windowTitle(), "LinuxWinamp · " + w.t("Queue"))
+        self.assertEqual(panel.windowTitle(), "LinxAmp · " + w.t("Queue"))
         self.assertIs(w.equalizer, eq)
         self.assertEqual(eq.windowTitle(), w.t("Equalizer"))
         self.assertEqual(eq.balance.accessibleName(), w.t("Balance"))
@@ -4583,7 +4582,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         from PyQt6.QtWidgets import QMenu
 
         w = self.w
-        with patch("linuxwinamp.QInputDialog.getText", return_value=("Rock & Roll", True)):
+        with patch("linxamp.QInputDialog.getText", return_value=("Rock & Roll", True)):
             QTest.keyClick(w, Qt.Key.Key_N, Qt.KeyboardModifier.ControlModifier)
         self.assertEqual(w.view, "Playlists")
         self.assertEqual(w.collection(), [])
@@ -4617,7 +4616,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertTrue(w.info().get("missing"))
         w.name_playlist("Saved", w.queue)
         w.favorite(old)
-        with patch("linuxwinamp.QFileDialog.getOpenFileName", return_value=(str(new), "")):
+        with patch("linxamp.QFileDialog.getOpenFileName", return_value=(str(new), "")):
             w.locate_file(old)
         self.assertEqual(w.queue, [str(new)] * 2)
         self.assertEqual(w.collection(), w.queue)
@@ -4644,9 +4643,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             export_list(*args, **kwargs)
 
         with (
-            patch(
-                "linuxwinamp.QFileDialog.getSaveFileName", return_value=(str(path), "")
-            ) as dialog,
+            patch("linxamp.QFileDialog.getSaveFileName", return_value=(str(path), "")) as dialog,
             patch("playlists.export_list", side_effect=delayed),
         ):
             try:
@@ -4702,7 +4699,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.visible, [1])
         self.assertEqual(model.index(0, 1).data(), names[urls[1]])
         path = self.root / "station.m3u8"
-        with patch("linuxwinamp.QFileDialog.getSaveFileName", return_value=(str(path), "")):
+        with patch("linxamp.QFileDialog.getSaveFileName", return_value=(str(path), "")):
             w.export()
             wait_for(lambda: w.export_job is None)
         titles = {}
@@ -4860,7 +4857,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         a, b, c, d, e = self.filtered_stations()
         original = w.collection()
         w.append_playlist("Stations", [b])
-        with patch("linuxwinamp.QInputDialog.getText", return_value=("România", True)):
+        with patch("linxamp.QInputDialog.getText", return_value=("România", True)):
             w.save_results()
         self.assertEqual(w.s["playlist"], "România")
         self.assertEqual(w.collection(), [b, d, e, b])
@@ -5167,7 +5164,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         with (
             patch(
-                "linuxwinamp.QFileDialog.getOpenFileNames",
+                "linxamp.QFileDialog.getOpenFileNames",
                 return_value=([str(station), str(local)], ""),
             ) as dialog,
             patch("state.stage_playlists", side_effect=delayed),
@@ -5201,7 +5198,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             path.write_text(
                 f"[playlist]\nFile1={urls[0]}\nTitle1={title} A\nFile2={urls[1]}\nTitle2={title} B\n"
             )
-            with patch("linuxwinamp.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
+            with patch("linxamp.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
                 w.choose_playlists()
                 wait_for(lambda: w.import_job is None)
             self.assertEqual(w.view, "Playlists")
@@ -5261,7 +5258,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w = self.w
         path = self.root / "Mix.m3u8"
         path.write_text(f"{DEMO}\n{DEMO}\n")
-        with patch("linuxwinamp.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
+        with patch("linxamp.QFileDialog.getOpenFileNames", return_value=([str(path)], "")):
             w.choose_playlists()
         restarted = self.reopen()
         path.unlink()
@@ -6227,7 +6224,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         QTest.keyClicks(w.search, "circuit")
         QTest.keyClick(w.search, Qt.Key.Key_Return)
         wait_for(lambda: w.engine.duration > 0)
-        with patch("linuxwinamp.QInputDialog.getText", return_value=("0:12", True)):
+        with patch("linxamp.QInputDialog.getText", return_value=("0:12", True)):
             QTest.keyClick(w, Qt.Key.Key_J, Qt.KeyboardModifier.ControlModifier)
         self.assertAlmostEqual(w.engine.position, 12, delta=0.3)
         QTest.keyClick(w, Qt.Key.Key_T, Qt.KeyboardModifier.ControlModifier)
@@ -6304,10 +6301,10 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             QTest.qWait(20)
             self.assertEqual(art.art.toImage().pixelColor(0, 0).name(), "#00ff00")
             self.assertEqual(published, [art.url])
-            self.assertEqual(len(list(self.root.glob("linuxwinamp-art-*"))), 1)
+            self.assertEqual(len(list(self.root.glob("linxamp-art-*"))), 1)
             art.load("")
             self.assertIsNone(art.url)
-            self.assertEqual(list(self.root.glob("linuxwinamp-art-*")), [])
+            self.assertEqual(list(self.root.glob("linxamp-art-*")), [])
 
     def test_artwork_without_desktop_or_writable_runtime(self):
         from PyQt6.QtGui import QImage
@@ -6345,16 +6342,14 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         self.assertEqual(w.info(str(copy))["title"], "Un titlu nou")
         target = str(self.root / "track.flac")
         updates = []
-        with patch(
-            "linuxwinamp.QFileDialog.getSaveFileName", return_value=(target, "FLAC (*.flac)")
-        ):
+        with patch("linxamp.QFileDialog.getSaveFileName", return_value=(target, "FLAC (*.flac)")):
             w.convert(str(copy))
             w.convert_job.progress.connect(updates.append)
         wait_for(lambda: target in w.queue, 8000)
         self.assertIn(99, updates)
         self.assertAlmostEqual(w.info(target)["length"], 36, delta=0.1)
         self.assertEqual(w.info(target)["title"], "Un titlu nou")
-        self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
+        self.assertEqual(list(self.root.glob(".linxamp-*")), [])
 
     def test_conversion_cancel_then_retry_during_playback(self):
         w = self.w
@@ -6363,7 +6358,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         target = self.root / "cântec nou.opus"
         with (
             patch(
-                "linuxwinamp.QFileDialog.getSaveFileName",
+                "linxamp.QFileDialog.getSaveFileName",
                 return_value=(str(target.with_suffix("")), "Opus (*.opus)"),
             ),
             patch.object(w, "error") as warn,
@@ -6379,7 +6374,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             wait_for(lambda: w.convert_job is None)
             self.assertFalse(target.exists())
             self.assertNotIn(str(target), w.queue)
-            self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
+            self.assertEqual(list(self.root.glob(".linxamp-*")), [])
             position = w.engine.position
             w.convert(str(DEMO))
             wait_for(lambda: str(target) in w.queue, 8000)
@@ -6391,9 +6386,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w = self.w
         target = self.root / "song.wav"
         with (
-            patch(
-                "linuxwinamp.QFileDialog.getSaveFileName", return_value=(str(target), "WAV (*.wav)")
-            ),
+            patch("linxamp.QFileDialog.getSaveFileName", return_value=(str(target), "WAV (*.wav)")),
             patch.object(w, "error") as warn,
         ):
             bad = self.root / "bad.mp3"
@@ -6415,7 +6408,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
             self.assertEqual(warn.call_count, 4)
             self.assertEqual(target.read_bytes(), b"keep")
             self.assertNotIn(str(target), w.queue)
-            self.assertEqual(list(self.root.glob(".linuxwinamp-*")), [])
+            self.assertEqual(list(self.root.glob(".linxamp-*")), [])
 
     def hls_server(self, outage=None, requests=None):
         import threading
@@ -6626,7 +6619,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
                 if reply == "file":
                     self.send_header("Content-Length", str(interval * 2))
                 else:
-                    self.send_header("Icy-Name", "Radio LinuxWinamp")
+                    self.send_header("Icy-Name", "Radio LinxAmp")
                     self.send_header("Icy-Genre", "Test")
                     self.send_header("Icy-MetaInt", str(interval))
                 self.end_headers()
@@ -6666,19 +6659,19 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.engine.stream.connect(lambda: titles.append(w.now_info()["title"]))
         w.add([url], True)
         wait_for(lambda: w.title.full == "Țară în soare")
-        self.assertEqual(w.info()["title"], "Radio LinuxWinamp")
+        self.assertEqual(w.info()["title"], "Radio LinxAmp")
         self.assertEqual(w.now_info()["artist"], "Artista")
         self.assertEqual(w.now_info()["genre"], "Test")
-        self.assertEqual(w.now_info()["album"], "Radio LinuxWinamp")
-        self.assertIn("Radio LinuxWinamp", w.artist.full)
+        self.assertEqual(w.now_info()["album"], "Radio LinxAmp")
+        self.assertIn("Radio LinxAmp", w.artist.full)
         self.assertFalse(w.seek.isEnabled())
-        self.assertEqual(w.table.model().index(1, 1).data(), "Radio LinuxWinamp")
+        self.assertEqual(w.table.model().index(1, 1).data(), "Radio LinxAmp")
         wait_for(lambda: w.title.full == "Next track")
         self.assertEqual(titles.count("Țară în soare"), 1)
         self.assertEqual(titles.count("Next track"), 1)
         self.assertEqual(requests, ["1"])
         w.engine.stop()
-        self.assertEqual(w.title.full, "Radio LinuxWinamp")
+        self.assertEqual(w.title.full, "Radio LinxAmp")
         w.step(-1, keep=True)
         self.assertEqual(w.title.full, "Midnight Circuit")
 
@@ -6688,11 +6681,11 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
         w.add([url], True)
         wait_for(lambda: w.title.full == "Piesă")
         self.assertEqual(w.now_info()["artist"], "Artist")
-        wait_for(lambda: w.title.full == "Radio LinuxWinamp")
+        wait_for(lambda: w.title.full == "Radio LinxAmp")
         self.assertFalse(w.now_info()["artist"])
         wait_for(lambda: w.title.full == "Program")
         self.assertEqual(w.now_info()["artist"], "Gazda")
-        self.assertEqual(w.info()["title"], "Radio LinuxWinamp")
+        self.assertEqual(w.info()["title"], "Radio LinxAmp")
         self.assertEqual(requests, ["1"])
 
     def test_radio_reconnects_keep_one_play_count_and_respect_privacy(self):

@@ -9,7 +9,7 @@ import modern_station
 import modern_tools
 import modern_vis
 from skin import MODERN
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 
 class TestDetachedControls(WindowCase):

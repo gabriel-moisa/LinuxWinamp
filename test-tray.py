@@ -13,10 +13,23 @@ from dbus import service
 from dbus.mainloop.glib import DBusGMainLoop
 from gi.repository import Gio, GLib
 
+import gnome_click
+
 WATCHER = "org.kde.StatusNotifierWatcher"
 ITEM = "org.kde.StatusNotifierItem"
 MPRIS = "org.mpris.MediaPlayer2"
 PROPS = "org.freedesktop.DBus.Properties"
+
+
+class Shell(service.Object):
+    """A session started before the upgrade can still be running version 1."""
+
+    version = 1
+
+    @service.method("org.gnome.Shell.Extensions", in_signature="s", out_signature="a{sv}")
+    def GetExtensionInfo(self, uuid):
+        assert uuid == gnome_click.UUID
+        return {"version": self.version, "state": 1}
 
 
 class Watcher(service.Object):
@@ -54,20 +67,20 @@ def wait_until(check):
     raise AssertionError(f"Timed out waiting for {check}")
 
 
-def check_tray(bus, watcher, report_close):
+def check_tray(bus, watcher, report_close, expected_id):
     wait_until(lambda: watcher.registrations)
     dest, path = watcher.registrations[0]
     icon = bus.get_object(dest, path)
     tray = dbus.Interface(icon, ITEM)
     props = dbus.Interface(icon, PROPS)
     assert props.Get(ITEM, "Status") == "Active"
-    assert props.Get(ITEM, "Title").startswith("LinuxWinamp")
-    assert props.Get(ITEM, "Id") == "linuxwinamp"
+    assert props.Get(ITEM, "Title").startswith("LinxAmp")
+    assert props.Get(ITEM, "Id") == expected_id
     assert not props.Get(ITEM, "ItemIsMenu")
-    assert Path(props.Get(ITEM, "IconName")).name == "linuxwinamp.svg"
+    assert Path(props.Get(ITEM, "IconName")).name == "linxamp.svg"
     assert Path(props.Get(ITEM, "IconName")).is_file()
     menu = dbus.Interface(bus.get_object(dest, props.Get(ITEM, "Menu")), "com.canonical.dbusmenu")
-    player = bus.get_object(MPRIS + ".linuxwinamp", "/org/mpris/MediaPlayer2")
+    player = bus.get_object(MPRIS + ".linxamp", "/org/mpris/MediaPlayer2")
     controls = dbus.Interface(player, PROPS)
 
     def state():
@@ -84,7 +97,7 @@ def check_tray(bus, watcher, report_close):
     # This is the reply AppIndicators uses to cancel the startup sequence
     # and stop allocating tokens before subsequent menu clicks.
     try:
-        tray.ProvideXdgActivationToken("linuxwinamp-private-test")
+        tray.ProvideXdgActivationToken("linxamp-private-test")
     except dbus.DBusException as error:
         assert error.get_dbus_name() == "org.freedesktop.DBus.Error.UnknownMethod"
     else:
@@ -159,25 +172,37 @@ def check_tray(bus, watcher, report_close):
 def run():
     DBusGMainLoop(set_as_default=True)
     bus = dbus.SessionBus()
-    assert not bus.name_has_owner(MPRIS + ".linuxwinamp")
+    assert not bus.name_has_owner(MPRIS + ".linxamp")
     assert not bus.name_has_owner(WATCHER)
+    bus.request_name(gnome_click.SHELL)
+    shell = Shell(bus, "/org/gnome/Shell")
+    link = gnome_click.link_path()
+    link.parent.mkdir(parents=True, exist_ok=True)
+    link.symlink_to(gnome_click.SOURCE)
     watcher = Watcher(bus)
     for late in (False, True):
+        shell.version = 2 if late else 1
         watcher.registrations.clear()
         if not late:
             bus.request_name(WATCHER)
         with subprocess.Popen(
-            [sys.executable, str(Path(__file__).with_name("linuxwinamp.py"))]
+            [sys.executable, str(Path(__file__).with_name("linxamp.py"))]
         ) as proc:
             try:
                 if late:
                     # The indicator extension can start after the player at login.
-                    wait_until(lambda: bus.name_has_owner(MPRIS + ".linuxwinamp"))
-                    player = bus.get_object(MPRIS + ".linuxwinamp", "/org/mpris/MediaPlayer2")
+                    wait_until(lambda: bus.name_has_owner(MPRIS + ".linxamp"))
+                    player = bus.get_object(MPRIS + ".linxamp", "/org/mpris/MediaPlayer2")
                     props = dbus.Interface(player, PROPS)
                     assert props.Get(MPRIS + ".Player", "PlaybackStatus") == "Stopped"
                     bus.request_name(WATCHER)
-                check_tray(bus, watcher, report_close=not late)
+                check_tray(
+                    bus,
+                    watcher,
+                    report_close=not late,
+                    expected_id="linxamp" if late else "linuxwinamp",
+                )
+                assert link.readlink() == gnome_click.SOURCE
                 assert proc.wait(5) == 0
             finally:
                 if proc.poll() is None:
@@ -188,7 +213,9 @@ def run():
 
 if __name__ == "__main__":
     if sys.argv[1:] == ["--isolated"]:
-        run()
+        with tempfile.TemporaryDirectory() as data:
+            os.environ["XDG_DATA_HOME"] = data
+            run()
     else:
         # A bus without activatable host services keeps the desktop portal
         # from mounting a document filesystem inside the disposable profile.
@@ -210,7 +237,7 @@ if __name__ == "__main__":
                 QT_QPA_PLATFORM="xcb",
                 GDK_BACKEND="x11",
                 NO_AT_BRIDGE="1",
-                LINUXWINAMP_TEST_SINK="1",
+                LINXAMP_TEST_SINK="1",
             )
             env.pop("WAYLAND_DISPLAY", None)
             try:

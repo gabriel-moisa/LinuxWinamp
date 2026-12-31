@@ -142,7 +142,7 @@ class Station(BaseHTTPRequestHandler):
         interval = 8192
         self.send_response(200)
         self.send_header("Content-Type", "audio/mpeg")
-        self.send_header("Icy-Name", "LinuxWinamp test")
+        self.send_header("Icy-Name", "LinxAmp test")
         self.send_header("Icy-MetaInt", str(interval))
         self.end_headers()
         stats["responses"] += 1

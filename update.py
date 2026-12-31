@@ -1,5 +1,5 @@
 #!/usr/bin/python3
-"""Update a LinuxWinamp checkout without changing the selected launcher or player."""
+"""Update a LinxAmp checkout without changing the selected launcher or player."""
 
 import argparse
 import hashlib
@@ -53,13 +53,13 @@ def prepare(target, folder, package_type):
                 p
                 for p in release.glob("*.pkg.tar.zst")
                 if re.fullmatch(
-                    rf"linuxwinamp-{re.escape(name)}-[1-9][0-9]*-any\.pkg\.tar\.zst", p.name
+                    rf"linxamp-{re.escape(name)}-[1-9][0-9]*-any\.pkg\.tar\.zst", p.name
                 )
             ]
             if len(files) != 1:
-                raise SystemExit(f"Expected one Arch package for LinuxWinamp {name}.")
+                raise SystemExit(f"Expected one Arch package for LinxAmp {name}.")
             return files[0]
-        return release / f"linuxwinamp_{name}_all.deb"
+        return release / f"linxamp_{name}_all.deb"
     if (ROOT / "vendor").is_dir():
         (folder / "vendor").symlink_to(ROOT / "vendor", target_is_directory=True)
     subprocess.run(["./install.sh", "--check-core"], cwd=folder, check=True)
@@ -107,7 +107,7 @@ def main():
     )
     args = parser.parse_args()
     if Path(git("rev-parse", "--show-toplevel")).resolve() != ROOT:
-        raise SystemExit("Run the updater from a Git clone of LinuxWinamp.")
+        raise SystemExit("Run the updater from a Git clone of LinxAmp.")
     branch = git("branch", "--show-current")
     if not branch:
         raise SystemExit("Detached HEAD. Select a branch with an upstream first.")
@@ -133,7 +133,7 @@ def main():
         history.check_returncode()
     for title, commit in (("Local", current), ("Upstream", target)):
         release = version(git("show", f"{commit}:packaging/control"))
-        print(f"{title}  LinuxWinamp {release} · {commit[:10]}", flush=True)
+        print(f"{title}  LinxAmp {release} · {commit[:10]}", flush=True)
     if current != target:
         print(git("log", "--oneline", "-5", f"{current}..{target}"), flush=True)
     else:
@@ -141,7 +141,7 @@ def main():
     if args.check or (current == target and not args.package_type):
         return
     with ExitStack() as stack:
-        temp = stack.enter_context(TemporaryDirectory(prefix="linuxwinamp-update-"))
+        temp = stack.enter_context(TemporaryDirectory(prefix="linxamp-update-"))
         package = prepare(target, Path(temp), args.package_type)
         out = ROOT / ".build/release"
         files = stage_package(package, out, stack) if package else ()
@@ -159,7 +159,7 @@ def main():
         if package:
             install = ["pacman", "-U"] if args.package_type == "arch" else ["apt", "install"]
             print("Install with", shlex.join(["sudo", *install, str(out / package.name)]))
-    print("Quit and reopen LinuxWinamp when ready. Launchers and playback were left unchanged.")
+    print("Quit and reopen LinxAmp when ready. Launchers and playback were left unchanged.")
 
 
 if __name__ == "__main__":

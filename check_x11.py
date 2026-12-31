@@ -6,7 +6,7 @@ import subprocess
 from PyQt6.QtCore import QPoint, QRect, Qt
 from PyQt6.QtTest import QTest
 
-from test_linuxwinamp import wait_for
+from test_linxamp import wait_for
 
 
 def pointer(*args):

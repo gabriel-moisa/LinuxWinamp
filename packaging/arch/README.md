@@ -1,13 +1,13 @@
-# LinuxWinamp for Arch Linux and CachyOS
+# LinxAmp for Arch Linux and CachyOS
 
 Run the following from the project root as a regular user. The build uses the current checkout, including local edits. It works without Git and leaves the source files untouched. The last two commands use [pacman](https://man.archlinux.org/man/pacman.8.en) to inspect the package and list its files.
 
 ```sh
 ./packaging/arch/build.sh
 cd .build/release
-sha256sum -c linuxwinamp-0.5.2-1-any.pkg.tar.zst.sha256
-pacman -Qip linuxwinamp-0.5.2-1-any.pkg.tar.zst
-pacman -Qlp linuxwinamp-0.5.2-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.6.0-1-any.pkg.tar.zst.sha256
+pacman -Qip linxamp-0.6.0-1-any.pkg.tar.zst
+pacman -Qlp linxamp-0.6.0-1-any.pkg.tar.zst
 ```
 
 An optional argument selects another output directory. The wrapper runs [makepkg](https://man.archlinux.org/man/makepkg.8.en) in a temporary directory, then copies the package and checksum to the destination. It leaves installation and dependency management to the user. [CachyOS also supports local builds with makepkg](https://wiki.cachyos.org/cachyos_basic/faq/).
@@ -15,11 +15,13 @@ An optional argument selects another output directory. The wrapper runs [makepkg
 To install the verified package locally, run the following in the same release directory. Review the pacman transaction before accepting it. The launcher test runs in a temporary profile with silent playback.
 
 ```sh
-sudo pacman -U ./linuxwinamp-0.5.2-1-any.pkg.tar.zst
-/usr/bin/linuxwinamp --status
+sudo pacman -U ./linxamp-0.6.0-1-any.pkg.tar.zst
+/usr/bin/linxamp --status
 cd ../..
 ./test-install.sh --system
 ```
+
+When upgrading from LinuxWinamp, pacman will ask to replace the old package. Accept the replacement in the same transaction. The old command and existing file associations continue to open LinxAmp. Only LinxAmp appears in the application menu.
 
 If a per-user shortcut still points to this checkout, `./install.sh --use-system` redirects its launchers to the installed package. For later builds, `./update.py --arch` uses your configured upstream commit and prints the install command after checking the checksum. On a branch without an upstream, use the local build script.
 
@@ -45,4 +47,4 @@ sudo pacman -S --needed base-devel desktop-file-utils ffmpeg gst-libav \
 
 The [shared installer](../install-tree.sh) stages the launcher, player, icons, artwork and documentation under `/usr`. It excludes build products, local data and bundled binary plugins. The package has no installation script and the launcher declares no MIME types. File associations require an explicit choice in the player.
 
-The application has no declared distribution license. The [Arch license directory](https://wiki.archlinux.org/index.php/Licenses) at `/usr/share/licenses/linuxwinamp/` contains a notice and the original ISC and MIT notices for the bundled assets.
+The application has no declared distribution license. The [Arch license directory](https://wiki.archlinux.org/index.php/Licenses) at `/usr/share/licenses/linxamp/` contains a notice and the original ISC and MIT notices for the bundled assets.

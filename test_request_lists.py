@@ -10,7 +10,7 @@ from unittest.mock import patch
 from media import DEMO
 from playback_order import PlaybackRequests, ShuffleOrder
 from state import StateStore, snapshot, validate
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 
 class TestRequestLists(unittest.TestCase):

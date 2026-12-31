@@ -1,11 +1,14 @@
 # Local checkout recipe. packaging/arch/build.sh builds in a temporary directory.
-pkgname=linuxwinamp
-pkgver=0.5.2
+pkgname=linxamp
+pkgver=0.6.0
 pkgrel=1
+provides=("linuxwinamp=$pkgver")
+conflicts=('linuxwinamp')
+replaces=('linuxwinamp')
 pkgdesc='Desktop media player with dockable panels and internet radio'
 arch=('any')
-url='https://github.com/gabriel-moisa/LinuxWinamp'
-license=('LicenseRef-LinuxWinamp' 'ISC' 'MIT')
+url='https://github.com/gabriel-moisa/LinxAmp'
+license=('LicenseRef-LinxAmp' 'ISC' 'MIT')
 depends=(
     'desktop-file-utils' 'ffmpeg' 'gst-libav' 'gst-plugins-bad' 'gst-plugins-base'
     'gst-plugins-good' 'gst-plugins-ugly' 'gstreamer' 'hicolor-icon-theme'
@@ -20,17 +23,17 @@ optdepends=(
 options=('!debug' '!strip')
 
 package() {
-    local checkout=${LINUXWINAMP_SOURCE:-"$startdir/../.."}
+    local checkout=${LINXAMP_SOURCE:-"$startdir/../.."}
     local licenses="$pkgdir/usr/share/licenses/$pkgname"
     cd "$checkout"
     if [[ $(python3 -B -c 'from launcher import VERSION; print(VERSION)') != "$pkgver" ]]; then
-        printf 'Arch version %s differs from the LinuxWinamp checkout.\n' "$pkgver" >&2
+        printf 'Arch version %s differs from the LinxAmp checkout.\n' "$pkgver" >&2
         return 1
     fi
 
     sh "$checkout/packaging/install-tree.sh" "$pkgdir"
     install -Dm644 icons/LICENSE "$licenses/LICENSE.icons"
     install -Dm644 modern_art/LICENSE "$licenses/LICENSE.modern_art"
-    printf '%s\n' 'LinuxWinamp' "$url" \
+    printf '%s\n' 'LinxAmp' "$url" \
         'No distribution license has been specified for the application.' > "$licenses/NOTICE"
 }

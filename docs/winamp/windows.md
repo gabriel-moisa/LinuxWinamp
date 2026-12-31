@@ -2,7 +2,7 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md) · [Window guide and verification steps](window-preview.md)
 
-Winamp Classic is a set of fixed bitmap surfaces. Modern and Bento use a separate freeform skin system. LinuxWinamp has a regular Qt interface and a Classic renderer. A similar layout alone says nothing about whether a particular skin package can run.
+Winamp Classic is a set of fixed bitmap surfaces. Modern and Bento use a separate freeform skin system. LinxAmp has a regular Qt interface and a Classic renderer. A similar layout alone says nothing about whether a particular skin package can run.
 
 **0.4.2 update** · [Modern Silver](../../README.md#modern-silver) uses the Classic docking engine and bundled [Winamp Modern++ artwork](../../modern_art/README.md). The [comparison guide](modern-silver.md) covers the player, drawers, WindowShade, visualizations and Library. The external Modern and Bento package formats remain unsupported.
 
@@ -27,7 +27,7 @@ Use a locally supplied archive. The [tested skins and instructions](../../README
 
 ## Classic rendering and controls
 
-Verify both pixel rendering and smooth scaling. Unrecognized artwork uses bitmap filtering. LinuxWinamp draws scalable approximations for three recognized Classic designs. See [Classic skin guide](https://winampskins.neocities.org/) and [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows).
+Verify both pixel rendering and smooth scaling. Unrecognized artwork uses bitmap filtering. LinxAmp draws scalable approximations for three recognized Classic designs. See [Classic skin guide](https://winampskins.neocities.org/) and [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

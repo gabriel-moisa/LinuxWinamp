@@ -10,9 +10,9 @@ from PyQt6.QtGui import QImage, QPainter
 import modern
 import modern_controls as controls
 import skin_render
-from modern_art import PROFILES, color, palette, prepare
+from modern_art import PROFILES, color, luminance, palette, prepare
 from skin import MODERN
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 DARK = PROFILES["Good Ol' Winamp"]
 
@@ -43,6 +43,47 @@ def bounds(image, base=None):
 
 
 class TestModernControls(WindowCase):
+    def test_hover_labels_and_buttons_share_readable_accents_in_every_theme(self):
+        image = QImage(40, 20, QImage.Format.Format_ARGB32_Premultiplied)
+        palettes = [None, *(palette(group) for group in PROFILES.values())]
+        palettes.extend(
+            ["#223344", "#050608", "#eeeeee", c]
+            for c in ("#000000", "#ffffff", "#6600ee", "#ff0077")
+        )
+        with QPainter(image) as p:
+            for colors in palettes:
+                with self.subTest(colors=colors):
+                    prepare(p, colors)
+                    fill, ink = controls.hover_colors(p)
+                    self.assertEqual((fill, ink), controls.theme_hover(colors))
+                    self.assertGreaterEqual((luminance(fill) + 0.05) / (luminance(ink) + 0.05), 7)
+                    for role in ("Buttons", "Buttons2", "TitlebarElements"):
+                        lit = controls._colors(p, role, False, True)
+                        self.assertEqual(lit[1], fill)
+                        self.assertNotEqual(lit, controls._colors(p, role, False, False))
+                        self.assertNotEqual(lit, controls._colors(p, role, True, True))
+        self.assertNotEqual(controls.theme_hover(None), controls.theme_hover(palette(DARK)))
+
+    def test_lcd_hover_survives_partial_redraw_and_clears_on_leave(self):
+        w = self.w
+        w.s.update(skin_scale=130, skin_panels=[], modern_width=620)
+        w.set_skin(MODERN)
+        main = w.desk.panels["main"]
+        main.grab()
+        for key in ("Remaining time", "Settings", "Search", "Beat", "LCD"):
+            with self.subTest(key=key):
+                main.hover_control(None)
+                idle = main.grab().toImage()
+                slot = main.controls[key][0]
+                self.assertEqual(main.hit(slot.center()), key)
+                main.hover_control(key)
+                lit = main.grab().toImage()
+                self.assertNotEqual(idle, lit)
+                main.update_display("clock")
+                self.assertEqual(main.grab().toImage(), lit)
+                main.hover_control(None)
+                self.assertEqual(main.grab().toImage(), idle)
+
     def test_slim_silver_grips_show_the_theme_accent_on_the_active_band(self):
         for theme in ({}, DARK):
             for zoom, dpr in ((1, 1), (1.3, 1), (1.5, 2)):

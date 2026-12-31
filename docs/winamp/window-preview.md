@@ -1,4 +1,4 @@
-# LinuxWinamp windows and controls
+# LinxAmp windows and controls
 
 ## Classic controls in 0.4.1
 
@@ -13,12 +13,12 @@ Version 0.3.0 includes the [Media Library](README.md#030-media-library), the ear
 
 ## Try it alongside your player
 
-With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linuxwinamp.py --preview` from the checkout or `linuxwinamp --preview` from an installed package. Skip **--preview** to use your regular player and library.
+With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linxamp.py --preview` from the checkout or `linxamp --preview` from an installed package. Skip **--preview** to use your regular player and library.
 
 Open your own `.wsz` from **Skins**, or pass its path after **--preview**. Preview mode starts with a fresh profile unless you have already used it, including with 0.3.0~dev2. **F1** identifies the preview and its display backend. **Ctrl+Q** closes it. A second launch with **--preview** addresses the same preview on a desktop session bus.
 
-* Settings, playlists and the library live under `~/.config/linuxwinamp-windows-preview/linuxwinamp/` by default. Local skins use `~/.local/share/linuxwinamp-windows-preview/linuxwinamp/skins/`. Custom XDG roots work too. The preview has its own data, configuration, state and cache directories.
-* The preview shares the desktop bus and has a separate tray icon and MPRIS name. Its media control identity is **LinuxWinamp Preview**. Your desktop chooses which player receives global media keys. Configure the optional GNOME extension from the regular player.
+* Settings, playlists and the library live under `~/.config/linxamp-windows-preview/linxamp/` by default. Local skins use `~/.local/share/linxamp-windows-preview/linxamp/skins/`. Custom XDG roots work too. The preview has its own data, configuration, state and cache directories. The [profile migration](../../README.md#settings-and-backups) for an earlier LinuxWinamp preview happens independently of the regular profile.
+* The preview shares the desktop bus and has a separate tray icon and MPRIS name. Its media control identity is **LinxAmp Preview**. Your desktop chooses which player receives global media keys. Configure the optional GNOME extension from the regular player.
 * Keep **--preview** as the first option. Launching the application normally, including after installing its Debian package, uses the regular player profile. Older builds can discard new fields. Back up the entire profile before changing versions. Editing a file’s tags still writes to that file.
 
 ## Five checks you can see
@@ -63,14 +63,14 @@ On the first load of an older custom layout, an EQ or Thinger **above 400%** wit
 * **CLASSIC-09–11, CLASSIC-13–14** cover title dimming, the shortcut bar, tooltip visibility, when playlist menus open and track numbering. The Linux shortcut actions remain documented in the [keyboard map](shortcuts.md).
 * **WIN-03, WIN-07–09** cover snap distance, independent EQ scale, always-on-top support and dragging from unused space.
 * **WIN-01–02, WIN-04–06, WIN-11–12, EDIT-03** gain regression checks for movement, docking, resizing, compact controls, screen fitting, tray restore and keyboard range selection.
-* The 27 original library and file-discovery checks are unchanged. Independent hiding of the main surface, custom skin cursors, Modern and Bento remain separate work.
+* **WIN-10** covers hiding the main player independently with **Alt+W**. [Modern Silver](modern-silver.md) is built in. External Modern and Bento skin packages and custom skin cursors remain separate work.
 
 ## Repeat the checks
 
 Use a test session and a local skin. The [window tests](../../test_windows.py), [EQ regression](../../test_docking.py) and [selection tests](../../test_selection.py) can run without a display. The [Xfce test](../../test-xfce.sh) uses a private X server. The [bus test](../../test-mpris.sh) starts the two players on a private session bus and checks remote activation, playback and separate saved playlists.
 
 ```bash
-QT_QPA_PLATFORM=offscreen LINUXWINAMP_TEST_SINK=1 dbus-run-session -- python3 -B -m unittest -v test_windows test_docking test_selection
+QT_QPA_PLATFORM=offscreen LINXAMP_TEST_SINK=1 dbus-run-session -- python3 -B -m unittest -v test_windows test_docking test_selection
 ./test-mpris.sh
 ./test-xfce.sh /path/to/your-skin.wsz
 ```

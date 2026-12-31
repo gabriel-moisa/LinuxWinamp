@@ -15,9 +15,10 @@ import themes
 from columns import FIELDS
 from media import DEMO, cover, mutagen
 from modern_art import luminance
+from modern_controls import theme_hover
 from modern_library import _palette
 from skin import MODERN
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from ui_graphics import FAMILY
 
 
@@ -524,6 +525,58 @@ class TestModernLibrary(WindowCase):
             self.assertEqual(
                 contents.search_label.palette().windowText().color().name(), ui["frame_text"]
             )
+
+    def test_hover_colors_on_buttons_and_sidebar_keep_selection_and_pressed_state(self):
+        self.songs()
+        w, c = self.w, self.panel.contents
+        # Keep the player clear of the test pointer on small offscreen desktops.
+        self.panel.desk.dock("library")
+        self.click(("kind", "audio"))
+        for name in ("Good Ol' Winamp", "Glacier"):
+            w.set_colors(name)
+            self.app.processEvents()
+            fill, _ = theme_hover(w.colors)
+            for button in (c.library, c.play, c.enqueue, c.clear, *c.tools):
+                if not button.isEnabled():
+                    continue
+                QTest.mouseMove(button, button.rect().center())
+                wait_for(button.underMouse)
+                image = button.grab().toImage()
+                self.assertEqual(image.pixelColor(3, 3).name(), fill, button.accessibleName())
+                button.setDown(True)
+                self.assertNotEqual(button.grab().toImage().pixelColor(3, 3).name(), fill)
+                button.setDown(False)
+                button.setEnabled(False)
+                self.assertNotEqual(button.grab().toImage().pixelColor(3, 3).name(), fill)
+                button.setEnabled(True)
+            nav = self.nav.viewport()
+            row = self.nav.visualItemRect(self.nav.links[("kind", "video")])
+            QTest.mouseMove(nav, row.center())
+            wait_for(nav.underMouse)
+            image = nav.grab().toImage()
+            point = QPoint(nav.width() - 6, row.center().y()) * image.devicePixelRatio()
+            self.assertEqual(image.pixelColor(point).name(), fill)
+            self.assertIs(self.nav.currentItem(), self.nav.links[("kind", "audio")])
+
+    def test_scrollbar_hover_lights_only_the_hit_arrow(self):
+        w = self.w
+        w.s["library"] = [str(self.root / f"{n}.mp3") for n in range(120)]
+        self.open()
+        self.click("Library")
+        self.panel.activateWindow()
+        self.app.processEvents()
+        bar = w.table.verticalScrollBar()
+        fill, _ = theme_hover(w.colors)
+        for y in (5, bar.height() - 6):
+            point = QPoint(3, y)
+            QTest.mouseMove(bar, point)
+            wait_for(lambda point=point: self.panel.contents.scroll_hover == (bar, point))
+            image = bar.grab().toImage()
+            z = image.devicePixelRatio()
+            self.assertEqual(image.pixelColor(point * z).name(), fill)
+            other = QPoint(3, bar.height() - 1 - y)
+            self.assertNotEqual(image.pixelColor(other * z).name(), fill)
+        self.assertEqual(bar.value(), 0)
 
     def test_custom_and_supplied_themes_keep_readable_text(self):
         custom = ("#909090", "#222222", "#242424", "#202020")

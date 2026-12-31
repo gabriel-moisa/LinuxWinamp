@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QMenu, QMessageBox
 from media import DEMO
 from request_dialog import show_requests
 from smart import PRESETS
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 def action(menu, title):
@@ -153,7 +153,7 @@ class TestSavedRequests(WindowCase):
         item = dialog.model.index(0)
         self.assertIn(w.t("Missing"), item.data())
         self.assertIn(old, item.data(Qt.ItemDataRole.ToolTipRole))
-        with patch("linuxwinamp.QFileDialog.getOpenFileName", return_value=(self.a, "")):
+        with patch("linxamp.QFileDialog.getOpenFileName", return_value=(self.a, "")):
             dialog.locate.click()
         self.assertFalse(dialog.locate.isEnabled())
         self.assertNotIn(w.t("Missing"), dialog.model.index(0).data())

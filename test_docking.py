@@ -11,7 +11,7 @@ from classic_panels import PANEL_TYPE
 from panel_layout import centered_left, fit, seam
 from skin import MODERN
 from state import valid_layout, validate
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 
 class TestFixedPanels(WindowCase):

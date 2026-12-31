@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QApplication, QMenu
 from panel_layout import extent, fit, seam, snap_target
 from skin_render import SILVER
 from state import StateStore, layout_defaults, validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestScreenFit(unittest.TestCase):

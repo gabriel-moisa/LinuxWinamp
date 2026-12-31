@@ -2,13 +2,15 @@
 
 from unittest.mock import patch
 
-from PyQt6.QtCore import QPoint, QRect, Qt
+from PyQt6.QtCore import QEvent, QPoint, QPointF, QRect, Qt
+from PyQt6.QtGui import QHoverEvent
 from PyQt6.QtTest import QTest
 
 from equalizer import PRESETS
+from modern_controls import theme_hover
 from modern_tools import album, choose_preset
 from skin import MODERN
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestModernAlbumArt(WindowCase):
@@ -74,6 +76,28 @@ class TestModernPresets(WindowCase):
         choose_preset(w)
         self.app.processEvents()
         return w.preset_window
+
+    def test_hover_preserves_the_selected_preset_and_follows_theme_changes(self):
+        dialog = self.open(130)
+        names = dialog.names
+        names.setCurrentRow(0)
+        names.scrollToTop()
+        viewport = names.viewport()
+        first, second = [names.visualItemRect(names.item(i)) for i in (0, 1)]
+        selected = viewport.grab(first).toImage()
+        for theme in ("Good Ol' Winamp", ""):
+            self.w.set_colors(theme)
+            fill, _ = theme_hover(self.w.colors)
+            # Send widget-local events so this works with a Wayland compositor.
+            viewport.setAttribute(Qt.WidgetAttribute.WA_UnderMouse)
+            self.app.sendEvent(
+                viewport, QHoverEvent(QEvent.Type.HoverMove, QPointF(second.center()), QPointF())
+            )
+            hovered = viewport.grab(second).toImage()
+            self.assertEqual(hovered.pixelColor(hovered.rect().center()).name(), fill)
+            self.assertEqual(names.currentRow(), 0)
+            self.assertEqual(viewport.grab(first).toImage(), selected)
+        dialog.reject()
 
     def test_editing_preset_bank_preserves_browsing_until_selection_is_removed(self):
         w = self.w

@@ -12,7 +12,7 @@ from media import DEMO
 from panel_layout import fit
 from skin import MODERN, MODERN_NAME, VIS_HEIGHT
 from skin_manager import show_manager
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestModernSilver(WindowCase):

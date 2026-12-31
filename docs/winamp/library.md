@@ -4,7 +4,7 @@
 
 Start with a small local collection containing two artists, two albums with the same title, a compilation, a video and an untagged track. Add a station to the playlist. The station should remain usable when the browser is restricted to local audio.
 
-Check the Linux side in [`media.py`](../../media.py), [`player.py`](../../player.py), [`columns.py`](../../columns.py), [`state.py`](../../state.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`classic.py`](../../classic.py).
+Check the Linux side in [`media.py`](../../media.py), [`player.py`](../../player.py), [`columns.py`](../../columns.py), [`state.py`](../../state.py), [`linxamp.py`](../../linxamp.py), [`classic.py`](../../classic.py).
 
 ## Collection and browsing
 
@@ -68,7 +68,7 @@ Automatic removal needs a trustworthy completed scan. Removing a watch should le
 
 ## Import, export and migration
 
-Keep database interchange distinct from importing an M3U file or copying LinuxWinamp’s private profile. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp release history](https://winampheritage.com/version-history).
+Keep database interchange distinct from importing an M3U file or copying LinxAmp’s private profile. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp release history](https://winampheritage.com/version-history).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

@@ -8,7 +8,7 @@ from PyQt6.QtWidgets import QCheckBox
 
 from media import DEMO
 from request_dialog import show_requests
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestRequestUI(WindowCase):

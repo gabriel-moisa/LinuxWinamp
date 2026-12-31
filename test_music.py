@@ -14,7 +14,7 @@ from eq_dialog import EqualizerDialog
 from media import DEMO
 from playlists import music_location, normalize, playlist_stem, read_playlist, write_playlist_copy
 from state import PlaylistCopies, StateStore, stage_playlists
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from watch_dialog import WatchDialog
 
 
@@ -49,7 +49,7 @@ class TestMusicFolder(WindowCase):
             self.assertEqual(picker.call_args.args[2], str(self.music / "O melodie.flac"))
         with patch.object(QFileDialog, "getSaveFileName", return_value=("", "")) as picker:
             for action, name in (
-                (w.export, "LinuxWinamp"),
+                (w.export, "LinxAmp"),
                 (lambda: w.convert("/volume/Album/Titlu.1.mp3"), "Titlu.1"),
                 (eq.export_current, eq.preset.currentText() + ".eqf"),
             ):
@@ -60,7 +60,7 @@ class TestMusicFolder(WindowCase):
             self.assertEqual(picker.call_args.args[2], str(self.music / "Și - Jazz"))
             w.set_skin(self.classic_skin())
             w.export(queue=True)
-            self.assertEqual(picker.call_args.args[2], str(self.music / "LinuxWinamp"))
+            self.assertEqual(picker.call_args.args[2], str(self.music / "LinxAmp"))
 
     def test_music_library_shortcut_keeps_the_queue_and_skips_playlists(self):
         w = self.w

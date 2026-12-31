@@ -12,9 +12,9 @@ from PyQt6.QtWidgets import QAbstractButton, QMenu
 import modern_presets
 from dialogs import PlayerDialog
 from media import VISUAL_MS
-from modern import label, sprite
+from modern import label, panel_box, sprite
 from modern_art import color, contrast, prepare
-from modern_controls import pill
+from modern_controls import hover_colors, pill
 from modern_effects import EFFECTS
 from modern_render import draw_trace, render_size
 from skin import MODERN_HEIGHT, MODERN_WIDTH
@@ -505,7 +505,7 @@ class Visualizer(PlayerDialog):
         super().__init__(panel.w, Qt.WindowType.Window)
         self.setAttribute(Qt.WidgetAttribute.WA_OpaquePaintEvent)
         self.panel = panel
-        self.setWindowTitle("LinuxWinamp · " + panel.describe_control("Visualizations"))
+        self.setWindowTitle("LinxAmp · " + panel.describe_control("Visualizations"))
         self.setMinimumSize(250, 126)
         self.resize(550, 310)
         self.tray_geometry = None
@@ -793,8 +793,15 @@ def draw(panel):
         name = mode(panel)
         caption = modern_presets.caption(panel) if name in modern_presets.ENGINES else w.t(name)
         area = QRect(225, y, width - 260, 16)
-        panel.control("Drawer:Preset", *area.getRect(), partial(settings, panel))
-        label(p, area, caption, 10, ink, bold=panel.hover == "Drawer:Preset")
+        down = panel.control("Drawer:Preset", *area.getRect(), partial(settings, panel))
+        highlighted = panel.hover == "Drawer:Preset" or down
+        if highlighted:
+            fill, ink = hover_colors(p)
+            p.save()
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            panel_box(p, area.adjusted(0, 1, 0, -1), fill, ink if down else None, 3)
+            p.restore()
+        label(p, area, caption, 10, ink, bold=highlighted)
         control(
             "Drawer:Settings",
             QRect(width - 30, y, 17, 16),
@@ -807,6 +814,14 @@ def draw(panel):
 def live(panel):
     p, w = panel.p, panel.w
     box = surface(panel)
+    # Clicking the picture is a shortcut. Keep its highlight at the edge,
+    # leaving video frames and visualization details unobstructed.
+    highlight = (panel.down or panel.hover) in (
+        "Drawer:Full screen",
+        "Open video",
+        "Drawer:Dock",
+        "Video",
+    )
     if w.inline_video:
         image = w.video.frame
         if not image.isNull():
@@ -821,3 +836,9 @@ def live(panel):
         label(p, box, w.t("Full screen") + "   F11", 12, "#d4e6ff")
     else:
         visual(p, panel, box)
+    if highlight:
+        p.save()
+        p.setPen(QPen(QColor(hover_colors(p)[0]), 1))
+        p.setBrush(Qt.BrushStyle.NoBrush)
+        p.drawRect(QRectF(box).adjusted(0.5, 0.5, -0.5, -0.5))
+        p.restore()

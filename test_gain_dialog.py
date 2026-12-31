@@ -10,7 +10,7 @@ from PyQt6.QtTest import QTest
 
 from gain_dialog import GainDialog
 from test_gain_scan import encode, tone
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg required for synthetic tones")

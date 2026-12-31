@@ -17,7 +17,7 @@ from player import TrackIndex
 from smart import PRESETS, argument, evaluate, group, rule, valid_view, view
 from smart_dialog import SmartEditor
 from state import defaults, snapshot, validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 NOW = 1776000000
 DAY = 86400

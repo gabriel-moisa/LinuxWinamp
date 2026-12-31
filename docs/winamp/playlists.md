@@ -2,9 +2,9 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-A saved playlist is a named snapshot. A [Smart View](library.md) is a rule that can change as the library changes. Test those separately. LinuxWinamp can also keep station labels and filter stations by country while offline.
+A saved playlist is a named snapshot. A [Smart View](library.md) is a rule that can change as the library changes. Test those separately. LinxAmp can also keep station labels and filter stations by country while offline.
 
-Check the Linux side in [`playlists.py`](../../playlists.py), [`state.py`](../../state.py), [`player.py`](../../player.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`columns.py`](../../columns.py).
+Check the Linux side in [`playlists.py`](../../playlists.py), [`state.py`](../../state.py), [`player.py`](../../player.py), [`linxamp.py`](../../linxamp.py), [`columns.py`](../../columns.py).
 
 ## Playlist management
 
@@ -31,7 +31,7 @@ Use a queue that is playing while opening or editing a different saved list. See
 
 ## Interchange
 
-The Winamp guide names the six playlist suffixes below. XSPF is an extra LinuxWinamp exchange format. An XML import extracts media locations and labels only. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp release history](https://winampheritage.com/version-history).
+The Winamp guide names the six playlist suffixes below. XSPF is an extra LinxAmp exchange format. An XML import extracts media locations and labels only. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Winamp release history](https://winampheritage.com/version-history).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |
@@ -49,7 +49,7 @@ The Winamp guide names the six playlist suffixes below. XSPF is an extra LinuxWi
 
 ## Playlist search in Modern and Bento
 
-These behaviors also have value in the LinuxWinamp regular interface. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [5.8 beta changes](https://www.neowin.net/software/winamp-58-build-3660-beta-official/).
+These behaviors also have value in the LinxAmp regular interface. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [5.8 beta changes](https://www.neowin.net/software/winamp-58-build-3660-beta-official/).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

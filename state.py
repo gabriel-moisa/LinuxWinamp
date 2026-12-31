@@ -16,6 +16,7 @@ from uuid import uuid4
 from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
 import launcher
+import profiles
 import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, import_presets, valid_gains
@@ -31,12 +32,7 @@ CATALOG_MIN = 4096
 
 
 def config_path():
-    base = Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config")
-    current = base / "linuxwinamp"
-    legacy = base / "unda"
-    if not current.exists() and legacy.is_dir():
-        return legacy / "state.json"
-    return current / "state.json"
+    return profiles.directory("XDG_CONFIG_HOME") / "state.json"
 
 
 def add_named_list(playlists, name, rows):
@@ -73,7 +69,7 @@ def stage_playlists(files):
             raise ValueError(f"Empty playlist: {path.name}")
         add_named_list(incoming["playlists"], name, rows)
     if not incoming["playlists"]:
-        raise ValueError("Usage: linuxwinamp --import-playlist FILE ...")
+        raise ValueError("Usage: linxamp --import-playlist FILE ...")
     return stage_incoming(incoming)
 
 
@@ -485,6 +481,7 @@ def validate(raw):
         and Path(record[5]).name == record[5]
         and Path(record[5]).suffix.lower() == ".wsz"
     }
+    profiles.remap_skins(state)
     state["custom_themes"] = {
         name: colors
         for name, colors in state["custom_themes"].items()

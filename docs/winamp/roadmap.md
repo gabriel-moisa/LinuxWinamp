@@ -1,14 +1,16 @@
-# LinuxWinamp release checklist
+# LinxAmp release checklist
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
-**[0.5.2](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.2)** · [Saved requests and playlist imports](#052--saved-requests-and-playlist-imports)
+**[0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · [LinxAmp and full-screen visualizations](#060--linxamp-and-full-screen-visualizations)
 
-**[0.5.1](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.1)** · [Docking and equalizer controls](#051--docking-and-equalizer-controls)
+**[0.5.2](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.2)** · [Saved requests and playlist imports](#052--saved-requests-and-playlist-imports)
 
-**[0.5.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.5.0)** · [Interface clarity, metadata and audio tools](#050--interface-clarity-metadata-and-audio-tools)
+**[0.5.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.1)** · [Docking and equalizer controls](#051--docking-and-equalizer-controls)
 
-**[0.4.5](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.4.5)** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)
+**[0.5.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.0)** · [Interface clarity, metadata and audio tools](#050--interface-clarity-metadata-and-audio-tools)
+
+**[0.4.5](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.4.5)** · [Audio associations and Modern Silver details](#045--audio-associations-and-modern-silver-details)
 
 **0.4.3 adds [visualizations and album art](#043--visualizations-and-album-art).** Try the nine built-in presets from View → Visualizations.
 
@@ -16,7 +18,9 @@
 
 **0.4.1 adds [Classic windows and skin management](#041--windows-menus-and-skins).** See the [window guide](window-preview.md) and [coverage](README.md#041-classic-windows-and-skins).
 
-**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests). Plans after 0.5.2 are tentative. A checked box means the change is implemented in the project.
+**0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests).
+
+A checked box means the change is implemented in the project. Plans after 0.6.0 are tentative.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 
@@ -130,7 +134,7 @@ See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 
 ## 0.5.2 · Saved requests and playlist imports
 
-- [x] Start new profiles in [Modern Silver](../../README.md#modern-silver) with **Good Ol' Winamp** colors and automatic zoom. Preserve the saved skin, colors and zoom on upgrade. Keep the [regular interface](../../README.md#windows) available through **Ctrl+Alt+W → LinuxWinamp**.
+- [x] Start new profiles in [Modern Silver](../../README.md#modern-silver) with **Good Ol' Winamp** colors and automatic zoom. Preserve the saved skin, colors and zoom on upgrade. Keep the [regular interface](../../README.md#windows) available through **Ctrl+Alt+W**.
 - [x] Keep the original Modern Silver EQ layout with sharper controls, live readings, wheel adjustments and the active preset. [Drawer checks](../../test_modern_eq.py)
 - [x] Match the seek and volume controls to all 66 Modern Silver color presets and custom accents in the full and compact player. [Color checks](../../test_modern_controls.py) · [Live theme changes](../../test_modern_silver.py)
 - [x] REQ-07 · Save named copies of pending requests. Restore matching occurrences on demand or optionally at startup without starting playback. [State and playback tests](../../test_request_lists.py)
@@ -139,7 +143,15 @@ See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 - [x] REQ-10 · Check pending local files in the background while the dialog is open. Locate a missing track and update its saved references. [File checks](../../test_request_files.py)
 - [x] LIST-05 · Preview a folder of playlists, including subfolders. Show skipped files, support cancellation and import only checked lists. [Import tests](../../test_playlist_folder.py)
 
-## After 0.5.2 · Proposed priorities
+## 0.6.0 · LinxAmp and full-screen visualizations
+
+- [x] Rename LinuxWinamp to LinxAmp. Keep the previous launcher command and file associations usable. Migrate settings and skins without replacing an existing LinxAmp profile. [Update guide](../../README.md#update-linxamp) · [Profile locations](../../README.md#settings-and-backups)
+- [x] Add **Pulse Ring**, **Afterglow**, **Silk**, **Waterfall**, **Warp Drive** and **Neon Peaks** to Modern Silver. Follow the audio, hold the picture on pause and settle on mute. [Live styles](visuals.md#live-styles)
+- [x] Open a full-screen visualizer on GNOME with **F11**. Keep the detached window available after **Esc**. Dock it explicitly with **Reattach Visualizer**. [Window and playback checks](../../test_modern_vis.py)
+- [x] Render at the display’s physical resolution, including 4K UHD, ultrawide and 8K. Preserve the aspect ratio and scale soft trails separately from the native waveform. [MilkDrop](../../test_milk_quality.py) · [AVS](../../test_modern_avs.py)
+- [x] Document [KDE Plasma tray controls](../../README.md#tray-clicks) on X11 and Wayland, including KWin’s handling of restored windows.
+
+## After 0.6.0 · Proposed priorities
 
 The [inventory](README.md) compares Windows Winamp with LinuxWinamp **0.2.0**. Its counts describe that baseline. The checklists above track later work. The order below is a proposal, with no assigned versions or dates.
 

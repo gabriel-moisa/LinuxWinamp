@@ -46,7 +46,9 @@ ROOT = Path(__file__).resolve().parent
 vendor = ROOT / "vendor/usr/lib"
 if vendor.exists():
     sys.path.insert(0, str(vendor / "python3/dist-packages"))
-plugins = ROOT / "vendor/linuxwinamp-gst/plugins"
+plugins = ROOT / "vendor/linxamp-gst/plugins"
+if not plugins.is_dir():
+    plugins = ROOT / "vendor/linuxwinamp-gst/plugins"
 # Old checkouts only extracted libav into the development package tree.
 if not plugins.is_dir():
     plugins = ROOT / "vendor/unda-gst/plugins"

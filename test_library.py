@@ -18,7 +18,7 @@ from library import inspect_streams
 from listening import Listening
 from media import DEMO
 from state import defaults, snapshot, validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestLibraryState(unittest.TestCase):
@@ -83,12 +83,10 @@ class TestLibraryImport(WindowCase):
             w.add_menu()
         menu = show.call_args.args[0]
         submenu = next(a.menu() for a in menu.actions() if a.text() == "Add to library")
-        with patch("linuxwinamp.QFileDialog.getExistingDirectory", return_value=str(folder)):
+        with patch("linxamp.QFileDialog.getExistingDirectory", return_value=str(folder)):
             submenu.actions()[1].trigger()
             wait_for(lambda: not w.workers)
-        with patch(
-            "linuxwinamp.QFileDialog.getOpenFileNames", return_value=([str(song), DEMO], "")
-        ):
+        with patch("linxamp.QFileDialog.getOpenFileNames", return_value=([str(song), DEMO], "")):
             submenu.actions()[0].trigger()
             wait_for(lambda: not w.workers)
         self.assertEqual(w.view, "Queue")
@@ -446,7 +444,7 @@ class TestPlayHistory(WindowCase):
             w.add([src])
             wait_for(lambda: not w.workers)
         self.assertEqual(records[src]["updated"], 1750000001)
-        with patch("linuxwinamp.time", return_value=1750000002):
+        with patch("linxamp.time", return_value=1750000002):
             w.tags_saved(src, w.info(src))
         self.assertEqual(records[src], {"added": 1750000000, "updated": 1750000002})
         self.assertEqual(self.reopen().s["statistics"], records)
@@ -501,7 +499,7 @@ class TestPlayHistory(WindowCase):
         with patch("player.time", return_value=1700000000):
             w.count_play(DEMO)
         w.switch("History")
-        with patch("linuxwinamp.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("linxamp.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             w.clear_list()
         self.assertEqual(w.s["history"], [])
         w = self.reopen()
@@ -516,10 +514,10 @@ class TestPlayHistory(WindowCase):
                     self.assertEqual(index.data(), expected)
         finally:
             time.tzset()
-        with patch("linuxwinamp.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
+        with patch("linxamp.QMessageBox.question", return_value=QMessageBox.StandardButton.No):
             w.confirm_reset_statistics()
         self.assertEqual(w.s["statistics"][DEMO]["plays"], 1)
-        with patch("linuxwinamp.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
+        with patch("linxamp.QMessageBox.question", return_value=QMessageBox.StandardButton.Yes):
             w.confirm_reset_statistics()
         self.assertEqual(w.s["statistics"], {})
         self.assertEqual(w.s["ratings"], {DEMO: 5})

@@ -236,7 +236,7 @@ def write_tags(path, changes, original, artwork=None):
         raise ValueError("Expected artwork bytes")
     info = _image_info(artwork) if artwork else None
     with tempfile.NamedTemporaryFile(
-        dir=path.parent, prefix=".linuxwinamp-", suffix=path.suffix, delete=False
+        dir=path.parent, prefix=".linxamp-", suffix=path.suffix, delete=False
     ) as copy:
         temp = Path(copy.name)
     try:

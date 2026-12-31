@@ -73,7 +73,7 @@ from tempfile import TemporaryFile
 from PyQt6 import sip
 from PyQt6.QtCore import QTimer
 from PyQt6.QtTest import QTest
-from linuxwinamp import Window, application, run_player
+from linxamp import Window, application, run_player
 from state import StateStore, config_path, defaults
 
 assert not Path("/dev/snd").exists() and os.environ["PULSE_SERVER"] == "unix:/run/test/pulse/native"
@@ -207,6 +207,6 @@ with TemporaryFile() as output:
     assert StateStore(config_path()).load()["audio_output"] == "Silent"
 PY
 echo "Private PipeWire output, stereo levels, pause, crossfade and stop passed"
-LINUXWINAMP_PRIVATE_OUTPUT=1 python3 -B -u -m unittest -v test_audio_output.TestLiveOutput
+LINXAMP_PRIVATE_OUTPUT=1 python3 -B -u -m unittest -v pipewire_checks.TestLiveOutput
 SOUND
 SANDBOX

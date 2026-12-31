@@ -4,11 +4,11 @@
 
 Use a short video with two named audio tracks and two subtitle streams, another video without audio and one audio-only file. Also test a stream with no duration. The [format matrix](formats.md) treats each container and decoder separately.
 
-Check the Linux side in [`widgets.py`](../../widgets.py), [`linuxwinamp.py`](../../linuxwinamp.py), [`media.py`](../../media.py).
+Check the Linux side in [`widgets.py`](../../widgets.py), [`linxamp.py`](../../linxamp.py), [`media.py`](../../media.py).
 
 ## Window and display preferences
 
-The 5.8 changes included switches for disabling video and entering fullscreen automatically. Most LinuxWinamp behaviors below are currently fixed. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [5.8 beta changes](https://www.neowin.net/software/winamp-58-build-3660-beta-official/).
+The 5.8 changes included switches for disabling video and entering fullscreen automatically. Most LinxAmp behaviors below are currently fixed. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [5.8 beta changes](https://www.neowin.net/software/winamp-58-build-3660-beta-official/).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |
@@ -40,7 +40,7 @@ Include a second display where available. Test both X11 and a native Wayland com
 
 ## Stream selection
 
-The following controls document LinuxWinamp’s practical equivalents. Availability in historical Winamp installations depended on the input plugin and source. See [Winamp release history](https://winampheritage.com/version-history) and [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows).
+The following controls document LinxAmp’s practical equivalents. Availability in historical Winamp installations depended on the input plugin and source. See [Winamp release history](https://winampheritage.com/version-history) and [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

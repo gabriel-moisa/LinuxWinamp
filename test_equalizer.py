@@ -22,7 +22,7 @@ from languages import LANGS
 from modern_tools import choose_preset
 from skin import MODERN
 from state import validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestPresetLibrary(unittest.TestCase):

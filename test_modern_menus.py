@@ -12,7 +12,7 @@ from media import DEMO
 from modern_art import luminance, prepare
 from modern_menus import BARS, draw_bar, open_menu, style_popup, title
 from skin import MODERN
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from ui_graphics import FAMILY, draw_caption
 
 
@@ -126,12 +126,18 @@ class TestModernMenus(WindowCase):
                 left = round((box.x() + 2) * zoom)
                 right = round((box.x() + box.width() - 2) * zoom)
                 bg = luminance(image.pixelColor(left, round(26 * zoom)))
+
+                # Headings use dark ink on the lit accent and light ink on
+                # the regular dark rail. Measure contrast in either direction.
+                def ratio(value, bg=bg):
+                    return (max(value, bg) + 0.05) / (min(value, bg) + 0.05)
+
                 peak = max(
-                    luminance(image.pixelColor(x, y))
+                    ratio(luminance(image.pixelColor(x, y)))
                     for y in range(round(20 * zoom), round(33 * zoom))
                     for x in range(left, right)
                 )
-                self.assertGreater((peak + 0.05) / (bg + 0.05), 7, (key, box))
+                self.assertGreater(peak, 7, (key, box))
         self.click(desk.panels["main"], "View")
 
     def test_menu_renders_at_physical_resolution_for_desktop_and_skin_zoom(self):

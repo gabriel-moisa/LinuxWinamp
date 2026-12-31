@@ -11,7 +11,7 @@ import themes
 from equalizer import frequencies
 from modern import panel_box, sprite
 from modern_art import color, contrast
-from modern_controls import balance_handle, eq_fader, eq_lamp, pill
+from modern_controls import balance_handle, eq_fader, eq_lamp, hover_colors, pill
 from skin import MODERN_WIDTH
 from skin_render import band_text
 from ui_graphics import display_text, draw_caption, ui_font
@@ -40,6 +40,15 @@ def change(panel, field, value):
     panel.update()
 
 
+def hover_label(panel, name, slot, ink):
+    """Highlight just the caption, leaving adjacent lamps and scales intact."""
+    if (panel.down or panel.hover) != name:
+        return ink
+    fill, text = hover_colors(panel.p)
+    panel_box(panel.p, slot, fill, None, 2)
+    return text
+
+
 def frame(panel):
     p = panel.p
     extra = panel.logical_width - MODERN_WIDTH
@@ -56,11 +65,12 @@ def frame(panel):
         pressed = panel.control(
             name, x + 1, 96, width - 3, 15, partial(change, panel, "config_tab", key)
         )
+        slot = QRect(x + 11, 99 + int(pressed), width - 22, 10)
         draw_caption(
             p,
-            QRect(x + 11, 99 + int(pressed), width - 22, 10),
+            slot,
             name.upper(),
-            ink,
+            hover_label(panel, name, slot.adjusted(-2, 0, 2, 0), ink),
             size=8.5,
             stretch=100,
         )
@@ -86,7 +96,7 @@ def level(panel, gain):
     panel.w.option("eq", [panel.s["eq"][0]] + [gain] * 10)
 
 
-def bands(panel, ink, label_ink):
+def bands(panel, ink, band_ink):
     """Use the original Modern faceplate and put crisp text back on its gradients."""
     p = panel.p
     sprite(p, "eq_bg", 17, 2)
@@ -121,17 +131,14 @@ def bands(panel, ink, label_ink):
         slot = QRect(x - 7, 82, 15, 9) if hz else QRect(92, 82, 46, 9)
         if active:
             reading = f"{short if hz else 'PRE'}  {gain:+.1f} dB"
-            p.fillRect(slot, QColor("#ffcf72"))
-        draw_caption(p, slot, short, "#18120a" if active else label_ink, size=8.5, stretch=90)
+        draw_caption(p, slot, short, hover_label(panel, name, slot, band_ink), size=8.5, stretch=90)
         eq_fader(p, x + 0.5, y, pressed=down, hovered=active, enabled=panel.s["enabled"])
     for db in (12, 0, -12):
         name = f"{db:+d} dB" if db else "0 dB"
         y = 41 - db * 30 // 12
         slot = QRect(121, y - 5, 21, 11)
         panel.control(name, 117, y - 6, 28, 12, partial(level, panel, db))
-        if hover == name:
-            panel_box(p, slot, "#ffcf72", None, 2)
-        draw_caption(p, slot, name, "#18120a" if hover == name else ink, size=8, stretch=90)
+        draw_caption(p, slot, name, hover_label(panel, name, slot, ink), size=8, stretch=90)
     return reading
 
 
@@ -167,7 +174,8 @@ def balance(panel, ink):
         draw_caption(p, QRect(x, 2, 7, 9), side, ink, size=8)
     if down or panel.hover == "Balance":
         sprite(p, "eq_balance", 30, 2, 0, 0, 2, 9, dw=51)
-        draw_caption(p, QRect(30, 2, 51, 9), f"{value:+d}%", ink, size=8.5)
+        slot = QRect(30, 2, 51, 9)
+        draw_caption(p, slot, f"{value:+d}%", hover_label(panel, "Balance", slot, ink), size=8.5)
     balance_handle(p, 56 + value * 0.27, pressed=down, hovered=panel.hover == "Balance")
 
 
@@ -243,7 +251,10 @@ def presets(panel, reading, ink):
             Qt.TextElideMode.ElideRight,
             round(66 * p.deviceTransform().m11()),
         )
-    draw_caption(p, QRect(23, 39, 67, 9), reading, ink, size=8, stretch=96)
+    slot = QRect(23, 39, 67, 9)
+    draw_caption(
+        p, slot, reading, hover_label(panel, "Preset display", slot, ink), size=8, stretch=96
+    )
     pill(
         p,
         QRect(32, 76, 51, 11),
@@ -352,7 +363,15 @@ def options(panel):
             continue
         down = panel.control(name, 36, y, 69, 9, partial(scroll_options, panel, delta))
         sx = 0 if down else 80 if name == panel.hover else 160
-        sprite(p, "options_scrollbuttons", 36, y, sx, sy, 69, 9)
+        if name == panel.hover and not down:
+            pill(
+                p,
+                QRect(36, y, 69, 9),
+                glyph="chevron-up" if delta < 0 else "chevron-down",
+                hovered=True,
+            )
+        else:
+            sprite(p, "options_scrollbuttons", 36, y, sx, sy, 69, 9)
     for row, (name, sy) in enumerate(OPTION_PAGES[top : top + OPTION_ROWS]):
         y = 20 + row * 14
         pressed = panel.control(name, 36, y, 77, 14, partial(change, panel, "config_page", name))
@@ -364,7 +383,8 @@ def options(panel):
         sprite(p, "options_buttons", 36, y + 13, sx, sy + 13, 77, 1)
         title = "VIS BUTTON" if name == "Visualizations" else name.upper()
         tint = contrast(accent, paper) if sx == 0 else ink
-        caption(p, QRect(41, y, 63, 13), title, tint, fit=True, bold=True)
+        slot = QRect(41, y, 63, 13)
+        caption(p, slot, title, hover_label(panel, name, slot, tint), fit=True, bold=True)
     for row, (name, active, action) in enumerate(option_rows(panel, page)):
         y = 16 + row * 16
         down = panel.control(name, 126, y, 136 if active is None else 181, 14, action)
@@ -387,7 +407,10 @@ def options(panel):
             if name == "Detach":
                 label += " · " + panel.describe_control("Visualizations")
             sprite(p, "options_buttons2", 126, y, 0, 100 if active else 80, 181, 13)
-            caption(p, QRect(140, y, 167, 13), label, contrast(paper, "#ffffff"), fit=True)
+            slot = QRect(140, y, 167, 13)
+            caption(
+                p, slot, label, hover_label(panel, name, slot, contrast(paper, "#ffffff")), fit=True
+            )
 
 
 def theme_names(panel):
@@ -440,8 +463,9 @@ def colors(panel):
     for row, name in enumerate(names[top : top + THEME_ROWS]):
         y = 7 + row * 13
         title = name or "Default · " + panel.w.t("Original colors")
+        key = "Theme: " + name if name else "Original colors"
         panel.control(
-            "Theme: " + name if name else "Original colors",
+            key,
             28,
             y,
             191,
@@ -453,14 +477,16 @@ def colors(panel):
         if name == panel.theme_choice:
             p.fillRect(28, y, 191, 13, palette["selectedbg"])
             ink = selected
-        caption(p, QRect(32, y, 166, 13), title, ink)
+        slot = QRect(32, y, 166, 13)
+        caption(p, slot, title, hover_label(panel, key, slot, ink))
         if name:
             for i, swatch in enumerate(colors[name]):
                 p.fillRect(200 + i * 4, y + 3, 4, 7, QColor(swatch))
     if limit:
         for y, delta in ((6, -1), (73, 1)):
+            key = "Scroll up" if delta < 0 else "Scroll down"
             pressed = panel.control(
-                "Scroll up" if delta < 0 else "Scroll down",
+                key,
                 219,
                 y,
                 13,
@@ -472,6 +498,7 @@ def colors(panel):
                 QRect(219, y, 13, 13),
                 glyph="chevron-up" if delta < 0 else "chevron-down",
                 pressed=pressed,
+                hovered=panel.hover == key,
             )
         p.fillRect(220, 19, 11, 54, QColor("#8991a4"))
         height = max(9, round(54 * THEME_ROWS / len(names)))
@@ -488,9 +515,8 @@ def colors(panel):
                 min(limit, max(0, round((pos.y() - 19 - height / 2) * limit / travel))),
             ),
         )
-        panel_box(
-            p, QRect(220, 19 + round(top * travel / limit), 11, height), "#ebedf5", "#33394a", 3
-        )
+        grip = hover_colors(p)[0] if panel.hover == "Scroll" else "#ebedf5"
+        panel_box(p, QRect(220, 19 + round(top * travel / limit), 11, height), grip, "#33394a", 3)
     custom = QRect(269, 49, 50, 14)
     down = panel.control("Custom", *custom.getRect(), partial(themes.edit, panel.w))
     pill(
@@ -504,6 +530,9 @@ def colors(panel):
         pressed = panel.control(name, x, 73, width, 13, action)
         if name == "Switch":
             pill(p, QRect(x, 73, width, 13), name, pressed=pressed, hovered=panel.hover == name)
+        elif panel.hover == name and not pressed:
+            glyph = "chevron-left" if name == "Drawer:Previous" else "chevron-right"
+            pill(p, QRect(x, 73, width, 13), glyph=glyph, hovered=True)
         else:
             sprite(p, "button_ct_switch", x, 73, sx, 20 if pressed else 0, width, 13)
 

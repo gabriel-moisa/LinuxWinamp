@@ -1,6 +1,8 @@
 # Winamp feature inventory and implementation plan
 
-**529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinuxWinamp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
+**529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
+
+**LinxAmp 0.6.0** introduces the new project name, six [live visualizations](visuals.md#live-styles) and native full-screen output up to 8K. See the [upgrade instructions](../../README.md#update-linxamp) and [release checklist](roadmap.md#060--linxamp-and-full-screen-visualizations). The tables, CSV and searchable HTML keep the original LinuxWinamp name for the 0.2.0 comparison.
 
 **Start with** [the next release checklist](roadmap.md), [the window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
@@ -58,6 +60,8 @@ The **First** group contains 27 checks. The table keeps the original implementat
 
 ### After that
 
+These were the original follow-up priorities. For the current order, see [proposed milestones](roadmap.md#after-060--proposed-priorities).
+
 * **Playlist editing.** Add a preview for missing items and duplicates, path sorting and per-entry overrides. Keep the existing **Play next** action distinct from a [separate request queue](queue.md#proposed-queue-model).
 * **Metadata and audio.** Add [batch tags, artwork and conversion profiles](tags.md), then [loudness analysis and output selection](sound.md). Share the safety and progress UI between long-running jobs.
 * **Controls and presentation.** Address [shortcut conflicts](shortcuts.md), user-configurable media bindings, output diagnostics, fullscreen visualization and the missing video preferences.
@@ -75,14 +79,14 @@ The **First** group contains 27 checks. The table keeps the original implementat
 
 ## Progress after 0.2.0
 
-The counts above describe the released package. The checkout includes [the first compatibility fixes](https://github.com/gabriel-moisa/LinuxWinamp/commit/1e62bc958b33b0bab0f469e5f4ff11e5e5c719ba) and later changes listed below. Use the [test instructions](../../README.md#verify) to reproduce the automated checks.
+The counts above describe the 0.2.0 release. The checkout includes [the first compatibility fixes](https://github.com/gabriel-moisa/LinxAmp/commit/1e62bc958b33b0bab0f469e5f4ff11e5e5c719ba) and later changes listed below. Use the [test instructions](../../README.md#verify) to reproduce the automated checks.
 
 | Checks | What changed and how it was checked |
 | --- | --- |
 | [AUDIO-04](formats.md) and [Left / Right](shortcuts.md) | Local FLAC playback now supplies the first audio frame as the seek point for time zero. A Classic keyboard test uses a generated file with a seek table and binary metadata. Seek forward and back near the start, repeat while paused and resume on the same queue item. |
 | [AUDIO-08, AUDIO-10 and CONTAINER-05](formats.md) | The file picker and folder import recognize SND, VOC, W64, ASF and M2V. Generated files played on Ubuntu 24.04 and 26.04, including audio-only ASF, ASF with video and silent M2V. A raw M2V stream may lack duration and seeking. |
-| [EDIT-03](queue.md) | [Shift+↑ and Shift+↓](https://github.com/gabriel-moisa/LinuxWinamp/commit/e2e728e77a1369ca52c56fca7ab8b36ab258247e) extend a Classic playlist selection and shrink it when the direction reverses. The [range tests](../../test_selection.py) cover scrolling, duplicate entries, filtering and the playing row. |
-| [WIN-02 and WIN-11](windows.md) | [EQ and Thinger sizing](https://github.com/gabriel-moisa/LinuxWinamp/commit/b0328e77eb16809f4f50f427e6dd9e27df4cd735) keeps a fixed panel from inheriting a tall list’s height. The [docking tests](../../test_docking.py) check all four edges, manual sizes and recovery of older layouts. A default EQ at 125% stays 344 × 145 logical pixels beside a 455 × 550 playlist when the screen allows. |
+| [EDIT-03](queue.md) | [Shift+↑ and Shift+↓](https://github.com/gabriel-moisa/LinxAmp/commit/e2e728e77a1369ca52c56fca7ab8b36ab258247e) extend a Classic playlist selection and shrink it when the direction reverses. The [range tests](../../test_selection.py) cover scrolling, duplicate entries, filtering and the playing row. |
+| [WIN-02 and WIN-11](windows.md) | [EQ and Thinger sizing](https://github.com/gabriel-moisa/LinxAmp/commit/b0328e77eb16809f4f50f427e6dd9e27df4cd735) keeps a fixed panel from inheriting a tall list’s height. The [docking tests](../../test_docking.py) check all four edges, manual sizes and recovery of older layouts. A default EQ at 125% stays 344 × 145 logical pixels beside a 455 × 550 playlist when the screen allows. |
 | [CLASSIC-10](windows.md) | The small scale button now identifies its action. A test clicks it at 100% and checks for 200%. The [window guide](window-preview.md) explains how to set its visibility. |
 | [JUMP-01 and JUMP-02](queue.md) | Restoring a Classic dialog keeps the cursor and selection direction. Type **mid**, hide, restore and type **night**. Both layouts must show **midnight**. |
 | [TRAY-01 through TRAY-03](desktop.md) | Xfce tests exercise all three buttons, menu actions, typing, a quick restart and sustained host loss. The player also recovers from loss of an XEmbed-only host on X11. The native Wayland checks used labwc with the Xfce 4.20 panel, including open Settings and detached Classic panels. |
@@ -94,7 +98,7 @@ The counts above describe the released package. The checkout includes [the first
 | --- | --- |
 | SKIN-03, SKIN-05, SKIN-06 | [Manager tests](../../test_skin_manager.py) cover folder selection, artwork preview, author details, file conflicts, replacements and safe handling of the active skin. |
 | CLASSIC-03, CLASSIC-04 | [Frame tests](../../test_classic_frames.py) cover optional artwork, transparent holes, compact controls and fractional zoom. |
-| CLASSIC-07 | [Display tests](../../test_classic_text.py) check scrolling by grapheme, fallback fonts, long durations and wider numeric fields. [Metadata tests](../../test_linuxwinamp.py) check ALAC audio bitrate against FFprobe and recover missing cached values. |
+| CLASSIC-07 | [Display tests](../../test_classic_text.py) check scrolling by grapheme, fallback fonts, long durations and wider numeric fields. [Metadata tests](../../test_linxamp.py) check ALAC audio bitrate against FFprobe and recover missing cached values. |
 | WIN-10 | [Visibility tests](../../test_main_window.py) and the [Xfce test](../../test-xfce.sh) exercise Alt+W, menu focus, restoring the player, tray clicks and panel restarts during playback. |
 
 ## 0.4.0 Playlist editing and requests
@@ -118,7 +122,7 @@ Version 0.3.0 implements all 27 checks in the **First** group, plus SMART-08 and
 
 | Scope | How to try it | Regression coverage |
 | --- | --- | --- |
-| AUDIO-08, AUDIO-10 and CONTAINER-05 | Add a folder containing SND, VOC, W64, ASF or M2V. An audio-only ASF file should play without opening a video window. | [Discovery, audio, video and arrow-key seeking](../../test_linuxwinamp.py) |
+| AUDIO-08, AUDIO-10 and CONTAINER-05 | Add a folder containing SND, VOC, W64, ASF or M2V. An audio-only ASF file should play without opening a video window. | [Discovery, audio, video and arrow-key seeking](../../test_linxamp.py) |
 | RATE-01–03 | Select tracks and use **Shift+F10 → Rating**. Show and sort the [Rating column](../../README.md#columns). Duplicate paths share stars. Favorites and tags stay separate. | [Menus, duplicate rows, sorting, restart and path repair](../../test_library.py) |
 | HIST-02–08 | Show **Play count** and **Last played**. Adjust [history settings](../../README.md#listening-history) for local files and streams. A seek skips audio without adding listening time. | [Clock thresholds, privacy, crossfades, reconnects and dates](../../test_library.py) |
 | LIB-02 and LIB-07–08 | Choose **Add → Add to library**, then filter **Library** by type, genre, artist and album. The queue stays put. | [Paused imports, linked filters, cover art and media detection](../../test_library.py) |
@@ -127,11 +131,11 @@ Version 0.3.0 implements all 27 checks in the **First** group, plus SMART-08 and
 
 ### Testing and upgrades
 
-With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linuxwinamp.py --preview` from the 0.3.0 checkout. Once installed, `linuxwinamp --preview` uses that same separate profile. The earlier 0.3.0~dev2 window preview used this location as well. A normal launch uses the existing player profile. Older builds can discard new fields, so back up the entire profile before switching back.
+With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux) available, run `./linxamp.py --preview` from the current checkout or `linxamp --preview` after installation. See the [preview profile guide](window-preview.md#try-it-alongside-your-player). A normal launch uses the existing player profile. Older builds can discard new fields, so back up the entire profile before switching back.
 
 Use `./verify.py --quick --skin /path/to/your.wsz` to run two-minute playback scenarios alongside the automated checks. The [verification guide](../../README.md#verify) describes Xfce and PipeWire options. The [upgrade check](../../packaging/check-upgrade.py) creates a disposable 0.2.0 profile with 5,000 named stations, duplicate queue entries, saved settings and non-ASCII paths. After upgrading, it verifies the previous fields and reopens the profile with a rating and a Smart View. The [desktop check](../../test-xfce.sh) covers panel restarts, Shift selection, saving a Smart View after hiding it to the tray and reviewing a missing file during playback.
 
-The next separate work includes a review for duplicate and missing playlist entries, richer metadata for Smart Views (SMART-07), batch tag editing and output selection. The remaining items in the original comparison have their own priorities.
+Later releases added [duplicate and missing entry review](queue.md), [batch tag editing](tags.md#050) and [output selection](sound.md#050). Richer metadata for Smart Views (SMART-07) remains on the [roadmap](roadmap.md#after-060--proposed-priorities).
 
 ## Which Winamp
 
@@ -147,7 +151,7 @@ The scope is the original **Windows desktop line**, including documented optiona
 
 ## How to verify and maintain the list
 
-1. Reproduce the baseline behavior with an isolated profile. Compare the linked code with the [tagged source](https://github.com/gabriel-moisa/LinuxWinamp/tree/v0.2.0) if main has changed. Distinguish reading code, testing a fixture and verifying actual hardware.
+1. Reproduce the baseline behavior with an isolated profile. Compare the linked code with the [tagged source](https://github.com/gabriel-moisa/LinxAmp/tree/v0.2.0) if main has changed. Distinguish reading code, testing a fixture and verifying actual hardware.
 2. Reference the ID in the change or test. Keep IDs stable. For follow-up work record the tested commit, platform and result separately so that the 0.2.0 baseline stays meaningful.
 3. Exercise normal and Classic views. Confirm focus, accessibility, persistence, duplicate paths, error recovery and cancellation. Test Xfce and GNOME, and distinguish X11, XWayland and native Wayland. See [desktop acceptance](desktop.md#linux-desktop-acceptance).
 4. Run [the verification suite](../../README.md#verify) and the affected acceptance checks. Use private sinks for signal measurements and loopback stations for failure tests. Record any hardware, codec or provider that remains unverified.

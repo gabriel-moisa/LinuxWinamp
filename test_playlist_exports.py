@@ -12,7 +12,7 @@ from PyQt6.QtWidgets import QFileDialog
 from media import DEMO
 from playlists import PlaylistWriter, export_list, read_playlist
 from state import PlaylistCopies
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 URL = "https://example.org/station?channel=2&name=radio"
 

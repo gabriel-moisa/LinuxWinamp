@@ -258,4 +258,4 @@ class TestBatchTags(unittest.TestCase):
         self.assertEqual(results[0].error, "Not enough free space")
         self.assertEqual(first.read_bytes(), before)
         self.assertEqual(results[1].status, "saved")
-        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.glob(".linxamp-*")))

@@ -9,17 +9,17 @@ out="${1:-.build/release}"
 version=$(awk '/^Version:/{print $2}' packaging/control)
 player_version=$(python3 -B -c 'from launcher import VERSION; print(VERSION)')
 if [ "$version" != "$player_version" ]; then
-    echo "Debian version $version differs from LinuxWinamp $player_version." >&2
+    echo "Debian version $version differs from LinxAmp $player_version." >&2
     exit 1
 fi
 stage=$(mktemp -d)
 trap 'rm -rf -- "$stage"' EXIT
 pkg="$stage/package"
-doc="$pkg/usr/share/doc/linuxwinamp"
+doc="$pkg/usr/share/doc/linxamp"
 mkdir -p "$out" "$pkg/DEBIAN"
 sh packaging/install-tree.sh "$pkg"
 {
-    printf '%s\n' 'LinuxWinamp' 'Source: https://github.com/gabriel-moisa/LinuxWinamp' \
+    printf '%s\n' 'LinxAmp' 'Source: https://github.com/gabriel-moisa/LinxAmp' \
         'No distribution license has been specified for the application.' '' 'Toolbar icons:'
     cat icons/LICENSE
     printf "\nWinamp Modern++ artwork and theme data (WACUP)\n"
@@ -30,6 +30,7 @@ sh packaging/install-tree.sh "$pkg"
     printf 'Installed-Size: %s\n' "$(du -sk "$pkg/usr" | cut -f1)"
 } >"$pkg/DEBIAN/control"
 (cd "$pkg" && find usr -type f -print0 | sort -z | xargs -0 md5sum >DEBIAN/md5sums)
-file="linuxwinamp_${version}_all.deb"
+file="linxamp_${version}_all.deb"
 dpkg-deb --root-owner-group -Zxz --build "$pkg" "$out/$file"
 (cd "$out" && sha256sum "$file" > "$file.sha256")
+sh packaging/legacy-update.sh "$PWD" "$out" "$file"

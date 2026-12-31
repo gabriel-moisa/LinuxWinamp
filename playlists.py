@@ -43,7 +43,7 @@ def playlist_stem(name):
     """Make a visible, single filename from an arbitrary saved playlist title."""
     stem = CONTROL.sub(" ", name).replace("/", "-").replace("\\", "-").strip(" .")
     # Leave room for a numbered suffix and extension on byte-limited filesystems.
-    return stem.encode("utf-8")[:200].decode("utf-8", "ignore").rstrip(" .") or "LinuxWinamp"
+    return stem.encode("utf-8")[:200].decode("utf-8", "ignore").rstrip(" .") or "LinxAmp"
 
 
 def web(src):
@@ -475,7 +475,7 @@ def write_playlist_copy(name, rows, station_names, saved, *, titles=None):
         return folder / f"{stem}{suffix}.m3u8"
 
     # Stage on the destination volume. Radio URLs can contain private tokens.
-    with tempfile.TemporaryDirectory(prefix=".linuxwinamp-", dir=folder) as directory:
+    with tempfile.TemporaryDirectory(prefix=".linxamp-", dir=folder) as directory:
         staged = Path(directory) / "playlist"
         with staged.open("w", encoding="utf-8") as output:
             os.fchmod(output.fileno(), 0o600)

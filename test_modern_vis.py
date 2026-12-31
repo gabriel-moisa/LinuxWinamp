@@ -13,10 +13,11 @@ from PyQt6.QtTest import QTest
 import modern_lcd
 import modern_vis
 from media import DEMO, VISUAL_MS
+from modern_controls import theme_hover
 from modern_effects import EFFECTS
 from skin import MODERN
 from state import validate
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestAnimation(unittest.TestCase):
@@ -240,6 +241,29 @@ class TestModernDrawer(WindowCase):
         self.assertEqual(main.hit(center), key)
         QTest.mouseClick(main, Qt.MouseButton.LeftButton, pos=center * main.scale)
         self.app.processEvents()
+
+    def test_hover_lights_preset_and_only_the_picture_edge(self):
+        main = self.open_drawer()
+        self.w.set_colors("Good Ol' Winamp")
+        fill, _ = theme_hover(self.w.colors)
+        main.hover_control(None)
+        main.grab()
+        caption = main.controls["Drawer:Preset"][0]
+        picture = main.controls["Drawer:Full screen"][0]
+        idle = main.grab(caption).toImage()
+        before = main.grab(picture).toImage()
+        main.hover_control("Drawer:Preset")
+        label = main.grab(caption).toImage()
+        self.assertNotEqual(idle, label)
+        self.assertEqual(label.pixelColor(3, label.height() // 2).name(), fill)
+        main.hover_control("Drawer:Full screen")
+        self.assertEqual(idle, main.grab(caption).toImage())
+        frame = main.grab(picture).toImage()
+        self.assertNotEqual(before, frame)
+        inside = frame.rect().adjusted(4, 4, -4, -4)
+        self.assertEqual(before.copy(inside), frame.copy(inside))
+        main.hover_control(None)
+        self.assertEqual(before, main.grab(picture).toImage())
 
     def check_fullscreen(self, popup):
         self.assertEqual(popup.windowType(), Qt.WindowType.Window)

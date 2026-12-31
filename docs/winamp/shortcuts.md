@@ -1,10 +1,10 @@
 # Winamp keyboard map
 
-[Inventory and delivery order](README.md) · [Current LinuxWinamp controls](../../README.md#familiar-controls)
+[Inventory and delivery order](README.md) · [Current LinxAmp controls](../../README.md#familiar-controls)
 
-This is a binding comparison for implementation. Read each key in the **focused window**. A key listed under Winamp is not necessarily a LinuxWinamp shortcut. Original assignments vary by plugin, release, keyboard layout and skin. The main sources are the [Winamp 5 shortcut table](https://www.mywinamp.com/winamp-5-shortcuts-hotkeys/), [another shortcut reference](https://note.com/yamazawa/n/nc015f6909e25?hl=en), [archived help](https://winampheritage.com/help) and [JTFE options](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm).
+This is a binding comparison for implementation. Read each key in the **focused window**. A key listed under Winamp is not necessarily a LinxAmp shortcut. Original assignments vary by plugin, release, keyboard layout and skin. The main sources are the [Winamp 5 shortcut table](https://www.mywinamp.com/winamp-5-shortcuts-hotkeys/), [another shortcut reference](https://note.com/yamazawa/n/nc015f6909e25?hl=en), [archived help](https://winampheritage.com/help) and [JTFE options](https://www.meggamusic.co.uk/winamp/docs/help/General_Preferences.htm).
 
-Compare the 0.2.0 handlers in [Window.shortcuts and eventFilter](../../linuxwinamp.py), [the Classic editor](../../classic_panels.py), [JumpDialog](../../jump.py) and [Video](../../widgets.py). “Same” means the main action. Verify the edge cases in the linked topic before claiming an exact match.
+For current behavior, check [Window.shortcuts and eventFilter](../../linxamp.py), [the Classic editor](../../classic_panels.py), [JumpDialog](../../jump.py) and [Video](../../widgets.py). The tables use the [0.2.0 source](https://github.com/gabriel-moisa/LinxAmp/tree/v0.2.0) as their baseline. “Same” means the main action. Verify the edge cases in the linked topic before claiming an exact match.
 
 In **0.4.1**, **Alt+W** toggles the Classic player while its tools stay open. Press it again in an open tool to bring the player back. **Ctrl+Alt+W** opens the skin menu, including **Manage skins**. The comparison below keeps the original baseline.
 
@@ -72,13 +72,13 @@ Test the keypad separately with Num Lock on and off. A platform can deliver navi
 | Ctrl+R / Ctrl+Shift+R | Reverse / randomize list order | Same for queue and named playlist, with hidden positions preserved under filtering. |
 | Q / Alt-click in JTFE | Toggle or add a request | Q physically moves or inserts a Play next item. No independent request queue. |
 
-See [Playlist Editor](queue.md), [saved lists](playlists.md) and [ratings and bookmarks](history.md). LinuxWinamp also uses Shift+F10 for the row menu, Ctrl+Shift+D for Dock all, Ctrl+F for library search and Alt+P for saved playlists. Do not assign a destructive clear command to a key already used for docking.
+See [Playlist Editor](queue.md), [saved lists](playlists.md) and [ratings and bookmarks](history.md). LinxAmp also uses Shift+F10 for the row menu, Ctrl+Shift+D for Dock all, Ctrl+F for library search and Alt+P for saved playlists. Do not assign a destructive clear command to a key already used for docking.
 
 ## Equalizer, video and visual plugins
 
-* **Classic EQ.** The [more legible EQ table](https://note.com/yamazawa/n/nc015f6909e25?hl=en) associates 1 through 0 with raising bands, Q through P with lowering them, the backtick and Tab with preamp changes, N and A with power and automatic loading, S with presets and Ctrl+Alt+S with loading. Check a reference build before binding these keys. LinuxWinamp supports keyboard increments on a focused slider, numeric entry and double-click reset. Q, S and Tab have other uses elsewhere.
+* **Classic EQ.** The [more legible EQ table](https://note.com/yamazawa/n/nc015f6909e25?hl=en) associates 1 through 0 with raising bands, Q through P with lowering them, the backtick and Tab with preamp changes, N and A with power and automatic loading, S with presets and Ctrl+Alt+S with loading. Check a reference build before binding these keys. LinxAmp supports keyboard increments on a focused slider, numeric entry and double-click reset. Q, S and Tab have other uses elsewhere.
 * **Modern Silver visualizer.** Open the drawer with Ctrl+Shift+K and press F11 for full screen. In the pop-out, Left and Right step through styles, R toggles random selection, and Esc leaves full screen. [Live styles and controls](visuals.md#live-styles)
-* **Video.** LinuxWinamp uses F or double-click for fullscreen, Escape to return, A for audio, T for subtitles and Shift+F10 for the video menu. Alt+V changes visibility. These are Linux controls, with no promise that an arbitrary Windows input plugin used the same keys.
+* **Video.** LinxAmp uses F or double-click for fullscreen, Escape to return, A for audio, T for subtitles and Shift+F10 for the video menu. Alt+V changes visibility. These are Linux controls, with no promise that an arbitrary Windows input plugin used the same keys.
 * **MilkDrop 2.** The [MilkDrop manual](https://www.geisswerks.com/hosted/milkdrop2/milkdrop.html) uses Space and Backspace for presets, H for a hard cut, R for random selection, L to load and Scroll Lock to hold the preset. Those keys belong to a focused visualization host. They must not override ordinary playback when the player has focus.
 
 ## Focus regression sequence

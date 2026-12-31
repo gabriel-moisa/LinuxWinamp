@@ -10,7 +10,7 @@ from PyQt6.QtWidgets import QApplication
 
 from media import DEMO
 from state import layout_defaults
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 
 class TestMainWindow(WindowCase):

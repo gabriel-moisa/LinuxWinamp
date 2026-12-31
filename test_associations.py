@@ -17,7 +17,7 @@ from association_dialog import CHECKED, UNCHECKED, AssociationDialog, show_assoc
 from dialogs import PlayerDialog
 from languages import LANGS
 from state import validate
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 
 class DesktopDefaults(unittest.TestCase):
@@ -26,22 +26,31 @@ class DesktopDefaults(unittest.TestCase):
         self.assertCountEqual(types, launcher.MIME_TYPES)
         self.assertFalse(any(mime.startswith("x-scheme-handler/") for mime in types))
         self.assertTrue({"application/octet-stream", "inode/directory"}.isdisjoint(types))
-        self.assertNotIn("MimeType=", launcher.desktop_entry("/usr/bin/linuxwinamp"))
+        self.assertNotIn("MimeType=", launcher.desktop_entry("/usr/bin/linxamp"))
         self.assertFalse(validate({"association_prompt_seen": "yes"})["association_prompt_seen"])
         self.assertFalse(validate({"lang": "en"})["association_prompt_seen"])
 
     def test_only_exact_old_installer_entries_are_upgradeable(self):
-        source = Path("/example/My Player/linuxwinamp.py")
-        current = launcher.desktop_entry(str(source))
-        old = current.replace(
+        source = Path("/example/My Player/linxamp.py")
+        legacy = source.with_name("linuxwinamp.py")
+        old = (
+            launcher.desktop_entry(str(legacy))
+            .replace("LinxAmp", "LinuxWinamp")
+            .replace("Icon=linxamp-bolt", "Icon=linuxwinamp-bolt")
+            .replace("StartupWMClass=linxamp", "StartupWMClass=linuxwinamp")
+        )
+        with_types = old.replace(
             "Keywords=", "MimeType=" + ";".join(launcher.MIME_TYPES) + ";\nKeywords="
         )
         with tempfile.TemporaryDirectory() as home:
             entry = Path(home) / "linuxwinamp.desktop"
-            for entry_text in (current, old):
+            for entry_text in (old, with_types):
                 for prefix in ("", "LinuxWinamp;"):
                     entry.write_text(entry_text.replace("Keywords=", "Keywords=" + prefix))
                     install_deps.check_menu(entry, source)
+            for hidden in (False, True):
+                entry.write_text(launcher.desktop_entry(str(source), legacy=hidden))
+                install_deps.check_menu(entry, source)
             entry.write_text(old + "# personal menu\n")
             with self.assertRaises(SystemExit):
                 install_deps.check_menu(entry, source)

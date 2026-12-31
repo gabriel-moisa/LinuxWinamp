@@ -2,9 +2,9 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-The reference is the Winamp main window, including Classic controls. Here “playlist” means the current list under playback. LinuxWinamp labels it **Queue**. A separate list of one-off requests is covered under [Jump to File](queue.md).
+The reference is the Winamp main window, including Classic controls. Here “playlist” means the current list under playback. LinxAmp labels it **Queue**. A separate list of one-off requests is covered under [Jump to File](queue.md).
 
-Check the Linux side in [`linuxwinamp.py`](../../linuxwinamp.py), [`player.py`](../../player.py), [`playback_order.py`](../../playback_order.py), [`media.py`](../../media.py), [`classic_panels.py`](../../classic_panels.py).
+Check the Linux side in [`linxamp.py`](../../linxamp.py), [`player.py`](../../player.py), [`playback_order.py`](../../playback_order.py), [`media.py`](../../media.py), [`classic_panels.py`](../../classic_panels.py).
 
 ## Open, add and hand off
 

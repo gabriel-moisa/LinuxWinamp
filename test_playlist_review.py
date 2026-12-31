@@ -12,7 +12,7 @@ from PyQt6.QtTest import QTest
 import playlist_review
 from media import DEMO, TagCache, metadata
 from playlist_review import refresh_selected, review
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 from watched import folder
 
 STREAM = "https://example.invalid/live"

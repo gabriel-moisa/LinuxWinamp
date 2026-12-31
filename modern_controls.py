@@ -7,20 +7,46 @@ from PyQt6.QtGui import QColor, QFontMetricsF, QPainter, QPen, QRadialGradient
 from PyQt6.QtSvg import QSvgRenderer
 
 from media import ROOT
-from modern_art import color, contrast, luminance
+from modern_art import PALETTES, color, contrast, luminance
 from skin_render import gradient
 from themes import blend
 from ui_graphics import WINDOW, draw_caption, symbol, ui_font
 
 
+@lru_cache(maxsize=256)
+def _hover(accent):
+    # A lit face in the same hue as the slider. Keep small labels legible
+    # even with a black, white or highly saturated custom accent.
+    fill = accent
+    ink = "#090e18"
+    for step in (0.18, 0.32, 0.46, 0.60, 0.74):
+        fill = blend(accent, "#ffffff", step)
+        if (luminance(fill) + 0.05) >= 7 * (luminance(ink) + 0.05):
+            break
+    return fill, ink
+
+
+def hover_colors(p):
+    """Accent and text for a prepared Modern Silver painter."""
+    return _hover(_slider_accent(p))
+
+
+def theme_hover(colors):
+    """Use the same accent in Qt widgets that do not have a skin painter."""
+    groups = PALETTES.get(tuple(colors), {}) if colors else {}
+    accent = colors[3] if colors and not groups else color(groups, "ProgressBar", "#5681d4")
+    return _hover(accent)
+
+
+def _lit_face(accent):
+    fill, ink = _hover(accent)
+    return blend(fill, "#ffffff", 0.65), fill, blend(fill, ink, 0.22)
+
+
 def _colors(p, role, pressed, hovered):
-    groups = getattr(p, "modern_groups", {})
     if hovered and not pressed:
-        hover = {"Buttons": "ButtonsHover", "Buttons2": "ButtonsHover2"}.get(role)
-        if hover in groups:
-            role = hover
-        else:
-            return tuple(color(groups, role, c) for c in ("#ffffff", "#f7faff", "#b6c8ef"))
+        return _lit_face(_slider_accent(p))
+    groups = getattr(p, "modern_groups", {})
     tones = ("#9098a9", "#c5cad6", "#f7f9ff") if pressed else ("#ffffff", "#e7eaf0", "#acb2c0")
     return tuple(color(groups, role, c) for c in tones)
 
@@ -46,12 +72,16 @@ def _face(p, box, role, pressed, hovered, *, radius=None):
 
 @lru_cache(maxsize=1)
 def _logo():
-    return QSvgRenderer(str(ROOT / "linuxwinamp.svg"))
+    return QSvgRenderer(str(ROOT / "linxamp.svg"))
 
 
 def bolt(p, x, y, pressed, hovered):
     # Keep the application mark clear of the diagonal resize grip.
     box = QRectF(x, y, 18, 18)
+    if hovered and not pressed:
+        p.setPen(Qt.PenStyle.NoPen)
+        p.setBrush(QColor(hover_colors(p)[0]))
+        p.drawRoundedRect(box, 4, 4)
     inset = 1 if pressed else -0.5 if hovered else 0
     _logo().render(p, box.adjusted(inset, inset, -inset, -inset))
 
@@ -116,6 +146,7 @@ def _slider_accent(p):
 @lru_cache(maxsize=256)
 def _slider_colors(accent, pressed, hovered):
     # Keep the direction of the bevel visible even on near-black or white themes.
+    raw = accent
     if luminance(accent) < 0.16:
         accent = blend(accent, "#ffffff", 0.32)
     dark = "#080d19"
@@ -123,7 +154,7 @@ def _slider_colors(accent, pressed, hovered):
     if pressed:
         tones = (blend(accent, dark, 0.46), blend(accent, dark, 0.12), rail[0])
     elif hovered:
-        tones = (blend(accent, "#ffffff", 0.86), rail[0], rail[1])
+        tones = _lit_face(raw)
     else:
         tones = (blend(accent, "#ffffff", 0.68), accent, blend(accent, dark, 0.36))
     edge = blend(accent, dark, 0.84)
@@ -235,7 +266,7 @@ def transport(p, rect, glyph, *, pressed=False, hovered=False, active=False):
     shadow = blend(rim, "#000212", 0.76)
     edge = blend(rim, "#ffffff", 0.33)
     if hovered and not pressed:
-        edge = color(groups, "ButtonGlow", "#7bb3ff")
+        edge = hover_colors(p)[0]
     p.setPen(Qt.PenStyle.NoPen)
     p.setBrush(gradient(-13.5, 27, shadow, rim, edge))
     p.drawEllipse(QRectF(-13.5, -13.5, 27, 27))

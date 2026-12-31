@@ -5,8 +5,10 @@ import {Extension} from 'resource:///org/gnome/shell/extensions/extension.js';
 import * as Main from 'resource:///org/gnome/shell/ui/main.js';
 
 const WATCHER = 'org.kde.StatusNotifierWatcher';
+// The player and Shell may be updated on different logins.
+const PLAYERS = new Set(['linxamp', 'linuxwinamp']);
 
-export default class LinuxWinampClick extends Extension {
+export default class LinxAmpClick extends Extension {
     enable() {
         this._icons = new Map();
         this._subscription = Gio.DBus.session.signal_subscribe(
@@ -20,7 +22,7 @@ export default class LinuxWinampClick extends Extension {
             if (!key.startsWith('appindicator-') || !icon || this._icons.has(icon))
                 continue;
             const item = icon._indicator;
-            if (!item?.busName || (item.id && item.id !== 'linuxwinamp'))
+            if (!item?.busName || (item.id && !PLAYERS.has(item.id)))
                 continue;
 
             // The host can publish a new icon before its D-Bus properties arrive.
@@ -36,7 +38,7 @@ export default class LinuxWinampClick extends Extension {
     }
 
     _bind(icon, item, signals) {
-        if (item.id !== 'linuxwinamp') {
+        if (!PLAYERS.has(item.id)) {
             this._forget(icon);
             return;
         }

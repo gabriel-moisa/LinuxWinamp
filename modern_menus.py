@@ -8,6 +8,7 @@ from PyQt6.QtGui import QColor, QFont, QFontMetricsF, QPainter
 from PyQt6.QtWidgets import QMenu
 
 from modern_art import blit, color, contrast, luminance, pix
+from modern_controls import hover_colors, theme_hover
 from playlists import web
 from ui_graphics import FAMILY, draw_caption, ui_font
 
@@ -43,9 +44,9 @@ def title(w, label):
 
 def style_popup(menu, panel):
     """Keep the original compact popup spacing, including nested menus."""
-    bg, selected, text = (panel.w.colors or ("#7f8795", "#1c3d7d", "#ffffff"))[:3]
+    bg, _, text = (panel.w.colors or ("#7f8795", "#1c3d7d", "#ffffff"))[:3]
     ink = contrast(bg, text) if panel.w.colors else text
-    active = contrast(selected, text)
+    selected, active = theme_hover(panel.w.colors)
     z = panel.scale
     right = 60 if isinstance(menu, _Popup) and menu.label == "View" else 17
     menu.setFont(ui_font(12 * z))
@@ -62,10 +63,10 @@ def style_popup(menu, panel):
     """)
 
 
-def _highlight(p, rect, down):
+def _highlight(p, rect):
     # Three fixed-height slices keep the corners intact on translated menus.
     sheet = "window/menu_elements.png"
-    y = 40 if down else 20
+    y = 40
     blit(p, sheet, rect.x(), 18, 31, y, 4, 16)
     blit(p, sheet, rect.x() + 4, 18, 35, y, 44, 16, dw=rect.width() - 7)
     blit(p, sheet, rect.right() - 2, 18, 79, y, 3, 16)
@@ -147,10 +148,12 @@ def draw_bar(panel):
         rect = QRect(x, 18, int(width * scale), 16)
         panel.control(key, *rect.getRect(), partial(open_menu, panel, name))
         foreground = ink
-        if key == (active or panel.hover):
-            _highlight(p, rect, key == active)
-            bg = "#b9bfcb" if key == active else "#efeff2"
-            foreground = _bar_ink(p.modern_groups, bg, original)
+        if key == active:
+            _highlight(p, rect)
+            foreground = _bar_ink(p.modern_groups, "#b9bfcb", original)
+        elif not active and key == panel.hover:
+            fill, foreground = hover_colors(p)
+            p.fillRect(rect.adjusted(1, 1, -1, -1), QColor(fill))
         _heading(p, rect, text, foreground, english)
         x += rect.width()
     p.restore()
@@ -386,7 +389,7 @@ def _help(panel, menu):
     from modern import about
 
     panel.w.fill(menu, [("Shortcuts", panel.w.help, "F1")])
-    menu.addAction("LinuxWinamp…", partial(about, panel))
+    menu.addAction("LinxAmp…", partial(about, panel))
 
 
 _MENUS = {

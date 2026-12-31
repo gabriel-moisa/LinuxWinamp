@@ -128,10 +128,10 @@ def main():
     if skin:
         modes.extend(["classic", "shaded", "detached"])
     modes.append("minimized")
-    with tempfile.TemporaryDirectory(prefix="linuxwinamp-soak-") as temp, ExitStack() as fixtures:
+    with tempfile.TemporaryDirectory(prefix="linxamp-soak-") as temp, ExitStack() as fixtures:
         os.environ.update(
             QT_QPA_PLATFORM="offscreen",
-            LINUXWINAMP_TEST_SINK="1",
+            LINXAMP_TEST_SINK="1",
             HOME=temp,
             XDG_CONFIG_HOME=temp,
             XDG_DATA_HOME=temp + "/data",
@@ -143,7 +143,7 @@ def main():
         )
         from PyQt6.QtCore import Qt, QTimer
 
-        from linuxwinamp import Window, application, run_player
+        from linxamp import Window, application, run_player
         from media import DEMO
 
         radio = args.hls or args.icy
@@ -197,11 +197,7 @@ def main():
                 title = info["title"]
                 if title.startswith("Piesă ") and title != last_title:
                     radio_stats["titles"] += 1
-                elif (
-                    args.icy
-                    and title == "LinuxWinamp test"
-                    and last_title in ("Piesă 2", "Piesă 6")
-                ):
+                elif args.icy and title == "LinxAmp test" and last_title in ("Piesă 2", "Piesă 6"):
                     if info.get("artist"):
                         errors.append("Previous artist still shown during station break")
                     radio_stats["title_resets"] += 1

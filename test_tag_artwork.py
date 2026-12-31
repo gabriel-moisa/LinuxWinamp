@@ -226,7 +226,7 @@ class TestTagArtwork(unittest.TestCase):
                     with self.assertRaises(ValueError):
                         write_tags(path, {"title": "changed"}, before, data)
                 self.assertEqual(path.read_bytes(), original)
-        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.glob(".linxamp-*")))
 
     def test_failed_read_back_copy_and_conflict_leave_original_intact(self):
         path = self.sample("mp3")
@@ -253,7 +253,7 @@ class TestTagArtwork(unittest.TestCase):
         with self.assertRaises(TAG_ERRORS):
             write_tags(path, {}, signature(path), self.png)
         self.assertEqual(path.read_bytes(), b"broken")
-        self.assertFalse(list(self.root.glob(".linuxwinamp-*")))
+        self.assertFalse(list(self.root.glob(".linxamp-*")))
 
     def test_hardlink_and_permission_guards(self):
         path = self.sample("flac")

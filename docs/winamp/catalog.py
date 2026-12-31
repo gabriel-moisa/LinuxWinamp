@@ -10,7 +10,7 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 PROJECT = HERE.parents[1]
-BASE = "https://github.com/gabriel-moisa/LinuxWinamp/blob/main/docs/winamp/"
+BASE = "https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/"
 STATES = ("Available", "Linux", "Partial", "Missing", "Unverified")
 PLANS = ("Keep", "First", "Next", "Later", "Study", "Archive")
 FIELDS = (
@@ -75,10 +75,18 @@ def inventory():
             raise ValueError(f"Check title for {name}")
         rows = []
         section = ""
+        in_inventory = False
         for number, line in enumerate(files[name].splitlines(), 1):
             if line.startswith("## "):
                 section = line[3:]
-            if not line.startswith("| ") or line.startswith(("| ID |", "| --- |")):
+            # Guides also contain ordinary tables, e.g. the live visualization styles.
+            if not line.startswith("| "):
+                in_inventory = False
+                continue
+            if line.startswith("| ID |"):
+                in_inventory = True
+                continue
+            if not in_inventory or line.startswith("| --- |"):
                 continue
             fields = line.removeprefix("| ").removesuffix(" |").split(" | ")
             if not section or len(fields) != 6 or not all(fields) or not line.endswith(" |"):

@@ -384,7 +384,7 @@ class BatchConversion(QThread):
             target = folder / dest.name
             if os.path.lexists(target):
                 return outcome("skipped", "File already exists")
-            with tempfile.TemporaryDirectory(prefix=".linuxwinamp-", dir=folder) as temp:
+            with tempfile.TemporaryDirectory(prefix=".linxamp-", dir=folder) as temp:
                 output = Path(temp) / ("audio." + profile["format"])
                 seconds, fields, cover = _source(str(src), warnings)
                 self.progress.emit(index, 0)

@@ -13,7 +13,7 @@ from modern_menus import open_menu
 from playlist_folder import FolderPreview, scan
 from skin import MODERN
 from state import StateStore
-from test_linuxwinamp import WindowCase, wait_for
+from test_linxamp import WindowCase, wait_for
 
 STATION = "https://radio.example.invalid/live"
 ACTION = "Import playlist folder"
@@ -33,7 +33,7 @@ class TestPlaylistFolder(WindowCase):
 
     def choose(self):
         with patch(
-            "linuxwinamp.QFileDialog.getExistingDirectory", return_value=str(self.folder)
+            "linxamp.QFileDialog.getExistingDirectory", return_value=str(self.folder)
         ) as picker:
             dialog = self.w.choose_playlist_folder()
         picker.assert_called_once_with(self.w, self.w.t(ACTION), str(self.root / "Music"))
@@ -185,7 +185,7 @@ class TestPlaylistFolder(WindowCase):
             menu = execution.call_args.args[0]
             actions = {action.text(): action for action in menu.actions()}
             self.assertIn("Import playlists", actions)
-            with patch("linuxwinamp.QFileDialog.getExistingDirectory", return_value="") as picker:
+            with patch("linxamp.QFileDialog.getExistingDirectory", return_value="") as picker:
                 actions[ACTION].trigger()
                 picker.assert_called_once()
             self.assertFalse(w.workers)

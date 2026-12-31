@@ -8,7 +8,7 @@ from PyQt6.QtTest import QTest
 
 from equalizer import frequencies
 from skin import MODERN
-from test_linuxwinamp import WindowCase
+from test_linxamp import WindowCase
 
 SHIFT = Qt.KeyboardModifier.ShiftModifier
 CTRL = Qt.KeyboardModifier.ControlModifier

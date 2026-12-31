@@ -6,9 +6,11 @@ from pathlib import Path
 
 from linux_session import desktop_name
 
+# Keep the existing opt-in and disabled lists intact across the rename.
 UUID = "linuxwinamp-click@gabriel-moisa.github.io"
 SHELL = "org.gnome.Shell"
 SOURCE = Path(__file__).resolve().with_name("gnome")
+LEGACY_PACKAGE = Path("/usr/share/linuxwinamp/gnome")
 
 
 def link_path():
@@ -18,13 +20,32 @@ def link_path():
     return data / "gnome-shell" / "extensions" / UUID
 
 
+def _owns_link(path):
+    if not path.is_symlink():
+        return False
+    target = path.readlink()
+    if target == SOURCE:
+        return True
+    # Package upgrades preserve the old directory and link the two files.
+    # Leave unrelated checkouts and broken links alone.
+    if target == LEGACY_PACKAGE:
+        try:
+            return all(
+                (target / file).samefile(SOURCE / file)
+                for file in ("metadata.json", "extension.js")
+            )
+        except OSError:
+            pass
+    return False
+
+
 def preference():
     """Return the requested setting for the next login, or None for a foreign link."""
     try:
         path = link_path()
         if not path.is_symlink():
             return None if path.exists() else False
-        if path.readlink() != SOURCE:
+        if not _owns_link(path):
             return None
         from gi.repository import Gio
 
@@ -39,22 +60,49 @@ def preference():
         return None
 
 
+def _extension_info(timeout):
+    import dbus
+
+    bus = dbus.SessionBus()
+    shell = bus.get_object(bus.get_name_owner(SHELL), "/org/gnome/Shell", introspect=False)
+    return dbus.Interface(shell, SHELL + ".Extensions").GetExtensionInfo(UUID, timeout=timeout)
+
+
+def legacy_click():
+    """A running Shell can still have v1 loaded after an in-place upgrade."""
+    import dbus
+
+    try:
+        path = link_path()
+        if not path.is_symlink() and not path.exists():
+            return False
+        try:
+            info = _extension_info(0.25)
+        except dbus.DBusException:
+            info = None
+        if info:
+            return info.get("state") == 1 and info.get("version") == 1
+        # At login the player can start before Shell has loaded extensions.
+        metadata = json.loads((path / "metadata.json").read_text())
+        return metadata["uuid"] == UUID and metadata["version"] == 1
+    except (OSError, KeyError, TypeError, ValueError):
+        return False
+
+
 def status():
     if desktop_name() != "gnome":
         return ""
     try:
         path = link_path()
         if not path.is_symlink() and not path.exists():
-            return "optional · linuxwinamp --enable-tray-click"
+            return "optional · linxamp --enable-tray-click"
         if path.is_symlink() and not path.exists():
             return f"broken link · {path} -> {path.readlink()}"
         import dbus
     except (ImportError, OSError, ValueError):
         return "unavailable"
     try:
-        bus = dbus.SessionBus()
-        shell = bus.get_object(SHELL, "/org/gnome/Shell", introspect=False)
-        info = dbus.Interface(shell, SHELL + ".Extensions").GetExtensionInfo(UUID, timeout=1)
+        info = _extension_info(1)
     except dbus.DBusException:
         return "could not query GNOME Shell"
     if not info:
@@ -65,7 +113,7 @@ def status():
 
 def configure_link(path, settings, enable):
     """Change only this checkout's link and the matching extension ID."""
-    ours = path.is_symlink() and path.readlink() == SOURCE
+    ours = _owns_link(path)
     if not ours and (path.is_symlink() or path.exists()):
         raise ValueError(f"Another installation owns {path}. No changes made.")
     if enable:
@@ -144,8 +192,8 @@ def configure(enable):
         print(f"GNOME tray click setup failed. {error}")
         return 1
     if enable:
-        print(f"LinuxWinamp Tray Click enabled for this user · {path}")
+        print(f"LinxAmp Tray Click enabled for this user · {path}")
         print(status())
     else:
-        print("LinuxWinamp Tray Click disabled for this user.")
+        print("LinxAmp Tray Click disabled for this user.")
     return 0

@@ -7,7 +7,7 @@ from PyQt6.QtGui import QColor, QFont, QPainter, QPainterPath, QPen, QRegion
 
 import modern_lcd
 from modern_art import blit, color, contrast, pix
-from modern_controls import bolt, pill, slider_handle, transport, window_button
+from modern_controls import bolt, hover_colors, pill, slider_handle, transport, window_button
 from skin import MODERN_HEIGHT, MODERN_WIDTH
 from skin_render import SEGMENTS, gradient
 from ui_graphics import draw_caption, symbol, ui_font
@@ -35,7 +35,7 @@ def titlebar(panel):
     blit(p, sheet, width - 10, 0, 43, 0, 10, 18)
     main = panel.key == "main"
     name = {
-        "main": "LinuxWinamp",
+        "main": "LinxAmp",
         "playlist": "PLAYLIST EDITOR",
         "library": "MEDIA LIBRARY",
         "eq": "EQUALIZER",
@@ -266,8 +266,8 @@ def about(panel):
 
     QMessageBox.about(
         panel.window(),
-        "LinuxWinamp",
-        f"LinuxWinamp {VERSION}\n\nModern Silver · Winamp Modern++\nSven Kistner, Eris Lund, mirzi\nWACUP · MIT License",
+        "LinxAmp",
+        f"LinxAmp {VERSION}\n\nModern Silver · Winamp Modern++\nSven Kistner, Eris Lund, mirzi\nWACUP · MIT License",
     )
 
 
@@ -321,15 +321,10 @@ def readouts(p, info, settings, *, hovered=None, pressed=None):
         down = pressed == name
         lit = hovered == name or down
         p.setOpacity(1 if lit or active else 0.28)
+        fg = ink
         if lit:
-            panel_box(
-                p,
-                rect.adjusted(0.5, 0.5, -0.5, -0.5),
-                ink if down else Qt.BrushStyle.NoBrush,
-                ink,
-                2,
-            )
-        fg = digits_ink if down else ink
+            fill, fg = (ink, digits_ink) if down else hover_colors(p)
+            panel_box(p, rect.adjusted(0.5, 0.5, -0.5, -0.5), fill, None, 2)
         if glyph:
             symbol(p, glyph, rect.center(), 10 if lit else 11, fg)
         else:
@@ -368,6 +363,26 @@ def screen(panel):
     modern_lcd.controls(panel)
 
 
+def display_feedback(panel, p):
+    # Apply this after the animated fields have been composited. An inset
+    # outline leaves the timer, title and analyzer readable during playback.
+    name = panel.down or panel.hover
+    if (
+        name not in ("Remaining time", "Settings", "Search", "LCD", "Beat")
+        or name not in panel.controls
+    ):
+        return
+    rect = QRectF(panel.controls[name][0]).adjusted(0.5, 0.5, -0.5, -0.5)
+    p.save()
+    p.setRenderHint(QPainter.RenderHint.Antialiasing)
+    fill = QColor(hover_colors(p)[0])
+    p.setPen(QPen(fill, 1))
+    fill.setAlpha(63 if panel.down else 28)
+    p.setBrush(fill)
+    p.drawRoundedRect(rect, 2, 2)
+    p.restore()
+
+
 def player_frame(panel):
     p = panel.p
     width = panel.logical_width
@@ -390,6 +405,9 @@ def player_frame(panel):
     ink = contrast(bg, original)
     # Cover the lettering baked into the sheet with the adjacent blank gradient.
     blit(p, "window/main2.png", width - 74, 141, 139, 11, 3, 7, dw=29)
+    if panel.hover == "Config" and not pressed:
+        fill, ink = hover_colors(p)
+        panel_box(p, QRect(width - 77, 140, 35, 9), fill, None, 2)
     draw_caption(p, QRect(width - 76, 141, 33, 7), "CONFIG", ink)
     # Paint the complete button last. At fractional scale the rail's edge
     # can otherwise bleed into the bevel and the tip of the arrow.
