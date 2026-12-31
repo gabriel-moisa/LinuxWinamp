@@ -73,6 +73,22 @@ class TestLiveOutput(unittest.TestCase):
         self.addCleanup(self.engine.stop)
         self.addCleanup(self.engine.close_output)
 
+    def test_output_buffer_on_auto_and_explicit_device(self):
+        for device, milliseconds in (("", 50), ("Second", 500)):
+            with self.subTest(device=device):
+                self.settings["output_buffer"] = milliseconds
+                self.assertTrue(self.engine.set_output(device))
+                self.engine.start(DEMO)
+                self.wait(
+                    lambda device=device: (
+                        self.engine.position > 0.1 and self.inputs() == [device or "Silent"]
+                    )
+                )
+                sink = audio_output.pulse_sink(self.engine.current.audio)
+                self.assertEqual(sink.props.buffer_time, milliseconds * 1000)
+                self.assertEqual(sink.props.latency_time, min(10000, milliseconds * 100))
+                self.engine.stop()
+
     def test_switch_while_playing_and_paused_then_unplug(self):
         engine = self.engine
         engine.start(DEMO)

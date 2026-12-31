@@ -1,6 +1,7 @@
 """Validated, local-only Smart Views. All values in a rule are literal data."""
 
 import operator
+import os
 import re
 from datetime import date
 
@@ -11,8 +12,19 @@ MAX_RULES = 12
 MAX_NAME = 80
 MAX_TEXT = 512
 FIELDS = {key: title for key, title in COLUMNS.items() if key != "number"}
-FIELDS.update(path="Path", year="Year")
-NUMBERS = {"rating", "plays", "length", "bitrate", "tracknumber", "discnumber", "year"}
+FIELDS.update(
+    path="Path",
+    year="Year",
+    location="Location",
+    codec="Codec",
+    filesize="File size (bytes)",
+    lossless="Lossless",
+    composer="Composer",
+    podcast="Podcast",
+    podcasturl="Podcast feed",
+    podcastid="Episode ID",
+)
+NUMBERS = {"rating", "plays", "length", "bitrate", "tracknumber", "discnumber", "year", "filesize"}
 MEDIA = {"": "All media", "audio": "Audio", "video": "Video", "stream": "Streams"}
 MODES = {"all": "Match all", "any": "Match any"}
 TEXT_OPS = {
@@ -46,6 +58,8 @@ DIGITS = re.compile(r"[0-9]{1,10}")
 
 
 def operations(field):
+    if field == "lossless":
+        return {"yes": "Yes", "no": "No", "empty": "Is empty"}
     if field in DATES:
         return DATE_OPS
     if field in NUMBERS:
@@ -100,9 +114,9 @@ def argument(field, op, text):
         raise ValueError("Field")
     if not isinstance(op, str) or op not in operations(field):
         raise ValueError("Operator")
-    if op == "empty" and text == "":
+    if op in ("yes", "no", "empty") and text == "":
         return None
-    if not valid_text(text, MAX_TEXT) or op == "empty":
+    if not valid_text(text, MAX_TEXT) or op in ("yes", "no", "empty"):
         raise ValueError("Value")
     if field in DATES and op not in ("within", "older"):
         if not re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", text):
@@ -115,6 +129,12 @@ def argument(field, op, text):
         if len(parts[0]) > 7 or (len(parts) == 3 and not re.fullmatch("[0-5][0-9]", parts[1])):
             raise ValueError("Duration")
         return sum(int(p) * 60**i for i, p in enumerate(reversed(parts)))
+    if field == "filesize":
+        size = re.fullmatch(r"([0-9]{1,18}) *(B|KiB|MiB|GiB|KB|MB|GB)?", text, re.IGNORECASE)
+        if not size:
+            raise ValueError("File size")
+        unit = (size[2] or "B").lower()
+        return int(size[1]) * (1024 if "i" in unit else 1000) ** "bkmg".index(unit[0])
     if not DIGITS.fullmatch(text):
         raise ValueError("Number")
     value = int(text)
@@ -186,6 +206,13 @@ def value_reader(field, lookup, settings):
         return lambda src: stats.get(src, {}).get(field, 0)
     if field == "path":
         return search_key
+    if field == "location":
+        return lambda src: search_key(os.path.dirname(src))
+    if field == "filesize":
+        return lambda src: (lookup.get(src) or {}).get("filesize", 0)
+    if field == "lossless":
+        # 0 = unknown, 1 = lossy and 2 = lossless. Keep unknown separate.
+        return lambda src: {None: 0, False: 1, True: 2}[(lookup.get(src) or {}).get("lossless")]
     if field in ("year", "tracknumber", "discnumber"):
         tag = "date" if field == "year" else field
         numeric = re.compile(
@@ -216,6 +243,9 @@ def predicate(row, lookup, settings, now):
     read = value_reader(field, lookup, settings)
     if op == "empty":
         return lambda src: not read(src)
+    if field == "lossless":
+        expected = 2 if op == "yes" else 1
+        return lambda src: read(src) == expected
     if op in ("within", "older"):
         threshold = now - value * 86400
         if op == "within":

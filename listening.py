@@ -1,10 +1,37 @@
 """Accumulate confirmed playback across interruptions in one track start."""
 
+from time import time
+
 from playlists import web
 
 
 def remembers(settings, src):
     return settings["remember_streams" if web(src) else "remember_files"]
+
+
+def expire_history(settings, now=None):
+    """Keep recent sources separate from ratings and qualified play counts."""
+    now = int(time() if now is None else now)
+    days = settings["history_days"]
+    dates = settings["history_dates"]
+    history = settings["history"]
+    if not days and not dates:
+        # Keep undated legacy history intact until retention is enabled.
+        return False
+    active = {}
+    for src in history:
+        stamp = dates.get(src)
+        if type(stamp) is not int or not 0 < stamp <= now:
+            # Old profiles lack dates for short plays. Removing them based on
+            # last_played would treat some recent listens as years old.
+            stamp = now
+        if not days or stamp >= now - days * 86400:
+            active[src] = stamp
+    settings["history_dates"] = active
+    if len(active) == len(history):
+        return False
+    history[:] = active
+    return True
 
 
 class Listening:

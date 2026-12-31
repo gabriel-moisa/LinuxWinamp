@@ -19,7 +19,7 @@ from PyQt6.QtWidgets import (
 from dialogs import PlayerDialog
 from modern_art import PROFILES
 from modern_art import palette as reference_palette
-from skin import MODERN, MODERN_NAME
+from skin import MODERN_NAME, modern_path
 
 ROLES = ("Frame", "Background", "Text", "Accent")
 BUILTIN = {
@@ -88,7 +88,7 @@ def modern_presets(s):
 
 def available(s):
     regular = BUILTIN | s["custom_themes"]
-    if s.get("skin") == MODERN:
+    if modern_path(s.get("skin")):
         return modern_presets(s) | regular
     # A selected palette follows the player across skins as before, without
     # filling the regular color menu with the whole Modern collection.
@@ -117,7 +117,7 @@ def menu(window, parent):
         return item
 
     entry(groups, "", None)
-    if window.s.get("skin") == MODERN:
+    if modern_path(window.s.get("skin")):
         modern = groups.addMenu(MODERN_NAME)
         # A single 66-row popup overflows an 800×600 display.
         presets = sorted(modern_presets(window.s).items(), key=lambda item: item[0].casefold())

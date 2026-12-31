@@ -8,6 +8,12 @@ LinxAmp is a Linux desktop player for music, video and internet radio. Use a sin
 
 ## Quick start
 
+**[LinxAmp 0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · Dock a panel on the left or right. If the tops differ by **10% of the target height or less**, they align automatically. Hold **Ctrl** to keep your offset. See the [release checklist](docs/winamp/roadmap.md#070--playback-and-desktop-tools).
+
+* Press **Ctrl+P** for [gapless WAV and FLAC playback, mono and output buffering](docs/winamp/sound.md#070-playback-controls), [global shortcuts and file manager actions](docs/winamp/desktop.md#070-desktop-controls) and [video preferences](docs/winamp/video.md#070-video-controls).
+* Open **Library → Browse album covers** to search by artist, title or codec. **Library preferences** includes [title previews and search settings](docs/winamp/library.md#070-album-browser).
+* In Modern Silver, choose **Play → [Podcasts](docs/winamp/online.md#subscribe-and-listen-in-linxamp)** or **Play → [Portable device](docs/winamp/devices.md#safe-first-sync)**. Try **Options → Layouts → [Bento](docs/winamp/modern-silver.md#bento-layout)** and [four more visualization presets](docs/winamp/visuals.md#modern-silver-in-070).
+
 **[LinxAmp 0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · LinuxWinamp is now LinxAmp. Use `linxamp` to launch it. [Upgrading](#update-linxamp) keeps your library, playlists, skins, window layout and file associations.
 
 Play a track in [Modern Silver](#modern-silver), press **Ctrl+Shift+K** and click the style name beside **Random**. Try the six new [audio-reactive visualizations](docs/winamp/visuals.md#live-styles), including **Pulse Ring** and **Neon Peaks**. **F11** opens the picture at your display’s resolution, including 4K UHD, ultrawide and 8K. Use **←** and **→** to switch effects, **Esc** to return to a window and **Reattach Visualizer** to dock it. See [tray controls](#tray-clicks) for KDE Plasma, Xfce and GNOME.
@@ -67,11 +73,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the [LinxAmp 0.6.0 package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
+Save the [LinxAmp 0.7.0 package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linxamp_0.6.0_all.deb.sha256 &&
-    sudo apt install ./linxamp_0.6.0_all.deb
+sha256sum -c linxamp_0.7.0_all.deb.sha256 &&
+    sudo apt install ./linxamp_0.7.0_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -92,11 +98,11 @@ From the project root, run `./test-install.sh --system` after installing the pac
 
 ## Install on Arch Linux or CachyOS
 
-Save the [pacman package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
+Save the [pacman package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
 
 ```sh
-sha256sum -c linxamp-0.6.0-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linxamp-0.6.0-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.7.0-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linxamp-0.7.0-1-any.pkg.tar.zst
 ```
 
 For a local build and a list of dependencies, see the [Arch Linux and CachyOS guide](packaging/arch/README.md).
@@ -175,7 +181,7 @@ Run the updater as your normal user from the project directory. It contacts the 
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 | `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.6.0** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.7.0** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -380,7 +386,7 @@ For the familiar two-column layout, choose **Options → Layouts → Modern Silv
 * In the Library choose **Local Media → Audio** to browse artists and albums. Click column headings to sort by track count or year. Select a track to inspect its format, length and bitrate. **Clear Search** removes the text filter. **Play** starts a selection and **Enqueue** adds it to the queue. **Hide Info** frees up space for more rows. Narrow windows switch to tabs.
 * **Alt+F** opens File. Move between menus with the arrow keys. **Alt+A** opens Album Art for the focused Local Media track or the playing track. Click the Library thumbnail to enlarge the cover and follow your selection. Previews use embedded pictures or nearby image files and never contact an online artwork service. During radio playback choose **View → Station Info** to see stream details and copy its address. **Ctrl+P** opens preferences.
 
-LinxAmp renders the [Winamp Modern++ artwork and theme data](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8) with Qt. See the [credits and license](modern_art/README.md) and [comparison guide](docs/winamp/modern-silver.md). External `.wal` packages and skin scripts are unsupported.
+LinxAmp renders the [Winamp Modern++ artwork and theme data](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8) with Qt. See the [credits and license](modern_art/README.md) and [comparison guide](docs/winamp/modern-silver.md). You can import [static `.wal` player faces](docs/winamp/modern-silver.md#static-modern-skins). Packages that require scripts are rejected before activation.
 
 ### Winamp Classic skins and windows
 
@@ -462,6 +468,8 @@ The reader loads bitmap sheets, colours and region data from local ZIP archives.
 ### Video
 
 Right-click the video or press **Shift+F10** in its window to see playback controls and the available audio and subtitle tracks. The main menu also has a **Video** submenu during video playback. Press **A** to cycle audio tracks and **T** to cycle embedded subtitles, including **Off**. A brief label identifies your selection. Changes made while paused take effect on resume. The next subtitle appears when the decoder delivers its next cue. Available languages and formats depend on the file and installed plugins.
+
+Choose **Load subtitles** to open a UTF-8 SRT or WebVTT file. Use **Subtitle delay** to adjust the timing. Move the pointer in full screen to show the [playback controls](docs/winamp/video.md#070-video-controls).
 
 Double-click the video or press **F** to toggle full screen. **Escape** restores the previous window state. **Alt+V** hides or shows the video without stopping playback. While paused, use the left and right arrows to preview another position.
 
@@ -636,10 +644,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 0.6.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 0.7.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linxamp_0.6.0_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
+./packaging/test-deb.sh .build/release/linxamp_0.7.0_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
@@ -648,6 +656,6 @@ The installation test uses a temporary home and a private session bus to verify 
 
 The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [keyboard reference](https://www.mywinamp.com/winamp-shortcuts/) informed the workflows. LinxAmp uses [GStreamer playbin](https://gstreamer.freedesktop.org/documentation/playback/playbin.html) and the [MPRIS player interface](https://specifications.freedesktop.org/mpris/latest/Player_Interface.html). Available codecs depend on the installed plugins.
 
-LinxAmp supports a [subset of MilkDrop and AVS presets](docs/winamp/visuals.md#modern-silver-in-043). Windows DLLs, external AVS components and MilkDrop shaders are unsupported. CD ripping and burning, portable-device synchronization and podcast subscriptions are outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
+LinxAmp supports a [subset of MilkDrop and AVS presets](docs/winamp/visuals.md#modern-silver-in-043). Windows DLLs, external AVS components and MilkDrop shaders are unsupported. Portable transfers require a mounted folder. CD ripping and burning, MTP and proprietary device databases remain outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
 The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](https://github.com/gabriel-moisa/LinxAmp/blob/main/icons/LICENSE).

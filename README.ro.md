@@ -6,6 +6,12 @@ LinxAmp redă muzică, video și radio online pe Linux. Poți folosi o singură 
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**[LinxAmp 0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · Lipește o fereastră la stânga sau la dreapta alteia. Marginile de sus se aliniază automat dacă diferența este de **cel mult 10% din înălțimea ferestrei de referință**. Ține apăsat **Ctrl** pentru a păstra decalajul.
+
+* Apasă **Ctrl+P** pentru [redare fără pauze între piese WAV și FLAC, ieșire mono și reglarea memoriei tampon](docs/winamp/sound.md#070-playback-controls), [scurtături globale și acțiuni în managerul de fișiere](docs/winamp/desktop.md#070-desktop-controls) și [opțiuni video](docs/winamp/video.md#070-video-controls).
+* În meniul bibliotecii, alege **Răsfoiește coperțile albumelor** pentru a căuta după artist, album sau codec. În **Preferințele bibliotecii** poți [previzualiza titlurile și păstra căutările](docs/winamp/library.md#070-album-browser).
+* În Modern Silver, deschide meniul de redare pentru [podcasturi](docs/winamp/online.md#subscribe-and-listen-in-linxamp) și [copierea playlisturilor pe dispozitive portabile](docs/winamp/devices.md#safe-first-sync). Încearcă și [aranjamentul Bento](docs/winamp/modern-silver.md#bento-layout) și [cele patru vizualizări noi](docs/winamp/visuals.md#modern-silver-in-070).
+
 **[LinxAmp 0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · LinuxWinamp se numește acum LinxAmp. Îl poți porni cu `linxamp`. La [actualizare](#actualizare) îți păstrezi biblioteca, playlisturile, skinurile, aranjamentul ferestrelor și asocierile de fișiere.
 
 Pornește o piesă în [Modern Silver](#ferestre-skinuri-și-culori), apasă **Ctrl+Shift+K** și dă clic pe numele stilului de lângă **Random**. Încearcă cele șase [vizualizări noi](docs/winamp/visuals.md#live-styles) care reacționează la muzică, printre care **Pulse Ring** și **Neon Peaks**. Cu **F11** vezi imaginea la rezoluția ecranului, inclusiv 4K UHD, ultrawide și 8K. Schimbă efectul cu **←** și **→**. Apasă **Esc** ca să revii la fereastră, apoi folosește butonul de reatașare ca să readuci vizualizarea în player. Vezi și [comenzile din panou](#pictograma-din-panou) pentru KDE Plasma, Xfce și GNOME.
@@ -51,11 +57,11 @@ Pentru un profil separat, folosește `linxamp --preview` după instalare sau `./
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Salvează [pachetul LinxAmp 0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp_0.6.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinxAmp 0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linxamp_0.6.0_all.deb.sha256 &&
-    sudo apt install ./linxamp_0.6.0_all.deb
+sha256sum -c linxamp_0.7.0_all.deb.sha256 &&
+    sudo apt install ./linxamp_0.7.0_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -82,11 +88,11 @@ Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, f
 
 ## Instalare pe Arch Linux și CachyOS
 
-Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.6.0/linxamp-0.6.0-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
+Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
 
 ```sh
-sha256sum -c linxamp-0.6.0-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linxamp-0.6.0-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.7.0-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linxamp-0.7.0-1-any.pkg.tar.zst
 ```
 
 ## Instalare pentru utilizatorul curent
@@ -140,7 +146,7 @@ Rulează comenzile de mai jos din folderul clonat cu Git, fără `sudo`. Dacă a
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 | `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.6.0** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
+**Actualizarea instalării personale la 0.7.0** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -216,7 +222,7 @@ La **100%**, playerul pornește de la **354 × 164**. Trage de marginea din drea
 * **VIDEO/VIS** deschide panoul superior. **Ctrl+Shift+K** afișează sau ascunde vizualizarea. Alege unul dintre cele [nouă stiluri](docs/winamp/visuals.md#live-styles) din meniul de vizualizări sau dă clic pe numele stilului de lângă **Random**. Apasă **F11** pentru ecran complet, **←** și **→** pentru a schimba stilul și **Esc** pentru a reveni la fereastră. În meniul de vizualizări, alege **MilkDrop** sau **AVS** pentru a încărca presetări incluse sau fișiere locale compatibile. Presetările cu shadere, scripturi AVS sau module externe nu sunt acceptate. **Alt+V** deschide pagina video chiar înainte să alegi un film. În timpul redării video, comanda afișează sau ascunde fereastra video separată. Butonul TV deschide dialogul pentru adresa unui flux. **PL** și **ML** deschid playlistul și biblioteca. Dă dublu clic pe bara de titlu a playerului sau a playlistului pentru modul compact.
 * În bibliotecă alege **Audio** pentru a filtra după artist și album. **Alt+A** deschide coperta piesei selectate din biblioteca locală sau a celei redate. Dă clic pe miniatură pentru a urmări selecția într-o fereastră redimensionabilă. Imaginile provin din fișierele audio sau din folderul lor. În timpul redării unui post de radio, meniul **Vizualizare** îți permite să deschizi informațiile despre post și să copiezi adresa. **Ctrl+P** deschide preferințele.
 
-LinxAmp folosește grafica și paletele [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). Vezi [autorii și licența](modern_art/README.md). Pachetele externe `.wal` și scripturile de skin rămân indisponibile.
+LinxAmp folosește grafica și paletele [Winamp Modern++](https://github.com/WACUP/Winamp-Modern-Skin/tree/14771ed2fa4960055a478f924d0a22d74dd966a8). Vezi [autorii și licența](modern_art/README.md). Poți importa [skinuri statice `.wal`](docs/winamp/modern-silver.md#static-modern-skins). Playerul respinge pachetele care necesită scripturi înainte de activare.
 
 Apasă **Ctrl+Alt+W** și alege un skin Winamp Classic în format `.wsz`. Poți trage și arhiva direct peste player. [Manualul listează skinurile testate](README.md#winamp-classic-skins-and-windows). Arhivele se obțin separat.
 
@@ -237,7 +243,7 @@ Ca să vezi mai întâi skinurile preferate, creează opțional `order.txt` în 
 | Mută tot grupul | Trage de bara de titlu a playerului principal. |
 | Revino la dimensiunea implicită a unui panou | Dublu clic pe colțul de redimensionare din dreapta jos. |
 
-**0.5.1** · Când lipești un panou deasupra sau dedesubtul altuia, acesta se centrează automat dacă distanța pe orizontală dintre centre este de cel mult 10% din lățimea panoului fix. Pentru un panou de 500 de pixeli, marja este de 50 de pixeli spre stânga sau spre dreapta, inclusiv. Ține apăsat **Ctrl** pentru poziționare manuală sau **Shift** pentru deplasare liberă.
+**0.5.1** · Când lipești un panou deasupra sau dedesubtul altuia, acesta se centrează automat dacă distanța pe orizontală dintre centre este de cel mult 10% din lățimea panoului fix. Pentru un panou de 500 de pixeli, marja este de 50 de pixeli spre stânga sau spre dreapta, inclusiv. La alipirea în stânga sau în dreapta, marginile de sus se aliniază dacă diferența pe verticală nu depășește 10% din înălțimea panoului fix. Regula se aplică și când alegi să păstrezi dimensiunile. Ține apăsat **Ctrl** pentru poziționare manuală sau **Shift** pentru deplasare liberă.
 
 La alipirea lângă playlist sau bibliotecă, egalizatorul și Thinger își păstrează scara proprie. La prima deschidere a unui aranjament vechi, playerul corectează automat o mărire accidentală de peste 400% când dimensiunea corespunde exact unei laturi a listei.
 

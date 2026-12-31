@@ -14,7 +14,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from PyQt6.QtCore import QPointF, QRectF, Qt
-from PyQt6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QTransform
+from PyQt6.QtGui import QColor, QImage, QPainter, QPen, QPolygonF, QRadialGradient, QTransform
 
 from modern_render import draw_trace, feedback_size
 
@@ -201,6 +201,188 @@ def equations(lines, env, limit=768):
 class Preset:
     values: dict
     code: dict
+    layers: tuple = ()
+
+
+# The legacy file has four slots of each kind. Read only scalar controls,
+# never texture names, paths, or plug-in data.
+_INPUTS = (
+    "time",
+    "frame",
+    "fps",
+    "progress",
+    "bass",
+    "bass_att",
+    "mid",
+    "mid_att",
+    "treb",
+    "treb_att",
+    "pixelsx",
+    "pixelsy",
+    "aspectx",
+    "aspecty",
+    *(f"q{i}" for i in range(1, 33)),
+)
+_RGBA = dict.fromkeys("rgba", 1.0)
+_SHAPE = {
+    **_RGBA,
+    **{c + "2": 1.0 for c in "rgba"},
+    **{"border_" + c: 0.0 for c in "rgba"},
+    "x": 0.5,
+    "y": 0.5,
+    "rad": 0.1,
+    "ang": 0.0,
+    "num_inst": 1,
+    "additive": 0,
+    "thickoutline": 0,
+    "textured": 0,
+    "sides": 4,
+}
+_WAVE = {
+    **_RGBA,
+    "samples": 512,
+    "sep": 0,
+    "scaling": 1.0,
+    "smoothing": 0.0,
+    "bspectrum": 0,
+    "badditive": 0,
+    "busedots": 0,
+    "bdrawthick": 0,
+}
+
+
+def _layer_line(layers, key, value):
+    parameter = re.fullmatch(r"(shape|wave)code_([0-9]+)_([a-z_0-9]+)", key)
+    block = re.fullmatch(r"(shape|wave)_([0-9]+)_(init|per_frame|per_point)_?([0-9]{1,5})", key)
+    match = parameter or block
+    if not match:
+        raise ValueError("Invalid MilkDrop shape or wave parameter")
+    if len(match[2]) != 1 or int(match[2]) > 3:
+        raise ValueError("MilkDrop supports slots 0 to 3")
+    layer = layers.setdefault(
+        (match[1], match[2]), Preset({}, {"init": [], "per_frame": [], "per_point": []})
+    )
+    name = match[3]
+    if block:
+        layer.code[name].append((int(match[4]), value))
+    elif name == "enabled" or name in (_SHAPE if match[1] == "shape" else _WAVE):
+        number = float(value)
+        if not math.isfinite(number):
+            raise ValueError("Non-finite MilkDrop layer value")
+        layer.values[name] = finite(number)
+
+
+def _color(values, prefix="", suffix=""):
+    return QColor.fromRgbF(*(clamp(values[prefix + c + suffix]) for c in "rgba"))
+
+
+class Layer:
+    """A private arithmetic register set for each custom polygon or waveform."""
+
+    def __init__(self, kind, preset):
+        self.shape = kind == "shape"
+        data = preset.values
+        if self.shape:
+            if data.get("textured") or preset.code["per_point"]:
+                raise ValueError("Unsupported MilkDrop textured shape or shape point block")
+            if not 3 <= data.get("sides", 0) <= 100 or not 1 <= data.get("num_inst", 1) <= 4:
+                raise ValueError("Expected 3–100 sides and 1–4 MilkDrop shape instances")
+        elif not 2 <= data.get("samples", 0) <= 512:
+            raise ValueError("Expected 2–512 MilkDrop wave samples")
+        self.base = (_SHAPE if self.shape else _WAVE) | data
+        self.env = {}
+        self.init = equations(preset.code["init"], self.env, 128)
+        self.frame = equations(preset.code["per_frame"], self.env, 192)
+        self.point_env = {}
+        self.point = equations(preset.code["per_point"], self.point_env, 96)
+        if self.shape and any(name == "textured" for name, _ in self.init + self.frame):
+            raise ValueError("Unsupported MilkDrop shape texture equation")
+        self.initialized = False
+
+    def draw(self, p, source, wave, bands):
+        v = self.env
+        w, h = p.device().width(), p.device().height()
+        for instance in range(int(self.base.get("num_inst", 1))):
+            # Main q registers are inputs. Local t registers and temporary
+            # values cannot overwrite another shape's or wave's variables.
+            v.update((key, source.get(key, 0.0)) for key in _INPUTS)
+            v.update(self.base)
+            v["instance"] = instance
+            if not self.initialized:
+                for key, fn in self.init:
+                    v[key] = fn()
+                self.initialized = True
+            for key, fn in self.frame:
+                v[key] = fn()
+            p.save()
+            p.setRenderHint(QPainter.RenderHint.Antialiasing)
+            if v["additive" if self.shape else "badditive"]:
+                p.setCompositionMode(QPainter.CompositionMode.CompositionMode_Plus)
+            if self.shape:
+                self.polygon(p, v, w, h)
+            else:
+                self.point_env.update(v)
+                self.trace(p, self.point_env, w, h, wave, bands)
+            p.restore()
+
+    @staticmethod
+    def polygon(p, v, w, h):
+        sides = int(clamp(v["sides"], 3, 100))
+        radius = min(w, h) * 0.5 * clamp(v["rad"], 0, 2)
+        if not radius:
+            return
+        x, y = w * clamp(v["x"], -1, 2), h * (1 - clamp(v["y"], -1, 2))
+        points = QPolygonF()
+        for i in range(sides):
+            angle = v["ang"] + math.pi / 4 + math.tau * i / sides
+            points.append(QPointF(x + radius * math.cos(angle), y - radius * math.sin(angle)))
+        gradient = QRadialGradient(x, y, radius)
+        gradient.setColorAt(0, _color(v))
+        gradient.setColorAt(1, _color(v, suffix="2"))
+        p.setBrush(gradient)
+        p.setPen(QPen(_color(v, prefix="border_"), 2 if v["thickoutline"] else 1))
+        p.drawConvexPolygon(points)
+
+    def trace(self, p, v, w, h, wave, bands):
+        spectrum = v["bspectrum"]
+        left, right = (bands, bands) if spectrum else wave
+        count = int(clamp(v["samples"], 2, 512))
+        smoothing = clamp(v["smoothing"], 0, 0.98)
+        gain = clamp(v["scaling"], -100, 100) * (1 - smoothing) / (1 if spectrum else 32768)
+        separation = clamp(v["sep"] / 1024, -0.5, 0.5)
+        rgba = {c: v[c] for c in "rgba"}
+        varying = any(key in rgba for key, _ in self.point)
+        pen = QPen(_color(v), 2 if v["bdrawthick"] else 1, cap=Qt.PenCapStyle.RoundCap)
+        p.setPen(pen)
+        dots = v["busedots"]
+        path = QPolygonF()
+        a = b = 0.0
+        for i in range(count):
+            u = i / (count - 1)
+            a = a * smoothing + gain * _sample(left, u - separation)
+            b = b * smoothing + gain * _sample(right, u + separation)
+            v.update(rgba, sample=u, value1=a, value2=b, x=u, y=0.5 + 0.25 * (a + b))
+            for key, fn in self.point:
+                v[key] = fn()
+            path.append(QPointF(w * clamp(v["x"], -1, 2), h * (1 - clamp(v["y"], -1, 2))))
+            if varying:
+                pen.setColor(_color(v))
+                p.setPen(pen)
+                if dots:
+                    p.drawPoint(path[i])
+                elif i:
+                    p.drawLine(path[i - 1], path[i])
+        if not varying:
+            draw = p.drawPoints if dots else p.drawPolyline
+            draw(path)
+
+
+def _sample(data, u):
+    if not data:
+        return 0
+    position = (len(data) - 1) * clamp(u)
+    i = int(position)
+    return data[i] + (position - i) * (data[min(i + 1, len(data) - 1)] - data[i])
 
 
 def parse(data):
@@ -209,6 +391,7 @@ def parse(data):
     text = data.decode("utf-8-sig", errors="replace")
     found = False
     values = {}
+    layers = {}
     code = {"per_frame_init": [], "per_frame": [], "per_pixel": []}
     for line in text.splitlines():
         line = line.partition("//")[0].strip().lower()
@@ -225,8 +408,9 @@ def parse(data):
             raise ValueError("Invalid MilkDrop parameter")
         if key.startswith(("warp_", "comp_")) or (key.startswith("psversion") and float(value) > 0):
             raise ValueError("MilkDrop pixel shaders are unsupported")
-        if re.fullmatch(r"(?:wavecode|shapecode)_\d+_enabled", key) and float(value):
-            raise ValueError("Custom MilkDrop waves and shapes are unsupported")
+        if key.startswith(("wavecode_", "shapecode_", "shape_")) or re.match(r"wave_\d+_", key):
+            _layer_line(layers, key, value)
+            continue
         match = re.fullmatch(r"(per_frame_init|per_frame|per_pixel)_([0-9]{1,5})", key)
         if match:
             name = match[1]
@@ -240,9 +424,12 @@ def parse(data):
             if not math.isfinite(num):
                 raise ValueError("Non-finite MilkDrop value")
             values[name] = finite(num)
-    if not found or not (values or code["per_frame"]):
+    enabled = tuple(
+        (kind, layer) for (kind, _), layer in sorted(layers.items()) if layer.values.get("enabled")
+    )
+    if not found or not (values or code["per_frame"] or enabled):
         raise ValueError("No supported [preset00] visualization")
-    preset = Preset(values, code)
+    preset = Preset(values, code, enabled)
     Renderer(preset)  # Check the whole program before replacing the current effect.
     return preset
 
@@ -284,6 +471,7 @@ class Renderer:
     def __init__(self, preset):
         self.base = BASE | preset.values
         self.env = {}
+        self.layers = [Layer(kind, data) for kind, data in preset.layers]
         self.vertex = {}
         self.init = equations(preset.code["per_frame_init"], self.env)
         self.frame = equations(preset.code["per_frame"], self.env)
@@ -292,6 +480,7 @@ class Renderer:
         self.width = self.height = 0
         self.resize(W, H)
         self.frame_no = 0
+        self.progress = 0.0
         self.time = 0.0
         self.avg = [0.1, 0.1, 0.1]
 
@@ -327,7 +516,7 @@ class Renderer:
             time=self.time,
             frame=self.frame_no,
             fps=1 / max(0.001, dt),
-            progress=0.0,
+            progress=self.progress,
             meshx=self.cols,
             meshy=self.rows,
             pixelsx=self.width,
@@ -528,6 +717,8 @@ class Renderer:
                 self.width, self.height, transformMode=Qt.TransformationMode.SmoothTransformation
             )
         with QPainter(frame) as p:
+            for layer in self.layers:
+                layer.draw(p, v, wave, bands)
             self._stroke(p, v, lines, glow=False)
             inset = 0.0
             for edge in ("ob_", "ib_"):
@@ -597,6 +788,45 @@ fVideoEchoAlpha=0.23
 nVideoEchoOrientation=3
 per_frame_1=wave_r=.61+.34*sin(time);wave_g=.17+.13*mid;wave_b=.8+.2*cos(time);
 per_frame_2=rot=.039*sin(time*.66);zoom=1.015+.025*treb_att;
+""",
+    "Glass Lanterns": b"""[preset00]
+fDecay=0.923
+fWaveAlpha=0
+zoom=1.054
+rot=.011
+shapecode_0_enabled=1
+shapecode_0_sides=6
+shapecode_0_num_inst=3
+shapecode_0_additive=1
+shapecode_0_a=.32
+shapecode_0_r=.23
+shapecode_0_g=.79
+shapecode_0_b=1
+shapecode_0_r2=1
+shapecode_0_g2=.3
+shapecode_0_b2=.1
+shapecode_0_a2=.05
+shapecode_0_border_r=.95
+shapecode_0_border_g=.65
+shapecode_0_border_b=.15
+shapecode_0_border_a=.86
+shape_0_per_frame1=t1=.74*time+instance*2.0944;x=.5+.12*cos(t1);y=.5+.22*sin(t1);
+shape_0_per_frame2=ang=t1*1.52;rad=.14+.095*min(2,bass);g=.66+.3*cos(t1);
+""",
+    "Lissajous": b"""[preset00]
+fDecay=.948
+fWaveAlpha=0
+zoom=1.019
+rot=-.014
+wavecode_0_enabled=1
+wavecode_0_samples=320
+wavecode_0_smoothing=.76
+wavecode_0_bAdditive=1
+wavecode_0_a=.94
+wavecode_0_g=.56
+wave_0_per_frame1=t1=.57*time;
+wave_0_per_point1=t2=sample*6.283185;x=.5+.24*sin(t1+3*t2)+.18*value1;
+wave_0_per_point2=y=.5+.34*cos(t1+2*t2)+.23*value2;r=.52+.48*cos(t2);b=.68+.32*sin(t2);
 """,
 }
 PRESETS = {name: parse(data) for name, data in EXAMPLES.items()}

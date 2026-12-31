@@ -140,13 +140,23 @@ def draw(panel):
 
         draw_bar(panel)
     if key == "main":
+        face = panel.desk.skin.wal
+        draw_face = face.draw if face else main_face
+        if face and not panel.expanded:
+            # The header stays usable even if the package has no VIS button.
+            box = QRect(panel.logical_width - 44, 19, 42, 15)
+            down = panel.control("Visualizations", *box.getRect(), panel.toggle_drawer)
+            if down or panel.hover == "Visualizations":
+                fill, ink = hover_colors(p)
+                p.fillRect(box, QColor(fill).darker(115 if down else 100))
+                draw_caption(p, box, "VIDEO/VIS", ink)
         if panel.expanded:
             import modern_vis
 
             modern_vis.draw(panel)
-            shifted(panel, panel.logical_height - MODERN_HEIGHT, main_face)
+            shifted(panel, panel.logical_height - MODERN_HEIGHT, draw_face)
         else:
-            main_face(panel)
+            draw_face(panel)
     elif key == "eq":
         import modern_eq
 
@@ -482,6 +492,11 @@ def fields(panel):
     expanded = panel.expanded
     width = panel.logical_width
     shift = panel.logical_height - MODERN_HEIGHT if expanded else 0
+    if face := panel.desk.skin.wal:
+        values = face.fields(panel)
+        if expanded:
+            values.append(("drawer", 4, 56, width - 8, shift - 47))
+        return values
     values = [
         ("clock", 18, 54 + shift, 81, 24),
         ("spectrum", width - 144, 50 + shift, 90, 33),
@@ -605,6 +620,9 @@ def live_field(panel, field):
         return
     if panel.expanded:
         p.translate(0, panel.logical_height - MODERN_HEIGHT)
+    if field in ("clock", "title") and (face := panel.desk.skin.wal):
+        face.live(panel, field)
+        return
     if field == "clock":
         clock_face(panel)
     elif field == "title":

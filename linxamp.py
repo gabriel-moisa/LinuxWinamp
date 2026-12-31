@@ -85,6 +85,7 @@ from PyQt6.QtWidgets import (
     QWidget,
 )
 
+import keyboard_navigation
 import themes
 from association_dialog import show_associations
 from classic import Classic, fill_skins
@@ -93,9 +94,11 @@ from columns import FIELDS as COLUMN_KEYS
 from conversion import Conversion
 from dialogs import PlayerDialog
 from eq_dialog import EqualizerDialog
+from global_keys import GlobalKeys
 from jump import JumpDialog
 from languages import LANGS
 from library import LibraryBar
+from library_meta import format_title
 from linux_session import platforms
 from media import (
     AUDIO,
@@ -123,6 +126,7 @@ from state import PlaylistImport, config_path
 from tag_dialog import BatchTagDialog, CoverChoice
 from tag_editor import EDITABLE, FIELDS, TagWriter, signature
 from tray import TRAY_GRACE_MS, Indicator, create_tray, watch_native_tray
+from video_tools import VideoControls, video_fields
 from watch_dialog import WatchDialog
 from watched import WatchController
 from widgets import (
@@ -194,6 +198,7 @@ class Window(PlaylistEditor, Player):
         self.video.customContextMenuRequested.connect(self.video_menu)
         self.video_seen = False
         self.inline_video = False
+        self.video_controls = VideoControls(self)
         self.settings = desktop.DesktopTheme(self.system_changed)
         hints = QApplication.styleHints()
         if self.settings.dark is None and hasattr(hints, "colorSchemeChanged"):
@@ -213,6 +218,7 @@ class Window(PlaylistEditor, Player):
         if self.s["maximized"] and not self.desk:
             self.setWindowState(Qt.WindowState.WindowMaximized)
         self.shortcuts()
+        self.global_keys = GlobalKeys(self)
         self.engine.visual.connect(self.visual)
         self.engine.levels.connect(self.stereo_levels)
         self.engine.stereo_frame.connect(self.stereo_frame)
@@ -220,12 +226,21 @@ class Window(PlaylistEditor, Player):
         self.engine.stopped.connect(self.reset_video)
         self.engine.output_changed.connect(self.dirty)
         self.engine.output_notice.connect(lambda message: self.show_notice(self.t(message)))
+        from podcast_dialog import Podcasts
+        from portable_dialog import Portable
+
+        self.podcasts = Podcasts(self)
+        self.portable = Portable(self)
         self.watcher = WatchController(self)
         self.sync()
         if self.state_writer.store.recovered:
             self.show_notice(self.t("Restored the backup session"))
         elif self.state_writer.store.damaged:
             self.show_notice(self.t("Unreadable settings. Using defaults."))
+
+    def playback_finished(self):
+        self.podcasts.finished()
+        self.finish()
 
     def clear_notice(self):
         self.count.show_text(self.totals)
@@ -286,8 +301,15 @@ class Window(PlaylistEditor, Player):
         else:
             self.exec_menu(menu, self.skins_btn)
 
-    def open_items(self, items, *, startup=False):
-        if len(items) == 1 and not web(items[0]) and items[0].lower().endswith(".wsz"):
+    def open_items(self, items, *, startup=False, action=""):
+        if action:
+            return self.add(
+                items,
+                autoplay=action in ("play", "enqueue-play"),
+                replace=action == "play",
+                insert=action == "insert",
+            )
+        if len(items) == 1 and not web(items[0]) and items[0].lower().endswith((".wsz", ".wal")):
             self.set_skin(items[0])
             # A skin opened explicitly on first launch supplies its own palette.
             if startup and self.state_writer.store.fresh and self.s["skin"] == items[0]:
@@ -300,7 +322,7 @@ class Window(PlaylistEditor, Player):
             try:
                 skin = Skin(path)
             except ValueError as error:
-                message = f"{self.t('Invalid skin')} · {Path(path).name} ({error})"
+                message = f"{self.t('Invalid skin')} · {Path(path).name} ({self.t(str(error))})"
                 if startup:
                     self.s["skin"] = ""
                     self.show_notice(message)
@@ -706,7 +728,10 @@ class Window(PlaylistEditor, Player):
         self.inline_video = False
         self.video_seen = False
         self.restore_video = False
-        self.video.reset()
+        self.video_controls.clear()
+        keep = self.s["video_keep"] and self.video.isVisible() and not self.shutting_down
+        self.video.reset(keep=keep)
+        self.video_controls.sync()
         if self.desk:
             self.desk.panels["main"].video_page = False
 
@@ -723,7 +748,9 @@ class Window(PlaylistEditor, Player):
 
     def show_track(self):
         info = self.now_info()
-        self.title.show_text(info["title"] or self.t("Drop files here"))
+        self.title.show_text(
+            format_title(self.s, self.src, info) or info["title"] or self.t("Drop files here")
+        )
         self.artist.show_text("  ·  ".join(filter(None, [info["artist"], info["album"]])))
         attrs = [info["fmt"]]
         if info.get("missing") and self.src:
@@ -829,6 +856,7 @@ class Window(PlaylistEditor, Player):
         self.engine.set_visual_mode(mode if visible else None, stereo)
         if self.inline_video:
             self.engine.set_video_visible(visible)
+        self.video_controls.sync()
         if visible and not self.scope.live and not self.desk:
             self.scope.idle_preview(self.src, self.info())
         else:
@@ -863,7 +891,10 @@ class Window(PlaylistEditor, Player):
         if not self.video_seen:
             self.video_seen = True
             self.video.setWindowTitle(self.info()["title"] + " — " + launcher.APP_TITLE)
-            if self.desk and self.desk.panels["main"].expanded:
+            if not self.s["video_auto"]:
+                self.engine.set_video_visible(self.video_visible())
+                self.video_controls.sync()
+            elif self.desk and self.desk.panels["main"].expanded:
                 self.embed_video()
             elif self.in_tray:
                 # First frame of a new source while the player is hidden.
@@ -872,6 +903,7 @@ class Window(PlaylistEditor, Player):
             else:
                 self.video.show()
             self.video_button.show()
+            self.video_controls.sync()
         self.video.display(image)
         if self.inline_video:
             self.desk.panels["main"].update_display("drawer")
@@ -888,6 +920,8 @@ class Window(PlaylistEditor, Player):
         self.show_position(value * duration / 10000, duration)
 
     def draw_time(self, pos, duration):
+        if self.video_seen:
+            self.video_controls.position(pos)
         # Disabling a dragged slider normally commits the pending position.
         # Never seek the old deck on stop or while switching to another track.
         if self.seek.isEnabled() != bool(duration):
@@ -974,8 +1008,9 @@ class Window(PlaylistEditor, Player):
     def switch(self, key):
         self.view = key
         self.sorted_by = None
-        with QSignalBlocker(self.search):
-            self.search.clear()
+        if not self.s["remember_searches"]:
+            with QSignalBlocker(self.search):
+                self.search.clear()
         self.refresh()
 
     def choose_country(self, index):
@@ -1105,6 +1140,7 @@ class Window(PlaylistEditor, Player):
         for key, btn in self.tabs.items():
             btn.setCheckable(True)
             btn.setChecked(key == self.view)
+        self.library_bar.restore_query()
         query = self.search.text().strip()
         rows = self.collection()
         stations = self.lookup.stations
@@ -1413,6 +1449,8 @@ class Window(PlaylistEditor, Player):
             action.triggered.connect(
                 lambda checked=False, n=name: self.append_playlist(n, tracks, titles=titles)
             )
+        send = menu.addMenu(self.t("Send to"))
+        send.addAction(self.t("Portable device"), lambda: self.portable.show(tracks))
 
     def menu(self, entries, anchor=None, *, panel=None):
         # Wayland positions a popup relative to its parent surface. A detached
@@ -1548,6 +1586,8 @@ class Window(PlaylistEditor, Player):
             ("Stop after current", self.stop_later, "Ctrl+V", self.stop_after),
             ("Fade out and stop", self.engine.fade_stop, "Shift+V"),
             self.output_menu,
+            ("Podcasts", self.podcasts.show),
+            ("Portable device", self.portable.show),
         ]
 
     def main_menu(self):
@@ -1586,6 +1626,8 @@ class Window(PlaylistEditor, Player):
                     [
                         self.library_import_menu,
                         self.library_bar.picker.submenu,
+                        ("Browse album covers", self.library_bar.browse),
+                        ("Library preferences", self.library_bar.preferences),
                         ("Watched folders", self.watch_folders),
                     ]
                     if self.view == "Library"
@@ -1901,7 +1943,7 @@ class Window(PlaylistEditor, Player):
         if (
             len(urls) == 1
             and urls[0].isLocalFile()
-            and urls[0].toLocalFile().lower().endswith(".wsz")
+            and urls[0].toLocalFile().lower().endswith((".wsz", ".wal"))
         ):
             self.set_skin(urls[0].toLocalFile())
             event.acceptProposedAction()
@@ -2068,6 +2110,8 @@ class Window(PlaylistEditor, Player):
         form.setHorizontalSpacing(12)
         form.setVerticalSpacing(9)
         lang, theme = QComboBox(), QComboBox()
+        lang.setObjectName("language")
+        theme.setObjectName("theme")
         for code, (name, _) in LANGS.items():
             lang.addItem(name, code)
         for key in ["System", "Light", "Dark"]:
@@ -2082,6 +2126,20 @@ class Window(PlaylistEditor, Player):
             associations.setAutoDefault(False)
             associations.clicked.connect(lambda: show_associations(self, dlg))
             form.addRow(self.t("File associations"), associations)
+            import file_actions
+
+            actions = QCheckBox(self.t("File manager actions"))
+            actions.setObjectName("fileActions")
+            actions.setToolTip(
+                self.t("Add Play, Enqueue and Play next to Nautilus, Dolphin and Thunar.")
+            )
+            actions.setChecked(file_actions.enabled())
+            form.addRow(actions)
+        shortcut_button = QPushButton(self.t("Global shortcuts") + "…")
+        shortcut_button.setObjectName("formAction")
+        shortcut_button.setAutoDefault(False)
+        shortcut_button.clicked.connect(self.global_keys.edit)
+        form.addRow(self.t("Keyboard"), shortcut_button)
         adjustment = box()
         opacity = Slider(0, 70, self.s["transparency"])
         opacity.setObjectName("transparency")
@@ -2099,6 +2157,10 @@ class Window(PlaylistEditor, Player):
         fade.setSuffix(" s")
         fade.setSpecialValueText(self.t("Off"))
         form.addRow(self.t("Crossfade"), fade)
+        from audio_preferences import audio_controls
+
+        audio_values = audio_controls(self, form, fade)
+        video_values = video_fields(self, form)
         output = QPushButton()
         output.setObjectName("audioOutput")
         output.setAutoDefault(False)
@@ -2128,6 +2190,7 @@ class Window(PlaylistEditor, Player):
         display_output(self.s["audio_output"])
         form.addRow(self.t("Audio output"), output)
         tray = QCheckBox(self.t("Close to tray"))
+        tray.setObjectName("closeToTray")
         tray.setChecked(self.s["tray"])
         tray.setEnabled(self.has_tray())
         form.addRow(tray)
@@ -2217,6 +2280,8 @@ class Window(PlaylistEditor, Player):
                 "theme": theme.currentData(),
                 "transparency": opacity.value(),
                 "fade": fade.value(),
+                **audio_values(),
+                **video_values(),
                 "tray": tray.isChecked(),
                 "enqueue": enqueue.isChecked(),
                 "reconnect": reconnect.isChecked(),
@@ -2233,9 +2298,10 @@ class Window(PlaylistEditor, Player):
             if changed:
                 self.s.update(values)
                 self.engine.restrict_history()
+                self.video_controls.sync()
                 self.dirty()
                 gain_changed = not changed.isdisjoint(GAIN_OPTIONS)
-                if gain_changed:
+                if gain_changed or "mono" in changed:
                     self.configure_decks()
                 if "lang" in changed:
                     self.build()
@@ -2248,6 +2314,11 @@ class Window(PlaylistEditor, Player):
                         self.sync()
             if click is not None and single.isChecked() != click:
                 self.tray.configure_click(single.isChecked())
+            if not launcher.PREVIEW and actions.isChecked() != file_actions.enabled():
+                try:
+                    file_actions.configure(actions.isChecked())
+                except OSError as error:
+                    self.error(str(error))
             if pending_output is not None:
                 self.engine.set_output(pending_output)
         elif self.transparency != self.s["transparency"]:
@@ -2715,6 +2786,7 @@ class Window(PlaylistEditor, Player):
             elif obj is self.video.windowHandle() and self.video_exposed != obj.isExposed():
                 self.video_exposed = obj.isExposed()
                 self.engine.set_video_visible(self.video_visible())
+                self.video_controls.sync()
             if obj is self.windowHandle() or not self.player_exposed:
                 self.update_show_action()
             return False
@@ -2749,9 +2821,12 @@ class Window(PlaylistEditor, Player):
                 if kind == QEvent.Type.Show:
                     self.video_exposed = True
                 self.engine.set_video_visible(self.video_visible())
+                self.video_controls.sync()
             return False
         if kind != QEvent.Type.KeyPress or not isinstance(obj, QWidget):
             return False
+        if keyboard_navigation.navigate(self, obj, event):
+            return True
         if self.desk and self.desk.moving and event.key() == Qt.Key.Key_Escape:
             self.desk.finish_move(cancel=True)
             return True
@@ -2983,7 +3058,7 @@ class Window(PlaylistEditor, Player):
     def toggle_video(self):
         if self.video_seen:
             if self.video_visible():
-                self.video.hide()
+                self.video.close()
             else:
                 self.show_video()
         elif self.desk and self.desk.panels["main"].modern:
@@ -3052,12 +3127,16 @@ class Window(PlaylistEditor, Player):
                     lambda checked=False, k=kind, i=index: self.select_stream(deck, k, i)
                 )
 
+        self.video_controls.menu(menu, deck)
+
     def select_stream(self, deck, kind, index):
         if deck is not self.engine.current:
             return
         names = deck.stream_names(kind)
         if index >= len(names) or not deck.request_stream(kind, index):
             return
+        if kind == "text":
+            self.video_controls.clear()
         title = self.t("Audio track" if kind == "audio" else "Subtitles")
         name = self.t("Off") if index < 0 else names[index]
         self.video.show_message(f"{title} · {name}")
@@ -3285,6 +3364,10 @@ class Window(PlaylistEditor, Player):
 
     def shutdown(self):
         self.shutting_down = True
+        self.video_controls.lock.change(False)
+        self.global_keys.close()
+        self.podcasts.shutdown()
+        self.portable.shutdown()
         self.settings.close()
         if self.equalizer:
             self.equalizer.close()
@@ -3361,7 +3444,7 @@ def classic_platform(args):
     choices = platforms(os.environ)
     if len(choices) < 2:
         return ["-platform", choices[0]] if choices else []
-    active = len(args) == 1 and args[0].lower().endswith(".wsz") and not web(args[0])
+    active = len(args) == 1 and args[0].lower().endswith((".wsz", ".wal")) and not web(args[0])
     if not active:
         # Qt chooses its platform before Window reads the session. Limit this
         # preliminary check to the settings header, before the collections.
@@ -3382,11 +3465,13 @@ def classic_platform(args):
 
 
 def application():
+    # Qt 6.10 registers the desktop ID with the portal during construction.
+    # Setting it afterwards asks the same D-Bus connection to register twice.
+    QApplication.setDesktopFileName("linxamp")
     app = QApplication(["linxamp", *classic_platform(sys.argv[1:])])
     app.setApplicationName(launcher.APP_TITLE)
     app.setApplicationVersion(launcher.VERSION)
     app.setApplicationDisplayName(launcher.APP_TITLE)
-    app.setDesktopFileName("linxamp")
     app.setStyle("Fusion")
     logo = ROOT / "linxamp.svg"
     window_icon = QIcon(str(logo))
@@ -3408,13 +3493,13 @@ def run_player(app, window):
     return app.exec()
 
 
-def main(name, items):
+def main(name, items, action=""):
     app = application()
     window = Window(name)
     window.show()
     window.sync()
     if items:
-        window.open_items(items, startup=True)
+        window.open_items(items, startup=True, action=action)
     show_associations(window)
     return run_player(app, window)
 

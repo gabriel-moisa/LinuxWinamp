@@ -69,6 +69,11 @@ printf '#EXTM3U\n#EXTINF:-1,Radio test\nhttps://example.org/live\n' >"$XDG_CONFI
 ./linxamp.py --import-playlist "$XDG_CONFIG_HOME/RADIO.m3u8"
 getprop PlaybackStatus | grep Paused
 getprop Metadata | grep -q 'Midnight Circuit'
+# Explicit enqueue through the desktop action preserves the paused track.
+cp demo.mp3 "$XDG_CONFIG_HOME/-more music.mp3"
+QT_QPA_PLATFORM=unavailable ./linxamp.py --enqueue -- "$XDG_CONFIG_HOME/-more music.mp3"
+getprop PlaybackStatus | grep Paused
+getprop Metadata | grep -q 'Midnight Circuit'
 player Stop
 getprop PlaybackStatus | grep Stopped
 cp demo.mp3 "$XDG_CONFIG_HOME/remote.mp3"

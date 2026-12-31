@@ -1,5 +1,5 @@
 Package: linxamp
-Version: 0.6.0
+Version: 0.7.0
 Architecture: all
 Provides: linuxwinamp
 Conflicts: linuxwinamp
@@ -11,7 +11,7 @@ Homepage: https://github.com/gabriel-moisa/LinxAmp
 Depends: python3 (>= 3.11), python3-pyqt6 (>= 6.4), python3-pyqt6.qtsvg,
  qt6-svg-plugins | libqt6svg6 (<< 6.7.2-5~),
  python3-gi, python3-dbus, python3-mutagen, gir1.2-gstreamer-1.0,
- qt6-qpa-plugins, qt6-wayland, libxcb-cursor0,
+ qt6-qpa-plugins, qt6-wayland, libxcb-cursor0, libxcb-keysyms1,
  gstreamer1.0-plugins-base, gstreamer1.0-plugins-good,
  gstreamer1.0-plugins-bad, gstreamer1.0-plugins-ugly,
  gstreamer1.0-libav, gstreamer1.0-x, ffmpeg, hicolor-icon-theme

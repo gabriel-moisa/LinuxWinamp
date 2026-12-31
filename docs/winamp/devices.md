@@ -68,7 +68,19 @@ Original compatibility was model-specific. Folder access from the desktop does n
 
 ## Transfer, sync and AutoFill
 
-The first useful implementation can target a disposable directory and provide an exact copy plan before it can modify anything. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Library Preferences](https://www.meggamusic.co.uk/winamp/docs/help/Library_Preferences.htm).
+### Copy to a mounted folder in LinxAmp
+
+1. Mount the player or drive. Choose **Play → Portable device** in Modern Silver or **Portable device** in the main menu of the regular and Classic layouts. Use **Add folder…** to select a folder on that volume. For individual files, select tracks in the playlist and use **Send to → Portable device**.
+2. Choose **Checked playlists** or **All except checked playlists**. Tick the lists to include or exclude. **Include current queue** adds the local tracks in the live queue. LinxAmp remembers the playlist selection separately for each folder.
+3. Choose **Preview**. Check free space, pending bytes, filenames and conflicts. The preview compares existing files by content and identifies case-insensitive name collisions. Streams and missing sources are skipped. A playlist with an unavailable track is marked incomplete.
+4. Choose **Copy** to write the ready files into the selected folder. Saved playlists become relative UTF-8 M3U8 files with the original order and repeated entries. A track used by multiple lists is copied once. Existing files are never replaced. If a changed playlist conflicts with an existing file, choose a fresh destination or rename the old file yourself.
+5. Switch folders to check each transfer queue. **Cancel** stops that folder’s transfer. If a drive disappears, reconnect the original, choose **Retry preview**, inspect the additions and choose **Copy** again. Completed files remain on the device. A repeat preview of unchanged content has no additions.
+
+**Keep on device** identifies previously copied files outside the current selection. LinxAmp never deletes them. **Forget** removes the saved folder choice and sync settings only. If the device remounts with a different filesystem identity, confirm the destination yourself, forget the old selection and add it again.
+
+The [folder tests](../../test_portable.py) simulate disconnection, replacement, cancellation, read-only storage and insufficient space. They do not establish compatibility with a specific USB player, MTP implementation or device database. The comparison below retains the 0.2.0 baseline.
+
+See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Library Preferences](https://www.meggamusic.co.uk/winamp/docs/help/Library_Preferences.htm).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

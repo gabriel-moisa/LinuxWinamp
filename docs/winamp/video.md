@@ -6,6 +6,14 @@ Use a short video with two named audio tracks and two subtitle streams, another 
 
 Check the Linux side in [`widgets.py`](../../widgets.py), [`linxamp.py`](../../linxamp.py), [`media.py`](../../media.py).
 
+## 0.7.0 video controls
+
+Press **Ctrl+P** to choose whether to show the first video frame automatically, keep the window open at the end or stop playback on close. **Keep the screen awake during video** requests a desktop [idle inhibitor](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.Inhibit.html) during visible playback. Pausing, hiding the video or stopping releases it.
+
+Press **F** in the video window to enter full screen. Move the pointer for playback, seek, time, volume and exit controls. The bar hides automatically. **Escape** returns to the window.
+
+Right-click the video and choose **Load subtitles** to open a UTF-8 SRT or WebVTT file. Use **Subtitle delay** in milliseconds to correct timing. A positive value delays the text. **Remove subtitles** clears the file. **T** cycles embedded tracks. Selecting an embedded track clears external text. [Video tests](../../test_video_tools.py) cover timing, seeking, focus and window changes.
+
 ## Window and display preferences
 
 The 5.8 changes included switches for disabling video and entering fullscreen automatically. Most LinxAmp behaviors below are currently fixed. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [5.8 beta changes](https://www.neowin.net/software/winamp-58-build-3660-beta-official/).

@@ -642,6 +642,62 @@ class TestWindowPlacement(WindowCase):
             reflow.assert_called_once_with()
             self.assertFalse(desk.refit_timer.isActive())
 
+    def test_missing_monitor_does_not_stack_the_equalizer_under_the_player(self):
+        desk = self.open()
+        desk.toggle("playlist")
+        with patch.object(QApplication, "platformName", return_value="xcb"):
+            desk.detach("eq")
+            eq = desk.panels["eq"]
+            area = self.w.screen().availableGeometry()
+            desk.s["skin_positions"] = {
+                "main": [area.left(), area.top()],
+                "eq": [area.left() - 5000, area.top()],
+            }
+            desk.restore_positions()
+            self.assertTrue(area.contains(eq.geometry()))
+            self.assertFalse(eq.geometry().intersects(self.w.geometry()))
+            self.assertEqual(desk.s["skin_scale"], 125)
+            # If a saved overlap still fits, don't move it arbitrarily.
+            desk.s["skin_positions"]["eq"] = [area.left() + 25, area.top() + 10]
+            desk.restore_positions()
+            self.assertEqual(eq.pos(), area.topLeft() + QPoint(25, 10))
+
+    def test_native_wayland_refits_after_display_changes_without_warping_windows(self):
+        desk = self.open()
+        with patch.object(QApplication, "platformName", return_value="wayland"):
+            desk.detach("eq")
+            eq = desk.panels["eq"]
+            old = deepcopy(self.w.s["skin_positions"])
+            with (
+                patch.object(self.w, "move", wraps=self.w.move) as main_move,
+                patch.object(eq, "move", wraps=eq.move) as tool_move,
+            ):
+                desk.display_changed()
+                desk.refit()
+                main_move.assert_not_called()
+                tool_move.assert_not_called()
+            self.assertEqual(self.w.s["skin_positions"], old)
+            self.assertFalse(desk.screen_origins)
+            self.assertTrue(eq.isWindow())
+            self.assertEqual(self.w.s["skin_scale"], 125)
+
+    def test_native_wayland_retains_independent_zoom_after_side_docking(self):
+        desk = self.open()
+        with patch.object(QApplication, "platformName", return_value="wayland"):
+            desk.toggle("playlist")
+            desk.detach("eq")
+            desk.set_scale("eq", 155)
+            eq, main = desk.panels["eq"], desk.panels["main"]
+            before = eq.size()
+            desk.attach_at("eq", "main", "left", aligned=True)
+            desk.set_scale("main", 100)
+            desk.display_changed()
+            desk.refit()
+            self.assertEqual(eq.y(), main.y())
+            self.assertEqual(eq.x() + eq.width(), main.x())
+            self.assertEqual(eq.size(), before)
+            self.assertEqual(desk.s["skin_module_scales"]["eq"], 155)
+
     def test_mode_change_keeps_positions_from_before_compositor_moves(self):
         desk = self.open()
         desk.toggle("playlist")

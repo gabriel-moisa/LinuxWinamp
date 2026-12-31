@@ -8,10 +8,12 @@ from gi.repository import GLib
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMainWindow
 
+from album_playback import Album
 from columns import COUNTRY_TAG, search_key
 from equalizer import PRESETS, current_preset
 from languages import LANGS
-from listening import remembers
+from library_meta import format_title
+from listening import expire_history, remembers
 from media import AUDIO, Engine, Scanner, basic_info, ext, metadata, web
 from playback_order import PlaybackRequests, ShuffleOrder
 from replaygain import OPTIONS as GAIN_OPTIONS
@@ -240,7 +242,8 @@ class Player(QMainWindow):
         self.mpris = None
         self.engine = Engine(self.s, self)
         self.engine.stopped.connect(self.requests.reset)
-        self.engine.finished.connect(self.finish)
+        self.engine.finished.connect(self.playback_finished)
+        self.engine.advanced.connect(self.advance_album)
         self.engine.unplayable.connect(self.skip_unplayable)
         self.engine.error.connect(lambda detail: self.error(self.t(detail)))
         self.engine.changed.connect(self.sync)
@@ -436,7 +439,7 @@ class Player(QMainWindow):
             self.s["track_eq"][self.src] = value.copy()
         if key in ["volume", "mute"]:
             self.engine.volume()
-        elif key in ("balance", "eq", "enabled", "eq_layout", *GAIN_OPTIONS):
+        elif key in ("balance", "mono", "eq", "enabled", "eq_layout", *GAIN_OPTIONS):
             self.configure_decks()
         elif key == "shuffle" and changed:
             self.shuffle_order.reset()
@@ -469,7 +472,16 @@ class Player(QMainWindow):
         entry["updated"] = now
         self.statistics_revision += 1
 
-    def add(self, items, autoplay=False, replace=False, *, playlist=None, library_only=False):
+    def add(
+        self,
+        items,
+        autoplay=False,
+        replace=False,
+        *,
+        playlist=None,
+        library_only=False,
+        insert=False,
+    ):
         if not items:
             return
         if library_only:
@@ -482,6 +494,7 @@ class Player(QMainWindow):
         generation = self.import_generation
         scanner = Scanner(items, self.cache_path)
         scanner.destination = destination
+        inserted = []
         retained = None
         self.workers.append(scanner)
 
@@ -510,18 +523,22 @@ class Player(QMainWindow):
                 self.queue.clear()
                 self.index = 0
                 self.switch("Queue")
+            # A folder can arrive in many batches. Commit one ordered range
+            # after scanning so concurrent edits cannot split the insertion.
+            if insert:
+                inserted.extend(src for src, _ in rows)
             first = len(destination)
             now = int(time())
             for src, info in rows:
                 self.index_entry(src, info)
                 self.pending_tags.discard(src)
-                if not library_only:
+                if not library_only and not insert:
                     destination.append(src)
                 self.update_library_date(src, now, added=src not in self.library_paths)
                 if src not in self.library_paths:
                     self.library_paths.add(src)
                     self.s["library"].append(src)
-            if destination is not self.queue:
+            if insert or destination is not self.queue:
                 if not self.redraw.isActive():
                     self.redraw.start(200)
                 self.dirty()
@@ -547,6 +564,24 @@ class Player(QMainWindow):
 
         def completed():
             self.workers.remove(scanner)
+            if inserted and valid():
+                size = len(self.queue)
+                pos = self.index + 1 if size else 0
+                self.queue[pos:pos] = inserted
+                if size:
+                    mapping = {i: i if i < pos else i + len(inserted) for i in range(size)}
+                    self.shuffle_order.remap(mapping)
+                    self.remap_entries(mapping, queue=True)
+                    if self.s["shuffle"]:
+                        self.shuffle_order.prioritize(range(pos, pos + len(inserted)))
+                    else:
+                        self.shuffle_order.appended(pos, len(inserted))
+                else:
+                    self.index = 0
+                    self.shuffle_order.reset()
+                    self.track_changed()
+                self.dirty()
+                self.refresh()
             if retained and valid():
                 retained.replace(retained.queue, self.queue, True)
                 self.toggle_requests(
@@ -584,7 +619,11 @@ class Player(QMainWindow):
         self.track_changed()
         try:
             self.engine.start(
-                src, fade, gain_tags=self.info().get("replaygain"), automatic=automatic
+                src,
+                fade,
+                gain_tags=self.info().get("replaygain"),
+                automatic=automatic,
+                album=None if fade else Album.prepare(self),
             )
         except (GLib.Error, ValueError, TypeError, AttributeError, RuntimeError, OSError) as err:
             self.engine.stop()
@@ -593,6 +632,15 @@ class Player(QMainWindow):
             self.highlight_playback()
         else:
             self.refresh()
+        self.dirty()
+
+    def advance_album(self, index):
+        """The next track is already playing on the original output stream."""
+        self.index = index
+        if self.import_played is not None:
+            self.import_played.add(index)
+        self.track_changed()
+        self.highlight_playback()
         self.dirty()
 
     def play(self):
@@ -651,6 +699,9 @@ class Player(QMainWindow):
         if keep and state == "Paused":
             self.engine.set_state("Paused")
 
+    def playback_finished(self):
+        self.finish()
+
     def finish(self):
         self.step(1, automatic=True)
 
@@ -680,12 +731,13 @@ class Player(QMainWindow):
         if not remembers(self.s, self.src):
             return
         history = self.s["history"]
-        if history and history[0] == self.src:
-            return
+        now = int(time())
+        self.s["history_dates"][self.src] = now
         if self.src in history:
             history.remove(self.src)
         history.insert(0, self.src)
         del history[500:]
+        expire_history(self.s, now)
         if self.view == "History":
             self.refresh_background()
         self.dirty()
@@ -815,6 +867,9 @@ class Player(QMainWindow):
             for key, (path, title) in entries.items():
                 if path == src:
                     entries[key] = [replacement, title]
+        dates = self.s["history_dates"]
+        if src in dates:
+            dates[replacement] = max(dates.pop(src), dates.get(replacement, 0))
         for key in ("library", "favorites", "history"):
             self.s[key] = list(
                 dict.fromkeys(replacement if item == src else item for item in self.s[key])
@@ -887,6 +942,8 @@ class Player(QMainWindow):
         src = rows[index]
         info = self.lookup.get(src, {})
         title = self.entry_override(index, queue=queue) or info.get("title")
+        if self.s.get("title_pattern"):
+            return format_title(self.s, src, {**info, "title": title})
         return " — ".join(filter(None, (info.get("artist"), title))) or Path(src).name or src
 
     def set_entry_titles(self, name, titles):
@@ -933,6 +990,9 @@ class Player(QMainWindow):
                 name if key == current else key: rows for key, rows in playlists.items()
             }
             titles = self.s["entry_titles"].pop(current, {})
+            queries = self.s["view_searches"]
+            if "playlist:" + current in queries:
+                queries["playlist:" + name] = queries.pop("playlist:" + current)
         else:
             playlists[name] = list(tracks)
             if tracks is self.queue:
@@ -949,6 +1009,7 @@ class Player(QMainWindow):
 
     def delete_playlist(self, name):
         target = self.s["playlists"].pop(name)
+        self.s["view_searches"].pop("playlist:" + name, None)
         self.set_entry_titles(name, {})
         for scanner in self.workers:
             if scanner.destination is target:
@@ -1056,6 +1117,10 @@ class Player(QMainWindow):
         survivors = [i for i in range(len(rows)) if i not in removed]
         if view == "Library":
             self.forget_library_dates(rows[i] for i in removed if 0 <= i < len(rows))
+        elif view == "History":
+            for i in removed:
+                if 0 <= i < len(rows):
+                    self.s["history_dates"].pop(rows[i], None)
         mapping = {old: new for new, old in enumerate(survivors)}
         self.remap_entries(mapping, queue=queue)
         rows[:] = [rows[i] for i in survivors]

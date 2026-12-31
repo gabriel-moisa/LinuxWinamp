@@ -16,6 +16,7 @@ from uuid import uuid4
 from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
 import launcher
+import podcasts
 import profiles
 import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
@@ -166,6 +167,23 @@ def defaults(*, fresh=True):
         "always_on_top": False,
         "volume": 55,
         "audio_output": "",
+        "output_buffer": 0,
+        "mono": False,
+        "video_auto": True,
+        "video_keep": False,
+        "video_stop": False,
+        "video_awake": True,
+        "gapless": False,
+        "global_keys": False,
+        "media_keys": False,
+        "bindings": {},
+        "history_days": 0,
+        "history_dates": {},
+        "remember_searches": False,
+        "view_searches": {},
+        "title_pattern": "",
+        "podcasts": podcasts.validate({}),
+        "portable": {},
         "conversion_profiles": {},
         "balance": 0,
         "mute": False,
@@ -440,6 +458,8 @@ def validate(raw):
     columns = [field for field in COLUMNS if field in state["columns"]]
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
     state["conversion_profiles"] = saved_encoders(state["conversion_profiles"])
+    if state["output_buffer"] not in (0, 50, 100, 200, 500):
+        state["output_buffer"] = 0
     output = state["audio_output"]
     if (
         not valid_text(output)
@@ -473,13 +493,13 @@ def validate(raw):
         for path, record in state["skin_copies"].items()
         if valid_text(path)
         and Path(path).is_absolute()
-        and Path(path).suffix.lower() == ".wsz"
+        and Path(path).suffix.lower() in (".wsz", ".wal")
         and isinstance(record, list)
         and len(record) == 6
         and all(type(value) is int for value in record[:5])
         and valid_text(record[5])
         and Path(record[5]).name == record[5]
-        and Path(record[5]).suffix.lower() == ".wsz"
+        and Path(record[5]).suffix.lower() in (".wsz", ".wal")
     }
     profiles.remap_skins(state)
     state["custom_themes"] = {
@@ -590,6 +610,15 @@ def validate(raw):
             ):
                 titles.setdefault(name, {})[key] = [entry[0], entry[1].strip()]
     state["entry_titles"] = titles
+    import portable
+    from global_keys import valid_bindings
+    from library_meta import normalize_settings
+
+    state["bindings"] = valid_bindings(state["bindings"])
+    state["podcasts"] = podcasts.validate(state["podcasts"])
+    state["portable"] = portable.validate(state["portable"])
+
+    normalize_settings(state)
     state["station_names"] = saved_stations(state)
     return state
 
@@ -598,11 +627,18 @@ def snapshot(state):
     """Own mutable lists while sharing the immutable paths and numeric values."""
     result = state.copy()
     for key, value in state.items():
-        if key in ("smart_views", "entry_titles"):
+        if key in ("smart_views", "entry_titles", "podcasts", "portable"):
             result[key] = deepcopy(value)
         elif key == "request_lists":
             result[key] = {name: [entry.copy() for entry in rows] for name, rows in value.items()}
-        elif isinstance(value, list) or key in ("station_names", "ratings", "skin_module_scales"):
+        elif isinstance(value, list) or key in (
+            "station_names",
+            "ratings",
+            "skin_module_scales",
+            "history_dates",
+            "view_searches",
+            "bindings",
+        ):
             result[key] = value.copy()
         elif isinstance(value, dict):
             result[key] = {name: rows.copy() for name, rows in value.items()}

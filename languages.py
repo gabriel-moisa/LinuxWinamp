@@ -1,5 +1,8 @@
 """Each translation is aligned with the English string list, validated on import."""
 
+from library_translations import RO as LIBRARY_RO
+from podcast_translations import RO as PODCAST_RO
+
 LANGS = {}
 
 
@@ -957,3 +960,42 @@ extend(
         "hi": "सहेजी गई फ़रमाइशें|फ़रमाइशों में पहले जोड़ें|फ़रमाइशों में अंत में जोड़ें|फ़रमाइशें अभी चलाएँ|फ़रमाइशें प्रबंधित करें|मिले हुए ट्रैक की फ़रमाइश करें|लोड करें|इस नाम से सहेजें…|हटाएँ|सहेजी गई फ़रमाइशें हटाएँ?|सहेजी गई फ़रमाइशें बदलें?|शुरू होने पर लोड करें|पसंदीदा|प्लेलिस्ट फ़ोल्डर आयात करें|प्लेलिस्ट स्कैन हो रही हैं|पढ़ने योग्य प्लेलिस्ट नहीं मिली",
     }
 )
+
+# New English strings remain usable in locales awaiting a translation.
+EXTRA_RO = {
+    **LIBRARY_RO,
+    **PODCAST_RO,
+    "Static Modern skin": "Skin Modern static",
+    "This skin requires scripts or unsupported features.": "Acest skin necesită scripturi sau funcții neacceptate.",
+    "Global shortcuts": "Scurtături globale",
+    "Enable custom shortcuts": "Activează scurtăturile personalizate",
+    "Keyboard": "Tastatură",
+    "Register media keys": "Înregistrează tastele multimedia",
+    "Use Ctrl, Alt, Meta or a function key. Backspace clears a shortcut.": "Folosește Ctrl, Alt, Meta sau o tastă funcțională. Backspace șterge scurtătura.",
+    "Shortcut unavailable": "Scurtătură indisponibilă",
+    "Desktop shortcut permission unavailable or declined": "Permisiunea pentru scurtături globale este indisponibilă sau a fost refuzată",
+    "Some shortcuts were not assigned by the desktop": "Unele scurtături nu au fost atribuite de sistem",
+    "Show video on the first frame": "Afișează fereastra video de la primul cadru",
+    "Keep the video window open after playback": "Păstrează fereastra video după redare",
+    "Stop playback when closing video": "Oprește redarea la închiderea ferestrei video",
+    "Keep the screen awake during video": "Menține ecranul activ în timpul redării video",
+    "Load subtitles": "Încarcă subtitrări",
+    "Subtitle file too large": "Fișierul de subtitrări este prea mare",
+    "No readable subtitles": "Nu există subtitrări care pot fi citite",
+    "Remove subtitles": "Elimină subtitrările",
+    "Subtitle delay": "Decalaj subtitrare",
+    "Exit full screen": "Ieși din ecran complet",
+    "File manager actions": "Acțiuni în managerul de fișiere",
+    "Add Play, Enqueue and Play next to Nautilus, Dolphin and Thunar.": "Adaugă acțiuni de redare și adăugare în coadă în Nautilus, Dolphin și Thunar.",
+    "Gapless playback": "Redare fără pauze",
+    "Mono output": "Ieșire mono",
+    "Output buffer": "Tampon de ieșire",
+    "Play consecutive local tracks without a gap when crossfade is off.": "Redă piesele locale consecutive fără pauze dacă suprapunerea este dezactivată.",
+    "Apply to the next output stream on supported devices.": "Se aplică următorului flux audio pe dispozitivele compatibile.",
+    "Portable device": "Dispozitiv portabil",
+    "Send to": "Trimite către",
+    "Podcasts": "Podcasturi",
+}
+for code, (_, translations) in LANGS.items():
+    for original, localized in EXTRA_RO.items():
+        translations.setdefault(original, localized if code == "ro" else original)

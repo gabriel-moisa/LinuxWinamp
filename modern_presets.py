@@ -188,6 +188,13 @@ class Display:
         if not self.frame.isNull() and (not active or dt * 1000 < 0.75 * VISUAL_MS):
             return self.frame
         self.last = now
+        # Only timed browsing has a known preset duration. Count rendered
+        # playback time so pausing or hiding the drawer freezes progress.
+        if self.key[0] == "MilkDrop":
+            timer = getattr(panel, "random_vis", None)
+            self.renderer.progress = (
+                min(1.0, self.renderer.time * 1000 / max(1, timer.interval())) if timer else 0.0
+            )
         wave = getattr(panel, "preset_wave", None) if active else None
         self.frame = self.renderer.render(wave or ([], []), panel.w.scope.data, min(dt, 0.08))
         return self.frame

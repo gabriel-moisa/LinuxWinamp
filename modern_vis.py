@@ -830,6 +830,7 @@ def live(panel):
             )
             target.moveCenter(box.center())
             p.drawImage(target, image)
+            w.video_controls.paint(p, target)
     elif panel.video_page:
         label(p, box, w.t("Dock" if w.video_seen else "Open files"), 12, "#d4e6ff")
     elif panel.visual_window:

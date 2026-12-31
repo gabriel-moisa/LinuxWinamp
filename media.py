@@ -20,6 +20,7 @@ from PyQt6.QtGui import QImage
 
 import audio_output
 from equalizer import PRESETS, frequencies
+from library_meta import index_fields, valid_fields
 from listening import Listening, remembers
 from playlists import LISTS, ext, normalize, read_playlist, web
 from radio import StreamSession, configure_hls, configure_http
@@ -276,6 +277,7 @@ def metadata(src):
         return data
     try:
         tag = mutagen.File(src, easy=True)
+        data.update(index_fields(src, tag))
         if tag is not None:
             duration = getattr(tag.info, "length", 0)
             rate = getattr(tag.info, "sample_rate", 0)
@@ -419,6 +421,7 @@ class TagCache:
                     cached = None
                 if (
                     isinstance(cached, dict)
+                    and valid_fields(cached)
                     and all(
                         isinstance(cached.get(k), str) for k in ("title", "artist", "album", "fmt")
                     )
@@ -581,8 +584,12 @@ def index_flac_start(_pipe, element):
 
 
 class Deck:
-    def __init__(self, src, settings, gain_tags=None, *, adaptive=False):
+    def __init__(self, src, settings, gain_tags=None, *, adaptive=False, rate=48000):
         self.src = src
+        self.album = None
+        self.album_handler = self.veto_probe = None
+        self.mono = False
+        self.rate = int(rate)
         # hlsdemux2 requires a streams-aware pipeline. Ordinary files keep
         # playbin's track selectors and paused subtitle switching.
         self.adaptive = adaptive
@@ -590,16 +597,18 @@ class Deck:
         output = settings.get("audio_output", "")
         sink = audio_output.description(output)
         self.audio = Gst.parse_bin_from_description(
-            "audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate=48000 ! "
+            f"audioconvert ! audioresample ! audio/x-raw,format=F32LE,channels=2,rate={self.rate} ! "
             "audioamplify name=normalizer clipping-method=none ! "
             "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
-            "audiopanorama method=simple name=pan ! audiodynamic threshold=0.98 ratio=0 ! "
+            "audiopanorama method=simple name=pan ! audioconvert name=mixer ! "
+            "audio/x-raw,format=F32LE,channels=2 ! audiodynamic threshold=0.98 ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
             # 257 frequency bins give a power-of-two (512 sample) FFT.
             f"spectrum name=analyzer bands=257 threshold=-80 interval={VISUAL_MS * Gst.MSECOND} ! "
             "audioconvert ! audioresample ! " + sink,
             True,
         )
+        audio_output.configure_buffer(self.audio, settings.get("output_buffer", 0))
         if output:
             audio_output.route(self.audio, output)
         # Playbin takes ownership of a child exposing a volume property.
@@ -701,10 +710,10 @@ class Deck:
             buf, offset = self.wave_tail
         else:
             return []
-        # The master supplies 48 kHz interleaved F32 stereo. Draw one interval
+        # The master supplies interleaved F32 stereo. Draw one interval
         # at a time from longer buffers until the decoder supplies a newer one.
         remaining = (buf.get_size() - offset) // 8 * 8
-        size = min(remaining, 48 * VISUAL_MS * 8)
+        size = min(remaining, self.rate * VISUAL_MS // 1000 * 8)
         self.wave_tail = (buf, offset + size) if remaining > size else None
         if not size:
             return []
@@ -783,8 +792,33 @@ class Deck:
                 self.pipe.set_property("current-" + kind, index)
         self.pending_streams.clear()
 
+    def queue_album(self, album):
+        self.album = album
+        self.album_handler = self.pipe.connect("about-to-finish", album.queue_next)
+
+    def album_boundary(self):
+        if not self.album.started:
+            self.album.started = True
+            return
+        track = self.album.boundary()
+        if track:
+            # Switch ReplayGain before even the first buffer of this stream.
+            with self.gain_lock:
+                self.gain_tags = track.gains.copy()
+                self.apply_gain()
+        elif not self.veto_probe:
+            # This URI was queued before a stop-after request or queue edit.
+            # Block its samples until Qt handles the ordinary end-of-track.
+            self.veto_probe = self.gain_pad.add_probe(
+                Gst.PadProbeType.BUFFER, lambda *_: Gst.PadProbeReturn.DROP
+            )
+        event = Gst.Structure.new_empty("linxamp-album-boundary")
+        self.bus.post(Gst.Message.new_application(self.pipe, event))
+
     def gain_event(self, _pad, info):
         event = info.get_event()
+        if self.album and event.type == Gst.EventType.STREAM_START:
+            self.album_boundary()
         if event.type == Gst.EventType.TAG:
             tags = event.parse_tag()
             update = {}
@@ -822,6 +856,9 @@ class Deck:
             band.props.gain = gain
         self.pre.props.amplification = 10 ** (values[0] / 20)
         self.audio.get_by_name("pan").props.panorama = s["balance"] / 100
+        if self.mono != s.get("mono", False):
+            self.mono = s["mono"]
+            audio_output.set_mono(self.audio.get_by_name("mixer"), self.mono)
 
     def watch_errors(self, signal):
         # Older HLS demuxers keep making requests until their first error is
@@ -834,7 +871,14 @@ class Deck:
             self.bus.disconnect(self.error_watch)
             self.bus.disable_sync_message_emission()
             self.error_watch = None
+        if self.album_handler:
+            self.album.cancelled = True
+            self.pipe.disconnect(self.album_handler)
+            self.album_handler = None
         self.pipe.set_state(Gst.State.NULL)
+        if self.veto_probe:
+            self.gain_pad.remove_probe(self.veto_probe)
+            self.veto_probe = None
         self.visuals(None)
         if self.gain_probe:
             self.gain_pad.remove_probe(self.gain_probe)
@@ -875,6 +919,7 @@ class Engine(QObject):
     output_changed = pyqtSignal()
     output_notice = pyqtSignal(str)
     finished = pyqtSignal()
+    advanced = pyqtSignal(int)
     unplayable = pyqtSignal(str)
     error = pyqtSignal(str)
     changed = pyqtSignal()
@@ -1004,7 +1049,7 @@ class Engine(QObject):
             interval = self.ACTIVE_MS
         self.poll_every(interval)
 
-    def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False):
+    def start(self, src, fade=0, *, reconnect=False, gain_tags=None, automatic=False, album=None):
         if reconnect:
             self.network.begin()
         else:
@@ -1021,23 +1066,28 @@ class Engine(QObject):
         if self.current:
             if fade:
                 self.outgoing = self.current
+                if self.outgoing.album:
+                    self.outgoing.album.cancelled = True
                 self.outgoing_listening = self.listening
                 self.outgoing.visuals(None)
             else:
                 self.current.close()
         if not reconnect:
             self.listening = Listening(src, self.s)
-        self.load_deck(src, gain_tags)
+        self.load_deck(src, gain_tags, rate=album.rate if album else 48000)
+        if album:
+            self.current.queue_album(album)
+            self.duration = album.duration
         self.fade = fade
         self.began = time.monotonic()
         self.volume()
         self.set_state("Playing")
         self.timer.start(self.ACTIVE_MS)
 
-    def load_deck(self, src, gain_tags):
+    def load_deck(self, src, gain_tags, *, rate=48000):
         self.restore_output()
         self.check_output()
-        self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive)
+        self.current = Deck(src, self.s, gain_tags, adaptive=self.adaptive, rate=rate)
         if self.listening:
             self.listening.restart(None if self.network else time.monotonic())
         if self.adaptive and self.network:
@@ -1049,6 +1099,7 @@ class Engine(QObject):
         self.last_adjustment = self.current.adjustment
         self.position = self.duration = 0
         self.seek_pending = False
+        self.album_seek = None
 
     def retry_hls(self, deck, structure):
         # Some station URLs have no extension or redirect to a manifest.
@@ -1152,7 +1203,8 @@ class Engine(QObject):
         if self.network and self.state == "Paused" and state == "Playing":
             self.network.resume()
         self.state = state
-        self.current.pipe.set_state(target)
+        if self.album_seek is None:
+            self.current.pipe.set_state(target)
         if state == "Playing":
             self.poll_every(self.ACTIVE_MS)
         else:
@@ -1178,6 +1230,33 @@ class Engine(QObject):
     def seek(self, seconds):
         if self.current and self.duration:
             seconds = max(0, min(self.duration, seconds))
+            if self.current.album or self.album_seek is not None:
+                # The playbin URI can already be the NEXT track. Preroll the
+                # audible file alone, then seek before unpausing its output.
+                if self.current.album:
+                    deck, duration = self.current, self.duration
+                    deck.close()
+                    self.current = None
+                    try:
+                        self.load_deck(deck.src, deck.gain_tags, rate=deck.rate)
+                    except (
+                        GLib.Error,
+                        ValueError,
+                        TypeError,
+                        AttributeError,
+                        RuntimeError,
+                        OSError,
+                    ) as err:
+                        self.stop()
+                        self.error.emit(str(err))
+                        return
+                    self.duration = duration
+                    self.volume()
+                    self.current.pipe.set_state(Gst.State.PAUSED)
+                self.album_seek = self.position = seconds
+                self.seek_pending = True
+                self.poll_every(self.ACTIVE_MS)
+                return
             if self.current.pipe.seek_simple(
                 Gst.Format.TIME,
                 Gst.SeekFlags.FLUSH | Gst.SeekFlags.ACCURATE,
@@ -1261,6 +1340,19 @@ class Engine(QObject):
                 elif self.visual_mode == "preset":
                     self.stereo_frame.emit(deck.stereo_wave(samples))
 
+    def advance_album(self, deck, track):
+        deck.src = track.src
+        self.automatic = True
+        self.listening = Listening(track.src, self.s)
+        self.listening.restart(time.monotonic())
+        self.position = 0
+        self.duration = track.duration
+        self.advanced.emit(track.index)
+        if deck is self.current:
+            deck.album.refill()
+            self.changed.emit()
+            self.progress.emit(0, self.duration)
+
     def tick(self):
         d = self.current
         network = self.network
@@ -1324,7 +1416,12 @@ class Engine(QObject):
                 )
                 self.playback_error(prefix + err.message, source_error=source_error)
                 return
-            if msg.type == Gst.MessageType.EOS:
+            boundary = (
+                d.album
+                and msg.type == Gst.MessageType.APPLICATION
+                and msg.has_name("linxamp-album-boundary")
+            )
+            if msg.type == Gst.MessageType.EOS or boundary:
                 if network and self.reconnect(disconnected=True):
                     return
                 if (
@@ -1335,6 +1432,14 @@ class Engine(QObject):
                     and self.listening.advance(time.monotonic(), self.duration, self.duration)
                 ):
                     self.counted.emit(self.listening.src)
+                if boundary:
+                    track = d.album.boundaries.popleft()
+                    if track and d.album.valid(track, at_boundary=True):
+                        self.poll_every(self.ACTIVE_MS)
+                        self.advance_album(d, track)
+                        # Position queries can still refer to the outgoing
+                        # buffer until its last samples reach the clock.
+                        return
                 advance = self.fade_out_at is None and not self.stop_after
                 interrupted = network and network.live and self.s["reconnect"] and advance
                 self.stop(advancing=advance and not interrupted)
@@ -1373,6 +1478,12 @@ class Engine(QObject):
             if d.pipe.get_state(0)[0] == Gst.StateChangeReturn.ASYNC:
                 return
             self.seek_pending = False
+            if self.album_seek is not None:
+                seconds, self.album_seek = self.album_seek, None
+                self.seek(seconds)
+                if self.state == "Playing":
+                    d.pipe.set_state(Gst.State.PLAYING)
+                return
         if d.pending_streams and self.state == "Playing":
             d.apply_streams()
         sample = None
@@ -1388,7 +1499,9 @@ class Engine(QObject):
             data = buf.extract_dup(0, buf.get_size())
             self.frame.emit(QImage(data, w, h, w * 4, QImage.Format.Format_RGB32).copy())
         now = time.monotonic()
-        if now >= self.next_duration:
+        # Once the next URI has been queued, querying playbin can return its
+        # duration early. Album playback already has the lengths from tags.
+        if not d.album and now >= self.next_duration:
             ok, dur = d.pipe.query_duration(Gst.Format.TIME)
             if ok and dur > 0:
                 self.duration = dur / Gst.SECOND

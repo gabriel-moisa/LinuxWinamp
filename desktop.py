@@ -131,23 +131,33 @@ def launch_request(args):
         if not notify_import(name, interface):
             print(f"{APP_TITLE} — Playlists saved for next launch")
         return None
+    action = ""
+    if args and args[0] in ("--play", "--enqueue", "--enqueue-play", "--insert"):
+        action, args = args[0][2:], args[1:]
+    if args[:1] == ["--"]:
+        args = args[1:]
+    if action and not args:
+        raise ValueError(f"Usage: linxamp --{action} FILE ...")
     items = []
     if args:
         from playlists import normalize
 
         items = [normalize(item) for item in args]
-    name = connect(items)
+    name = connect(items, action) if action else connect(items)
     if name is True:
         return None
     profiles.migrate()
-    return name, items
+    return (name, items, action) if action else (name, items)
 
 
-def activate_owner(bus, items, name=NAME, interface=REMOTE):
+def activate_owner(bus, items, name=NAME, interface=REMOTE, action=""):
     obj = bus.get_object(name, PATH, introspect=False)
     remote = dbus.Interface(obj, interface)
     paths = dbus.Array(items, signature="s")
     token = os.environ.get("XDG_ACTIVATION_TOKEN")
+    if action:
+        remote.OpenItems(action, paths, token or "")
+        return
     if token:
         try:
             remote.ActivateWithToken(paths, token)
@@ -158,7 +168,7 @@ def activate_owner(bus, items, name=NAME, interface=REMOTE):
     remote.Activate(paths)
 
 
-def connect(items):
+def connect(items, action=""):
     try:
         bus = dbus.SessionBus()
     except dbus.DBusException:
@@ -176,7 +186,7 @@ def connect(items):
         except dbus.DBusException:
             return None
         try:
-            activate_owner(bus, items, name, interface)
+            activate_owner(bus, items, name, interface, action)
             return True
         except dbus.DBusException:
             # Retry only if the previous owner exited during activation.
@@ -204,6 +214,12 @@ class Mpris(service.Object):
 
     @service.method(REMOTE, in_signature="ass")
     def ActivateWithToken(self, items, token):
+        Mpris.OpenItems(self, "", items, token)
+
+    @service.method(REMOTE, in_signature="sass")
+    def OpenItems(self, action, items, token):
+        if action not in ("", "play", "enqueue", "enqueue-play", "insert"):
+            raise ValueError("Unknown playlist action")
         if token and self.w.wayland:
             # Qt Wayland reads this when the existing surface requests focus.
             # Keep the one-shot launch token out of subsequent child processes.
@@ -215,7 +231,11 @@ class Mpris(service.Object):
         else:
             self.w.reveal()
         if items:
-            self.w.open_items(list(map(str, items)))
+            paths = list(map(str, items))
+            if action:
+                self.w.open_items(paths, action=str(action))
+            else:
+                self.w.open_items(paths)
 
     @service.method(REMOTE, async_callbacks=("reply", "error"))
     def ImportPlaylists(self, reply, error):

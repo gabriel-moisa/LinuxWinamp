@@ -5,9 +5,9 @@ Run the following from the project root as a regular user. The build uses the cu
 ```sh
 ./packaging/arch/build.sh
 cd .build/release
-sha256sum -c linxamp-0.6.0-1-any.pkg.tar.zst.sha256
-pacman -Qip linxamp-0.6.0-1-any.pkg.tar.zst
-pacman -Qlp linxamp-0.6.0-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.7.0-1-any.pkg.tar.zst.sha256
+pacman -Qip linxamp-0.7.0-1-any.pkg.tar.zst
+pacman -Qlp linxamp-0.7.0-1-any.pkg.tar.zst
 ```
 
 An optional argument selects another output directory. The wrapper runs [makepkg](https://man.archlinux.org/man/makepkg.8.en) in a temporary directory, then copies the package and checksum to the destination. It leaves installation and dependency management to the user. [CachyOS also supports local builds with makepkg](https://wiki.cachyos.org/cachyos_basic/faq/).
@@ -15,7 +15,7 @@ An optional argument selects another output directory. The wrapper runs [makepkg
 To install the verified package locally, run the following in the same release directory. Review the pacman transaction before accepting it. The launcher test runs in a temporary profile with silent playback.
 
 ```sh
-sudo pacman -U ./linxamp-0.6.0-1-any.pkg.tar.zst
+sudo pacman -U ./linxamp-0.7.0-1-any.pkg.tar.zst
 /usr/bin/linxamp --status
 cd ../..
 ./test-install.sh --system
@@ -35,7 +35,7 @@ For a local build on an up-to-date system you can install the prerequisites from
 sudo pacman -S --needed base-devel desktop-file-utils ffmpeg gst-libav \
   gst-plugins-bad gst-plugins-base gst-plugins-good gst-plugins-ugly gstreamer \
   hicolor-icon-theme python python-dbus python-gobject python-mutagen \
-  python-pyqt6 qt6-base qt6-svg qt6-wayland xcb-util-cursor
+  python-pyqt6 qt6-base qt6-svg qt6-wayland xcb-util-cursor xcb-util-keysyms
 ```
 
 - The UI uses [PyQt6](https://archlinux.org/packages/extra/x86_64/python-pyqt6/), [Qt SVG](https://archlinux.org/packages/extra/x86_64/qt6-svg/), [Qt Wayland](https://archlinux.org/packages/extra/x86_64/qt6-wayland/) and [Qt Base](https://archlinux.org/packages/extra/x86_64/qt6-base/) for X11.

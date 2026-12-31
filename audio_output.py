@@ -7,6 +7,7 @@ import gi
 gi.require_version("Gst", "1.0")
 from gi.repository import GLib, Gst
 
+BUFFER_MS = (0, 50, 100, 200, 500)
 UNAVAILABLE = "Audio output unavailable. Using the system default."
 
 
@@ -23,6 +24,38 @@ def description(name):
     if testing():
         return "fakesink name=test-output sync=true"
     return "pulsesink name=audio-output" if name else "autoaudiosink name=audio-output"
+
+
+def configure_buffer(audio, ms):
+    """Set the target ring buffer on the selected sink before it negotiates."""
+    if type(ms) is not int or ms not in BUFFER_MS or not ms:
+        return
+    sink = audio.get_by_name("audio-output")
+    if not sink:
+        return
+
+    def apply(child):
+        # Both GstAudioBaseSink properties are measured in microseconds.
+        if child.find_property("buffer-time"):
+            child.props.buffer_time = ms * 1000
+            if child.find_property("latency-time"):
+                child.props.latency_time = min(10000, ms * 100)
+
+    if sink.get_factory().get_name() == "autoaudiosink":
+        sink.connect("child-added", lambda parent, child, name: apply(child))
+    else:
+        apply(sink)
+
+
+def set_mono(mixer, enabled):
+    """Fold stereo to identical L/R channels at unity gain, without restarting."""
+    # GI without python3-gst does not expose nested GstValueArray properties.
+    matrix = (
+        "<<(float)0.5,(float)0.5>,<(float)0.5,(float)0.5>>"
+        if enabled
+        else "<<(float)1,(float)0>,<(float)0,(float)1>>"
+    )
+    Gst.util_set_object_arg(mixer, "mix-matrix", matrix)
 
 
 def pulse_sink(audio):

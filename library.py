@@ -8,10 +8,12 @@ import subprocess
 from contextlib import suppress
 from time import monotonic, time
 
-from PyQt6.QtCore import QSignalBlocker, QStringListModel, QThread, pyqtSignal
+from PyQt6.QtCore import QSignalBlocker, QStringListModel, QThread, QTimer, pyqtSignal
 from PyQt6.QtWidgets import QComboBox, QHBoxLayout, QWidget
 
 from columns import search_key
+from library_meta import MAX_QUERY
+from listening import expire_history
 from media import AUDIO, VIDEO, web
 from smart import evaluate
 from smart_dialog import SmartPicker
@@ -119,6 +121,65 @@ class TypeScan(QThread):
 
 
 class LibraryBar(QWidget):
+    def query_key(self):
+        w = self.player
+        if w.view == "Playlists" and w.s["playlist"]:
+            return "playlist:" + w.s["playlist"]
+        if w.view == "Library":
+            if self.picker.key:
+                return ":".join(self.picker.key)
+            if self.values["kind"]:
+                return "kind:" + self.values["kind"]
+        return w.view
+
+    def restore_query(self):
+        w = self.player
+        if not w.s["remember_searches"]:
+            self.current_query = None
+            return
+        key = self.query_key()
+        if key != self.current_query:
+            self.current_query = key
+            with QSignalBlocker(w.search):
+                w.search.setText(w.s["view_searches"].get(key, ""))
+
+    def remember_query(self, query):
+        w = self.player
+        if not w.s["remember_searches"]:
+            return
+        key = self.current_query = self.query_key()
+        saved = w.s["view_searches"]
+        if len(query) > MAX_QUERY or not query.isprintable():
+            query = ""
+        if saved.get(key, "") == query:
+            return
+        if query:
+            saved[key] = query
+        else:
+            saved.pop(key, None)
+        w.dirty()
+
+    def expire(self):
+        w = self.player
+        if not w.shutting_down and expire_history(w.s):
+            w.dirty()
+            if w.view == "History":
+                w.refresh_background()
+
+    def browse(self):
+        from album_browser import AlbumBrowser
+
+        dialog = AlbumBrowser(self.player)
+        dialog.exec()
+        dialog.deleteLater()
+
+    def preferences(self):
+        from library_options import LibraryOptions
+
+        dialog = LibraryOptions(self.player)
+        dialog.exec()
+        dialog.deleteLater()
+
     def __init__(self, player):
         super().__init__()
         self.player = player
@@ -129,6 +190,13 @@ class LibraryBar(QWidget):
         self.levels = {}
         self.scan = None
         self.picker = SmartPicker(self)
+        self.current_query = None
+        player.search.textChanged.connect(self.remember_query)
+        self.expiry = QTimer(self)
+        self.expiry.setInterval(60000)
+        self.expiry.timeout.connect(self.expire)
+        if player.s["history_days"]:
+            self.expiry.start()
         layout = QHBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(5)
@@ -206,6 +274,7 @@ class LibraryBar(QWidget):
 
     def shutdown(self):
         self.picker.timer.stop()
+        self.expiry.stop()
         if self.scan:
             self.scan.requestInterruption()
             self.scan.wait()

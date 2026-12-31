@@ -290,3 +290,22 @@ def transport(p, rect, glyph, *, pressed=False, hovered=False, active=False):
         ink = status
     symbol(p, glyph, center, side, ink)
     p.restore()
+
+
+def dialog_feedback(colors):
+    """Match menu, form and button feedback to the active player accent."""
+    fill, ink = theme_hover(colors)
+    return f"""
+    QMenu::item:selected:enabled, QComboBox QAbstractItemView::item:selected,
+    QDialog QPushButton:hover:enabled, QDialog QPushButton#formAction:hover:enabled,
+    QDialog QPushButton#primary:hover:enabled, QDialog QPushButton#audioOutput:hover:enabled,
+    QDialogButtonBox QPushButton:hover:enabled, QDialog QListView::item:hover:!selected {{
+        background:{fill}; color:{ink}; border-color:{fill};
+    }}
+    QDialog QPushButton:focus, QDialog QLineEdit:focus, QDialog QSpinBox:focus,
+    QDialog QDoubleSpinBox:focus, QDialog QComboBox:focus, QDialog QKeySequenceEdit:focus,
+    QDialog QCheckBox::indicator:hover:enabled, QDialog QComboBox:hover:enabled {{
+        border-color:{fill};
+    }}
+    QDialog QSlider::handle:hover:enabled {{ background:{fill}; }}
+    """

@@ -4,11 +4,12 @@ import re
 
 from PyQt6.QtCore import QPoint, QRect
 
-from skin import MODERN, MODERN_HEIGHT, MODERN_TITLE, MODERN_WIDTH, VIS_HEIGHT
+from skin import MODERN_HEIGHT, MODERN_TITLE, MODERN_WIDTH, VIS_HEIGHT, modern_path
 
 PANELS = ("main", "eq", "thinger", "playlist", "library")
 STACK = "v v v v main eq thinger playlist library"
 WIDE = "v h v v main eq thinger playlist library"
+BENTO = "v v v main eq thinger h library playlist"
 
 
 def tree(layout, wide=False):
@@ -189,7 +190,7 @@ def face_size(settings, key):
     """Native artwork dimensions. Only a detached Modern drawer needs a title."""
     if key == "thinger":
         return 275, 60
-    if settings.get("skin") != MODERN:
+    if not modern_path(settings.get("skin")):
         return 275, 116
     width = settings.get("modern_width", MODERN_WIDTH)
     if key == "eq":
@@ -211,7 +212,7 @@ def minimum_viewport(key, z, settings):
     if key == "library":
         return max(480, round(width * z)), max(260, round(100 * z))
     scaled_width = round(width * z)
-    if key == "playlist" and settings.get("skin") == MODERN:
+    if key == "playlist" and modern_path(settings.get("skin")):
         # Match the player's rounded height. At 112% a one-pixel overlap
         # with a wider EQ would push the whole playlist past its right edge.
         return scaled_width, round(scaled_width * height / width)
@@ -246,7 +247,7 @@ def fit(settings, screen=None, *, tool_screens=None):
         for key, area in (tool_screens or {}).items()
         if bounds and key in floating
     }
-    modern = settings.get("skin") == MODERN
+    modern = modern_path(settings.get("skin"))
     library_height = settings.get("modern_library_height", 400) if modern else 238
     widths = {}
     heights = {}
@@ -314,6 +315,20 @@ def fit(settings, screen=None, *, tool_screens=None):
                     base = minimum_viewport(key, module_scale(settings, key, z), settings)
                     w, h = shown[key]
                     shown[key] = (min(w, base[0] + extra[0]), min(h, base[1] + extra[1]))
+        if modern and layout == BENTO:
+            # One player spans both lower panes. Fit the shared edges after
+            # rounding, without overwriting the detached sizes or zoom.
+            span = shown["main"][0]
+            lower = [key for key in ("library", "playlist") if key in shown]
+            if len(lower) == 1:
+                key = lower[0]
+                shown[key] = (span, shown[key][1])
+            elif lower:
+                editor = max(round(z * MODERN_WIDTH), shown["playlist"][0])
+                editor = min(editor, max(span // 3, span - 480))
+                height = max(shown[key][1] for key in lower)
+                for key, width in zip(lower, (span - editor, editor), strict=True):
+                    shown[key] = (width, shown[key][1] if key in shaded else height)
         if aligned:
             # Share the rounded edges, including at fractional scales.
             side = wide and "playlist" in attached

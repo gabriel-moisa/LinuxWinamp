@@ -6,6 +6,23 @@ The Windows versions used Explorer, the taskbar, the notification area and nativ
 
 Check the Linux side in [`desktop.py`](../../desktop.py), [`tray.py`](../../tray.py), [`gnome_click.py`](../../gnome_click.py), [`linux_session.py`](../../linux_session.py), [`launcher.py`](../../launcher.py), [`linxamp.py`](../../linxamp.py), [`languages.py`](../../languages.py), [`update.py`](../../update.py).
 
+## 0.7.0 desktop controls
+
+Open **Ctrl+P → Global shortcuts**. Check **Enable custom shortcuts**, focus a command and press a key combination. Backspace clears a binding. You can enable **Register media keys** independently. Both options start off. Save the dialog to apply the bindings. On X11 another application may already own a key. On Wayland, the [GlobalShortcuts portal](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) and your desktop control approval. If registration fails, local controls and MPRIS remain available.
+
+Use **Ctrl+Tab** and **Ctrl+Shift+Tab** to move between visible windows. In a skin, **Tab** and **Shift+Tab** outline each control and expose its accessible name. Press **Enter** or **Space** to activate it, **Esc** to leave it, or use arrows on sliders. Hold **Shift** for smaller steps, including 0.1 dB on the EQ.
+
+**Ctrl+P → File manager actions** adds per-user commands to Nautilus Scripts, Dolphin and Thunar Send To. They leave your double-click associations unchanged. The same actions work from a terminal, including with an existing player.
+
+| Command | Action |
+| --- | --- |
+| `linxamp --play -- "Album"` | Replace the queue and play. |
+| `linxamp --enqueue -- "Song.flac"` | Append, preserving playback. |
+| `linxamp --insert -- "Song.flac"` | Insert after the current track. |
+| `linxamp --enqueue-play -- "Album"` | Append and play the first addition. |
+
+See the [desktop tests](../../test_next_desktop.py) and [remote command checks](../../test-mpris.sh).
+
 ## Launching and file associations
 
 **0.6.0** uses `linxamp.desktop` in the application menu. Its hidden compatibility entry, `linuxwinamp.desktop`, preserves defaults previously assigned to LinuxWinamp. [Upgrade instructions](../../README.md#update-linxamp) cover both packages and per-user installations. On a private desktop, check that a previously associated track opens in LinxAmp and a format assigned to another player stays with that player.

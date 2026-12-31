@@ -3299,7 +3299,8 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         def apply_settings():
             dialog = self.app.activeModalWidget()
-            language, theme, _ = dialog.findChildren(QComboBox)
+            language = dialog.findChild(QComboBox, "language")
+            theme = dialog.findChild(QComboBox, "theme")
             language.setCurrentIndex(language.findData("ro"))
             theme.setCurrentIndex(theme.findData("Light"))
             dialog.accept()
@@ -4234,7 +4235,7 @@ assert set(settings["skin_panels"])==set(settings["skin_floating"])=={"eq","play
 
         def change(dialog, layout):
             dialog.findChild(QSpinBox).setValue(initial + 1)
-            dialog.findChildren(QCheckBox)[0].setChecked(False)
+            dialog.findChild(QCheckBox, "closeToTray").setChecked(False)
             return True
 
         with (

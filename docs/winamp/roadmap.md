@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**[0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · [Playback and desktop tools](#070--playback-and-desktop-tools)
+
 **[0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · [LinxAmp and full-screen visualizations](#060--linxamp-and-full-screen-visualizations)
 
 **[0.5.2](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.5.2)** · [Saved requests and playlist imports](#052--saved-requests-and-playlist-imports)
@@ -20,7 +22,7 @@
 
 **0.4.0 implements all 14 playlist and request checks.** See the [usage guide](../../README.md#playlist-editing-and-requests) and [tests](README.md#040-playlist-editing-and-requests).
 
-A checked box means the change is implemented in the project. Plans after 0.6.0 are tentative.
+A checked box means the change is implemented in the project.
 
 ## 0.3.2 · Classic windows and radio playlist copies
 
@@ -151,22 +153,22 @@ See the [tag and conversion checks](tags.md) and [audio checks](sound.md).
 - [x] Render at the display’s physical resolution, including 4K UHD, ultrawide and 8K. Preserve the aspect ratio and scale soft trails separately from the native waveform. [MilkDrop](../../test_milk_quality.py) · [AVS](../../test_modern_avs.py)
 - [x] Document [KDE Plasma tray controls](../../README.md#tray-clicks) on X11 and Wayland, including KWin’s handling of restored windows.
 
-## After 0.6.0 · Proposed priorities
+## 0.7.0 · Playback and desktop tools
 
-The [inventory](README.md) compares Windows Winamp with LinuxWinamp **0.2.0**. Its counts describe that baseline. The checklists above track later work. The order below is a proposal, with no assigned versions or dates.
+The six milestones proposed after 0.6.0 are now in one release. The [inventory](README.md) retains the original 0.2.0 comparison. Each guide describes the supported formats, defaults and limits.
 
-| Priority | Proposed milestone | How to verify it |
-| --- | --- | --- |
-| 1 | **Album playback** · Add [gapless playback, mono output and buffer controls](sound.md) (MIX-03, OUT-05, OUT-08). | With crossfade off, measure the join between two halves of a continuous recording. Check for missing or repeated samples and verify that Stop and Skip cancel the pending handoff. |
-| 2 | **Library and titles** · Add [cover browsing, per-view searches and technical filters](library.md) (LIB-09, LIB-13–14, SMART-07), [title templates](tags.md) with previews (ATF-01–02, ATF-06) and [history expiry](history.md) (HIST-10). | Find an album by codec, preview a title with missing tags and reopen the saved view. Expiring old history entries must preserve ratings and play counts. |
-| 3 | **Keyboard and desktop controls** · Add [configurable global shortcuts, focus cycling and accessible control names](desktop.md) (KEY-05–08), plus one-time play, enqueue and insert actions from the file manager (SHELL-06, SHELL-08). | Cycle through visible detached windows, resolve a shortcut conflict and enqueue a folder without changing the saved double-click action. Test X11 and Wayland separately. |
-| 4 | **Podcasts** · Start with [RSS subscriptions, episode playback and refresh](online.md#podcasts-and-downloads) (POD-01–04). Add optional downloads (POD-05–08) and [per-episode resume](history.md) (HIST-12). | Refresh a feed twice without duplicates, cancel a transfer and resume an unfinished episode after restart. |
-| 5 | **Video** · Add [window preferences, fullscreen controls and external subtitles](video.md) (VIDEO-01–03, VIDEO-11, FULL-04, TRACK-03). | Open a subtitle file, seek in fullscreen and keep captions visible. Release the screensaver lock on pause, hide or stop. |
-| 6 | **Portable music** · Start with [USB folder transfers](devices.md#safe-first-sync) and a playlist sync preview (DEVICE-01, SYNC-01–03). | Preview additions and conflicts, unplug during a copy and retry. A second sync should leave matching files untouched. |
+- [x] **Side docking** · Align the top edges on either side at offsets up to and including 10% of the target height. Preserve **Keep size when docking**, independent zoom, Ctrl and Shift overrides. [Windows](window-preview.md#menus-and-gestures) · [Docking checks](../../test_docking.py)
+- [x] **Desktop refinements** · Register the GNOME desktop name before Qt starts, share control feedback across menus and dialogs, and refit the layout after a monitor change. Review CPU and memory use and verify [pacman installation](../../packaging/arch/README.md) in a CachyOS VM.
+- [x] **Album playback** · MIX-03, OUT-05, OUT-08. Support opt-in gapless playback for consecutive local WAV and FLAC tracks at a matching sample rate with crossfade off. Add mono output and a choice of output buffers. [Guide and sample checks](sound.md#070-playback-controls)
+- [x] **Library and titles** · LIB-09, LIB-13–14, SMART-07, ATF-01–02, ATF-06, HIST-10. Browse covers, remember per-view searches, use technical filters, preview title templates and expire history while keeping ratings and play counts. [Library guide](library.md#070-album-browser)
+- [x] **Keyboard and desktop controls** · KEY-05–08, SHELL-06, SHELL-08. Cycle focus, expose control names and enable custom shortcuts or media keys. Add optional file actions for Nautilus, Dolphin and Thunar. [Desktop guide](desktop.md#070-desktop-controls)
+- [x] **Podcasts** · POD-01–08, HIST-12. Subscribe to RSS or Atom feeds, refresh, resume unfinished episodes and manage optional downloads. [Podcast guide](online.md#subscribe-and-listen-in-linxamp)
+- [x] **Video** · VIDEO-01–03, VIDEO-11, FULL-04, TRACK-03. Configure the window, control playback in full screen, load SRT or WebVTT subtitles and request idle inhibition while video plays. [Video guide](video.md#070-video-controls)
+- [x] **Portable music** · DEVICE-01, SYNC-01–03. Preview playlist changes and conflicts, copy to mounted folders and retry after disconnection. Existing files are preserved. [Transfer guide and simulation limits](devices.md#safe-first-sync)
+- [x] **Skins and visualizations** · Add a [Bento layout](modern-silver.md#bento-layout) and import [static Modern player faces](modern-silver.md#static-modern-skins). Extend the supported [MilkDrop and AVS subsets](visuals.md#modern-silver-in-070) with four preset examples. MAKI, Windows components and shaders remain unsupported.
 
-### Compatibility studies and historical scope
+### Hardware and historical scope
 
-* **Skins and visualizations** · [Classic archives and bundled Modern Silver](windows.md) already work. Assess a static external `.wal` layout and a Bento-style shell separately (MODERN-01–04). Document unsupported scripts. Extend the [MilkDrop and AVS subsets](visuals.md#modern-silver-in-043) only with tested preset examples.
 * **Hardware and services** · Test [CD extraction and device protocols](devices.md) on real hardware. Check provider access and terms before planning a [live station directory](online.md) (RADIO-06–08). Direct stream playback already works.
 * **Historical reference** · The [Windows plugin host, Pro registration and legacy add-on installer](extensions.md) remain archive items. The comparison spans several [Winamp editions](README.md#which-winamp), including retired features.
 

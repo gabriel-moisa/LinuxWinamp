@@ -2,9 +2,21 @@
 
 [Inventory and delivery order](README.md) · [Shortcut map](shortcuts.md)
 
-LinxAmp mixes through GStreamer. The current processing path converts to stereo 48 kHz float, then applies ReplayGain, EQ preamp, ten filters, balance, a peak limiter and master gain with fades. Desktop routing and the final converter determine the output device format.
+LinxAmp mixes through GStreamer. The mixer uses floating-point stereo at 48 kHz by default and preserves the sample rate during gapless album playback. It applies ReplayGain, EQ preamp, ten filters, balance, optional mono mixing, a peak limiter and master gain with fades. Desktop routing and the final converter determine the output device format.
 
 Check the Linux side in [`equalizer.py`](../../equalizer.py), [`eq_dialog.py`](../../eq_dialog.py), [`replaygain.py`](../../replaygain.py), [`media.py`](../../media.py), [`player.py`](../../player.py), [`classic_panels.py`](../../classic_panels.py).
+
+## 0.7.0 playback controls
+
+Open **Settings** with **Ctrl+P**. Gapless playback and mono start off. The output buffer starts at **System default**.
+
+- **Gapless playback** (MIX-03) joins consecutive local WAV and FLAC files on one output stream. Turn **Crossfade** off to enable it. Turning crossfade back on keeps your gapless preference. Both tracks need known durations and the same sample rate of 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The player follows queue order without comparing album tags.
+- **Mono output** (OUT-05) averages the left and right channels after balance, sending the same signal to both speakers. Saving changes applies to both sides of an active fade.
+- **Output buffer** (OUT-08) requests 50, 100, 200 or 500 ms when the next audio output opens. **System default** leaves buffering to the sink. Some drivers choose different hardware sizes. A larger buffer can help with dropouts and delay the audible response to a control.
+
+**Shuffle**, repeat-one, pending requests and changes to a saved per-track EQ curve use ordinary track changes. The player checks the queue again before the next track reaches the mixer. Stop-after, new requests and reordering therefore take precedence over a preloaded file. Seeking reopens the audible file alone, with the next boundary using an ordinary transition. Lossy encoder padding and playlist wraparound have no gapless guarantee.
+
+The [album checks](../../test_album_playback.py) split a synthetic stereo signal into three files at uneven boundaries and compare every decoded sample and buffer timestamp at the silent sink. The 48 kHz WAV and FLAC tests each check 121,920 stereo frames. The 44.1 kHz FLAC test checks 112,014 frames. [Private PipeWire checks](../../pipewire_checks.py) cover buffer requests with automatic and explicit device selection.
 
 ## 0.5.0
 

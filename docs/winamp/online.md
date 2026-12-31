@@ -60,7 +60,22 @@ The 5.9.2 release notes identify Fanzone and Hotmix. These are service decisions
 
 ## Podcasts and downloads
 
-Start with an explicitly entered RSS feed. A searchable provider directory can be a later, replaceable component. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Library Preferences](https://www.meggamusic.co.uk/winamp/docs/help/Library_Preferences.htm).
+### Subscribe and listen in LinxAmp
+
+In Modern Silver, choose **Play → Podcasts**. In the regular and Classic layouts, choose **Podcasts** in the main menu. Select **Subscribe…** and enter an HTTP or HTTPS address for an RSS or Atom feed. LinxAmp lists audio and video enclosures in feed order and keeps the first occurrence of each episode ID. Select one or more episodes and choose **Play** to replace the queue or **Enqueue** to append them. The player prefers a downloaded copy when available. It remembers positions from five seconds into an episode of at least a minute and discards positions in the final ten seconds. A shorter replacement cannot cause a seek beyond its end.
+
+**Refresh** checks one subscription. **Refresh all** checks every subscription. Startup refresh and periodic checks are off by default. You can enable either independently, with intervals of one hour, six hours or a day. A failed check leaves the saved list available. **Rename** changes your local subscription label.
+
+### Download episodes
+
+1. Use **Download folder…** to select a writable folder, or keep the default `~/Music/Podcasts`. Equal titles get numbered filenames. Reconnect a missing device before retrying a transfer.
+2. Select episodes and choose **Download**. Each feed starts in **Manual only** mode. To opt in to automatic downloads, select the latest 1, 2, 3 or 5 episodes for that feed. LinxAmp checks the current list immediately and checks again after a successful refresh. This setting leaves older downloads in place.
+3. In **Downloads**, select transfers to cancel or retry. A transfer with no declared size shows the number of bytes received. An interrupted download can be retried from the beginning after restart. **Open folder** reveals the containing directory.
+4. **Remove from history** leaves the file on disk. Removing a subscription keeps both its completed downloads and their history. To download an episode again after removing its history entry, select it in **Episodes** and choose **Download**.
+
+The [loopback checks](../../test_podcasts.py) use a private feed and generated audio. The comparison below describes the historical 0.2.0 baseline.
+
+See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Library Preferences](https://www.meggamusic.co.uk/winamp/docs/help/Library_Preferences.htm).
 
 | ID | Winamp behavior | LinuxWinamp 0.2.0 | Status | Plan | Acceptance check |
 | --- | --- | --- | --- | --- | --- |

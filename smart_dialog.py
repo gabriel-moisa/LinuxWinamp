@@ -80,8 +80,9 @@ class RuleRow(QWidget):
 
     def hint(self):
         field, op = self.field.currentData(), self.op.currentData()
-        self.value.setEnabled(op != "empty")
-        if op == "empty":
+        needs_value = op not in ("empty", "yes", "no")
+        self.value.setEnabled(needs_value)
+        if not needs_value:
             self.value.clear()
         if op in ("within", "older"):
             example = "30"
@@ -93,16 +94,20 @@ class RuleRow(QWidget):
             example = "0 – 5"
         elif field == "year":
             example = "2026"
+        elif field == "filesize":
+            example = "10 MiB"
+        elif field == "codec":
+            example = "FLAC"
         elif field in smart.NUMBERS:
             example = "10"
         else:
             example = self.t("Value")
-        self.value.setPlaceholderText(example if op != "empty" else "")
+        self.value.setPlaceholderText(example if needs_value else "")
         self.value.setToolTip(example)
 
     def read(self):
         field, op = self.field.currentData(), self.op.currentData()
-        value = self.value.text().strip() if op != "empty" else ""
+        value = self.value.text().strip() if op not in ("empty", "yes", "no") else ""
         smart.argument(field, op, value)
         return smart.rule(field, op, value, self.negate.isChecked())
 
@@ -418,6 +423,9 @@ class SmartPicker(QWidget):
                     new if title == name else title: definition if title == name else value
                     for title, value in views.items()
                 }
+                queries = w.s["view_searches"]
+                if "saved:" + name in queries:
+                    queries["saved:" + new] = queries.pop("saved:" + name)
             else:
                 views[new] = definition
             w.dirty()
@@ -444,6 +452,7 @@ class SmartPicker(QWidget):
         box.setDefaultButton(QMessageBox.StandardButton.No)
         if box.exec() == QMessageBox.StandardButton.Yes:
             del w.s["smart_views"][name]
+            w.s["view_searches"].pop("saved:" + name, None)
             w.dirty()
             self.use(None)
         box.deleteLater()

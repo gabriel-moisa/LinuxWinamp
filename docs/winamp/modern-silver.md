@@ -18,6 +18,74 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 | 6. Player alone | Hide PL, ML and CONFIG. At 100% the minimum player is 354 × 164. Widen it and check the clock, kbps, kHz, stereo, ticker, analyzer, transport and right edge. | [Resize and control tests](../../test_modern_silver.py). The LCD EQ indicator toggles processing. CONFIG controls visibility. |
 | 7. Wide display | Choose **Visualizations**. Open **View → Visualizations → Aurora** and select **Audio** in the Library. Check the centered EQ, artist and album filters and track information. | At 100% the wide preset uses an 807 × 394 player, a 116-pixel EQ and a 349-pixel Library. Explicit Library sizes take precedence. The [nine live styles](visuals.md#live-styles) follow the current track. Press F11 to check them in full screen. Try the [supported MilkDrop and AVS presets](visuals.md#modern-silver-in-043) in the drawer and in full screen. |
 
+## Bento layout
+
+Choose **Options → Layouts → Bento** in Modern Silver. The player spans the top of
+the window, with the Library on the left and the playlist editor on the right.
+The three panels share the active queue, playback engine and keyboard controls.
+Drag either lower panel out of the window to detach it. Dock it again to return
+to the split. Choose a Modern Silver arrangement to change back. Save any custom
+arrangement under **Layouts → Save layout** before switching.
+
+## Static Modern skins
+
+Use **Ctrl+Alt+W → Manage skins → Import copy** to inspect a local `.wal`.
+The preview shows the actual controls. Choose **Use skin** to apply the copy.
+You can also open a package directly with `linxamp /path/to/skin.wal`.
+The package supplies the player face below the LinxAmp title bar and menus.
+The equalizer, playlist, Library, compact mode and visualizer keep their
+Modern Silver controls.
+
+This is a static subset of the Winamp Modern format. LinxAmp reads ZIP members
+in memory. It rejects packages containing MAKI, scripts, external references,
+XML includes, extra layouts or unsupported controls before switching skins.
+Skins that depend on scripts cannot run here. The accepted files are
+`skin.xml` in UTF-8, local PNG and BMP files, and optional plain text notes.
+Put them at the archive root or inside one shared folder. The archive limit is
+8 MB, with up to 128 entries, 12 MB unpacked and 128 KiB for the XML.
+
+For a small example, put this `skin.xml` beside your own `face.png`,
+`play.png` and `pressed.png` and ZIP those four files as `Example.wal`.
+
+```xml
+<WinampAbstractionLayer version="1.3">
+  <skininfo><author>Example</author></skininfo>
+  <elements>
+    <bitmap id="panel" file="face.png"/>
+    <bitmap id="play" file="play.png"/>
+    <bitmap id="down" file="pressed.png"/>
+  </elements>
+  <container id="main">
+    <layout id="normal" w="354" h="129" background="panel">
+      <text display="time" x="10" y="12" w="62" h="20"/>
+      <text display="songname" x="80" y="12" w="-90" relatw="1" h="20"/>
+      <button action="play" image="play" downimage="down"
+              x="10" y="80" w="32" h="32"/>
+    </layout>
+  </container>
+</WinampAbstractionLayer>
+```
+
+- The face fills a 354 × 129 logical pixel area at the minimum player width.
+  Use `x`, `y`, `w`, `h` for rectangles. With `relatx` or `relatw` set to
+  `1`, the parent width is added to that coordinate. The vertical equivalents
+  are `relaty` and `relath`. Rectangles must fit their parents, including at the
+  widest player size. Without relative coordinates the whole design scales.
+- Use `bitmap` source rectangles to crop sprites, `layer` for images, and
+  `group` for nested positioning. A `group` with an ID and no children
+  refers to a matching `groupdef`. Images can use `alpha` from 1 to 255 and
+  a bitmap ID as an alpha `mask`. Transparent button pixels ignore clicks.
+- A `button` or `togglebutton` can set `hoverimage`, `downimage` and
+  `activeimage`. Supported actions are `prev`, `play`, `pause`, `stop`,
+  `next`, `eject` (open files), `mute`, `shuffle`, `repeat`, `eq`, `playlist`,
+  `library` and `vis`. Each command can appear once.
+- A `text` control can display the live `songname` or `time`, one of each.
+  Set `color` as `#RRGGBB`, `fontsize` in pixels and `align` to `left`,
+  `center` or `right`.
+
+[Synthetic package and layout tests](../../test_wal.py) exercise two scales,
+alpha masks, hover and pressed states, the Bento split and rejection paths.
+
 ## Other checks
 
 - **0.6.0** · Compare **320 Hz**, **Balance**, **Crossfade**, **ON**, **AUTO** and **PRESETS** in both the docked and detached EQ. Hover over the main transport, menus, visualizer, library and compact player. Each target should use the current theme’s accent. Change colors and repeat. Hovering over a playlist row should leave the playing track and keyboard selection intact. [Control tests](../../test_modern_controls.py) · [Playlist tests](../../test_modern_playlist.py)
@@ -47,4 +115,4 @@ The visual reference is the silver Winamp Modern desktop skin. The [Winamp Moder
 
 ## Remaining visual differences
 
-The main title reads **LinxAmp**. Qt draws localized text, title labels, menus and dialogs. Font availability, fractional zoom and desktop scaling can change the pixels. The Library uses LinxAmp's media types, metadata and Smart Views. Its navigation icons and the fallback cover differ from the Windows player. Only the bundled skin is supported here. The renderer does not execute MAKI scripts or import arbitrary Modern or Bento packages.
+The main title reads **LinxAmp**. Qt draws localized text, title labels, menus and dialogs. Font availability, fractional zoom and desktop scaling can change the pixels. The Library uses LinxAmp's media types, metadata and Smart Views. Its navigation icons and the fallback cover differ from the Windows player. External player faces use the [static subset](#static-modern-skins). Bento is a built-in layout. MAKI scripts and arbitrary Bento packages are unsupported.

@@ -26,7 +26,17 @@ from PyQt6.QtWidgets import (
 from classic_panels import Main
 from dialogs import PlayerDialog
 from playlists import publish_copy
-from skin import MODERN, MODERN_HEIGHT, MODERN_NAME, MODERN_WIDTH, Skin, directory, installed_groups
+from skin import (
+    MODERN,
+    MODERN_HEIGHT,
+    MODERN_NAME,
+    MODERN_WIDTH,
+    SKIN_EXTENSIONS,
+    SKIN_FILTER,
+    Skin,
+    directory,
+    installed_groups,
+)
 from widgets import Elided, box, label
 
 
@@ -97,7 +107,11 @@ def identity(path):
 
 def managed(settings, path):
     record = settings["skin_copies"].get(str(path))
-    if not record or path.parent != directory(settings) or path.suffix.lower() != ".wsz":
+    if (
+        not record
+        or path.parent != directory(settings)
+        or path.suffix.lower() not in SKIN_EXTENSIONS
+    ):
         return False
     try:
         return record[:5] == identity(path)
@@ -108,10 +122,11 @@ def managed(settings, path):
 def copy_skin(settings, source, name=None):
     """Validate the exact staged bytes, then publish under an unused name."""
     folder = directory(settings)
-    if source.suffix.lower() != ".wsz" or not source.is_file() or source.stat().st_size > 8_000_000:
+    ext = source.suffix.lower()
+    if ext not in SKIN_EXTENSIONS or not source.is_file() or source.stat().st_size > 8_000_000:
         raise ValueError("Invalid skin")
     stem = source.stem if name is None else name.strip()
-    if stem.lower().endswith(".wsz"):
+    if stem.lower().endswith(ext):
         stem = stem[:-4].strip()
     if not stem or stem.startswith(".") or re.search(r"[/\\\x00-\x1f\x7f]", stem):
         raise ValueError("Invalid name")
@@ -119,7 +134,7 @@ def copy_skin(settings, source, name=None):
         raise ValueError("Invalid name")
     folder.mkdir(mode=0o700, parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=folder, prefix=".skin-") as work:
-        staged = Path(work) / "copy.wsz"
+        staged = Path(work) / ("copy" + ext)
         with source.open("rb") as stream, staged.open("xb") as output:
             os.fchmod(output.fileno(), 0o600)
             data = stream.read(8_000_001)
@@ -131,11 +146,13 @@ def copy_skin(settings, source, name=None):
         try:
             Skin(staged)
         except ValueError as error:
+            if ext == ".wal":
+                raise
             raise ValueError("Invalid skin") from error
         staged_file = staged.stat()
         for number in range(1, 10000):
             suffix = f" ({number})" if number > 1 else ""
-            target = folder / f"{stem}{suffix}.wsz"
+            target = folder / f"{stem}{suffix}{ext}"
             try:
                 publish_copy(staged, target)
             except FileExistsError:
@@ -181,7 +198,7 @@ class Preview(QLabel):
         self.spectrum_colors = skin.palette
         self.ui = self.w.c
         self.panel.s = dict(self.w.s, skin_shaded=[], skin_dim_titles=False, modern_visual=False)
-        width, height = (MODERN_WIDTH, MODERN_HEIGHT) if skin.path == MODERN else (275, 116)
+        width, height = (MODERN_WIDTH, MODERN_HEIGHT) if skin.artwork == MODERN else (275, 116)
         self.panel.logical_width, self.panel.logical_height = width, height
         scale = self.panel.scale = min(self.width() / width, self.height() / height)
         self.panel.resize(round(width * scale), round(height * scale))
@@ -348,11 +365,17 @@ class SkinManager(PlayerDialog):
         self.status.setText(self.t("Managed copy" if owned else "External file"))
         try:
             skin = Skin(path)
-        except ValueError:
+        except ValueError as error:
             self.preview.setText(self.t("Invalid skin"))
+            if path.suffix.lower() == ".wal":
+                self.info.setPlainText(self.t(str(error)))
             return
         self.preview.display(skin)
-        author, description = details(path)
+        if skin.wal:
+            author, description = skin.wal.author, skin.wal.description
+            self.status.setText(self.status.text() + " · " + self.t("Static Modern skin"))
+        else:
+            author, description = details(path)
         byline = self.t("Author") + " · " + author if author else ""
         self.info.setPlainText("\n".join(filter(None, (byline, description))) or path.name)
         self.use.setEnabled(True)
@@ -366,7 +389,7 @@ class SkinManager(PlayerDialog):
 
     def import_copy(self):
         path, _ = QFileDialog.getOpenFileName(
-            self, self.t("Import copy"), str(directory(self.s)), "Winamp Classic (*.wsz *.WSZ)"
+            self, self.t("Import copy"), str(directory(self.s)), SKIN_FILTER
         )
         if path:
             self.save_copy(Path(path))

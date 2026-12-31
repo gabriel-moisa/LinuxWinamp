@@ -18,6 +18,9 @@ mkdir -p "$pkg/usr/bin" "$doc" "$icons" "$app/icons" "$(dirname "$entry")"
 
 # Never package the checkout, local catalogs, test fixtures or binary plugins.
 install -m 644 association_dialog.py file_associations.py batch_tags.py tag_dialog.py \
+    album_browser.py album_playback.py audio_preferences.py file_actions.py global_keys.py keyboard_navigation.py \
+    library_meta.py library_options.py library_translations.py podcast_dialog.py podcast_translations.py \
+    podcasts.py portable.py portable_dialog.py video_tools.py wal.py \
     audio_output.py batch_conversion.py conversion_dialog.py gain_scan.py gain_dialog.py \
     classic.py classic_panels.py columns.py conversion.py desktop.py dialogs.py \
     eq_dialog.py equalizer.py gnome_click.py jump.py languages.py launcher.py linux_session.py \

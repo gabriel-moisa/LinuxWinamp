@@ -28,6 +28,7 @@ PACKAGES = {
     ),
     "svg-icons": ("qt6-svg-plugins", "qt6-qtsvg", "qt6-svg", "libQt6Svg6"),
     "xcb": ("qt6-qpa-plugins", "qt6-qtbase-gui", "qt6-base", "libQt6Gui6"),
+    "keysyms": ("libxcb-keysyms1", "xcb-util-keysyms", "xcb-util-keysyms", "libxcb-keysyms1"),
     "cursor": ("libxcb-cursor0", "xcb-util-cursor", "xcb-util-cursor", "libxcb-cursor0"),
     "wayland": ("qt6-wayland", "qt6-qtwayland", "qt6-base qt6-wayland", "libQt6Gui6 qt6-wayland"),
     "gi": ("python3-gi", "python3-gobject", "python-gobject", "python3-gobject"),
@@ -179,6 +180,11 @@ def qt_probe(missing, requested):
         directory = Path(QLibraryInfo.path(QLibraryInfo.LibraryPath.PluginsPath)) / "platforms"
     except (ImportError, OSError):
         missing.add("qt")
+    if "xcb" in requested:
+        try:
+            ctypes.CDLL("libxcb-keysyms.so.1")
+        except OSError:
+            missing.add("keysyms")
     if not version and "xcb" in requested:
         # Newer Qt xcb plugins need libxcb-cursor even without recommends.
         missing.add("cursor")

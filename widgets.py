@@ -52,7 +52,7 @@ from PyQt6.QtWidgets import (
 from columns import DATES, FIELDS, STATISTICS, field_value
 from media import ROOT, VISUAL_MS, basic_info, cover
 from player import clock
-from skin import MODERN
+from skin import modern_path
 from themes import blend, ink
 from ui_graphics import FAMILY, svg_symbol
 
@@ -184,14 +184,14 @@ def stylesheet(c, *, classic=False):
     QDialog#batchTags QPushButton#primary, QDialog#batchConversion QPushButton#primary,
     QDialog#gainDialog QPushButton#primary {{min-height:28px; padding:0 10px;
       border:1px solid {border};}}
-    QTableView#gainReview::indicator {{width:15px; height:15px; background:{field};
+    QTableView#gainReview::indicator, QListWidget#syncLists::indicator {{width:15px; height:15px; background:{field};
         border:1px solid {muted}; border-radius:4px;}}
-    QTableView#gainReview::indicator:checked {{background:{accent}; border-color:{accent};
+    QTableView#gainReview::indicator:checked, QListWidget#syncLists::indicator:checked {{background:{accent}; border-color:{accent};
         image:url("{check}");}}
-    QTableView#gainReview::indicator:hover {{border-color:{accent};}}
-    QTableView#gainReview::indicator:disabled {{border-color:{border};}}
-    QDialog#batchConversion QProgressBar {{background:{rail}; border:0; border-radius:3px;}}
-    QDialog#batchConversion QProgressBar::chunk {{background:{accent}; border-radius:3px;}}
+    QTableView#gainReview::indicator:hover, QListWidget#syncLists::indicator:hover {{border-color:{accent};}}
+    QTableView#gainReview::indicator:disabled, QListWidget#syncLists::indicator:disabled {{border-color:{border};}}
+    QDialog#batchConversion QProgressBar, QDialog#portableFolders QProgressBar {{background:{rail}; border:0; border-radius:3px;}}
+    QDialog#batchConversion QProgressBar::chunk, QDialog#portableFolders QProgressBar::chunk {{background:{accent}; border-radius:3px;}}
     QDialog#columns QPushButton {{min-height:32px; padding:0 12px;}}
     QPushButton#saveColumns:enabled, QPushButton#primary:enabled {{background:{accent}; color:{ink}; font-weight:600;}}
     QScrollBar:horizontal {{height:9px; background:transparent;}}
@@ -214,6 +214,7 @@ def stylesheet(c, *, classic=False):
       selection-background-color:{accent}; selection-color:{ink};
       border:1px solid {border}; border-radius:5px; padding:6px;}}
     QDialog#batchTags QLineEdit:disabled, QDialog#batchTags QPushButton:disabled,
+    QDialog#podcastLibrary QPushButton:disabled, QDialog#portableFolders QPushButton:disabled,
     QWidget#frontCover QPushButton:disabled {{color:{inactive}; border-color:{rim};}}
     QWidget#frontCover QLabel#coverPreview {{background:{card}; border-radius:5px;}}
     QTableView {{background:transparent; border:none; outline:none;
@@ -224,12 +225,17 @@ def stylesheet(c, *, classic=False):
     QHeaderView::section {{background:transparent; color:{muted};
       border:none; font-size:12px; font-weight:600; padding:6px; }}
     QHeaderView::section {{border-bottom:1px solid rgba(140,140,158,66);}}
-    QTreeWidget#associationTypes {{background:{card};color:{nav};border:1px solid {border};border-radius:8px;}}
-    QTreeWidget#associationTypes::item {{min-height:27px; padding:2px;}}
-    QTreeWidget#associationTypes::item:hover {{background:{hover};}}
-    QTreeWidget#associationTypes::item:selected {{background:{selected}; color:{text};}}
+    QTabWidget#podcastTabs::pane {{background:{bg}; border:1px solid {border}; border-radius:4px;}}
+    QTabWidget#podcastTabs QTabBar::tab {{background:{card}; color:{nav}; padding:5px 12px;
+      border-top-left-radius:4px; border-top-right-radius:4px; margin-right:3px;}}
+    QTabWidget#podcastTabs QTabBar::tab:hover {{background:{hover};}}
+    QTabWidget#podcastTabs QTabBar::tab:selected {{background:{accent}; color:{ink};}}
+    QTreeWidget#associationTypes, QTreeWidget#transferRows {{background:{card};color:{nav};border:1px solid {border};border-radius:8px;}}
+    QTreeWidget#associationTypes::item, QTreeWidget#transferRows::item {{min-height:27px; padding:2px;}}
+    QTreeWidget#associationTypes::item:hover, QTreeWidget#transferRows::item:hover {{background:{hover};}}
+    QTreeWidget#associationTypes::item:selected, QTreeWidget#transferRows::item:selected {{background:{selected}; color:{text};}}
     QTreeWidget#associationTypes::indicator:unchecked {{border:1px solid {muted}; border-radius:2px;}}
-    QTreeWidget#associationTypes QHeaderView::section {{background:{card}; color:{nav};}}
+    QTreeWidget#associationTypes QHeaderView::section, QTreeWidget#transferRows QHeaderView::section {{background:{card}; color:{nav};}}
     QScrollBar:vertical {{ width:9px; background:transparent;}}
     QScrollBar::handle:vertical {{background:{rail}; border-radius:4px; min-height:24px;}}
     QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{height:0;}}
@@ -579,7 +585,7 @@ class Scope(QWidget):
     def modern_settings(self):
         # The regular player and classic bitmap skins retain their own response.
         settings = getattr(self.window(), "s", {})
-        return settings if settings.get("skin") == MODERN else {}
+        return settings if modern_path(settings.get("skin")) else {}
 
     def stereo(self, left, right):
         self.levels = left, right
@@ -685,10 +691,15 @@ class Video(QWidget):
             self.was_maximized = self.isMaximized()
             self.showFullScreen()
 
-    def reset(self):
-        self.hide()
+    def reset(self, *, keep=False):
+        if not keep:
+            self.hide()
+        elif self.isFullScreen():
+            self.toggle_fullscreen()
+        self.setWindowTitle("LinxAmp")
         self.frame = QImage()
         self.notice.stop()
+        self.update()
 
     def display(self, frame):
         self.frame = frame
@@ -719,6 +730,8 @@ class Video(QWidget):
                 ),
                 self.frame,
             )
+        if hasattr(self, "controls"):
+            self.controls.paint(p, self.rect())
         if self.notice.isActive():
             metrics = p.fontMetrics()
             text = metrics.elidedText(
@@ -1001,6 +1014,10 @@ class TrackModel(QAbstractTableModel):
                 return "" if active or info.get("missing") else str(i + 1)
             if col == 4:
                 return badge + (clock(info["length"]) if info["length"] else "–:––")
+            if col == 1 and self.settings.get("title_pattern"):
+                from library_meta import format_title
+
+                return badge + format_title(self.settings, src, info)
             value = field_value(info, FIELDS[col])
             if FIELDS[col] == "bitrate":
                 value = f"{value} kbps" if value else ""

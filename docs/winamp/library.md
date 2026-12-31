@@ -6,6 +6,14 @@ Start with a small local collection containing two artists, two albums with the 
 
 Check the Linux side in [`media.py`](../../media.py), [`player.py`](../../player.py), [`columns.py`](../../columns.py), [`state.py`](../../state.py), [`linxamp.py`](../../linxamp.py), [`classic.py`](../../classic.py).
 
+## 0.7.0 album browser
+
+Open the Library and choose **Browse album covers** from its menu. Search by album, artist or codec, select a cover and narrow the tracks with **Search within album**. Smart Views now include codec, file size in bytes, lossless status, composer, podcast name, feed and episode ID. An unknown codec can leave the lossless field empty.
+
+In **Library preferences**, enable **Remember searches for each view** to keep independent queries. Set **Expire history after (days)** to remove old history entries while retaining ratings and play counts. Zero turns expiry off.
+
+Try `[%artist% - ][%tracknumber%. ]%title%[ (%album%)]` under **Title format**. Brackets make a group optional. Use **Insert field** to choose tokens, **Preview** and **Without tags** to check missing fields, or **Reset** to return to built-in titles. Changing the display format leaves files and tags untouched. See the [Library tests](../../test_library_features.py).
+
 ## Collection and browsing
 
 The original Media Library also hosted history, bookmarks, devices, discs, downloads and online services. Each has its own section in this inventory. See [Winamp’s Windows guide](https://support.winamp.com/winamp-desktop-player-for-windows) and [Media Library](https://www.meggamusic.co.uk/winamp/docs/help/The_Media_Library.htm).

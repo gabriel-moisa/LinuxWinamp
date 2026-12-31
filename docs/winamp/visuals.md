@@ -28,9 +28,20 @@ Spectrum shows falling peak markers in larger windows when analyzer peaks are en
 
 The six new styles and Aurora use the player's post-volume spectrum every 40 ms. They hold the current frame on pause and settle within five silent readings after mute. Changing the small LCD's falloff has no effect on their response. See the [rendering and playback checks](../../test_modern_vis.py).
 
+## Modern Silver in 0.7.0
+
+Choose **View → Visualizations**. Four new examples bring the collection to five MilkDrop presets and eight AVS presets. Each example can be saved as a local file and reopened.
+
+| Preset | What to look for |
+| --- | --- |
+| MilkDrop · Glass Lanterns | Three translucent hexagons rotate and expand with the bass. |
+| MilkDrop · Lissajous | Left and right samples steer a multicolored curve along different axes. |
+| AVS · Tidal Grid | A rolling spectrum surface changes its striped background on the beat. |
+| AVS · Fireflies | Rings of waveform particles rise through a grainy trail. |
+
 ## Modern Silver in 0.4.3
 
-Press **Ctrl+Alt+W → Modern Silver**, play a track, then open **View → Visualizations**. Choose **MilkDrop → Northern Lights** or **AVS → Cobalt Halo**. Right-click the visualizer to change effects. All nine examples run locally in Qt using audio from the player.
+Press **Ctrl+Alt+W → Modern Silver**, play a track, then open **View → Visualizations**. Choose **MilkDrop → Northern Lights** or **AVS → Cobalt Halo**. Right-click the visualizer to change effects. The original nine examples and the additions above run locally in Qt using audio from the player.
 
 - Use **Prev** and **Next** to browse the current group. **Random** switches immediately during playback and then every 15 seconds while the display is active.
 - **Detach** opens a separate window. Press **Left** or **Right** there to change presets or **R** to toggle random playback of effects. Double-click to toggle full screen. **Escape** exits full screen. **Dock** returns to the player.
@@ -41,11 +52,15 @@ Press **Ctrl+Alt+W → Modern Silver**, play a track, then open **View → Visua
 
 These are native interpretations of a subset of the original formats. Timing, detail and blending can differ from Winamp. The player runs no Windows plug-ins and requires no separate rendering package.
 
-**[MilkDrop](https://www.geisswerks.com/hosted/milkdrop2/milkdrop_preset_authoring.html)** · One `[preset00]` section, waveform modes 0–7, feedback, warp, video echo, borders and a bounded set of numeric `per_frame_init`, `per_frame` and `per_pixel` equations. See the [parameter map and functions](../../modern_milk.py). 256 KiB. No pixel shaders, custom waves, custom shapes or loops.
+**[MilkDrop](https://www.geisswerks.com/hosted/milkdrop2/milkdrop_preset_authoring.html)** · One `[preset00]` section, waveform modes 0–7, feedback, warp, video echo, borders and a bounded set of numeric `per_frame_init`, `per_frame` and `per_pixel` equations. See the [parameter map and functions](../../modern_milk.py). The file limit is 256 KiB.
 
-**[AVS 0.1 and 0.2](https://github.com/visbot/vis_avs/tree/main/avs/vis_avs)** · Flat chains of 19 [built-in components](../../modern_avs.py) plus comments. Effects include Simple, Oscilloscope Star, Fadeout, Blitter Feedback, On Beat Clear, Blur, Bass Spin, Rotating Blitter, Rotating Stars, Oscilloscope Rings, Dot Grid, Clear Screen, Mirror, Starfield, Mosaic, Invert, Timescope, Set Render Mode and Fast Brightness. 1 MiB and 32 records. No scripts, SuperScope, nested lists or external components.
+- Up to four [custom shape and wave](https://www.geisswerks.com/hosted/milkdrop2/milkdrop_preset_authoring.html) slots of each kind are available. An active polygon needs an explicit side count from 3 to 100. It may have up to four instances with center and edge colors, transparency and outlines. Textures and pixel shaders are unsupported.
+- An active custom wave needs a declared sample count from 2 to 512. Waveforms use stereo audio or the player's shared spectrum. The renderer supports scaling, smoothing, dots, lines, additive blending and per-point color and position.
+- Custom layers have their own numeric init and per-frame assignments. Wave points also support bounded per-point assignments. The renderer limits expression length, nesting and total operations per block. It never executes Python, shader source or loops from a file. The `progress` variable follows rendered playback time during timed random browsing.
 
-Use the [round-trip tests](../../test_modern_presets.py) and [AVS fixtures](../../test_modern_avs.py) to check compatibility. The inventory tables below retain the original **0.2.0** baseline.
+**[AVS 0.1 and 0.2](https://github.com/visbot/vis_avs/tree/main/avs/vis_avs)** · Flat chains of 23 [built-in components](../../modern_avs.py) plus comments. Effects include Simple, Oscilloscope Star, Fadeout, Blitter Feedback, On Beat Clear, Blur, Bass Spin, Rotating Blitter, Rotating Stars, Oscilloscope Rings, Dot Grid, Clear Screen, Mirror, Starfield, Mosaic, Invert, Timescope, Set Render Mode and Fast Brightness. The additional numeric records are [Dot Plane](https://github.com/visbot/vis_avs/blob/main/avs/vis_avs/r_dotpln.cpp), [Dot Fountain](https://github.com/visbot/vis_avs/blob/main/avs/vis_avs/r_dotfnt.cpp), [Interleave](https://github.com/visbot/vis_avs/blob/main/avs/vis_avs/r_interleave.cpp) and [Grain](https://github.com/visbot/vis_avs/blob/main/avs/vis_avs/r_grain.cpp). The parser limits files to 1 MiB and 32 records. Scripts, SuperScope, nested lists and external components are unsupported.
+
+Use the [round-trip tests](../../test_modern_presets.py), [AVS fixtures](../../test_modern_avs.py) and [custom layer checks](../../test_preset_layers.py) to check compatibility. The inventory tables below retain the original **0.2.0** baseline.
 
 Check the Linux side in [`widgets.py`](../../widgets.py), [`classic_panels.py`](../../classic_panels.py), [`media.py`](../../media.py), [`linxamp.py`](../../linxamp.py), [`skin_render.py`](../../skin_render.py).
 

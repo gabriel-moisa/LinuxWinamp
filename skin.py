@@ -21,6 +21,13 @@ MODERN_WIDTH = 354
 MODERN_HEIGHT = 164
 MODERN_TITLE = 18
 VIS_HEIGHT = 208
+SKIN_EXTENSIONS = (".wsz", ".wal")
+SKIN_FILTER = "Winamp (*.wsz *.WSZ *.wal *.WAL)"
+
+
+def modern_path(path):
+    return path == MODERN or bool(path and str(path).lower().endswith(".wal"))
+
 
 SHEETS = {
     "main": (275, 116),
@@ -52,14 +59,22 @@ def directory(settings=None):
     return profiles.directory("XDG_DATA_HOME") / "skins"
 
 
+def candidate(path):
+    """Keep broken WAL files from obscuring the Classic list on a rescan."""
+    try:
+        suffix = path.suffix.lower()
+        if suffix not in SKIN_EXTENSIONS or not path.is_file():
+            return False
+        # Inspect the directory only. XML and bitmaps are validated on open.
+        return suffix == ".wsz" or (path.stat().st_size <= 8_000_000 and zipfile.is_zipfile(path))
+    except (OSError, ValueError):
+        return False
+
+
 def installed(settings=None):
     try:
         return sorted(
-            (
-                p
-                for p in directory(settings).glob("*")
-                if p.suffix.lower() == ".wsz" and p.is_file()
-            ),
+            (p for p in directory(settings).glob("*") if candidate(p)),
             key=lambda p: p.name.lower(),
         )
     except OSError:
@@ -133,6 +148,8 @@ def region(text, name):
 
 
 class Skin:
+    wal = None
+
     def part(self, name, x, y, width, height):
         # Isolate sprites before interpolating to avoid bleeding from adjacent frames.
         key = (name, x, y, width, height)
@@ -144,7 +161,11 @@ class Skin:
         self.path = str(path)
         self.sheets = {}
         self.parts = {}
-        if self.path == MODERN:
+        if modern_path(self.path):
+            if self.path != MODERN:
+                from wal import load
+
+                self.wal = load(Path(path))
             self.artwork = MODERN
             self.font = "Liberation Sans"
             self.colors = {

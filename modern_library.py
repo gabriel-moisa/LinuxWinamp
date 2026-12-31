@@ -33,6 +33,7 @@ from PyQt6.QtWidgets import (
 
 import modern_covers
 from columns import FIELDS
+from library_meta import format_title
 from media import basic_info
 from modern_art import PALETTES, blit, color, contrast, library_frame, prepare
 from modern_controls import theme_hover
@@ -307,8 +308,9 @@ class _Navigation(QTreeWidget):
         # SmartPicker.use refreshes the entire collection. Select the target
         # before invoking it to avoid filtering a large library twice.
         w.view = "Library"
-        with QSignalBlocker(w.search):
-            w.search.clear()
+        if not w.s["remember_searches"]:
+            with QSignalBlocker(w.search):
+                w.search.clear()
         bar.picker.use(key)
 
     def keyPressEvent(self, event):
@@ -856,6 +858,8 @@ class _Contents(QObject):
             items.extend(
                 [
                     (_LABELS[w.s["lang"]][4], self.toggle_filters, "", self.filters),
+                    ("Browse album covers", w.library_bar.browse),
+                    ("Library preferences", w.library_bar.preferences),
                     w.library_bar.picker.submenu,
                     lambda menu: w.request_menu(menu, w.selected()),
                 ]
@@ -892,7 +896,9 @@ class _Contents(QObject):
         src = rows[i]
         # Never inspect a file or contact a station while scrolling.
         info = w.lookup.get(src) or basic_info(src)
-        self.title.show_text(w.entry_override(i) or info["title"])
+        if title := w.entry_override(i):
+            info = {**info, "title": title}
+        self.title.show_text(format_title(w.s, src, info) or info["title"])
         self.artist.show_text(info.get("artist") or "—")
         self.album.show_text(info.get("album") or "—")
         self.track.show_text(info.get("genre") or "—")

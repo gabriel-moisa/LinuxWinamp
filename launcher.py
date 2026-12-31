@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.6.0"
+VERSION = "0.7.0"
 APP_TITLE = "LinxAmp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linxamp"
@@ -181,8 +181,12 @@ def cli_info(option, script):
     if option != "--version":
         print("""
 Usage
-  linxamp [FILE | FOLDER | URL | SKIN.wsz] ...
-  linxamp --preview [FILE | FOLDER | URL | SKIN.wsz] ...  Use a separate preview profile
+  linxamp [FILE | FOLDER | URL | SKIN.wsz | SKIN.wal] ...
+  linxamp --preview [FILE | FOLDER | URL | SKIN.wsz | SKIN.wal] ...  Use a separate preview profile
+  linxamp --play FILE ...           Replace the queue and play
+  linxamp --enqueue FILE ...        Append without starting playback
+  linxamp --enqueue-play FILE ...   Append and start the first new item
+  linxamp --insert FILE ...         Insert after the current track
   linxamp --import-playlist PLAYLIST ...
   linxamp --enable-tray-click    Enable single-click integration for GNOME AppIndicators
   linxamp --disable-tray-click   Restore GNOME's default tray behavior

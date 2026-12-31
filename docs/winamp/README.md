@@ -2,9 +2,11 @@
 
 **529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
 
+**[LinxAmp 0.7.0](roadmap.md#070--playback-and-desktop-tools)** adds side docking with automatic top alignment, album playback and cover browsing, desktop shortcuts, podcasts, video controls and portable transfers. See the [Bento layout](modern-silver.md#bento-layout), [static Modern skins](modern-silver.md#static-modern-skins) and [new preset examples](visuals.md#modern-silver-in-070).
+
 **LinxAmp 0.6.0** introduces the new project name, six [live visualizations](visuals.md#live-styles) and native full-screen output up to 8K. See the [upgrade instructions](../../README.md#update-linxamp) and [release checklist](roadmap.md#060--linxamp-and-full-screen-visualizations). The tables, CSV and searchable HTML keep the original LinuxWinamp name for the 0.2.0 comparison.
 
-**Start with** [the next release checklist](roadmap.md), [the window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
+**Start with** [the release checklist](roadmap.md), [the window guide](window-preview.md), [the 0.3.0 Media Library](#030-media-library), [the implementation sequence](#what-to-build-first), [progress after 0.2.0](#progress-after-020), [the keyboard map](shortcuts.md) or [the story of Mike the llama](extensions.md#first-run-demo-mascot-and-easter-egg).
 
 **Version 0.4.3** adds [local MilkDrop and AVS presets](visuals.md#modern-silver-in-043), selected-track covers and more control over the LCD meters. See the [checklist and tests](roadmap.md#043--visualizations-and-album-art).
 
@@ -60,7 +62,7 @@ The **First** group contains 27 checks. The table keeps the original implementat
 
 ### After that
 
-These were the original follow-up priorities. For the current order, see [proposed milestones](roadmap.md#after-060--proposed-priorities).
+These were the original follow-up priorities. See the [0.7.0 checklist](roadmap.md#070--playback-and-desktop-tools) for the latest implementation and verification details.
 
 * **Playlist editing.** Add a preview for missing items and duplicates, path sorting and per-entry overrides. Keep the existing **Play next** action distinct from a [separate request queue](queue.md#proposed-queue-model).
 * **Metadata and audio.** Add [batch tags, artwork and conversion profiles](tags.md), then [loudness analysis and output selection](sound.md). Share the safety and progress UI between long-running jobs.
@@ -135,7 +137,7 @@ With the [runtime dependencies](../../README.md#install-from-a-checkout-on-linux
 
 Use `./verify.py --quick --skin /path/to/your.wsz` to run two-minute playback scenarios alongside the automated checks. The [verification guide](../../README.md#verify) describes Xfce and PipeWire options. The [upgrade check](../../packaging/check-upgrade.py) creates a disposable 0.2.0 profile with 5,000 named stations, duplicate queue entries, saved settings and non-ASCII paths. After upgrading, it verifies the previous fields and reopens the profile with a rating and a Smart View. The [desktop check](../../test-xfce.sh) covers panel restarts, Shift selection, saving a Smart View after hiding it to the tray and reviewing a missing file during playback.
 
-Later releases added [duplicate and missing entry review](queue.md), [batch tag editing](tags.md#050) and [output selection](sound.md#050). Richer metadata for Smart Views (SMART-07) remains on the [roadmap](roadmap.md#after-060--proposed-priorities).
+Later releases added [duplicate and missing entry review](queue.md), [batch tag editing](tags.md#050) and [output selection](sound.md#050). [0.7.0](library.md#070-album-browser) adds richer metadata for Smart Views (SMART-07).
 
 ## Which Winamp
 

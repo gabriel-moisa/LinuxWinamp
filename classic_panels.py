@@ -23,6 +23,7 @@ from PyQt6.QtGui import (
 )
 from PyQt6.QtWidgets import QApplication, QToolTip, QWidget
 
+import keyboard_navigation
 import modern
 import modern_art
 import modern_lcd
@@ -60,6 +61,7 @@ class Panel(QWidget):
         self.w = desk.w
         self.s = desk.w.s
         self.controls = {}
+        self.key_control = None
         self.down = None
         self.armed = None
         self.hover = None
@@ -207,6 +209,7 @@ class Panel(QWidget):
                 self.dock_button()
             p.resetTransform()
             self.button_feedback(p)
+            keyboard_navigation.draw(self, p)
             if (
                 not self.modern
                 and not self.shaded
@@ -321,8 +324,13 @@ class Panel(QWidget):
             self.hover = name
             self.update()
 
+    def focusOutEvent(self, event):
+        keyboard_navigation.clear(self)
+        super().focusOutEvent(event)
+
     def leaveEvent(self, event):
-        self.hover_control(None)
+        if not self.key_control:
+            self.hover_control(None)
         super().leaveEvent(event)
 
     def describe_control(self, name):
@@ -353,10 +361,10 @@ class Panel(QWidget):
             from modern_menus import title
 
             return title(self.w, name[5:])
-        if name == "Visualizations":
+        if name in ("Visualizations", "WAL:Visualizations"):
             from modern_menus import title
 
-            return title(self.w, name)
+            return title(self.w, "Visualizations")
         if name == "visual-shortcut":
             name = "Spectrum" if self.s["waveform"] else "Waveform"
         if name == "Hide":
@@ -462,8 +470,17 @@ class Panel(QWidget):
         offset, contacts = None, {}
         if key and distance and not self.desk.panels[key].isWindow():
             group = {k: r for k, r in targets.items() if not self.desk.panels[k].isWindow()}
+            # A fixed face can follow the player's width but cannot stretch
+            # vertically to the player's height when docked at its side.
+            stretch = edge in ("top", "bottom") or self.key in ("playlist", "library")
             offset, contacts = seam(
-                moving, edge, key, group, match=match, margin=distance, center=not manual
+                moving,
+                edge,
+                key,
+                group,
+                match=match and stretch,
+                margin=distance,
+                center=not manual,
             )
         # Floating targets and direct drops may have no shared group seam.
         aligned = None
@@ -603,10 +620,11 @@ class Panel(QWidget):
             shape = self.desk.skin.regions.get(self.key + ("_shade" if self.shaded else ""))
             if shape and not shape.contains(point):
                 return None
-        return next(
-            (name for name, (rect, *_) in reversed(self.controls.items()) if rect.contains(point)),
-            None,
-        )
+        face = self.desk.skin.wal if self.key == "main" and not self.shaded else None
+        for name, (rect, *_) in reversed(self.controls.items()):
+            if rect.contains(point) and (not face or face.hit(name, point, rect)):
+                return name
+        return None
 
     def hover_target(self, point):
         return self.hit(point)
@@ -639,6 +657,7 @@ class Panel(QWidget):
         )
 
     def mousePressEvent(self, event):
+        keyboard_navigation.clear(self)
         if not self.inside(event):
             event.ignore()
             return
@@ -677,6 +696,7 @@ class Panel(QWidget):
         self.update()
 
     def mouseMoveEvent(self, event):
+        keyboard_navigation.clear(self)
         pos = self.local(event)
         if self.down == "moving":
             self.position_drag(event)
@@ -972,6 +992,11 @@ class Main(Panel):
             return
         if field == "spectrum" and self.visual_window:
             self.visual_window.update()
+        if self.desk.skin.wal and not self.shaded and self.backdrop is not None:
+            if field == "spectrum" and "drawer" in self.fields and not self.w.inline_video:
+                self.update(self.fields["drawer"])
+            if field not in self.fields:
+                return
         if self.shaded:
             if field == "clock" or (
                 self.modern
@@ -995,7 +1020,7 @@ class Main(Panel):
             return super().paint_surface(p, event)
         dirty = event.region()
         ratio = self.devicePixelRatioF()
-        geometry = (self.size(), self.scale, ratio, self.modern, self.expanded)
+        geometry = (self.size(), self.scale, ratio, self.modern, self.expanded, self.desk.skin.wal)
         # Rebuild on every ordinary control repaint. Only the four rapidly
         # changing display regions can use the previous high-DPI background.
         resized = self.backdrop is None or self.backdrop_geometry != geometry
@@ -1576,6 +1601,10 @@ class Editor(Panel):
         fields = self.s["columns"]
         if title := self.w.entry_override(i, queue=True):
             info = {**info, "title": title}
+        if self.s.get("title_pattern"):
+            from library_meta import format_title
+
+            return format_title(self.s, src, info)
         if tuple(fields) == DEFAULT_COLUMNS:
             title = caption(info)
         else:

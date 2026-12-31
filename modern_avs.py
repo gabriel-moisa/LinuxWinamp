@@ -10,6 +10,7 @@ import os
 import stat
 import struct
 import sys
+from collections import deque
 from dataclasses import dataclass
 from functools import lru_cache
 from math import cos, sin, tau
@@ -82,8 +83,12 @@ _ALIASES = {
 }
 
 # Earlier versions may omit trailing fields. A None entry must be present.
+# Plane and Fountain store five fixed colors, a camera angle and a
+# starting rotation in 1/32 degrees after their rotation speed.
+_DOTS = (16, 0x1C6B18, 0xFF0A23, 0x2A1D74, 0x9036D9, 0x6B88FF, -20, 0)
 _FIELDS = {
     0: (),
+    1: _DOTS,
     2: (8, 3),
     3: (None, 0),
     4: (None, 30, 0, 0, 0),
@@ -94,6 +99,9 @@ _FIELDS = {
     13: (),
     14: (8, 0),
     17: (8, 128, 128, 3),
+    19: _DOTS,
+    23: (None, 1, 1, 0, 0, 0, 0, 1, 1, 4),
+    24: (None, 0, 0, 100, 0),
     25: (None, None, 0, 0, 0),
     26: (None, None, 0, 0, 4),
     27: (None, None, 0, 0, 6.0, 350, 0, 4.0, 15),
@@ -115,6 +123,8 @@ _LIMITS = {
     9: {0: (0, 256), 1: (0, 64), 4: (0, 8), 5: (0, 256)},
     14: {1: (0, 64), 2: (0, 1)},
     17: {3: (0, 3)},
+    23: {1: (0, 128), 2: (0, 128), 7: (0, 128), 8: (0, 128), 9: (0, 64)},
+    24: {3: (0, 100)},
     26: {1: (0, 15), 4: (0, 16)},
     27: {5: (0, 4095)},
     39: {4: (0, 2), 5: (0, 576)},
@@ -309,6 +319,18 @@ EXAMPLES = {
         (40, 0x80010001),
         (13, 3, 0xFFC060, 0xFA6DF7, 0x84E7FD),
         (14, 40, 2, 0x31B6FF, 0xF3F4FF, 9, 0),
+    ),
+    "Tidal Grid": _example(
+        (3, 26, 0x04091F),
+        (6, 2, 1),
+        (23, 1, 0, 1, 0x000315, 0, 1, 1, 0, 5, 6),
+        (1, 13, 0x1944A2, 0x2FB9FF, 0x81FFFF, 0xFAC563, 0xFF6AC2, -26, 480),
+    ),
+    "Fireflies": _example(
+        (3, 20, 0x0B0618),
+        (6, 2, 1),
+        (24, 1, 0, 1, 12, 0),
+        (19, -12, 0x8416AD, 0xFD447A, 0xFF8545, 0xFFE88B, 0xFFF9E5, -12, 0),
     ),
 }
 PRESETS = {name: _parse(raw) for name, raw in EXAMPLES.items()}
@@ -529,6 +551,106 @@ def _stars(p, fields, state, beat, dt):
         p.drawPoints(group)
 
 
+def _interleave(p, values, state, beat, dt):
+    _, x, y, rgb, add, avg, pulse, bx, by, duration = values
+    w, h = p.device().width(), p.device().height()
+    if pulse:
+        target = (x, y)
+        if beat:
+            state["size"] = (bx, by)
+        decay = (0.875 + duration / 512) ** (dt * 25)
+        state["size"] = tuple(
+            new + (old - new) * decay
+            for old, new in zip(state.get("size", target), target, strict=True)
+        )
+        x, y = map(int, state["size"])
+    if not x and not y:
+        return
+    # Draw the crosshatch as a repeated tile, never in per-pixel Python loops.
+    tile = QImage(max(1, x * 2), max(1, y * 2), QImage.Format.Format_ARGB32_Premultiplied)
+    tile.fill(Qt.GlobalColor.transparent)
+    with QPainter(tile) as brush:
+        color = _color(rgb)
+        if x:
+            brush.fillRect(0, 0, x, tile.height(), color)
+        if y:
+            brush.fillRect(0, 0, tile.width(), y, color)
+    _blend(p, 1 if add else 3 if avg else 0)
+    p.setBrushOrigin(-(w % max(1, x) // 2), -(h % max(1, y) // 2))
+    p.fillRect(p.device().rect(), QBrush(tile))
+
+
+def _grain(image, values, state, rng):
+    _, add, avg, density, static = values
+    if not density:
+        return
+    # A reusable monochrome noise texture keeps cost independent of resolution.
+    if "mask" not in state:
+        edge = 256 * density // 100
+        untouched = 0 if add else 255
+        lookup = bytes(i * 255 // edge if i < edge else untouched for i in range(256))
+        data = rng.randbytes(128 * 128).translate(lookup)
+        state["mask"] = QBrush(QImage(data, 128, 128, QImage.Format.Format_Grayscale8).copy())
+    target = image.copy() if add else image
+    with QPainter(target) as p:
+        p.setCompositionMode(_CM.CompositionMode_Multiply)
+        if avg and not add:
+            p.setOpacity(0.5)
+        if not static:
+            p.setBrushOrigin(rng.randrange(128), rng.randrange(128))
+        p.fillRect(target.rect(), state["mask"])
+    if add:
+        with QPainter(image) as p:
+            _blend(p, 1)
+            p.drawImage(0, 0, target)
+
+
+def _dots(p, kind, values, state, samples, beat, dt):
+    """Project a rolling spectrum surface or ballistic rings of waveform dots."""
+    width, height = p.device().width(), p.device().height()
+    size = min(width, height * 1.65)
+    if "history" not in state:
+        state["history"] = deque(maxlen=32)
+        state["colors"] = [_cycle(values[1:6], i * 8) for i in range(32)]
+        state["rotation"] = math.radians(values[7] / 32)
+    rows = state["history"]
+    step = dt * 25
+    state["rotation"] += math.radians(values[0] / 5) * step
+    turn, tilt = state["rotation"], math.radians(values[6])
+    a, b = cos(turn), sin(turn)
+    c, d = cos(tilt), sin(tilt)
+    plane = kind == 1
+    columns = 32
+    levels = tuple(abs(samples[i * len(samples) // columns]) for i in range(columns))
+    rows.appendleft((levels, beat))
+    groups = [QPolygonF() for _ in range(32)]
+    for j, (row, burst) in enumerate(rows):
+        age = j / 32
+        for i, value in enumerate(row):
+            u = i / columns
+            if plane:
+                x, z = (u - 0.5) * 1.6, (age - 0.5) * 1.4
+                y = 0.31 * (value - 0.18)
+            else:
+                radius = 0.035 + (0.42 + value * 0.46) * age
+                x, z = radius * cos(u * tau), radius * sin(u * tau)
+                y = -0.29 + age * (1.55 + 1.05 * value + 0.3 * burst - 2.45 * age)
+            depth = x * b + z * a
+            scale = size * 0.56 / (1.3 + 0.42 * (depth * c + y * d))
+            color = min(31, int((value + 0.15 * burst) * (1 - 0.65 * age) * 42))
+            groups[color].append(
+                QPointF(
+                    width * 0.5 + (x * a - z * b) * scale,
+                    height * 0.5 - (y * c - depth * d) * scale,
+                )
+            )
+    weight = _weight(width, height)
+    for i, group in enumerate(groups):
+        if group:
+            p.setPen(QPen(state["colors"][i], (1.3 + i / 22) * weight, cap=Qt.PenCapStyle.RoundCap))
+            p.drawPoints(group)
+
+
 class Renderer:
     """One independent feedback surface per preset. No timer or source of audio."""
 
@@ -539,7 +661,7 @@ class Renderer:
         self.source = self.image
         self.filters = 0
         for effect in preset.effects:
-            if effect.kind not in (3, 4, 6, 9):
+            if effect.kind not in (3, 4, 6, 9, 24):
                 break
             self.filters += 1
         self.states = [{} for _ in preset.effects]
@@ -590,7 +712,7 @@ class Renderer:
         kind, values, colors = effect.kind, effect.values, effect.colors
         if kind in (0, 2, 13, 14, 17) and not colors:
             return
-        if kind in (6, 7, 25, 26, 27, 30, 37, 39) and not values[0]:
+        if kind in (6, 7, 23, 24, 25, 26, 27, 30, 37, 39) and not values[0]:
             return
         image = self.image
         w, h = image.width(), image.height()
@@ -604,6 +726,9 @@ class Renderer:
             return
         if kind in (4, 9):
             _feedback(image, effect, beat, state)
+            return
+        if kind == 24:
+            _grain(image, values, state, self.rng)
             return
         if kind == 37:
             image.invertPixels()
@@ -667,6 +792,10 @@ class Renderer:
                     _line(p, flags, samples)
                 else:
                     _radial(p, kind, values, samples, self.frames)
+            elif kind in (1, 19):
+                _dots(p, kind, values, state, (spectra if kind == 1 else waves)[2], beat, dt)
+            elif kind == 23:
+                _interleave(p, values, state, beat, dt)
             elif kind == 5:
                 rgb, average, every = values
                 if beat and every and self.beats % every == 0:

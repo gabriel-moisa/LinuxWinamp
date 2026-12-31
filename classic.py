@@ -25,6 +25,7 @@ import modern_vis
 from classic_panels import Editor, Equalizer, Extension, Main, caption
 from modern_art import contrast
 from panel_layout import (
+    BENTO,
     alongside,
     encode,
     extent,
@@ -42,6 +43,7 @@ from skin import (
     MODERN_HEIGHT,
     MODERN_NAME,
     MODERN_WIDTH,
+    SKIN_FILTER,
     VIS_HEIGHT,
     directory,
     installed_groups,
@@ -96,9 +98,7 @@ def fill_skins(w, menu):
     menu.addSeparator()
 
     def browse():
-        path, _ = QFileDialog.getOpenFileName(
-            w, w.t("Skins"), str(directory(w.s)), "Winamp Classic (*.wsz *.WSZ)"
-        )
+        path, _ = QFileDialog.getOpenFileName(w, w.t("Skins"), str(directory(w.s)), SKIN_FILTER)
         if path:
             w.set_skin(path)
 
@@ -188,6 +188,7 @@ class Classic(QWidget):
 
     def watch_screen(self, screen):
         screen.availableGeometryChanged.connect(self.request_fit)
+        screen.logicalDotsPerInchChanged.connect(self.request_fit)
         screen.geometryChanged.connect(self.display_changed)
 
     def watch_windows(self):
@@ -271,6 +272,20 @@ class Classic(QWidget):
                 x = max(bounds.left(), min(rect.x() + dx, bounds.right() + 1 - rect.width()))
                 y = max(bounds.top(), min(rect.y() + dy, bounds.bottom() + 1 - rect.height()))
                 window.move(x, y)
+                if window is not self.w and rect.topLeft() != QPoint(x, y):
+                    self.recover_tool(window, bounds)
+
+    def recover_tool(self, panel, bounds):
+        # A removed monitor can collapse several independent tools into
+        # the same corner. Preserve deliberate overlaps in unchanged layouts.
+        if panel is self.moving or panel.key not in self.s["skin_panels"]:
+            return
+        exposed = QRegion(QRect(panel.pos(), panel.size()))
+        for other in self.occupied(panel):
+            exposed -= QRegion(other)
+        if exposed.isEmpty():
+            self.place_tool(panel, bounds)
+            panel.raise_()
 
     def save_layout(self):
         w = self.w
@@ -315,6 +330,22 @@ class Classic(QWidget):
     def modern_layout(self, mode):
         """Apply an explicit arrangement without replacing the user's zoom settings."""
         self.main_hidden = False
+        if mode == "bento":
+            # Keep one host, engine and set of keyboard shortcuts. The same
+            # panes can still be detached and returned to their slots.
+            self.s.update(
+                skin_panels=["library", "playlist"],
+                skin_shaded=[],
+                skin_floating=[],
+                skin_wide=False,
+                skin_aligned=False,
+                modern_visual=False,
+                modern_width=3 * MODERN_WIDTH,
+                modern_library_height=400,
+            )
+            self.change("skin_layout", BENTO)
+            self.w.switch("Library")
+            return
         panels = [] if mode == "visual" else ["playlist"]
         if mode != "library":
             panels.append("eq")
@@ -348,6 +379,7 @@ class Classic(QWidget):
                 ("visual", "Visualizations"),
             ):
                 action(presets, title(self.w, name), partial(self.modern_layout, mode))
+            action(menu, "Bento", partial(self.modern_layout, "bento"))
             menu.addSeparator()
         action(menu, self.w.t("Align panels"), self.align_panels, self.s["skin_aligned"])
         for key, label in (
@@ -478,7 +510,10 @@ class Classic(QWidget):
         if QApplication.platformName() == "xcb":
             for key, panel in self.windows():
                 if key != "main" and panel is not self.moving and panel.isVisible():
+                    old = panel.pos()
                     self.constrain(panel, panel.pos())
+                    if old != panel.pos():
+                        self.recover_tool(panel, panel.screen().availableGeometry())
 
     def flip(self, setting, key):
         choices = self.s[setting].copy()
@@ -723,7 +758,7 @@ class Classic(QWidget):
                 offset = preferred[target].y() if side else preferred[target].x() + local
         elif offset is not None:
             offset = round(offset * factor)
-        elif side and not match:
+        elif side and (not match or key not in ("playlist", "library")):
             local = round(local_y * factor)
         if offset is None:
             layout = relocate(layout, key, target, edge, local)
@@ -763,12 +798,14 @@ class Classic(QWidget):
     def resize_panel(self, key, width, height):
         if key == "main" and self.skin.artwork == MODERN:
             panel = self.panels["main"]
+            bento = self.s["skin_layout"] == BENTO and not self.s["skin_aligned"]
             # The original handle stretches the LCD and the open display.
             # Scale is an independent setting and never changes during resize.
+            minimum = MODERN_WIDTH + 480 if bento else MODERN_WIDTH
             self.s["modern_width"] = (
-                MODERN_WIDTH
+                (3 * MODERN_WIDTH if bento else MODERN_WIDTH)
                 if width is None
-                else min(4096, max(MODERN_WIDTH, round(width / panel.scale)))
+                else min(4096, max(minimum, round(width / panel.scale)))
             )
             if panel.expanded:
                 self.s["modern_vis_height"] = (
@@ -913,6 +950,10 @@ class Classic(QWidget):
         self.grip = ((-1, blend(tint, "#101018", 0.64)), (0, blend(tint, "#ffffff", 0.8)))
         self.ui["rail"] = blend(self.ui["card"], self.ui["text"], 0.44)
         style = stylesheet(self.ui, classic=True)
+        if self.skin.artwork == MODERN:
+            from modern_controls import dialog_feedback
+
+            style += dialog_feedback(self.w.colors)
         app = QApplication.instance()
         if app.styleSheet() != style:
             app.setStyleSheet(style)
@@ -1204,7 +1245,9 @@ class Classic(QWidget):
 
     def sync(self):
         info = self.w.now_info()
-        title = caption(info, "LinxAmp")
+        from library_meta import format_title
+
+        title = format_title(self.s, self.w.src, info) or caption(info, "LinxAmp")
         if self.w.queue and self.s["skin_track_number"]:
             title = f"{self.w.index + 1}. {title}"
         if info.get("length"):
