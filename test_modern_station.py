@@ -6,6 +6,7 @@ from PyQt6.QtCore import Qt
 from PyQt6.QtTest import QTest
 
 import modern_station
+from modern_controls import theme_hover
 from radio import StreamSession
 from skin import MODERN
 from test_linxamp import WindowCase, wait_for
@@ -27,6 +28,16 @@ class TestModernStation(WindowCase):
         dialog = w.station_info
         wait_for(dialog.isVisible)
         return session, dialog
+
+    def test_open_station_window_follows_live_accent_changes(self):
+        session, dialog = self.open()
+        for theme in ("Good Ol' Winamp", "BubbleGum", ""):
+            self.w.set_colors(theme)
+            fill, ink = theme_hover(self.w.colors)
+            self.assertIn(f"background:{fill}; color:{ink}", dialog.styleSheet())
+            self.assertIs(self.w.station_info, dialog)
+            self.assertEqual(dialog.url.text(), session.src)
+        dialog.close()
 
     def test_metadata_refresh_copy_and_close(self):
         session, dialog = self.open()

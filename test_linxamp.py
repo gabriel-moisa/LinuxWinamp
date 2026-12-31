@@ -2077,6 +2077,18 @@ class TestFirstSkin(WindowCase):
 
 
 class TestLinxAmp(WindowCase):
+    def test_relative_saved_track_can_play_and_publish_an_absolute_uri(self):
+        w = self.w
+        src = os.path.relpath(DEMO)
+        w.queue[:] = [src, src]
+        w.start(0)
+        wait_for(lambda: w.engine.position > 0.1)
+        remote = Mock(w=w)
+        remote.track_id.return_value = desktop.dbus.ObjectPath("/org/linxamp/track/1")
+        props = desktop.Mpris.GetAll(remote, desktop.PLAYER)
+        self.assertEqual(props["Metadata"]["xesam:url"], Path(src).absolute().as_uri())
+        self.assertEqual(w.queue, [src, src])
+
     def test_native_window_moves_are_independent_of_track_order(self):
         w = self.w
         w.queue[:] = [DEMO, "https://radio.example/test"]

@@ -634,7 +634,7 @@ class Deck:
                 self.pipe.connect("element-setup", configure_hls, settings)
         elif ext(src) == "flac":
             self.pipe.connect("element-setup", index_flac_start)
-        self.pipe.props.uri = src if web(src) else Path(src).as_uri()
+        self.pipe.props.uri = src if web(src) else Path(src).absolute().as_uri()
         self.bus = self.pipe.get_bus()
         self.error_watch = None
         self.bands = [self.audio.get_by_name("eq").get_child_by_index(i) for i in range(10)]

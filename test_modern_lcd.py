@@ -249,6 +249,9 @@ class TestModernLCD(WindowCase):
         modern_lcd.select(main, "vu")
         self.w.scope.live = True
         self.w.scope.levels = (0.25, 0.5)
+        # Mouse release leaves the pointer on the display. Compare both
+        # channel layouts with the same hover outline.
+        main.hover_control("LCD")
         image = main.grab().toImage().copy(main.fields["spectrum"])
         key = Qt.KeyboardModifier
         modifiers = key.ControlModifier | key.AltModifier | key.ShiftModifier

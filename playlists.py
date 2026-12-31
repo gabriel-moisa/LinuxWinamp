@@ -380,7 +380,7 @@ def export_location(src, prefix, *, uri):
         # A plain M3U/PLS line cannot preserve line breaks or trailing spaces.
         return "file:" + quote(relative)
     if uri or "\n" in src or "\r" in src or src.rstrip() != src:
-        return Path(src).as_uri()
+        return Path(src).absolute().as_uri()
     return src
 
 

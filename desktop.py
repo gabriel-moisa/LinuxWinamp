@@ -336,7 +336,7 @@ class Mpris(service.Object):
                     "xesam:title": info["title"],
                     "xesam:artist": dbus.Array([info["artist"]], signature="s"),
                     "xesam:album": info["album"],
-                    "xesam:url": w.src if web(w.src) else Path(w.src).as_uri(),
+                    "xesam:url": w.src if web(w.src) else Path(w.src).absolute().as_uri(),
                 }
             )
             if e.duration or info["length"]:

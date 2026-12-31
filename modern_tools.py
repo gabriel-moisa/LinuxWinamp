@@ -215,11 +215,6 @@ class PresetDialog(PlayerDialog):
         if self.styleSheet() != style:
             self.setStyleSheet(style)
 
-    def changeEvent(self, event):
-        super().changeEvent(event)
-        if event.type() == QEvent.Type.StyleChange and hasattr(self, "base_style"):
-            self.update_hover_style()
-
     def refresh_presets(self):
         """Keep the browsing position when the EQ editor changes the preset bank."""
         names = self.names

@@ -79,26 +79,7 @@ class StationInfo(PlayerDialog):
         self.scale = z
         self.setFixedSize(round(418 * z), round(230 * z))
         self.setFont(ui_font(max(10, 12 * z)))
-        fill, text = theme_hover(w.colors)
-        self.setStyleSheet(
-            f"""
-            QDialog#stationInfo QWidget {{
-                color:white; background:transparent; font-family:"{FAMILY}";
-                font-size:{max(10, round(12 * z))}px; border:none; padding:0; min-height:0; min-width:0;
-            }}
-            QDialog#stationInfo QLabel#station {{font-weight:bold; font-size:{max(11, round(15 * z))}px;}}
-            QDialog#stationInfo QLabel#heading {{font-weight:bold;}}
-            QDialog#stationInfo QLineEdit {{
-                color:#c8ddff; text-decoration:underline; selection-background-color:#6788c9;
-            }}
-            QDialog#stationInfo QPushButton#copy {{
-                background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #bbc4d7);
-                color:#101526; border:1px solid #131828; border-radius:0; min-height:0;
-            }}
-            QDialog#stationInfo QPushButton#copy:hover {{background:{fill}; color:{text};}}
-            QDialog#stationInfo QPushButton#copy:pressed {{background:#9daac5;}}
-            """
-        )
+        self.update_hover_style()
 
         def place(widget, x, y, width, height):
             widget.setGeometry(round(x * z), round(y * z), round(width * z), round(height * z))
@@ -148,6 +129,29 @@ class StationInfo(PlayerDialog):
                     min(center.y() - self.height() // 2, area.bottom() - self.height() + 1),
                 ),
             )
+
+    def update_hover_style(self):
+        z = self.scale
+        fill, text = theme_hover(self.w.colors)
+        self.setStyleSheet(
+            f"""
+            QDialog#stationInfo QWidget {{
+                color:white; background:transparent; font-family:"{FAMILY}";
+                font-size:{max(10, round(12 * z))}px; border:none; padding:0; min-height:0; min-width:0;
+            }}
+            QDialog#stationInfo QLabel#station {{font-weight:bold; font-size:{max(11, round(15 * z))}px;}}
+            QDialog#stationInfo QLabel#heading {{font-weight:bold;}}
+            QDialog#stationInfo QLineEdit {{
+                color:#c8ddff; text-decoration:underline; selection-background-color:#6788c9;
+            }}
+            QDialog#stationInfo QPushButton#copy {{
+                background:qlineargradient(x1:0,y1:0,x2:0,y2:1,stop:0 #ffffff,stop:1 #bbc4d7);
+                color:#101526; border:1px solid #131828; border-radius:0; min-height:0;
+            }}
+            QDialog#stationInfo QPushButton#copy:hover:!pressed {{background:{fill}; color:{text};}}
+            QDialog#stationInfo QPushButton#copy:pressed {{background:#9daac5;}}
+            """
+        )
 
     def refresh(self):
         if self.w.shutting_down:

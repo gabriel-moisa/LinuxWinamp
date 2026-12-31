@@ -2026,6 +2026,9 @@ class Window(PlaylistEditor, Player):
 
     def preview_colors(self, colors):
         self.colors = colors
+        for key in ("preset_window", "station_info"):
+            if dialog := getattr(self, key, None):
+                dialog.update_hover_style()
         if self.desk:
             self.desk.update_colors()
             return
