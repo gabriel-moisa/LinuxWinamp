@@ -2,6 +2,8 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
+**Planned** · [AppImage and Flatpak](#appimage-and-flatpak)
+
 **[0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · [Playback and desktop tools](#070--playback-and-desktop-tools)
 
 **[0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · [LinxAmp and full-screen visualizations](#060--linxamp-and-full-screen-visualizations)
@@ -171,6 +173,29 @@ The six milestones proposed after 0.6.0 are now in one release. The [inventory](
 
 * **Hardware and services** · Test [CD extraction and device protocols](devices.md) on real hardware. Check provider access and terms before planning a [live station directory](online.md) (RADIO-06–08). Direct stream playback already works.
 * **Historical reference** · The [Windows plugin host, Pro registration and legacy add-on installer](extensions.md) remain archive items. The comparison spans several [Winamp editions](README.md#which-winamp), including retired features.
+
+## AppImage and Flatpak
+
+The goal is to run LinxAmp without cloning the repository or installing Python by hand. Keep the existing Debian, pacman and Git installation paths available.
+
+### AppImage
+
+- [ ] Build a portable AppImage with the Python, Qt, GStreamer and FFmpeg components needed for playback. Include the bundled skins, icons and license notices.
+- [ ] Test launch from a clean desktop without a development environment. Check paths with spaces, optional menu integration and replacing an older AppImage while preserving the user profile.
+- [ ] Publish the verified image and SHA-256 checksum with download, launch and update instructions.
+
+### Flatpak
+
+- [ ] Add a Flatpak manifest, desktop entry, icon and AppStream metadata. Build and install from a local test repository.
+- [ ] Check access to music, playlists, podcast downloads and removable drives. Use file pickers for additional folders and test what happens when access is denied.
+- [ ] Verify playback, MPRIS, tray controls and shortcuts in the sandbox. Test updates and document how to bring an existing profile into Flatpak.
+- [ ] Publish a verified installation source and document the install, update and removal commands.
+
+### Checks for both formats
+
+- [ ] Test on Ubuntu, Fedora, Arch or CachyOS, openSUSE Tumbleweed and an immutable desktop. Record the distributions and versions that pass.
+- [ ] Verify local audio, video, internet radio and playlist import on X11 and Wayland. Confirm that file associations change only after explicit user approval.
+- [ ] Add English and Romanian installation instructions with the tested platforms and any limitations.
 
 ## Before each release
 
