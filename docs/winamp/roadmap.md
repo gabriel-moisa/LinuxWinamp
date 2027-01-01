@@ -4,6 +4,8 @@
 
 **Planned** · [AppImage and Flatpak](#appimage-and-flatpak)
 
+**[0.7.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.1)** · [Startup updates and launcher icons](#071--startup-updates-and-launcher-icons)
+
 **[0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · [Playback and desktop tools](#070--playback-and-desktop-tools)
 
 **[0.6.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.6.0)** · [LinxAmp and full-screen visualizations](#060--linxamp-and-full-screen-visualizations)
@@ -173,6 +175,12 @@ The six milestones proposed after 0.6.0 are now in one release. The [inventory](
 
 * **Hardware and services** · Test [CD extraction and device protocols](devices.md) on real hardware. Check provider access and terms before planning a [live station directory](online.md) (RADIO-06–08). Direct stream playback already works.
 * **Historical reference** · The [Windows plugin host, Pro registration and legacy add-on installer](extensions.md) remain archive items. The comparison spans several [Winamp editions](README.md#which-winamp), including retired features.
+
+## 0.7.1 · Startup updates and launcher icons
+
+- [x] Ask before checking GitHub for stable releases. Let users change their choice in Settings and review each update in any of the 12 interface languages.
+- [x] Update official Git installations to the approved tag after checking local edits, history and dependencies. Keep playback running. Link system package users to the release downloads.
+- [x] Restore missing icons for managed Git launchers, including launches through command symlinks. Refresh Plasma and GTK icon caches.
 
 ## AppImage and Flatpak
 

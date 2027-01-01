@@ -71,6 +71,37 @@ class TestUpdate(unittest.TestCase):
         self.assertEqual(self.head(), self.git("rev-parse", "HEAD"))
         self.assertIn("Already up to date", self.update())
 
+    def release_repo(self):
+        # Map the public URL to the private fixture. No network in these tests.
+        self.env["GIT_ALLOW_PROTOCOL"] = "file"
+        official = "https://github.com/gabriel-moisa/LinxAmp.git"
+        self.git("remote", "set-url", "origin", official, folder=self.clone)
+        self.git("config", f"url.{self.repo.as_uri()}.insteadOf", official, folder=self.clone)
+        (self.repo / "packaging/control").write_text("Version: 1.1.0\n")
+        self.commit()
+        self.git("tag", "-a", "v1.1.0", "-m", "stable")
+        return self.git("rev-parse", "HEAD")
+
+    def test_release_stops_at_approved_tag_even_if_main_advanced(self):
+        approved = self.release_repo()
+        (self.repo / "packaging/control").write_text("Version: 1.2.0\n")
+        self.commit()
+        self.update("--release", "1.1.0")
+        self.assertEqual(self.head(), approved)
+
+    def test_release_rejects_fork_mismatched_tag_dirty_tree_and_other_branch(self):
+        self.assertIn("official", self.update("--release", "1.1.0", success=False))
+        self.release_repo()
+        self.git("tag", "v1.2.0")
+        self.assertIn("disagree", self.update("--release", "1.2.0", success=False))
+        self.assertIn("Invalid", self.update("--release", "1.1.0-rc", success=False))
+        self.git("checkout", "-b", "local", "--track", "origin/main", folder=self.clone)
+        self.assertIn("require main", self.update("--release", "1.1.0", success=False))
+        self.git("checkout", "main", folder=self.clone)
+        (self.clone / "packaging/control").write_text("Version: local\n")
+        self.assertIn("Local edits", self.update("--release", "1.1.0", success=False))
+        self.assertEqual(self.head(), self.start)
+
     def test_modified_files_and_local_commits(self):
         self.commit()
         control = self.clone / "packaging/control"

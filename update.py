@@ -14,6 +14,7 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 ROOT = Path(__file__).resolve().parent
+OFFICIAL = "https://github.com/gabriel-moisa/LinxAmp"
 
 
 def git(*args):
@@ -23,6 +24,27 @@ def git(*args):
 def require_clean():
     if git("status", "--porcelain", "--untracked-files=no"):
         raise SystemExit("Local edits found. Commit or set them aside before updating.")
+
+
+def fetch(remote, ref):
+    git("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--", remote, ref)
+
+
+def fetch_release(release, branch, remote, ref):
+    """Fetch only the published tag approved in the player, never a later main."""
+    if not re.fullmatch(r"[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", release):
+        raise SystemExit("Invalid release number.")
+    if (branch, remote, ref) != ("main", "origin", "refs/heads/main"):
+        raise SystemExit("Automatic updates require main tracking origin/main.")
+    url = git("config", "--get", "remote.origin.url").rstrip("/").removesuffix(".git")
+    if url.lower() not in {OFFICIAL.lower(), "git@github.com:gabriel-moisa/linxamp"}:
+        raise SystemExit("Automatic updates require the official LinxAmp repository.")
+    tag = f"refs/tags/v{release}"
+    fetch(OFFICIAL + ".git", f"{tag}:{tag}")
+    target = git("rev-parse", "--verify", f"{tag}^{{commit}}")
+    if version(git("show", f"{target}:packaging/control")) != release:
+        raise SystemExit("The release tag and package version disagree.")
+    return target
 
 
 def version(control):
@@ -91,6 +113,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
     mode.add_argument("--check", action="store_true", help="fetch and compare without updating")
+    mode.add_argument("--release", help="install a specific official stable release from Git")
     mode.add_argument(
         "--deb",
         action="store_const",
@@ -122,8 +145,11 @@ def main():
     if not args.check:
         require_clean()
     current = git("rev-parse", "HEAD")
-    git("fetch", "--no-tags", "--no-write-fetch-head", "--no-recurse-submodules", "--", remote, ref)
-    target = git("rev-parse", "--verify", f"{branch}@{{upstream}}^{{commit}}")
+    if args.release is not None:
+        target = fetch_release(args.release, branch, remote, ref)
+    else:
+        fetch(remote, ref)
+        target = git("rev-parse", "--verify", f"{branch}@{{upstream}}^{{commit}}")
     if current != target:
         history = subprocess.run(
             ["git", "merge-base", "--is-ancestor", current, target], cwd=ROOT, check=False

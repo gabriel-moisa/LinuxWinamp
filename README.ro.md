@@ -6,6 +6,8 @@ LinxAmp redă muzică, video și radio online pe Linux. Poți folosi o singură 
 
 [@gabriel-moisa](https://github.com/gabriel-moisa) a dezvoltat proiectul cu OpenAI Codex. Codex a contribuit la implementare, la scrierea și rularea testelor, la crearea pachetului Debian și la documentație. Aplicația folosește PyQt6, GStreamer și FFmpeg. Pentru redare nu ai nevoie de cont OpenAI sau de cheie API.
 
+**[LinxAmp 0.7.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.1)** · Poți activa verificarea versiunilor stabile la pornire și alegi când instalezi o actualizare. LinxAmp reface și pictogramele lipsă pe KDE Plasma și Xfce. [Cum funcționează actualizarea](#actualizare).
+
 **[LinxAmp 0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · Lipește o fereastră la stânga sau la dreapta alteia. Marginile de sus se aliniază automat dacă diferența este de **cel mult 10% din înălțimea ferestrei de referință**. Ține apăsat **Ctrl** pentru a păstra decalajul.
 
 * Apasă **Ctrl+P** pentru [redare fără pauze între piese WAV și FLAC, ieșire mono și reglarea memoriei tampon](docs/winamp/sound.md#070-playback-controls), [scurtături globale și acțiuni în managerul de fișiere](docs/winamp/desktop.md#070-desktop-controls) și [opțiuni video](docs/winamp/video.md#070-video-controls).
@@ -57,11 +59,11 @@ Pentru un profil separat, folosește `linxamp --preview` după instalare sau `./
 
 ## Instalare pe Ubuntu și Xubuntu
 
-Salvează [pachetul LinxAmp 0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
+Salvează [pachetul LinxAmp 0.7.1](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp_0.7.1_all.deb) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp_0.7.1_all.deb.sha256) în același folder. Pe Ubuntu sau Xubuntu 24.04 ori 26.04, rulează comenzile următoare în acel folder.
 
 ```sh
-sha256sum -c linxamp_0.7.0_all.deb.sha256 &&
-    sudo apt install ./linxamp_0.7.0_all.deb
+sha256sum -c linxamp_0.7.1_all.deb.sha256 &&
+    sudo apt install ./linxamp_0.7.1_all.deb
 ```
 
 Dacă preferi să generezi pachetul din surse, rulează mai întâi comenzile de mai jos, apoi verifică și instalează pachetul ca mai sus.
@@ -88,11 +90,11 @@ Unele extensii, precum M3U și M3U8, au un tip comun în Linux. La dublu clic, f
 
 ## Instalare pe Arch Linux și CachyOS
 
-Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
+Salvează [pachetul pentru pacman](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp-0.7.1-1-any.pkg.tar.zst) și [suma de control SHA-256](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp-0.7.1-1-any.pkg.tar.zst.sha256) în același folder. Rulează comenzile de mai jos în acel folder și verifică lista de modificări înainte să confirmi instalarea.
 
 ```sh
-sha256sum -c linxamp-0.7.0-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linxamp-0.7.0-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.7.1-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linxamp-0.7.1-1-any.pkg.tar.zst
 ```
 
 ## Instalare pentru utilizatorul curent
@@ -131,6 +133,10 @@ Dacă dezinstalezi pachetul și comanda nu mai pornește, rulează `./install.sh
 
 ## Actualizare
 
+**Verificarea la pornire** este opțională. La prima întrebare poți alege **Activează verificarea** sau **Nu, mulțumesc**. Schimbă alegerea oricând din **Ctrl+P → Verifică actualizările la pornire**. După activare, LinxAmp caută în fundal cea mai recentă versiune stabilă de pe GitHub la fiecare pornire. Fără conexiune, playerul continuă normal.
+
+Pentru instalarea din depozitul oficial Git, pe ramura `main` care urmărește `origin/main`, alege **Instalează** pentru versiunea afișată sau **Mai târziu** pentru a amâna până la următoarea pornire. Instalarea verifică dependențele și păstrează redarea în curs. Închide playerul cu **Ctrl+Q** și redeschide-l când vrei să folosești versiunea nouă. Pentru pachetele de sistem, **Deschide pagina versiunii** te duce la descărcări. Confirmă instalarea în managerul de pachete.
+
 Verifică întâi copia folosită cu `linxamp --status`. Pentru o versiune anterioară lui 0.6.0, folosește `linuxwinamp --status`. Închide playerul vechi cu **Ctrl+Q** înainte să treci la LinxAmp.
 
 * **Pachet de sistem** · Urmează pașii pentru [Ubuntu și Xubuntu](#instalare-pe-ubuntu-și-xubuntu) sau [Arch și CachyOS](#instalare-pe-arch-linux-și-cachyos). Pachetul `linxamp` înlocuiește `linuxwinamp`. Managerul de pachete îți poate cere să confirmi eliminarea pachetului vechi.
@@ -146,7 +152,7 @@ Rulează comenzile de mai jos din folderul clonat cu Git, fără `sudo`. Dacă a
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 | `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.7.0** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
+**Actualizarea instalării personale la 0.7.1** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
 
 ```sh
 ./update.py && ./install.sh --no-deps

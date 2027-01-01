@@ -203,6 +203,8 @@ def defaults(*, fresh=True):
         "remaining_time": False,
         "enqueue": False,
         "association_prompt_seen": False,
+        "update_checks": False,
+        "update_prompt_seen": False,
         "request_q": False,
         "request_middle": False,
         "request_keep": False,

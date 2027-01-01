@@ -38,7 +38,7 @@ if __name__ == "__main__":
         sys.exit(f"LinxAmp — {err}")
     if launch is None:
         sys.exit(0)
-    if not launcher.PREVIEW and Path(__file__).with_name("install_deps.py").is_file():
+    if not launcher.PREVIEW and Path(__file__).resolve().with_name("install_deps.py").is_file():
         from install_deps import upgrade_launchers
 
         upgrade_launchers()
@@ -2135,6 +2135,10 @@ class Window(PlaylistEditor, Player):
             )
             actions.setChecked(file_actions.enabled())
             form.addRow(actions)
+            updates = QCheckBox(self.t("Check for updates at startup"))
+            updates.setObjectName("updateChecks")
+            updates.setChecked(self.s["update_checks"])
+            form.addRow(updates)
         shortcut_button = QPushButton(self.t("Global shortcuts") + "…")
         shortcut_button.setObjectName("formAction")
         shortcut_button.setAutoDefault(False)
@@ -2294,6 +2298,8 @@ class Window(PlaylistEditor, Player):
                 "rg_protect": protect.isChecked(),
                 "rg_strict": strict.isChecked(),
             }
+            if not launcher.PREVIEW:
+                values.update(update_checks=updates.isChecked(), update_prompt_seen=True)
             changed = {key for key, value in values.items() if self.s[key] != value}
             if changed:
                 self.s.update(values)
@@ -3501,6 +3507,11 @@ def main(name, items, action=""):
     if items:
         window.open_items(items, startup=True, action=action)
     show_associations(window)
+    if not launcher.PREVIEW:
+        from startup_updates import StartupUpdates
+
+        window.updates = StartupUpdates(window)
+        window.updates.timer.start(1200)
     return run_player(app, window)
 
 

@@ -1,6 +1,7 @@
 """Repository-only installation plans and read-only package status."""
 
 import io
+import os
 import subprocess
 import tempfile
 import unittest
@@ -141,6 +142,63 @@ class TestShortcutUpgrade(unittest.TestCase):
             )
             for name in ("linxamp", "linuxwinamp", "lw", "unda"):
                 self.assertEqual((self.bin / name).readlink(), self.source)
+
+    @patch("install_deps.desktop_name", return_value="gnome")
+    def test_stale_icon_cache_repaired_on_install_and_first_launch(self, _desktop):
+        theme = self.data / "icons/hicolor"
+        theme.mkdir(parents=True)
+        cache = theme / "icon-theme.cache"
+        cache.touch()
+        with patch("install_deps.shutil.which", return_value=True):
+            setup.register(self.source, self.data, self.bin)
+            command = ["gtk-update-icon-cache", "-qft", str(theme)]
+            setup.subprocess.run.assert_any_call(command, check=False)
+            setup.subprocess.run.reset_mock()
+            for path in (cache, theme):
+                os.utime(path, (1, 1))
+            setup.upgrade_launchers()
+            setup.upgrade_launchers()
+            setup.subprocess.run.assert_called_once_with(command, check=False)
+
+    def test_plasma_refreshes_icons_on_install_and_repair_only(self):
+        with (
+            patch("install_deps.desktop_name", return_value="kde"),
+            patch.dict(os.environ, DBUS_SESSION_BUS_ADDRESS="unix:path=/test"),
+            patch("install_deps.shutil.which", return_value=True),
+        ):
+            signal = [
+                "dbus-send",
+                "--session",
+                "--type=signal",
+                "/KIconLoader",
+                "org.kde.KIconLoader.iconChanged",
+                "int32:0",
+            ]
+            setup.register(self.source, self.data, self.bin)
+            setup.subprocess.run.assert_any_call(signal, check=False)
+            setup.subprocess.run.reset_mock()
+            (self.data / "icons/hicolor/scalable/apps/linxamp-bolt.svg").unlink()
+            setup.upgrade_launchers()
+            setup.upgrade_launchers()
+            setup.subprocess.run.assert_called_once_with(signal, check=False)
+
+    def test_restore_missing_launcher_icons_without_gtk_cache(self):
+        setup.register(self.source, self.data, self.bin)
+        icons = self.data / "icons/hicolor/scalable/apps"
+        bolt = icons / "linxamp-bolt.svg"
+        app = icons / "linxamp.svg"
+        bolt.unlink()
+        app.write_text("custom")
+        setup.upgrade_launchers()
+        self.assertEqual(bolt.read_text(), "<svg/>")
+        self.assertEqual(app.read_text(), "custom")
+        app.unlink()
+        setup.upgrade_launchers()
+        self.assertEqual(app.read_text(), "<svg/>")
+        bolt.unlink()
+        self.entry.write_text(self.entry.read_text() + "# customized\n")
+        setup.upgrade_launchers()
+        self.assertFalse(bolt.exists())
 
     def test_custom_legacy_desktop_entry_preserves_existing_shortcuts(self):
         custom = self.legacy.read_text() + "# chosen options\n"

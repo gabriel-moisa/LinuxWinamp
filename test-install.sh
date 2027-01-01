@@ -221,6 +221,19 @@ assert launcher.launch([], None)
 with running():
     check_defaults("restart after external choice")
 check_defaults("final exit")
+if path.parent.parent == Path(os.environ["XDG_DATA_HOME"]):
+    # A source install uses a symlink in ~/.local/bin, unlike the menu entry.
+    icon = path.parent.parent / "icons/hicolor/scalable/apps/linxamp-bolt.svg"
+    icon.unlink()
+    process = subprocess.Popen([os.environ["launcher_bin"]])
+    try:
+        with running():
+            assert icon.read_bytes() == Path("linxamp.svg").read_bytes()
+        assert process.wait(timeout=10) == 0
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
 print("Desktop launch, playlist import, explicit MP3 association, file manager playback "
       "and preservation of FLAC and restored defaults passed")
 PY

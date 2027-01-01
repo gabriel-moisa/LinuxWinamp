@@ -8,6 +8,8 @@ LinxAmp is a Linux desktop player for music, video and internet radio. Use a sin
 
 ## Quick start
 
+**[LinxAmp 0.7.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.1)** · Opt in to startup checks for stable releases and choose when to install. LinxAmp also restores missing launcher icons on KDE Plasma and Xfce. [How updates work](#update-linxamp).
+
 **[LinxAmp 0.7.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.0)** · Dock a panel on the left or right. If the tops differ by **10% of the target height or less**, they align automatically. Hold **Ctrl** to keep your offset. See the [release checklist](docs/winamp/roadmap.md#070--playback-and-desktop-tools).
 
 * Press **Ctrl+P** for [gapless WAV and FLAC playback, mono and output buffering](docs/winamp/sound.md#070-playback-controls), [global shortcuts and file manager actions](docs/winamp/desktop.md#070-desktop-controls) and [video preferences](docs/winamp/video.md#070-video-controls).
@@ -73,11 +75,11 @@ On first launch, press **Play** to hear the included 36-second demo. Drag in a m
 
 ## Install the Debian package
 
-Save the [LinxAmp 0.7.0 package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp_0.7.0_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
+Save the [LinxAmp 0.7.1 package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp_0.7.1_all.deb) and its [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp_0.7.1_all.deb.sha256) in the same folder. On Ubuntu or Xubuntu 24.04 or 26.04, run the following commands in that folder.
 
 ```sh
-sha256sum -c linxamp_0.7.0_all.deb.sha256 &&
-    sudo apt install ./linxamp_0.7.0_all.deb
+sha256sum -c linxamp_0.7.1_all.deb.sha256 &&
+    sudo apt install ./linxamp_0.7.1_all.deb
 ```
 
 To build from the latest source, run these commands first, then verify and install the package as above.
@@ -98,11 +100,11 @@ From the project root, run `./test-install.sh --system` after installing the pac
 
 ## Install on Arch Linux or CachyOS
 
-Save the [pacman package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.0/linxamp-0.7.0-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
+Save the [pacman package](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp-0.7.1-1-any.pkg.tar.zst) and [SHA-256 checksum](https://github.com/gabriel-moisa/LinxAmp/releases/download/v0.7.1/linxamp-0.7.1-1-any.pkg.tar.zst.sha256) in the same folder. Run these commands there and review the proposed installation before confirming.
 
 ```sh
-sha256sum -c linxamp-0.7.0-1-any.pkg.tar.zst.sha256 &&
-    sudo pacman -U ./linxamp-0.7.0-1-any.pkg.tar.zst
+sha256sum -c linxamp-0.7.1-1-any.pkg.tar.zst.sha256 &&
+    sudo pacman -U ./linxamp-0.7.1-1-any.pkg.tar.zst
 ```
 
 For a local build and a list of dependencies, see the [Arch Linux and CachyOS guide](packaging/arch/README.md).
@@ -166,13 +168,17 @@ desktop-file-utils dbus-daemon libglib2.0-bin
 
 ## Update LinxAmp
 
+**Startup checks are optional.** Choose **Enable checks** or **No thanks** at the first prompt. Change this later in **Ctrl+P → Check for updates at startup**. When enabled, LinxAmp checks GitHub for the latest stable release in the background on each launch. Playback continues normally when offline.
+
+For official Git checkouts on `main` tracking `origin/main`, choose **Install** to update to the displayed release or **Later** to defer until the next launch. LinxAmp checks dependencies and keeps playing. Quit with **Ctrl+Q** and reopen when you want to use the new version. For system packages, choose **Open release page** to see the downloads and confirm installation in your package manager.
+
 Run `linxamp --status` to check which copy you use. On a version before 0.6.0, use `linuxwinamp --status`. Close the old player with **Ctrl+Q** before switching to LinxAmp.
 
 * **System package** · Follow the [Debian](#install-the-debian-package) or [Arch and CachyOS](#install-on-arch-linux-or-cachyos) instructions. The `linxamp` package replaces `linuxwinamp`. Your package manager may ask you to confirm removal of the old package.
 * **Git checkout** · Keep the existing folder. Use `git remote -v` to check the upstream. If `origin` still points to the former public HTTPS URL, run `git remote set-url origin https://github.com/gabriel-moisa/LinxAmp.git`. Keep your own fork or SSH setup if you use one.
 * **Building a package from a 0.5.2 checkout** · The 0.5.2 updater writes a package and checksum with the old `linuxwinamp` filename prefix. The package itself installs LinxAmp. To get the new filenames immediately, run `./update.py` first, then `./update.py --deb` or `./update.py --arch`.
 
-Run the updater as your normal user from the project directory. It contacts the upstream configured for the current branch only when you request an update or check.
+Run the following manual commands as your normal user from the project directory. They follow the upstream configured for the current branch.
 
 | Command | What it does |
 | --- | --- |
@@ -181,7 +187,7 @@ Run the updater as your normal user from the project directory. It contacts the 
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 | `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.7.0** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout to 0.7.1** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -644,10 +650,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 0.7.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 0.7.1, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linxamp_0.7.0_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
+./packaging/test-deb.sh .build/release/linxamp_0.7.1_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.

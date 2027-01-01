@@ -350,11 +350,52 @@ def _refresh(directory):
         subprocess.run(["update-desktop-database", str(directory)], check=True)
 
 
+def _missing_icons(data):
+    directory = data / "icons/hicolor/scalable/apps"
+    for name in ("linxamp.svg", "linxamp-bolt.svg"):
+        icon = directory / name
+        if not icon.is_symlink() and not icon.exists():
+            yield icon
+
+
+def _install_icons(source, data):
+    for icon in _missing_icons(data):
+        icon.parent.mkdir(parents=True, exist_ok=True)
+        svg = source.with_suffix(".svg").read_bytes()
+        with icon.open("xb") as target:
+            target.write(svg)
+    _refresh_icons(data)
+
+
+def _refresh_icons(data):
+    theme = data / "icons/hicolor"
+    # GTK checks the theme root's timestamp, not the nested apps directory.
+    os.utime(theme, None)
+    if (theme / "icon-theme.cache").is_file() and shutil.which("gtk-update-icon-cache"):
+        subprocess.run(["gtk-update-icon-cache", "-qft", str(theme)], check=False)
+    # Plasma can keep a missing icon cached even after the SVG is installed.
+    if (
+        desktop_name() == "kde"
+        and os.getenv("DBUS_SESSION_BUS_ADDRESS")
+        and shutil.which("dbus-send")
+    ):
+        subprocess.run(
+            [
+                "dbus-send",
+                "--session",
+                "--type=signal",
+                "/KIconLoader",
+                "org.kde.KIconLoader.iconChanged",
+                "int32:0",
+            ],
+            check=False,
+        )
+
+
 def register(source, data, bin_dir):
     """Publish validated launchers without touching the user's MIME preferences."""
     canonical, legacy, links = _launchers(source, data, bin_dir)
-    icons = data / "icons/hicolor/scalable/apps"
-    for folder in (canonical.parent, icons, bin_dir):
+    for folder in (canonical.parent, bin_dir):
         folder.mkdir(parents=True, exist_ok=True)
     with TemporaryDirectory(dir=canonical.parent) as temp:
         for entry in (canonical, legacy):
@@ -362,10 +403,7 @@ def register(source, data, bin_dir):
             stage.write_text(desktop_entry(str(source), legacy=entry == legacy), encoding="utf-8")
             stage.chmod(0o644)
             subprocess.run(["desktop-file-validate", stage], check=True)
-        for name in ("linxamp.svg", "linxamp-bolt.svg"):
-            icon = icons / name
-            if not icon.is_symlink() and not icon.exists():
-                shutil.copyfile(source.with_suffix(".svg"), icon)
+        _install_icons(source, data)
         if not os.access(source, os.X_OK):
             source.chmod(source.stat().st_mode | 0o111)
         _link_commands(links, source)
@@ -375,7 +413,7 @@ def register(source, data, bin_dir):
 
 
 def upgrade_launchers():
-    """Repair a managed pre-0.6 checkout after its old updater fast-forwards."""
+    """Repair managed shortcuts and stale icon caches after a source update."""
     source = Path(__file__).resolve().with_name("linxamp.py")
     old = source.with_name("linuxwinamp.py")
     data = Path(os.getenv("XDG_DATA_HOME") or Path.home() / ".local/share")
@@ -392,6 +430,19 @@ def upgrade_launchers():
             and matches_desktop_entry(legacy.read_bytes(), str(old))
         ):
             register(source, data, bin_dir)
+        elif entry.is_file() and not entry.is_symlink():
+            theme = data / "icons/hicolor"
+            cache = theme / "icon-theme.cache"
+            icon = theme / "scalable/apps/linxamp-bolt.svg"
+            stale = (
+                cache.is_file()
+                and icon.is_file()
+                and max(cache.stat().st_mtime_ns, theme.stat().st_mtime_ns)
+                < icon.stat().st_mtime_ns
+            )
+            if stale or any(_missing_icons(data)):
+                if matches_desktop_entry(entry.read_bytes(), str(source)):
+                    _install_icons(source, data)
     except (OSError, SystemExit, subprocess.CalledProcessError):
         # A custom shortcut or read-only desktop must not prevent playback.
         return
