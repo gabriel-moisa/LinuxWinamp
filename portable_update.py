@@ -39,10 +39,12 @@ def candidate(info, version):
 
 def replace(path, inode, url, expected):
     digest = hashlib.sha256()
-    with tempfile.NamedTemporaryFile(dir=path.parent, delete=False) as out:
-        temp = Path(out.name)
+    if not url.startswith(BASE + "/"):
+        raise ValueError("Invalid asset URL")
+    stream = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)  # noqa: SIM115 - closed before atomic replacement
+    temp = Path(stream.name)
     try:
-        with temp.open("wb") as out, urllib.request.urlopen(url, timeout=30) as reply:
+        with stream as out, urllib.request.urlopen(url, timeout=30) as reply:
             if not reply.geturl().startswith("https://"):
                 raise ValueError("Invalid redirect")
             while chunk := reply.read(1024 * 1024):

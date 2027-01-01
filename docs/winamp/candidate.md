@@ -38,7 +38,7 @@ linxamp --network record --source "$AUTHORIZED_URL" --seconds 600 --authorized -
 linxamp --network timeshift --source "$AUTHORIZED_URL" --seconds 3600 --window 600 --authorized --output buffer
 ```
 
-The station command contacts Radio Browser and prints metadata with logo URLs. ICY history follows stream-history consent and is disabled for time-limited history. The remote serves only 127.0.0.1. Open the printed address, paste the temporary PIN and use the transport buttons. For mobile use a trusted encrypted tunnel to that loopback port. Stop with Ctrl+C. The remote never listens on all interfaces.
+The station command contacts Radio Browser and prints metadata with logo URLs. To save a permitted station logo use `linxamp --network logo --source HTTPS_LOGO_URL --output station.png`. To replay the most recent minute of completed segments, use `linxamp --network rewind --source buffer --seconds 60 --output replay.opus` and open replay.opus in the player. ICY history follows stream-history consent and is disabled for time-limited history. The remote serves only 127.0.0.1. Open the printed address, paste the temporary PIN and use the transport buttons. For mobile use a trusted encrypted tunnel to that loopback port. Stop with Ctrl+C. The remote never listens on all interfaces.
 
 Only capture a stream you are allowed to record. Add `--at 2027-03-15T20:00:00` with your own future date to wait in the foreground. The timeshift job creates a rolling HLS folder. To pause and seek, open the live playlist in an HLS/DVR client. Expired segments disappear. Availability of local HLS seeking in LinxAmp depends on the GStreamer demuxer.
 

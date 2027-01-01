@@ -30,6 +30,7 @@ for f in "$d/runtime/"*.deb; do
         --exclude='*/share/bash-completion/*' --exclude="./etc" --exclude="./var" --exclude="./run" --exclude="./boot"
 done
 install -m755 packaging/portable/AppRun "$app/"
+install -m644 packaging/portable/fonts.conf "$app/"
 for tool in ffmpeg ffprobe gst-plugin-scanner; do install -m755 packaging/portable/helper "$app/tools/$tool"; done
 cp linxamp.svg "$app/"
 python3 -B launcher.py linxamp | sed 's/Icon=linxamp-bolt/Icon=linxamp/' >"$app/linxamp.desktop"

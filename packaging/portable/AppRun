@@ -3,6 +3,7 @@ set -eu
 base=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
 root=$base/runtime/usr
 lib=$root/lib/x86_64-linux-gnu
+if [ ! -r /etc/fonts/fonts.conf ]; then export FONTCONFIG_FILE="$base/fonts.conf"; fi
 export LINXAMP_PORTABLE=1
 export PATH="$base/tools:$PATH"
 export PYTHONHOME="$root" PYTHONNOUSERSITE=1

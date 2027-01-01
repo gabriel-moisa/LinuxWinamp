@@ -15,7 +15,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, HTTPServer
 from pathlib import Path
 
-from music_tools import request
+from music_tools import NoRedirect, request
 from playlists import valid_stream
 
 COMMANDS = ("Previous", "PlayPause", "Next", "Stop")
@@ -150,16 +150,78 @@ def capture(source, duration, output, at=None, window=0):
             str(window // 5),
             "-hls_flags",
             "delete_segments+temp_file",
-            str(output / "live.m3u8"),
+            str(output.absolute() / "live.m3u8"),
         ]
     else:
         command += ["-f", "opus", str(output.absolute())]
     subprocess.run(command, check=True, timeout=duration + 60)
 
 
-class NoRedirect(urllib.request.HTTPRedirectHandler):
-    def redirect_request(self, *args):
-        return None
+def rewind(folder, seconds, output):
+    """Freeze a section of the rolling buffer to a seekable local Opus file."""
+    import shutil
+    import tempfile
+    from contextlib import ExitStack
+
+    if not 1 <= seconds <= 3600 or not folder.is_dir():
+        raise ValueError("Choose a timeshift directory and a duration between 1 and 3600")
+    with ExitStack() as stack:
+        index = folder / "live.m3u8"
+        if index.is_symlink() or not index.is_file() or index.stat().st_size > 128 * 1024:
+            raise ValueError("Missing or invalid timeshift index")
+        entries = [
+            line
+            for line in index.read_text().splitlines()
+            if re.fullmatch(r"live[0-9]{1,10}\.m4s", line)
+        ]
+        segments = entries[-((seconds + 4) // 5 + 1) :]
+        if not segments:
+            raise ValueError("Wait for the first timeshift segment")
+        temp = Path(stack.enter_context(tempfile.TemporaryDirectory(dir=output.parent)))
+        source = temp / "snapshot.mp4"
+        with source.open("xb") as dest:
+            for name in ["init.mp4", *segments]:
+                path = folder / name
+                if path.is_symlink() or not path.is_file() or path.stat().st_size > 2 * 1024 * 1024:
+                    raise ValueError("Invalid timeshift segment")
+                with path.open("rb") as src:
+                    shutil.copyfileobj(src, dest)
+        target = temp / "snapshot.opus"
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-v",
+                "error",
+                "-nostdin",
+                "-protocol_whitelist",
+                "file,pipe",
+                "-sseof",
+                "-" + str(seconds),
+                "-i",
+                str(source),
+                "-t",
+                str(seconds),
+                "-c:a",
+                "libopus",
+                str(target),
+            ],
+            check=True,
+            timeout=300,
+        )
+        os.link(target, output)
+
+
+def station_logo(url, output):
+    if not valid_stream(url) or not url.startswith("https://"):
+        raise ValueError("Choose an HTTPS logo")
+    with urllib.request.build_opener(NoRedirect).open(url, timeout=12) as response:
+        payload = response.read(512 * 1024 + 1)
+    if len(payload) > 512 * 1024 or not payload.startswith(
+        (b"\x89PNG\r\n\x1a\n", b"\xff\xd8\xff", b"\x00\x00\x01\x00")
+    ):
+        raise ValueError("Expected a small PNG, JPEG or ICO")
+    with output.open("xb") as file:
+        file.write(payload)
 
 
 def library(service, server, query, track, output):
@@ -268,6 +330,8 @@ def run(args):
             "stations",
             "record",
             "timeshift",
+            "rewind",
+            "logo",
             "jellyfin",
             "subsonic",
             "navidrome",
@@ -290,6 +354,12 @@ def run(args):
     p.add_argument("--device")
     p.add_argument("--mime", default="audio/mpeg")
     o = p.parse_args(args)
+    if o.action in ("rewind", "logo"):
+        if not o.output or not o.source:
+            p.error("Specify --source and --output")
+        if o.action == "logo":
+            return station_logo(o.source, o.output)
+        return rewind(Path(o.source), o.seconds, o.output)
     if o.action == "remote":
         return remote(o.port)
     if o.action == "stations":

@@ -42,7 +42,7 @@ linxamp --network record --source "$URL_AUTORIZAT" --seconds 600 --authorized --
 linxamp --network timeshift --source "$URL_AUTORIZAT" --seconds 3600 --window 600 --authorized --output buffer
 ```
 
-Catalogul Radio Browser afișează și adresele siglelor. Istoricul ICY respectă opțiunea de memorare a fluxurilor și este dezactivat dacă istoricul expiră. Telecomanda ascultă numai pe 127.0.0.1. Deschide adresa afișată și introdu codul temporar. Pe telefon folosește un tunel criptat de încredere către portul local. Oprește cu Ctrl+C.
+Catalogul Radio Browser afișează și adresele siglelor. Salvează o siglă permisă cu `linxamp --network logo --source URL_HTTPS --output post.png`. Pentru ultimul minut de segmente încheiate rulează `linxamp --network rewind --source buffer --seconds 60 --output replay.opus`, apoi deschide replay.opus în player. Istoricul ICY respectă opțiunea de memorare a fluxurilor și este dezactivat dacă istoricul expiră. Telecomanda ascultă numai pe 127.0.0.1. Deschide adresa afișată și introdu codul temporar. Pe telefon folosește un tunel criptat de încredere către portul local. Oprește cu Ctrl+C.
 
 Înregistrează doar cu drept de înregistrare. Pentru programare adaugă `--at 2027-03-15T20:00:00` cu propria dată viitoare și lasă comanda pornită. Timeshift produce o listă HLS cu segmente rotative. Pentru pauză și derulare deschide lista cu un client HLS/DVR. Segmentele expirate dispar. Derularea fișierelor HLS locale în player depinde de GStreamer.
 

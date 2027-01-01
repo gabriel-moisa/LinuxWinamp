@@ -136,9 +136,16 @@ def features(path):
     return bpm, max(keys, key=keys.get) if any(chroma) else None
 
 
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, *args):
+        return None
+
+
 def request(url, data=None, headers=None, *, image=False):
     import launcher
 
+    if not url.startswith("https://"):
+        raise ValueError("HTTPS required")
     req = urllib.request.Request(
         url,
         data,
@@ -147,7 +154,13 @@ def request(url, data=None, headers=None, *, image=False):
             **(headers or {}),
         },
     )
-    with urllib.request.urlopen(req, timeout=15) as response:
+    # Only public cover artwork may redirect. Never forward service tokens.
+    fetch = (
+        urllib.request.urlopen
+        if image and not headers
+        else urllib.request.build_opener(NoRedirect).open
+    )
+    with fetch(req, timeout=15) as response:
         payload = response.read(4 * 1024 * 1024 + 1)
         if len(payload) > 4 * 1024 * 1024 or not response.geturl().startswith("https://"):
             raise ValueError("Invalid response")
