@@ -2,7 +2,7 @@
 
 [Winamp feature inventory](README.md) · [Window controls](window-preview.md) · [Keyboard shortcuts](shortcuts.md)
 
-**Planned** · [AppImage and Flatpak](#appimage-and-flatpak)
+**[1.0.0 candidate](#100-candidate)** · [Proposed milestones](#proposed-milestones) · [AppImage and Flatpak](#appimage-and-flatpak)
 
 **[0.7.1](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.7.1)** · [Startup updates and launcher icons](#071--startup-updates-and-launcher-icons)
 
@@ -182,28 +182,50 @@ The six milestones proposed after 0.6.0 are now in one release. The [inventory](
 - [x] Update official Git installations to the approved tag after checking local edits, history and dependencies. Keep playback running. Link system package users to the release downloads.
 - [x] Restore missing icons for managed Git launchers, including launches through command symlinks. Refresh Plasma and GTK icon caches.
 
+## 1.0.0 candidate
+
+The [source on main](candidate.md) includes DSP and A–B controls, local lyrics and cue points, appearance presets, video adjustments and the [Linux plugin API](plugins.md). Advanced library, network and device tools are available from the terminal. The stable downloads remain at 0.7.1.
+
+Checks on commit `9b02d38` covered 945 unit tests, seven short playback scenarios, launcher recovery, MPRIS, tray actions, PipeWire and Debian packaging. Isolated desktop sessions covered KDE Plasma on X11 and Wayland, plus Xfce. Local DEB and pacman upgrades from 0.7.1 passed. The 24-hour run stopped early. Physical devices and authenticated external services still need separate checks.
+
+## Proposed milestones
+
+These are proposals. Version numbers and scope may change.
+
+| Version | Work remaining |
+| --- | --- |
+| 1.0.1 | Verify publisher signatures during updates, configure a Flatpak remote, improve recovery, review all 12 translations and desktop integrations, and offer opt-in error reporting. |
+| 1.1.0 | Add graphical controls for track identification, cover lookup, duplicates, organization, BPM, key detection, Auto DJ, listening history services and plugins. |
+| 1.2.0 | Integrate station browsing, recording schedules, live rewind, Jellyfin, Navidrome, Subsonic, Chromecast and DLNA into the player. Simplify phone pairing. |
+| 1.3.0 | Add direct output controls, live DSP changes, LUFS normalization, output calibration and per-device presets. Improve gapless playback. |
+| 1.4.0 | Add device discovery and graphical workflows for two-way sync, batch conversion, CD identification, ripping and burning. |
+| 1.5.0 | Extend skin previews, theme editing, MilkDrop and AVS support, styled ASS/SSA subtitles and toolbar customization. |
+
+Distribution work includes choosing a license for the application, automating builds, preparing RPM packages and reviewing publication to GitHub Releases, AUR and Flathub.
+
 ## AppImage and Flatpak
 
 The goal is to run LinxAmp without cloning the repository or installing Python by hand. Keep the existing Debian, pacman and Git installation paths available.
 
 ### AppImage
 
-- [ ] Build a portable AppImage with the Python, Qt, GStreamer and FFmpeg components needed for playback. Include the bundled skins, icons and license notices.
+- [x] Build a portable AppImage with the Python, Qt, GStreamer and FFmpeg components needed for playback. Include the bundled skins, icons and license notices.
 - [ ] Test launch from a clean desktop without a development environment. Check paths with spaces, optional menu integration and replacing an older AppImage while preserving the user profile.
 - [ ] Publish the verified image and SHA-256 checksum with download, launch and update instructions.
 
 ### Flatpak
 
-- [ ] Add a Flatpak manifest, desktop entry, icon and AppStream metadata. Build and install from a local test repository.
+- [x] Export the application with its desktop entry, icon and AppStream metadata. Install from a local repository and confirm playback through MPRIS.
+- [ ] Prepare a reproducible Flatpak builder manifest for distribution.
 - [ ] Check access to music, playlists, podcast downloads and removable drives. Use file pickers for additional folders and test what happens when access is denied.
-- [ ] Verify playback, MPRIS, tray controls and shortcuts in the sandbox. Test updates and document how to bring an existing profile into Flatpak.
+- [ ] Verify tray controls, shortcuts, updates and the documented profile migration in the sandbox.
 - [ ] Publish a verified installation source and document the install, update and removal commands.
 
 ### Checks for both formats
 
 - [ ] Test on Ubuntu, Fedora, Arch or CachyOS, openSUSE Tumbleweed and an immutable desktop. Record the distributions and versions that pass.
 - [ ] Verify local audio, video, internet radio and playlist import on X11 and Wayland. Confirm that file associations change only after explicit user approval.
-- [ ] Add English and Romanian installation instructions with the tested platforms and any limitations.
+- [x] Document [local builds, installation and test limitations](../../packaging/portable/README.md) in English and Romanian.
 
 ## Before each release
 

@@ -1,5 +1,7 @@
 # Winamp feature inventory and implementation plan
 
+For current features, see the [1.0.0 guide](candidate.md), [plugin API](plugins.md) and [verification results and roadmap](roadmap.md#100-candidate). The comparison below keeps its historical baseline.
+
 **529 checks in 15 areas**, comparing the Windows desktop player with [LinuxWinamp 0.2.0](https://github.com/gabriel-moisa/LinxAmp/releases/tag/v0.2.0). Each check has a stable ID, the behavior to compare, the Linux baseline, an implementation priority and a way to verify the result.
 
 **[LinxAmp 0.7.0](roadmap.md#070--playback-and-desktop-tools)** adds side docking with automatic top alignment, album playback and cover browsing, desktop shortcuts, podcasts, video controls and portable transfers. See the [Bento layout](modern-silver.md#bento-layout), [static Modern skins](modern-silver.md#static-modern-skins) and [new preset examples](visuals.md#modern-silver-in-070).

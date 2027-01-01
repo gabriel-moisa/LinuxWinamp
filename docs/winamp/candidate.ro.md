@@ -1,6 +1,8 @@
-# Candidat local LinxAmp 1.0.0
+# LinxAmp 1.0.0 pe ramura `main`
 
-Versiunea din linkurile publice ale proiectului este ultima publicată. Pachetele 1.0.0 sunt pentru verificări locale. Pentru actualizare, copii de siguranță și revenire consultă [întreținerea](../../README.ro.md). Pentru instalarea portabilă vezi [AppImage și Flatpak](../../packaging/portable/README.md).
+[Versiunea stabilă disponibilă pentru descărcare](https://github.com/gabriel-moisa/LinxAmp/releases/latest) este 0.7.1. Pachetele 1.0.0 sunt pentru verificări locale. Pentru actualizare, copii de siguranță și revenire consultă [întreținerea](../../README.ro.md). Pentru instalarea portabilă vezi [AppImage și Flatpak](../../packaging/portable/README.md).
+
+Folosește meniurile de redare și video pentru efecte, bucla A–B, subtitrări și imagine în imagine. Comenzile avansate din secțiunile Bibliotecă, Radio și rețea, Dispozitive și CD se rulează în terminal.
 
 ## Redare
 
@@ -63,3 +65,20 @@ linxamp --device burn *.wav
 Sync compară fișierele audio din cele două directoare, fără subdirectoare. Transfer convertește temporar. MTP folosește GIO, o cale locală și un URI de dispozitiv, în oricare ordine. Adaugă `--apply` pentru copiere. Fișierele existente sunt păstrate.
 
 Informațiile discului cer cd-info din libcdio-utils. Redarea și extragerea cer gst-launch-1.0 și cdparanoiasrc. Pentru altă unitate setează `--drive /dev/sr1`. Burn pregătește piesele și verifică durata. **Adăugarea opțiunii --apply scrie pe disc cu wodim.** Verifică înainte capacitatea și dreptul de copiere.
+
+## Plan propus
+
+La commitul `9b02d38` au trecut 945 de teste unitare și șapte scenarii scurte de redare. Verificările au inclus MPRIS, PipeWire, pictograma din panou și actualizarea de la 0.7.1 cu DEB și pacman. KDE Plasma pe X11 și Wayland și Xfce au fost testate în sesiuni izolate. Testul de 24 de ore a fost oprit înainte de final. Mai rămân verificări pe dispozitive fizice și cu servicii externe autentificate.
+
+Versiunile de mai jos sunt orientative.
+
+| Versiune | Ce mai avem de făcut |
+| --- | --- |
+| 1.0.1 | Verificarea semnăturilor la actualizare, depozit Flatpak, recuperare automată, revizuirea celor 12 traduceri, teste pe mai multe desktopuri și raportarea erorilor cu acordul utilizatorului. |
+| 1.1.0 | Comenzi grafice pentru identificarea pieselor, coperte, duplicate, organizare, BPM, tonalitate, Auto DJ, Last.fm, ListenBrainz și extensii. |
+| 1.2.0 | Integrarea în player a catalogului radio, înregistrărilor programate, derulării înapoi, Jellyfin, Navidrome, Subsonic, Chromecast și DLNA. Asociere mai simplă cu telefonul. |
+| 1.3.0 | Configurare grafică pentru ieșirea directă, DSP în timp real, normalizare LUFS, calibrare și preseturi pe dispozitiv. Îmbunătățirea redării fără pauze. |
+| 1.4.0 | Detectarea dispozitivelor și interfață pentru sincronizare bidirecțională, conversie în lot, identificarea, extragerea și inscripționarea CD-urilor. |
+| 1.5.0 | Previzualizare extinsă pentru skinuri, editor de teme, îmbunătățiri MilkDrop și AVS, subtitrări ASS/SSA cu stiluri și bare de instrumente configurabile. |
+
+Pentru distribuție rămân de decis licența codului propriu și publicarea pe GitHub Releases, AUR și Flathub. Planul include și pachete RPM și automatizarea construirii pachetelor.

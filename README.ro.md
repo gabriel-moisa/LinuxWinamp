@@ -1,6 +1,8 @@
 # LinxAmp
 
-**Candidat local 1.0.0** · [Funcții și comenzi](docs/winamp/candidate.ro.md) · [API pentru extensii Linux](docs/winamp/plugins.md) · [Pachete portabile](packaging/portable/README.md)
+**Versiune de test 1.0.0 pe `main`** · [Funcții și comenzi](docs/winamp/candidate.ro.md) · [API pentru extensii Linux](docs/winamp/plugins.md) · [Pachete portabile](packaging/portable/README.md)
+
+[Pachetele stabile](https://github.com/gabriel-moisa/LinxAmp/releases/latest) sunt încă la **0.7.1**. Dacă instalezi din ramura `main`, primești versiunea de test 1.0.0. Vezi [rezultatele testelor și planul propus](docs/winamp/candidate.ro.md#plan-propus).
 
 **Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Funcțiile Winamp și planul de implementare (în engleză)](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/README.md)
 
@@ -154,7 +156,7 @@ Rulează comenzile de mai jos din folderul clonat cu Git, fără `sudo`. Dacă a
 | `./update.py --deb` | Construiește și verifică pachetul din sursele Git curate, actualizează sursele și afișează comanda de instalare prin APT. |
 | `./update.py --arch` | Construiește pachetul pentru CachyOS sau Arch Linux, verifică suma SHA-256 și afișează comanda de instalare prin pacman. Ramura Git urmărită trebuie să includă fișierul PKGBUILD. |
 
-**Actualizarea instalării personale la 0.7.1** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
+**Actualizarea instalării personale din ramura Git urmărită** · Dacă meniul deschide copia din Git, rulează în folderul ei comenzile de mai jos. A doua comandă actualizează scurtăturile și intrarea de meniu `linxamp.desktop`.
 
 ```sh
 ./update.py && ./install.sh --no-deps

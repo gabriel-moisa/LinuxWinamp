@@ -1,6 +1,8 @@
-# LinxAmp 1.0.0 local candidate
+# LinxAmp 1.0.0 candidate on `main`
 
-The public release links in the README still refer to the last published packages. The new packages are local test builds. Hardware compatibility, external services and long playback sessions require separate validation.
+The [stable downloads](https://github.com/gabriel-moisa/LinxAmp/releases/latest) are for 0.7.1. See the [verification results and proposed milestones](roadmap.md#100-candidate).
+
+Use the playback and video menus for DSP, A–B loops, subtitles and picture-in-picture. The advanced library, network and device commands below run in a terminal. See also the [plugin API](plugins.md) and [portable build instructions](../../packaging/portable/README.md). The new packages are local test builds. Hardware compatibility, external services and long playback sessions require separate validation.
 
 ## Playback and appearance
 

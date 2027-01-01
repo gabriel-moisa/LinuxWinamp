@@ -1,6 +1,8 @@
 # LinxAmp
 
-**Local 1.0.0 candidate** · [New controls and command reference](docs/winamp/candidate.md) · [Linux plugin API](docs/winamp/plugins.md) · [Portable packages](packaging/portable/README.md)
+**1.0.0 candidate on `main`** · [New controls and command reference](docs/winamp/candidate.md) · [Linux plugin API](docs/winamp/plugins.md) · [Portable packages](packaging/portable/README.md)
+
+The [stable downloads](https://github.com/gabriel-moisa/LinxAmp/releases/latest) are still **0.7.1**. Building from `main` gives you the 1.0.0 test version. See [verification results and proposed milestones](docs/winamp/roadmap.md#100-candidate).
 
 **Built with OpenAI Codex** · [Ghid în limba română](README.ro.md)
 
@@ -189,7 +191,7 @@ Run the following manual commands as your normal user from the project directory
 | `./update.py --deb` | Build and verify a Debian package from the upstream commit, fast-forward the checkout and print the APT install command. |
 | `./update.py --arch` | Build and verify a local Arch or CachyOS package with makepkg and print the pacman install command. Requires a branch with a configured upstream that contains the Arch recipe. |
 
-**Updating a per-user checkout to 0.7.1** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
+**Updating a per-user checkout from its tracked branch** · Refresh the command links and the `linxamp.desktop` menu entry. Run these commands from the checkout used by your menu.
 
 ```sh
 ./update.py && ./install.sh --no-deps
@@ -652,10 +654,10 @@ The two radio tests serve the bundled demo on a temporary loopback port. `--icy`
 
 After building the package, `./packaging/test-deb.sh` can verify installation or upgrade, launching, switching while playing, removal and recovery. Run it as a regular user on a Debian or Ubuntu host with the runtime dependencies installed, Bash, GDBus and Bubblewrap with temporary overlay support. It copies the local dpkg database into temporary storage, uses a private session bus and skips package triggers. It does not update the host package or your real profile.
 
-To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 0.7.1, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
+To exercise the upgrade from LinuxWinamp 0.5.2 to LinxAmp 1.0.0, pass the newly built package and a trusted copy of the previous release as the two arguments. The test creates a profile with 5,000 named stations, a duplicate queue item, a non-ASCII path and saved preferences. It verifies existing fields, tests ratings, Smart Views and playback requests, checks icon rendering and opens the saved profile again.
 
 ```sh
-./packaging/test-deb.sh .build/release/linxamp_0.7.1_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
+./packaging/test-deb.sh .build/release/linxamp_1.0.0_all.deb ~/Downloads/linuxwinamp_0.5.2_all.deb
 ```
 
 The installation test uses a temporary home and a private session bus to verify the launcher, file associations and command-line playlist import. The tray test is part of `./verify.py` and requires `gir1.2-dbusmenu-glib-0.4`, `xvfb` and `xauth`. It runs a test indicator host and player with a private D-Bus, virtual X display, disposable profile and silent playback.
