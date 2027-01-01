@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.12.0"
+VERSION = "0.13.0"
 APP_TITLE = "LinxAmp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linxamp"
@@ -198,6 +198,7 @@ Usage
   linxamp --status
   linxamp --backup-profile FILE | --restore-profile FILE
   linxamp --diagnostics
+  linxamp --device --help
   linxamp --network --help
   linxamp --library-tools --help
   linxamp --direct-pcm hw:CARD,DEVICE FILE.wav (native hardware volume)

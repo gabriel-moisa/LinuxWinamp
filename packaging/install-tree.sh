@@ -30,7 +30,7 @@ install -m 644 association_dialog.py file_associations.py batch_tags.py tag_dial
     modern_shade.py modern_space.py modern_vis.py modern_tools.py modern_station.py \
     playlist_editor.py playlist_review.py playlist_folder.py request_dialog.py request_files.py \
     radio.py replaygain.py skin.py skin_manager.py skin_render.py smart.py smart_dialog.py state.py tag_editor.py themes.py \
-    appearance_tools.py network_tools.py music_tools.py sound_tools.py maintenance.py portable_update.py startup_updates.py tray.py ui_graphics.py watch_dialog.py watched.py widgets.py linxamp.svg demo.mp3 "$app/"
+    device_tools.py appearance_tools.py network_tools.py music_tools.py sound_tools.py maintenance.py portable_update.py startup_updates.py tray.py ui_graphics.py watch_dialog.py watched.py widgets.py linxamp.svg demo.mp3 "$app/"
 install -d "$app/gnome"
 install -m 644 gnome/metadata.json gnome/extension.js "$app/gnome/"
 install -m 644 icons/*.svg icons/LICENSE "$app/icons/"
