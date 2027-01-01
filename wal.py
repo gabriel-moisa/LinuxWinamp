@@ -260,6 +260,10 @@ class Face:
         if not name or name in self.displays:
             raise Unsupported()
         color = node.get("color", "#ffffff")
+        if re.fullmatch(r"\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}", color):
+            channels = list(map(int, color.split(",")))
+            require(max(channels) <= 255)
+            color = QColor(*channels).name()
         align = node.get("align", "left").lower()
         require(re.fullmatch(r"#[a-fA-F0-9]{6}", color) and align in ("left", "center", "right"))
         size = number(node, "fontsize", 13, 5, 48)

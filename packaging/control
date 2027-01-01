@@ -1,5 +1,5 @@
 Package: linxamp
-Version: 0.11.0
+Version: 0.12.0
 Architecture: all
 Provides: linuxwinamp
 Conflicts: linuxwinamp

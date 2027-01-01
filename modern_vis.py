@@ -106,6 +106,20 @@ def settings(panel):
         item.setChecked(name == mode(panel))
         item.triggered.connect(partial(select, panel, name))
     modern_presets.add_menus(panel, menu)
+    import appearance_tools
+
+    menu.addAction("MilkDrop · " + panel.w.t("Edit"), lambda: appearance_tools.edit_milk(panel))
+    gl = menu.addAction("OpenGL", lambda: appearance_tools.toggle_gpu(panel))
+    gl.setCheckable(True)
+    gl.setChecked(bool(getattr(panel.visual_window, "gpu", None)))
+
+    def create():
+        detach(panel)
+        return panel.visual_window
+
+    appearance_tools.monitor_menu(
+        menu, lambda: panel.visual_window, create, panel.w.t("Full screen")
+    )
     menu.addSeparator()
     full = menu.addAction(panel.w.t("Full screen"), partial(fullscreen, panel))
     full.setShortcut("F11")
@@ -521,6 +535,8 @@ class Visualizer(PlayerDialog):
     def resizeEvent(self, event):
         super().resizeEvent(event)
         self.layout_button()
+        if getattr(self, "gpu", None):
+            self.gpu.setGeometry(self.rect())
 
     def eventFilter(self, source, event):
         if event.type() == QEvent.Type.Resize and source is self.panel:
@@ -576,6 +592,9 @@ class Visualizer(PlayerDialog):
         self.deleteLater()
 
     def paintEvent(self, event):
+        if getattr(self, "gpu", None):
+            self.gpu.update()
+            return
         with QPainter(self) as p:
             visual(p, self.panel, self.rect())
 

@@ -828,5 +828,15 @@ wave_0_per_frame1=t1=.57*time;
 wave_0_per_point1=t2=sample*6.283185;x=.5+.24*sin(t1+3*t2)+.18*value1;
 wave_0_per_point2=y=.5+.34*cos(t1+2*t2)+.23*value2;r=.52+.48*cos(t2);b=.68+.32*sin(t2);
 """,
+    "Copper Tide": b"""[preset00]
+fDecay=0.93
+zoom=1.018
+warp=0.35
+nWaveMode=6
+fWaveScale=1.9
+bAdditiveWaves=1
+per_frame_1=wave_r=.88;wave_g=.48+.22*cos(time*.7);wave_b=.31;rot=.018*sin(time*.45);
+per_pixel_1=zoom=zoom+.014*cos(ang*5+time)*rad;
+""",
 }
 PRESETS = {name: parse(data) for name, data in EXAMPLES.items()}

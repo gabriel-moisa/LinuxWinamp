@@ -98,6 +98,7 @@ _FIELDS = {
     9: (None, None, 0, 0, 0, 31, 0, 0),
     13: (),
     14: (8, 0),
+    16: (None,),
     17: (8, 128, 128, 3),
     19: _DOTS,
     23: (None, 1, 1, 0, 0, 0, 0, 1, 1, 4),
@@ -128,6 +129,7 @@ _LIMITS = {
     26: {1: (0, 15), 4: (0, 16)},
     27: {5: (0, 4095)},
     39: {4: (0, 2), 5: (0, 576)},
+    16: {0: (0, 1)},
     44: {0: (0, 2)},
 }
 
@@ -729,6 +731,13 @@ class Renderer:
             return
         if kind == 24:
             _grain(image, values, state, self.rng)
+            return
+        if kind == 16:
+            if values[0]:
+                source = image.copy()
+                with QPainter(image) as p:
+                    for y in range(0, h, 4):
+                        p.drawImage(self.rng.randint(-3, 3), y, source, 0, y, w, 4)
             return
         if kind == 37:
             image.invertPixels()

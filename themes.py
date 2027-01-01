@@ -136,6 +136,10 @@ def menu(window, parent):
         entry(groups, name, colors)
     groups.addSeparator()
     groups.addAction(window.t("Custom") + "…", lambda: edit(window))
+    from appearance_tools import transfer
+
+    groups.addAction("JSON ↓ · " + window.t("Save"), lambda: transfer(window, True))
+    groups.addAction("JSON ↑ · " + window.t("Open files"), lambda: transfer(window, False))
     if window.s["custom_themes"]:
         remove = groups.addMenu(window.t("Delete preset"))
         for name in window.s["custom_themes"]:
