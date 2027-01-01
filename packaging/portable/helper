@@ -1,0 +1,10 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd "$(dirname "$0")/../runtime/usr" && pwd -P)
+lib=$root/lib/x86_64-linux-gnu
+case ${0##*/} in
+  gst-plugin-scanner) tool=$lib/gstreamer1.0/gstreamer-1.0/gst-plugin-scanner ;;
+  ffmpeg|ffprobe) tool=$root/bin/${0##*/} ;;
+  *) exit 1 ;;
+esac
+exec "$lib/ld-linux-x86-64.so.2" --library-path "$lib:$lib/pulseaudio:$lib/blas:$lib/lapack" "$tool" "$@"

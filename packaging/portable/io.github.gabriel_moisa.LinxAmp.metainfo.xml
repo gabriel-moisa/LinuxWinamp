@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.gabriel_moisa.LinxAmp</id>
+  <name>LinxAmp</name>
+  <summary>Play music, video and radio with dockable panels</summary>
+  <summary xml:lang="ro">Ascultă muzică și radio și redă videoclipuri în panouri andocabile</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>LicenseRef-proprietary</project_license>
+  <description><p>Browse local albums, manage playlists, tune the equalizer and listen to radio stations. Use the classic or modern player with independent panels.</p></description>
+  <launchable type="desktop-id">io.github.gabriel_moisa.LinxAmp.desktop</launchable>
+  <url type="homepage">https://github.com/gabriel-moisa/LinxAmp</url>
+  <content_rating type="oars-1.1"/>
+</component>

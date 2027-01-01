@@ -1,0 +1,15 @@
+#!/bin/sh
+set -eu
+base=$(CDPATH='' cd "$(dirname "$0")" && pwd -P)
+root=$base/runtime/usr
+lib=$root/lib/x86_64-linux-gnu
+export LINXAMP_PORTABLE=1
+export PATH="$base/tools:$PATH"
+export PYTHONHOME="$root" PYTHONNOUSERSITE=1
+export PYTHONPATH="$root/lib/python3/dist-packages"
+export QT_PLUGIN_PATH="$lib/qt6/plugins" GI_TYPELIB_PATH="$lib/girepository-1.0"
+export GST_PLUGIN_SYSTEM_PATH_1_0="$lib/gstreamer-1.0" GST_PLUGIN_PATH_1_0=""
+export GST_PLUGIN_SCANNER_1_0="$base/tools/gst-plugin-scanner"
+export GST_REGISTRY_1_0="${XDG_CACHE_HOME:-$HOME/.cache}/linxamp/portable-registry.bin"
+export XDG_DATA_DIRS="$base/usr/share:$root/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+exec "$lib/ld-linux-x86-64.so.2" --library-path "$lib:$lib/pulseaudio:$lib/blas:$lib/lapack" "$root/bin/python3" -B "$base/usr/share/linxamp/linxamp.py" "$@"

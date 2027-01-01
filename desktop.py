@@ -336,7 +336,7 @@ class Mpris(service.Object):
                 "CanRaise": True,
                 "HasTrackList": False,
                 "Identity": APP_TITLE,
-                "DesktopEntry": "linxamp",
+                "DesktopEntry": launcher.desktop_id(),
                 "SupportedUriSchemes": ["file", "http", "https"],
                 "SupportedMimeTypes": list(MIME_TYPES),
             }

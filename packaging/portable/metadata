@@ -1,0 +1,15 @@
+[Application]
+name=io.github.gabriel_moisa.LinxAmp
+runtime=org.freedesktop.Platform/x86_64/26.08
+command=linxamp
+
+[Context]
+shared=network;ipc;
+sockets=x11;wayland;pulseaudio;
+devices=dri;
+filesystems=xdg-music:ro;xdg-videos:ro;xdg-download;/run/media:ro;
+
+[Session Bus Policy]
+org.mpris.MediaPlayer2.linxamp=own
+org.kde.StatusNotifierWatcher=talk
+org.freedesktop.ScreenSaver=talk

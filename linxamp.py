@@ -3487,7 +3487,7 @@ def classic_platform(args):
 def application():
     # Qt 6.10 registers the desktop ID with the portal during construction.
     # Setting it afterwards asks the same D-Bus connection to register twice.
-    QApplication.setDesktopFileName("linxamp")
+    QApplication.setDesktopFileName(launcher.desktop_id())
     app = QApplication(["linxamp", *classic_platform(sys.argv[1:])])
     app.setApplicationName(launcher.APP_TITLE)
     app.setApplicationVersion(launcher.VERSION)

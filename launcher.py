@@ -6,13 +6,18 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.7.2"
+VERSION = "0.8.0"
 APP_TITLE = "LinxAmp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linxamp"
 BUS_PATH = "/org/mpris/MediaPlayer2"
 REMOTE = "org.linxamp.Player"
 LEGACY_REMOTE = "org.linuxwinamp.Player"
+
+
+def desktop_id():
+    app_id = "io.github.gabriel_moisa.LinxAmp"
+    return app_id if os.getenv("FLATPAK_ID") == app_id else "linxamp"
 
 
 def legacy_bus_name():

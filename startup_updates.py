@@ -8,12 +8,13 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryFile
 
-from PyQt6.QtCore import QObject, QTimer, Qt, QUrl
+from PyQt6.QtCore import QObject, Qt, QTimer, QUrl
 from PyQt6.QtGui import QDesktopServices
 from PyQt6.QtWidgets import QApplication, QMessageBox
 
 import audio_output
 import launcher
+import portable_update
 
 ROOT = Path(__file__).resolve().parent
 LATEST = "https://api.github.com/repos/gabriel-moisa/LinxAmp/releases/latest"
@@ -45,6 +46,7 @@ class StartupUpdates(QObject):
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.start)
         self.available = None
+        self.portable = None
         self.notes = ""
         self.busy = False
 
@@ -142,6 +144,7 @@ class StartupUpdates(QObject):
             ):
                 return failed()
             self.available = newer_release(data)
+            self.portable = self.available and portable_update.candidate(info, self.available)
             body = info.get("body")
             self.notes = body.strip()[:12000] if isinstance(body, str) else ""
             if manual:
@@ -160,7 +163,7 @@ class StartupUpdates(QObject):
         reply.readyRead.connect(lambda: reply.abort() if reply.bytesAvailable() > LIMIT else None)
 
     def offer(self, release):
-        source = (ROOT / ".git").exists() and (ROOT / "update.py").is_file()
+        source = self.portable or (ROOT / ".git").exists() and (ROOT / "update.py").is_file()
         if source:
             detail = "Install this release from GitHub? The new version starts next time."
         else:
@@ -185,6 +188,32 @@ class StartupUpdates(QObject):
 
     def install(self, release):
         w = self.window
+        if self.busy:
+            return
+        if self.portable:
+            from concurrent.futures import ThreadPoolExecutor
+
+            self.busy = True
+            w.show_notice(w.t("Installing update…"))
+            pool = ThreadPoolExecutor(max_workers=1)
+            task = pool.submit(portable_update.replace, *self.portable)
+            pool.shutdown(wait=False)
+            timer = QTimer(self)
+
+            def done():
+                if not task.done():
+                    return
+                self.busy = False
+                timer.stop()
+                timer.deleteLater()
+                if task.exception():
+                    w.error(w.t("Update failed.") + "\n" + str(task.exception()))
+                else:
+                    w.show_notice(w.t("Update installed. Reopen LinxAmp to use it."))
+
+            timer.timeout.connect(done)
+            timer.start(300)
+            return
         # An approved update can finish even if the player closes during the download.
         log = None
         try:
@@ -209,12 +238,14 @@ class StartupUpdates(QObject):
             w.error(w.t("Update failed.") + "\n" + str(error))
             return
         w.show_notice(w.t("Installing update…"))
+        self.busy = True
         poll = QTimer(self)
 
         def finished():
             if process.poll() is None:
                 return
             poll.stop()
+            self.busy = False
             if process.returncode:
                 size = log.seek(0, os.SEEK_END)
                 log.seek(max(0, size - 4096))
