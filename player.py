@@ -241,6 +241,11 @@ class Player(QMainWindow):
             self.requests.set_pending(self.requests.resolve(startup))
         self.mpris = None
         self.engine = Engine(self.s, self)
+        self.loop_points = (None, None)
+        self.pending_position = None
+        self.sleep_timer = QTimer(self)
+        self.sleep_timer.setSingleShot(True)
+        self.sleep_timer.timeout.connect(lambda: self.engine.fade_stop())
         self.engine.stopped.connect(self.requests.reset)
         self.engine.finished.connect(self.playback_finished)
         self.engine.advanced.connect(self.advance_album)
@@ -616,7 +621,14 @@ class Player(QMainWindow):
         src = self.src
         if self.s["eq_auto"] and src in self.s["track_eq"]:
             self.s["eq"] = self.s["track_eq"][src].copy()
+        elif self.s["dsp"]["genre_eq"]:
+            genre = str(self.info().get("genre", "")).casefold()
+            self.s["eq"] = next(
+                (v for k, v in PRESETS.items() if k.casefold() == genre), PRESETS["Flat"]
+            ).copy()
         self.track_changed()
+        if self.s["dsp"]["remember_position"] and not automatic and not web(src):
+            self.pending_position = self.s["positions"].get(src)
         try:
             self.engine.start(
                 src,
@@ -766,12 +778,37 @@ class Player(QMainWindow):
         self.refresh_background()
 
     def progress(self, pos, duration):
+        if self.pending_position is not None and duration:
+            resumed, self.pending_position = self.pending_position, None
+            if resumed < duration - 3 and pos < 2:
+                self.engine.seek(resumed)
+                return
+        start, end = self.loop_points
+        if (
+            end is not None
+            and pos >= end
+            and not self.engine.seek_pending
+            and self.engine.fade_out_at is None
+        ):
+            self.engine.seek(start)
+            return
+        if self.s["dsp"]["remember_position"] and self.src and duration and not web(self.src):
+            saved = self.s["positions"]
+            if duration - pos <= 3:
+                if saved.pop(self.src, None) is not None:
+                    self.dirty()
+            elif pos >= 3 and abs(pos - saved.get(self.src, 0)) >= 3:
+                saved.pop(self.src, None)
+                saved[self.src] = round(pos, 2)
+                if len(saved) > 1000:
+                    del saved[next(iter(saved))]
+                self.dirty()
         if pos > 0:
             self.record_playback()
         self.draw_time(pos, duration)
         if self.mpris and duration and not self.mpris.last.get("CanSeek"):
             self.mpris.sync()
-        fade = self.s["fade"]
+        fade = 0 if end is not None else self.s["fade"]
         if (
             fade
             and not self.stop_after

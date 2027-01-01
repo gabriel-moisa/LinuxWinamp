@@ -1164,3 +1164,20 @@ extend_catalog(
         "hi": "फ़ाइल प्रबंधक क्रियाएँ|Nautilus, Dolphin और Thunar में चलाएँ, कतार में जोड़ें और अगला चलाएँ जोड़ें।|बिना विराम प्लेबैक|मोनो आउटपुट|आउटपुट बफ़र|क्रॉसफ़ेड बंद होने पर स्थानीय ट्रैक बिना विराम चलाएँ।|समर्थित उपकरणों पर अगली आउटपुट स्ट्रीम में लागू करें।|पोर्टेबल उपकरण|यहाँ भेजें|पॉडकास्ट",
     }
 )
+
+extend(
+    {
+        "en": "Sleep timer|Tempo ×|Pitch ±|Stereo ×|Reverb %|Compressor %|Limiter dB|Genre → EQ|Crossfade ≈",
+        "ro": "Temporizator de oprire|Viteză ×|Înălțime ±|Lățime stereo ×|Reverberație %|Compresor %|Limitator dB|Gen → EQ|Tranziție la putere constantă",
+        "de": "Einschlaftimer|Tempo ×|Tonhöhe ±|Stereobreite ×|Hall %|Kompressor %|Begrenzer dB|Genre → EQ|Leistungskonstante Überblendung",
+        "es": "Temporizador de apagado|Velocidad ×|Tono ±|Anchura estéreo ×|Reverberación %|Compresor %|Limitador dB|Género → EQ|Fundido a potencia constante",
+        "fr": "Minuterie d’arrêt|Vitesse ×|Hauteur ±|Largeur stéréo ×|Réverbération %|Compresseur %|Limiteur dB|Genre → EQ|Fondu à puissance constante",
+        "it": "Timer di spegnimento|Velocità ×|Tonalità ±|Ampiezza stereo ×|Riverbero %|Compressore %|Limitatore dB|Genere → EQ|Dissolvenza a potenza costante",
+        "pt": "Temporizador de desligamento|Velocidade ×|Tom ±|Largura estéreo ×|Reverberação %|Compressor %|Limitador dB|Gênero → EQ|Transição com potência constante",
+        "ru": "Таймер сна|Темп ×|Высота тона ±|Ширина стерео ×|Реверберация %|Компрессор %|Лимитер дБ|Жанр → EQ|Переход с постоянной мощностью",
+        "zh": "睡眠定时器|速度 ×|音高 ±|立体声宽度 ×|混响 %|压缩器 %|限幅器 dB|流派 → EQ|等功率淡化",
+        "ja": "スリープタイマー|速度 ×|音程 ±|ステレオ幅 ×|リバーブ %|コンプレッサー %|リミッター dB|ジャンル → EQ|等電力クロスフェード",
+        "ar": "مؤقت النوم|السرعة ×|حدة الصوت ±|عرض الستيريو ×|الصدى %|الضاغط %|المحدد ديسيبل|النوع ← EQ|تداخل بقدرة ثابتة",
+        "hi": "स्लीप टाइमर|गति ×|स्वर ±|स्टीरियो चौड़ाई ×|गूँज %|कंप्रेसर %|लिमिटर dB|शैली → EQ|स्थिर शक्ति क्रॉसफ़ेड",
+    }
+)

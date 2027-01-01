@@ -19,6 +19,7 @@ from PyQt6.QtCore import QObject, Qt, QThread, QTimer, pyqtSignal
 from PyQt6.QtGui import QImage
 
 import audio_output
+import sound_tools
 from equalizer import PRESETS, frequencies
 from library_meta import index_fields, valid_fields
 from listening import Listening, remembers
@@ -589,7 +590,15 @@ class Deck:
         self.album = None
         self.album_handler = self.veto_probe = None
         self.mono = False
-        self.rate = int(rate)
+        options = sound_tools.validated(settings.get("dsp"))
+        self.rate = int(options["rate"] or rate)
+        pcm = options["format"]
+        output_caps = (
+            f"audio/x-raw,format={pcm},rate={self.rate} ! "
+            if pcm != "Auto"
+            else (f"audio/x-raw,rate={self.rate} ! " if options["rate"] else "")
+        )
+        limit = 0.98 * 10 ** (options["limit"] / 20)
         # hlsdemux2 requires a streams-aware pipeline. Ordinary files keep
         # playbin's track selectors and paused subtitle switching.
         self.adaptive = adaptive
@@ -601,13 +610,15 @@ class Deck:
             "audioamplify name=normalizer clipping-method=none ! "
             "audioamplify name=pre clipping-method=none ! equalizer-nbands name=eq num-bands=10 ! "
             "audiopanorama method=simple name=pan ! audioconvert name=mixer ! "
-            "audio/x-raw,format=F32LE,channels=2 ! audiodynamic threshold=0.98 ratio=0 ! "
+            f"audio/x-raw,format=F32LE,channels=2 ! {sound_tools.effects(options)}"
+            f"audiodynamic threshold={limit} ratio=0 ! "
             "audioamplify name=master amplification=0 ! "
             # 257 frequency bins give a power-of-two (512 sample) FFT.
             f"spectrum name=analyzer bands=257 threshold=-80 interval={VISUAL_MS * Gst.MSECOND} ! "
-            "audioconvert ! audioresample ! " + sink,
+            "audioconvert ! audioresample ! " + output_caps + sink,
             True,
         )
+        sound_tools.set_bands(self.audio, options, self.rate)
         audio_output.configure_buffer(self.audio, settings.get("output_buffer", 0))
         if output:
             audio_output.route(self.audio, output)
@@ -1182,8 +1193,12 @@ class Engine(QObject):
                 return
             now = self.fade_paused_at if self.fade_paused_at is not None else time.monotonic()
             t = min(1, (now - self.began) / self.fade)
-            self.current.master.props.amplification = v * t
-            self.outgoing.master.props.amplification = v * (1 - t)
+            if self.s.get("dsp", {}).get("equal_power"):
+                self.current.master.props.amplification = v * math.sin(t * math.pi / 2)
+                self.outgoing.master.props.amplification = v * math.cos(t * math.pi / 2)
+            else:
+                self.current.master.props.amplification = v * t
+                self.outgoing.master.props.amplification = v * (1 - t)
             if t >= 1:
                 self.drop_old()
 

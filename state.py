@@ -17,6 +17,7 @@ from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
 import launcher
 import podcasts
+import sound_tools
 import profiles
 import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
@@ -174,6 +175,8 @@ def defaults(*, fresh=True):
         "video_stop": False,
         "video_awake": True,
         "gapless": False,
+        "dsp": sound_tools.validated({}),
+        "positions": {},
         "global_keys": False,
         "media_keys": False,
         "bindings": {},
@@ -617,6 +620,12 @@ def validate(raw):
     from library_meta import normalize_settings
 
     state["bindings"] = valid_bindings(state["bindings"])
+    state["dsp"] = sound_tools.validated(state["dsp"])
+    state["positions"] = {
+        key: value
+        for key, value in list(state["positions"].items())[-1000:]
+        if isinstance(key, str) and type(value) in (float, int) and 0 < value < 864000
+    }
     state["podcasts"] = podcasts.validate(state["podcasts"])
     state["portable"] = portable.validate(state["portable"])
 
@@ -629,7 +638,7 @@ def snapshot(state):
     """Own mutable lists while sharing the immutable paths and numeric values."""
     result = state.copy()
     for key, value in state.items():
-        if key in ("smart_views", "entry_titles", "podcasts", "portable"):
+        if key in ("smart_views", "entry_titles", "podcasts", "portable", "dsp", "positions"):
             result[key] = deepcopy(value)
         elif key == "request_lists":
             result[key] = {name: [entry.copy() for entry in rows] for name, rows in value.items()}

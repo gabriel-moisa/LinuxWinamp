@@ -26,9 +26,9 @@ def sequential(player):
     return s.get("gapless", False) and not s["fade"] and not s["shuffle"] and s["repeat"] != "Track"
 
 
-def lossless(src):
-    # Avoid padding, video streams, playlists, and network buffering.
-    return not web(src) and ext(src) in ("flac", "wav")
+def eligible(src):
+    # Use local audio containers only. Encoder delay metadata varies by codec.
+    return not web(src) and ext(src) in ("flac", "wav", "mp3", "ogg", "opus", "aac", "m4a")
 
 
 class Album:
@@ -41,7 +41,7 @@ class Album:
 
     @classmethod
     def prepare(cls, player):
-        if not sequential(player) or not lossless(player.src):
+        if not sequential(player) or not eligible(player.src):
             return None
         info = player.info()
         if info.get("rate") not in RATES or not info["length"]:
@@ -75,7 +75,7 @@ class Album:
         ):
             i = self.next_index
             src = player.queue[i]
-            if not lossless(src) or player.requests.interrupts(i - 1) or not Path(src).is_file():
+            if not eligible(src) or player.requests.interrupts(i - 1) or not Path(src).is_file():
                 break
             info = player.info(src)
             if info.get("rate") != self.rate or not info["length"]:

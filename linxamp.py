@@ -39,6 +39,10 @@ if __name__ == "__main__":
             import maintenance
 
             sys.exit(maintenance.run(sys.argv[1:]))
+        if sys.argv[1:2] == ["--direct-pcm"]:
+            from sound_tools import direct_pcm
+
+            direct_pcm(sys.argv[2:])
         launch = desktop.launch_request(sys.argv[1:])
     except DBusException as err:
         sys.exit(f"LinxAmp — D-Bus · {err}")
@@ -744,6 +748,8 @@ class Window(PlaylistEditor, Player):
             self.desk.panels["main"].video_page = False
 
     def track_changed(self):
+        self.loop_points = (None, None)
+        self.pending_position = None
         self.serial += 1
         if self.desk:
             self.desk.panels["main"].preset_wave = None
@@ -1588,7 +1594,10 @@ class Window(PlaylistEditor, Player):
             menu.addAction(self.t("No other outputs available")).setEnabled(False)
 
     def playback_commands(self):
+        import sound_tools
+
         return [
+            lambda menu: sound_tools.menu(self, menu),
             ("Jump to time", self.jump_time, "Ctrl+J"),
             ("Remaining time", self.toggle_time, "Ctrl+T", self.s["remaining_time"]),
             ("Stop after current", self.stop_later, "Ctrl+V", self.stop_after),
