@@ -1,5 +1,7 @@
 # LinxAmp
 
+**Candidat local 1.0.0** · [Funcții și comenzi](docs/winamp/candidate.ro.md) · [API pentru extensii Linux](docs/winamp/plugins.md) · [Pachete portabile](packaging/portable/README.md)
+
 **Construit cu OpenAI Codex** · [Manual complet în engleză](README.md) · [Funcțiile Winamp și planul de implementare (în engleză)](https://github.com/gabriel-moisa/LinxAmp/blob/main/docs/winamp/README.md)
 
 LinxAmp redă muzică, video și radio online pe Linux. Poți folosi o singură fereastră sau poți așeza separat playerul, egalizatorul, playlistul și biblioteca, la fel ca în Winamp Classic.

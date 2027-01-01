@@ -1,5 +1,7 @@
 # LinxAmp
 
+**Local 1.0.0 candidate** · [New controls and command reference](docs/winamp/candidate.md) · [Linux plugin API](docs/winamp/plugins.md) · [Portable packages](packaging/portable/README.md)
+
 **Built with OpenAI Codex** · [Ghid în limba română](README.ro.md)
 
 LinxAmp is a Linux desktop player for music, video and internet radio. Use a single window or load a classic Winamp `.wsz` skin to arrange the player, ten-band equalizer, playlist and library as separate, dockable panels.

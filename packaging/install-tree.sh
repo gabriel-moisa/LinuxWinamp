@@ -43,6 +43,9 @@ done
 install -m 644 linxamp.svg "$icons/linxamp-bolt.svg"
 install -m 644 linxamp.svg "$icons/linxamp.svg"
 install -m 644 README.md README.ro.md "$doc/"
+mkdir -p "$doc/docs/winamp" "$doc/packaging/portable"
+install -m 644 docs/winamp/candidate.md docs/winamp/candidate.ro.md docs/winamp/plugins.md "$doc/docs/winamp/"
+install -m 644 packaging/portable/README.md "$doc/packaging/portable/"
 cat >"$pkg/usr/bin/linxamp" <<'EOF'
 #!/bin/sh
 exec /usr/bin/python3 -B /usr/share/linxamp/linxamp.py "$@"
