@@ -17,8 +17,8 @@ from PyQt6.QtCore import QObject, QThread, QThreadPool, pyqtSignal
 
 import launcher
 import podcasts
-import sound_tools
 import profiles
+import sound_tools
 import themes
 from columns import COLUMNS, DEFAULT_COLUMNS
 from equalizer import PRESETS, import_presets, valid_gains

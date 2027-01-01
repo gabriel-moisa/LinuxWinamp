@@ -2,6 +2,7 @@
 
 import argparse
 import hashlib
+import itertools
 import json
 import math
 import os
@@ -18,7 +19,6 @@ from collections import defaultdict
 from pathlib import Path
 
 from playlists import web
-import itertools
 
 
 class Lyrics:

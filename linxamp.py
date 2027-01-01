@@ -5,6 +5,7 @@ import gettext
 import os
 import random
 import re
+import subprocess
 import sys
 from contextlib import contextmanager
 from pathlib import Path
@@ -56,6 +57,12 @@ if __name__ == "__main__":
 
             direct_pcm(sys.argv[2:])
         launch = desktop.launch_request(sys.argv[1:])
+    except ImportError as err:
+        sys.exit(f"LinxAmp — missing optional dependency · {err.name}")
+    except KeyError as err:
+        sys.exit(f"LinxAmp — missing setting or response field · {err}")
+    except subprocess.SubprocessError:
+        sys.exit("LinxAmp — external tool failed")
     except DBusException as err:
         sys.exit(f"LinxAmp — D-Bus · {err}")
     except (OSError, ValueError, OverflowError) as err:
@@ -1606,10 +1613,12 @@ class Window(PlaylistEditor, Player):
             menu.addAction(self.t("No other outputs available")).setEnabled(False)
 
     def playback_commands(self):
+        import linux_plugins
         import sound_tools
 
         return [
             lambda menu: sound_tools.menu(self, menu),
+            lambda menu: linux_plugins.menu(self, menu),
             ("Jump to time", self.jump_time, "Ctrl+J"),
             ("Remaining time", self.toggle_time, "Ctrl+T", self.s["remaining_time"]),
             ("Stop after current", self.stop_later, "Ctrl+V", self.stop_after),
@@ -3405,6 +3414,9 @@ class Window(PlaylistEditor, Player):
 
     def shutdown(self):
         self.shutting_down = True
+        if proc := getattr(self, "active_plugin", None):
+            proc.kill()
+            proc.waitForFinished(1000)
         self.video_controls.lock.change(False)
         self.global_keys.close()
         self.podcasts.shutdown()

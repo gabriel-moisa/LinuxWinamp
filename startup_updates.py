@@ -163,7 +163,8 @@ class StartupUpdates(QObject):
         reply.readyRead.connect(lambda: reply.abort() if reply.bytesAvailable() > LIMIT else None)
 
     def offer(self, release):
-        source = self.portable or (ROOT / ".git").exists() and (ROOT / "update.py").is_file()
+        approved_image = self.portable
+        source = approved_image or (ROOT / ".git").exists() and (ROOT / "update.py").is_file()
         if source:
             detail = "Install this release from GitHub? The new version starts next time."
         else:
@@ -173,6 +174,8 @@ class StartupUpdates(QObject):
             if not accepted or self.window.shutting_down:
                 return
             if source:
+                if approved_image != self.portable:
+                    return
                 self.install(release)
             elif not QDesktopServices.openUrl(QUrl(RELEASES + release)):
                 message = self.window.t("Could not open the release page.")
@@ -217,7 +220,7 @@ class StartupUpdates(QObject):
         # An approved update can finish even if the player closes during the download.
         log = None
         try:
-            log = TemporaryFile()
+            log = TemporaryFile()  # noqa: SIM115 - held until the asynchronous child exits
             process = subprocess.Popen(
                 [sys.executable, "-B", str(ROOT / "update.py"), "--release", release],
                 cwd=ROOT,

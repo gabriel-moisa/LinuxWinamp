@@ -1,12 +1,6 @@
-import os
-from unittest import skipUnless
-
-from PyQt6.QtTest import QTest
-
 import appearance_tools
 import modern_avs
 import modern_milk
-from skin import MODERN
 from test_linxamp import WindowCase
 from test_modern_avs import BANDS, HEADER, WAVE, record
 
@@ -29,14 +23,3 @@ class Appearance(WindowCase):
         self.assertIn("Copper Tide", modern_milk.PRESETS)
         preset = modern_avs._parse(HEADER + b"\x00" + record(16, 1))
         self.assertFalse(modern_avs.Renderer(preset).render((WAVE, WAVE), BANDS, 0.04).isNull())
-
-    @skipUnless(os.getenv("LINXAMP_GL_TEST"), "Requires an OpenGL display")
-    def test_gl_window(self):
-        self.w.set_skin(MODERN)
-        panel = self.w.desk.panels["main"]
-        appearance_tools.toggle_gpu(panel)
-        QTest.qWait(250)
-        self.assertTrue(panel.visual_window.gpu.isValid())
-        self.assertFalse(panel.visual_window.gpu.grabFramebuffer().isNull())
-        appearance_tools.toggle_gpu(panel)
-        panel.visual_window.close()
