@@ -857,6 +857,14 @@ class Player(QMainWindow):
         if not session or session.src != self.src:
             return
         station = session.tags.get("station")
+        title = session.tags.get("title")
+        if title and not self.s["history_days"] and remembers(self.s, self.src):
+            history = self.s["radio_history"]
+            entry = " · ".join(filter(None, [station, title]))[:512]
+            if not history or history[0] != entry:
+                history.insert(0, entry)
+                del history[200:]
+                self.dirty()
         if station and self.src not in self.s["station_names"] and self.info()["title"] != station:
             self.lookup[self.src] = {**self.info(), "title": station}
             self.refresh_background()
@@ -1160,6 +1168,8 @@ class Player(QMainWindow):
         if view == "Library":
             self.forget_library_dates(rows[i] for i in removed if 0 <= i < len(rows))
         elif view == "History":
+            if not survivors:
+                self.s["radio_history"].clear()
             for i in removed:
                 if 0 <= i < len(rows):
                     self.s["history_dates"].pop(rows[i], None)

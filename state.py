@@ -181,6 +181,7 @@ def defaults(*, fresh=True):
         "media_keys": False,
         "bindings": {},
         "history_days": 0,
+        "radio_history": [],
         "history_dates": {},
         "remember_searches": False,
         "view_searches": {},
@@ -621,6 +622,9 @@ def validate(raw):
 
     state["bindings"] = valid_bindings(state["bindings"])
     state["dsp"] = sound_tools.validated(state["dsp"])
+    state["radio_history"] = [
+        s for s in state["radio_history"][:200] if isinstance(s, str) and len(s) <= 512
+    ]
     state["positions"] = {
         key: value
         for key, value in list(state["positions"].items())[-1000:]

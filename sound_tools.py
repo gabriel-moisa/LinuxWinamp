@@ -211,6 +211,10 @@ def menu(w, parent):
 
         sub.addAction("LRC", lambda: show_lyrics(w))
     sub.addAction(w.t("Sleep timer"), lambda: sleep_timer(w))
+    if w.s["radio_history"]:
+        history = sub.addMenu(w.t("History") + " · ICY")
+        for entry in w.s["radio_history"][:30]:
+            history.addAction(entry.replace("&", "&&")).setEnabled(False)
     engine = w.engine
     if not engine.current or not engine.duration or web(w.src):
         return
