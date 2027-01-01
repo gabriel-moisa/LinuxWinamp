@@ -1,6 +1,6 @@
 # Local checkout recipe. packaging/arch/build.sh builds in a temporary directory.
 pkgname=linxamp
-pkgver=0.7.1
+pkgver=0.7.2
 pkgrel=1
 provides=("linuxwinamp=$pkgver")
 conflicts=('linuxwinamp')

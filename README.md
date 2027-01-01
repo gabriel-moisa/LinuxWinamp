@@ -665,3 +665,15 @@ The [Winamp desktop guide](https://support.winamp.com/winamp-desktop-player-for-
 LinxAmp supports a [subset of MilkDrop and AVS presets](docs/winamp/visuals.md#modern-silver-in-043). Windows DLLs, external AVS components and MilkDrop shaders are unsupported. Portable transfers require a mounted folder. CD ripping and burning, MTP and proprietary device databases remain outside this version. Global shortcut handling and translucent backgrounds vary by desktop. There is no compositor blur requirement.
 
 The bundled demo is an original Sound-generated track. The toolbar uses Lucide icons under the [included license](https://github.com/gabriel-moisa/LinxAmp/blob/main/icons/LICENSE).
+
+### Development build maintenance
+
+Settings → Check for updates now works independently of startup checks. Expand details to review the release notes. Installation requires separate approval. To recover a Git checkout updated by this utility, close the player and run `./update.py --rollback` in the checkout. This opens a recovery branch. Return with `git switch -`.
+
+Close the player before backup or restore. Snapshots contain LinxAmp XDG configuration and data, including private paths and URLs. External media files are excluded. Protect the archive and restore only your own trusted backups. Restore retains the old directories alongside the new ones with a `.before-…` suffix.
+
+```sh
+linxamp --diagnostics
+linxamp --backup-profile "$HOME/LinxAmp.zip"
+linxamp --restore-profile "$HOME/LinxAmp.zip"
+```

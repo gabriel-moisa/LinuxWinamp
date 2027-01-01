@@ -31,6 +31,14 @@ import desktop
 
 if __name__ == "__main__":
     try:
+        if sys.argv[1:2] and sys.argv[1] in (
+            "--backup-profile",
+            "--restore-profile",
+            "--diagnostics",
+        ):
+            import maintenance
+
+            sys.exit(maintenance.run(sys.argv[1:]))
         launch = desktop.launch_request(sys.argv[1:])
     except DBusException as err:
         sys.exit(f"LinxAmp — D-Bus · {err}")
@@ -2139,6 +2147,12 @@ class Window(PlaylistEditor, Player):
             updates.setObjectName("updateChecks")
             updates.setChecked(self.s["update_checks"])
             form.addRow(updates)
+            if hasattr(self, "updates"):
+                check = QPushButton(self.t("Check for updates now"))
+                check.setObjectName("checkNow")
+                check.setAutoDefault(False)
+                check.clicked.connect(self.updates.manual)
+                form.addRow(check)
         shortcut_button = QPushButton(self.t("Global shortcuts") + "…")
         shortcut_button.setObjectName("formAction")
         shortcut_button.setAutoDefault(False)

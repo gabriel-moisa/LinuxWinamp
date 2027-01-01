@@ -953,6 +953,9 @@ class Engine(QObject):
         self.outputs = audio_output.Outputs()
         self.output_closed = False
         self.destroyed.connect(self.outputs.close)
+        self.route_timer = QTimer(self)
+        self.route_timer.setSingleShot(True)
+        self.route_timer.timeout.connect(self.finish_route)
         self.output_timer = QTimer(self)
         self.output_timer.setInterval(500)
         self.output_timer.timeout.connect(self.check_output)
@@ -963,12 +966,21 @@ class Engine(QObject):
     def output_devices(self):
         return {} if self.output_closed else self.outputs.devices()
 
+    def finish_route(self):
+        self.set_output(self.s.get("audio_output", ""))
+
     def set_output(self, name):
         """Move both halves of a crossfade without touching playback state."""
         if self.output_closed or not isinstance(name, str) or audio_output.testing():
             return False
         decks = [deck for deck in (self.current, self.outgoing) if deck]
         available = not name or name in self.outputs.devices(watch=True)
+        # pulsesink may have a server-side stream before preroll completes.
+        # Moving it during negotiation can strand the streaming thread.
+        self.route_timer.stop()
+        if any(deck.pipe.get_state(0)[0] == Gst.StateChangeReturn.ASYNC for deck in decks):
+            self.route_timer.start(50)
+            decks = []
         if not available or not all(audio_output.route(deck.audio, name) for deck in decks):
             for deck in decks:
                 audio_output.route(deck.audio, "")
@@ -996,6 +1008,7 @@ class Engine(QObject):
     def close_output(self):
         """Stop the device monitor at shutdown. Preserve the next launch's selection."""
         self.output_closed = True
+        self.route_timer.stop()
         self.output_timer.stop()
         self.outputs.close()
 

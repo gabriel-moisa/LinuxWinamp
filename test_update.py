@@ -71,6 +71,14 @@ class TestUpdate(unittest.TestCase):
         self.assertEqual(self.head(), self.git("rev-parse", "HEAD"))
         self.assertIn("Already up to date", self.update())
 
+    def test_rollback_keeps_updated_branch(self):
+        self.commit()
+        self.update()
+        installed = self.head()
+        self.update("--rollback")
+        self.assertEqual(self.head(), self.start)
+        self.assertEqual(self.git("rev-parse", "main", folder=self.clone), installed)
+
     def release_repo(self):
         # Map the public URL to the private fixture. No network in these tests.
         self.env["GIT_ALLOW_PROTOCOL"] = "file"

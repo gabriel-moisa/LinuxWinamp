@@ -31,6 +31,17 @@ class TestStartupUpdates(WindowCase):
         box = self.dialog()
         next(b for b in box.buttons() if b != box.defaultButton()).click()
 
+    def test_manual_check_shows_plain_release_notes_without_opt_in(self):
+        self.w.s.update(update_checks=False, update_prompt_seen=True)
+        self.feed.write_text('{"tag_name":"v1.10.0","body":"<b>Changes</b>"}')
+        with patch.object(self.updater, "install") as install:
+            self.updater.manual()
+            box = self.dialog()
+            self.assertEqual(box.detailedText(), "<b>Changes</b>")
+            box.defaultButton().click()
+            self.assertFalse(self.w.s["update_checks"])
+            install.assert_not_called()
+
     def test_prompts_and_settings_in_every_language(self):
         prompts = [
             (

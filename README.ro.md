@@ -336,3 +336,15 @@ Pentru Xfce, rulează `./verify.py --xfce` sau separat `./test-xfce.sh`. Ai nevo
 Poți verifica redarea cu un profil temporar și sunetul oprit. Din folderul proiectului, rulează `dbus-run-session -- ./soak.py --mixed --cycle-ui 20 --seconds 600`. Testul folosește FFmpeg și piesa demonstrativă. Timp de zece minute schimbă formatul, mută poziția și comută între modurile de afișare. Adaugă `--skin /cale/skin.wsz` pentru ferestrele clasice. Pentru măsurători cu playerul ascuns, înlocuiește `--cycle-ui 20` cu `--background`. Raportul include consumul CPU ca procent dintr-un nucleu, memoria și cea mai mare întârziere a temporizatorului din fiecare interval.
 
 Dacă întâmpini probleme, verifică [instrucțiunile de testare](README.md#verify). Într-o [sesizare pe GitHub](https://github.com/gabriel-moisa/LinxAmp/issues), include distribuția, versiunea, mediul desktop, tipul sesiunii X11 sau Wayland și pașii de reproducere. Elimină adresele private din exemple și capturi.
+
+### Întreținere în versiunea de dezvoltare
+
+În Setări, „Verifică actualizările acum” funcționează și când verificarea la pornire e dezactivată. Deschide detaliile pentru notele versiunii. Instalarea cere confirmare separată. Pentru o clonă Git actualizată cu acest utilitar, închide playerul și rulează `./update.py --rollback` din clonă. Versiunea anterioară se deschide pe o ramură de recuperare. Revii cu `git switch -`.
+
+Închide playerul înainte de salvare sau restaurare. Arhiva include configurația și datele LinxAmp din directoarele XDG, inclusiv căi și adrese private. Fișierele media externe nu sunt incluse. Păstrează arhiva în siguranță și restaurează numai copii proprii de încredere. Profilul vechi rămâne lângă cel restaurat, cu sufixul `.before-…`.
+
+```sh
+linxamp --diagnostics
+linxamp --backup-profile "$HOME/LinxAmp.zip"
+linxamp --restore-profile "$HOME/LinxAmp.zip"
+```

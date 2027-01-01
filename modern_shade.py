@@ -296,8 +296,9 @@ def _wide_display(panel):
         if panel.hover == "LCD" or panel.down == "LCD":
             # Keep the meter itself visible, even against a custom skin color.
             p.save()
+            p.setRenderHint(QPainter.RenderHint.Antialiasing, False)
             panel_box(
-                p, QRectF(x + 0.5, 4.5, 59, 12), Qt.BrushStyle.NoBrush, hover_colors(p)[0], 1, 1
+                p, QRectF(x + 0.5, 4.5, 59, 12), Qt.BrushStyle.NoBrush, hover_colors(p)[0], 1, 0
             )
             p.restore()
     _seek(panel, 300, width - (11 if expandable else 1))

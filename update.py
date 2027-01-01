@@ -112,6 +112,9 @@ def stage_package(package, out, stack):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     mode = parser.add_mutually_exclusive_group()
+    mode.add_argument(
+        "--rollback", action="store_true", help="open the previous build on a recovery branch"
+    )
     mode.add_argument("--check", action="store_true", help="fetch and compare without updating")
     mode.add_argument("--release", help="install a specific official stable release from Git")
     mode.add_argument(
@@ -131,6 +134,17 @@ def main():
     args = parser.parse_args()
     if Path(git("rev-parse", "--show-toplevel")).resolve() != ROOT:
         raise SystemExit("Run the updater from a Git clone of LinxAmp.")
+    if args.rollback:
+        require_clean()
+        previous = git("rev-parse", "--verify", "refs/linxamp/previous^{commit}")
+        expected = git("rev-parse", "--verify", "refs/linxamp/installed^{commit}")
+        if git("rev-parse", "HEAD") != expected:
+            raise SystemExit("Checkout changed since the last update.")
+        git(
+            "checkout", "--no-overwrite-ignore", "-b", "linxamp-recovery-" + previous[:12], previous
+        )
+        print("Previous version restored on a recovery branch. Use git switch - to return.")
+        return
     branch = git("branch", "--show-current")
     if not branch:
         raise SystemExit("Detached HEAD. Select a branch with an upstream first.")
@@ -180,6 +194,8 @@ def main():
                 cwd=ROOT,
                 check=True,
             )
+            git("update-ref", "refs/linxamp/previous", current)
+            git("update-ref", "refs/linxamp/installed", target)
         for artifact in files:
             artifact.replace(out / artifact.name)
         if package:

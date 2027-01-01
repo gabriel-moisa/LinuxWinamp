@@ -1013,6 +1013,154 @@ EXTRA_RO = {
     "Send to": "Trimite către",
     "Podcasts": "Podcasturi",
 }
-for code, (_, translations) in LANGS.items():
-    for original, localized in EXTRA_RO.items():
-        translations.setdefault(original, localized if code == "ro" else original)
+
+
+def extend_catalog(translations):
+    translations["ro"] = "|".join(EXTRA_RO[key] for key in translations["en"].split("|"))
+    extend(translations)
+
+
+extend(
+    {
+        "en": "Check for updates now|Up to date",
+        "ro": "Verifică actualizările acum|Versiunea este la zi",
+        "de": "Jetzt nach Updates suchen|Auf dem neuesten Stand",
+        "es": "Buscar actualizaciones ahora|Versión actualizada",
+        "fr": "Rechercher des mises à jour maintenant|À jour",
+        "it": "Controlla aggiornamenti ora|Versione aggiornata",
+        "pt": "Procurar atualizações agora|Versão atualizada",
+        "ru": "Проверить обновления сейчас|Установлена последняя версия",
+        "zh": "立即检查更新|已是最新版本",
+        "ja": "今すぐ更新を確認|最新バージョンです",
+        "ar": "تحقق من التحديثات الآن|الإصدار محدّث",
+        "hi": "अभी अपडेट जाँचें|नवीनतम संस्करण स्थापित है",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Browse album covers|Library preferences|Albums|Album, artist or codec|Search within album|Title format|Invalid title format at character|Location|Codec|File size (bytes)|Lossless|Composer|Podcast|Podcast feed|Episode ID|Yes|No|Remember searches for each view|Expire history after (days)|Only recent history expires. Ratings and play counts are kept.|Built-in|Insert field|Example|Use brackets for optional fields. An empty title uses the filename.|Literal brackets and percent sign|Without tags",
+        "de": "Albumcover durchsuchen|Bibliothekseinstellungen|Alben|Album, Künstler oder Codec|Im Album suchen|Titelformat|Ungültiges Titelformat an Zeichen|Speicherort|Codec|Dateigröße (Bytes)|Verlustfrei|Komponist|Podcast|Podcast-Feed|Folgen-ID|Ja|Nein|Suche pro Ansicht merken|Verlauf löschen nach (Tagen)|Nur der Verlauf verfällt. Bewertungen und Wiedergabezähler bleiben erhalten.|Integriert|Feld einfügen|Beispiel|Optionale Felder in Klammern setzen. Bei leerem Titel gilt der Dateiname.|Klammern und Prozentzeichen als Text|Ohne Tags",
+        "es": "Explorar portadas|Preferencias de biblioteca|Álbumes|Álbum, artista o códec|Buscar en el álbum|Formato del título|Formato de título incorrecto en el carácter|Ubicación|Códec|Tamaño (bytes)|Sin pérdida|Compositor|Pódcast|Fuente de pódcast|ID del episodio|Sí|No|Recordar búsquedas por vista|Borrar historial tras (días)|Solo caduca el historial reciente. Se conservan las valoraciones y los recuentos.|Integrado|Insertar campo|Ejemplo|Use corchetes para campos opcionales. Un título vacío usa el nombre del archivo.|Corchetes y porcentaje literales|Sin etiquetas",
+        "fr": "Parcourir les pochettes|Préférences de la bibliothèque|Albums|Album, artiste ou codec|Chercher dans l’album|Format du titre|Format du titre incorrect au caractère|Emplacement|Codec|Taille (octets)|Sans perte|Compositeur|Podcast|Flux de podcast|ID de l’épisode|Oui|Non|Mémoriser les recherches par vue|Effacer l’historique après (jours)|Seul l’historique récent expire. Les notes et compteurs sont conservés.|Intégré|Insérer un champ|Exemple|Mettre les champs facultatifs entre crochets. Un titre vide utilise le nom du fichier.|Crochets et pourcentage littéraux|Sans balises",
+        "it": "Sfoglia copertine|Preferenze della raccolta|Album|Album, artista o codec|Cerca nell’album|Formato del titolo|Formato del titolo non valido al carattere|Posizione|Codec|Dimensione (byte)|Senza perdita|Compositore|Podcast|Feed podcast|ID episodio|Sì|No|Ricorda le ricerche per vista|Cancella cronologia dopo (giorni)|Scade solo la cronologia recente. Voti e conteggi restano salvati.|Integrato|Inserisci campo|Esempio|Usa parentesi quadre per i campi facoltativi. Se il titolo è vuoto si usa il nome del file.|Parentesi e percentuale letterali|Senza tag",
+        "pt": "Explorar capas|Preferências da biblioteca|Álbuns|Álbum, artista ou codec|Pesquisar no álbum|Formato do título|Formato de título inválido no caractere|Localização|Codec|Tamanho (bytes)|Sem perdas|Compositor|Podcast|Feed de podcast|ID do episódio|Sim|Não|Lembrar pesquisas por vista|Expirar histórico após (dias)|Só o histórico recente expira. Avaliações e contagens são mantidas.|Integrado|Inserir campo|Exemplo|Use colchetes nos campos opcionais. Um título vazio usa o nome do arquivo.|Colchetes e porcentagem literais|Sem etiquetas",
+        "ru": "Обзор обложек|Настройки медиатеки|Альбомы|Альбом, исполнитель или кодек|Поиск в альбоме|Формат названия|Ошибка формата названия на символе|Расположение|Кодек|Размер (байт)|Без потерь|Композитор|Подкаст|Лента подкаста|ID выпуска|Да|Нет|Запоминать поиск для каждого вида|Очищать историю через (дней)|Удаляется только история. Оценки и счётчики сохраняются.|Встроенный|Вставить поле|Пример|Необязательные поля заключайте в квадратные скобки. Вместо пустого названия берётся имя файла.|Скобки и знак процента как текст|Без тегов",
+        "zh": "浏览专辑封面|媒体库首选项|专辑|专辑、艺术家或编解码器|在专辑内搜索|标题格式|标题格式错误，字符位置|位置|编解码器|文件大小（字节）|无损|作曲者|播客|播客源|单集 ID|是|否|记住每个视图的搜索|历史保留天数|仅清除近期历史，保留评分和播放次数。|内置|插入字段|示例|可选字段请加方括号。标题为空时使用文件名。|显示原始方括号和百分号|无标签",
+        "ja": "アルバムカバーを参照|ライブラリ設定|アルバム|アルバム、アーティスト、コーデック|アルバム内を検索|タイトル形式|タイトル形式が不正な文字位置|場所|コーデック|ファイルサイズ（バイト）|可逆圧縮|作曲者|ポッドキャスト|ポッドキャストフィード|エピソードID|はい|いいえ|表示ごとに検索を記憶|履歴の保存日数|最近の履歴のみ削除します。評価と再生回数は残ります。|内蔵|フィールドを挿入|例|任意の項目は角括弧で囲みます。空のタイトルにはファイル名を使います。|角括弧とパーセントをそのまま表示|タグなし",
+        "ar": "تصفح أغلفة الألبومات|تفضيلات المكتبة|الألبومات|ألبوم أو فنان أو ترميز|بحث داخل الألبوم|تنسيق العنوان|خطأ في تنسيق العنوان عند الحرف|الموقع|الترميز|حجم الملف بالبايت|بلا فقد|الملحن|بودكاست|خلاصة البودكاست|معرّف الحلقة|نعم|لا|تذكر البحث لكل عرض|حذف السجل بعد عدد أيام|تنتهي صلاحية السجل الحديث فقط. تبقى التقييمات وعدادات التشغيل.|مدمج|إدراج حقل|مثال|ضع الحقول الاختيارية بين معقوفين. يستخدم اسم الملف عند فراغ العنوان.|المعقوفان وعلامة النسبة كنص|بلا وسوم",
+        "hi": "एल्बम कवर देखें|लाइब्रेरी की प्राथमिकताएँ|एल्बम|एल्बम, कलाकार या कोडेक|एल्बम में खोजें|शीर्षक का प्रारूप|इस अक्षर पर शीर्षक प्रारूप अमान्य है|स्थान|कोडेक|फ़ाइल आकार (बाइट)|दोषरहित|संगीतकार|पॉडकास्ट|पॉडकास्ट फ़ीड|एपिसोड आईडी|हाँ|नहीं|हर दृश्य की खोज याद रखें|इतने दिनों बाद इतिहास हटाएँ|केवल हाल का इतिहास हटेगा। रेटिंग और चलाने की गिनती बची रहेगी।|अंतर्निहित|फ़ील्ड जोड़ें|उदाहरण|वैकल्पिक फ़ील्ड के लिए वर्ग कोष्ठक लगाएँ। खाली शीर्षक की जगह फ़ाइल नाम दिखेगा।|कोष्ठक और प्रतिशत चिह्न जस के तस|बिना टैग",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Subscriptions|Subscribe…|Subscribe using a podcast feed URL.|Podcast feed URL|Invalid podcast feed|Feed too large|Episode|Episodes|No playable episodes|Published|Resume|Enqueue|Refresh|Refresh all|Refresh interval|Refresh on startup|Manual refresh|Every hour|Every 6 hours|Daily|Refreshing…|Refresh failed|Remove this subscription and keep downloaded files?",
+        "de": "Abonnements|Abonnieren…|Per Podcast-Feed-URL abonnieren.|Podcast-Feed-URL|Ungültiger Podcast-Feed|Feed zu groß|Folge|Folgen|Keine abspielbaren Folgen|Veröffentlicht|Fortsetzen|Einreihen|Aktualisieren|Alle aktualisieren|Aktualisierungsintervall|Beim Start aktualisieren|Manuell aktualisieren|Stündlich|Alle 6 Stunden|Täglich|Aktualisierung…|Aktualisierung fehlgeschlagen|Abo entfernen und Downloads behalten?",
+        "es": "Suscripciones|Suscribirse…|Suscribirse con la URL de una fuente de pódcast.|URL de la fuente|Fuente no válida|Fuente demasiado grande|Episodio|Episodios|No hay episodios reproducibles|Publicado|Reanudar|Encolar|Actualizar|Actualizar todo|Intervalo de actualización|Actualizar al iniciar|Actualización manual|Cada hora|Cada 6 horas|A diario|Actualizando…|Error al actualizar|¿Quitar la suscripción y conservar las descargas?",
+        "fr": "Abonnements|S’abonner…|S’abonner avec l’URL d’un flux de podcast.|URL du flux|Flux de podcast invalide|Flux trop volumineux|Épisode|Épisodes|Aucun épisode lisible|Publié|Reprendre|Mettre en file|Actualiser|Tout actualiser|Intervalle d’actualisation|Actualiser au démarrage|Actualisation manuelle|Toutes les heures|Toutes les 6 heures|Chaque jour|Actualisation…|Échec de l’actualisation|Supprimer cet abonnement et garder les fichiers téléchargés ?",
+        "it": "Iscrizioni|Iscriviti…|Iscriviti tramite l’URL del feed podcast.|URL del feed podcast|Feed non valido|Feed troppo grande|Episodio|Episodi|Nessun episodio riproducibile|Pubblicato|Riprendi|Accoda|Aggiorna|Aggiorna tutto|Intervallo di aggiornamento|Aggiorna all’avvio|Aggiornamento manuale|Ogni ora|Ogni 6 ore|Ogni giorno|Aggiornamento…|Aggiornamento non riuscito|Rimuovere l’iscrizione e conservare i file scaricati?",
+        "pt": "Assinaturas|Assinar…|Assinar com o URL do feed de podcast.|URL do feed|Feed inválido|Feed muito grande|Episódio|Episódios|Nenhum episódio disponível para reprodução|Publicado|Retomar|Enfileirar|Atualizar|Atualizar tudo|Intervalo de atualização|Atualizar ao iniciar|Atualização manual|A cada hora|A cada 6 horas|Diariamente|Atualizando…|Falha ao atualizar|Remover assinatura e manter arquivos baixados?",
+        "ru": "Подписки|Подписаться…|Подписаться по адресу ленты подкаста.|Адрес ленты|Неверная лента|Лента слишком велика|Выпуск|Выпуски|Нет доступных выпусков|Опубликовано|Продолжить|В очередь|Обновить|Обновить всё|Интервал обновления|Обновлять при запуске|Обновление вручную|Каждый час|Каждые 6 часов|Ежедневно|Обновление…|Ошибка обновления|Удалить подписку и оставить загруженные файлы?",
+        "zh": "订阅|订阅…|通过播客源网址订阅。|播客源网址|播客源无效|源过大|单集|各集|没有可播放的单集|已发布|继续播放|加入队列|刷新|全部刷新|刷新间隔|启动时刷新|手动刷新|每小时|每 6 小时|每天|正在刷新…|刷新失败|取消订阅并保留下载的文件？",
+        "ja": "購読一覧|購読…|ポッドキャストのフィードURLで購読します。|フィードURL|無効なフィード|フィードが大きすぎます|エピソード|エピソード一覧|再生可能なエピソードがありません|公開日|再開|キューに追加|更新|すべて更新|更新間隔|起動時に更新|手動更新|毎時|6時間ごと|毎日|更新中…|更新失敗|ダウンロードしたファイルを残して購読を解除しますか？",
+        "ar": "الاشتراكات|اشتراك…|اشترك برابط خلاصة البودكاست.|رابط الخلاصة|خلاصة غير صالحة|الخلاصة كبيرة جدًا|حلقة|الحلقات|لا حلقات قابلة للتشغيل|تاريخ النشر|استئناف|إضافة للطابور|تحديث|تحديث الكل|فاصل التحديث|تحديث عند البدء|تحديث يدوي|كل ساعة|كل ٦ ساعات|يوميًا|جارٍ التحديث…|فشل التحديث|إلغاء الاشتراك والاحتفاظ بالملفات المنزلة؟",
+        "hi": "सदस्यताएँ|सदस्यता लें…|पॉडकास्ट फ़ीड के यूआरएल से सदस्यता लें।|फ़ीड यूआरएल|अमान्य फ़ीड|फ़ीड बहुत बड़ी है|एपिसोड|सभी एपिसोड|चलाने योग्य एपिसोड नहीं हैं|प्रकाशित|फिर से चलाएँ|कतार में जोड़ें|ताज़ा करें|सब ताज़ा करें|ताज़ा करने का अंतराल|शुरू होने पर ताज़ा करें|खुद ताज़ा करें|हर घंटे|हर ६ घंटे|रोज़|ताज़ा हो रहा है…|ताज़ा करना विफल|सदस्यता हटाकर डाउनलोड की गई फ़ाइलें रखें?",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Auto-download|Download latest|Manual only|Download folder|Download folder…|Download|Downloads|Progress|Retry|Queued|Downloading|Downloaded|Download failed|Interrupted|Remove from history|Removing a history entry keeps the downloaded file.|Files stay on disk.",
+        "de": "Automatischer Download|Neueste Folge laden|Nur manuell|Downloadordner|Downloadordner…|Herunterladen|Downloads|Fortschritt|Erneut versuchen|Eingereiht|Wird geladen|Heruntergeladen|Download fehlgeschlagen|Unterbrochen|Aus Verlauf entfernen|Beim Entfernen bleibt die Datei erhalten.|Dateien bleiben auf dem Datenträger.",
+        "es": "Descarga automática|Descargar el último|Solo manual|Carpeta de descargas|Carpeta de descargas…|Descargar|Descargas|Progreso|Reintentar|En cola|Descargando|Descargado|Error de descarga|Interrumpido|Quitar del historial|Al quitar una entrada se conserva el archivo descargado.|Los archivos permanecen en el disco.",
+        "fr": "Téléchargement automatique|Télécharger le dernier|Manuel uniquement|Dossier de téléchargement|Dossier de téléchargement…|Télécharger|Téléchargements|Progression|Réessayer|En attente|Téléchargement|Téléchargé|Échec du téléchargement|Interrompu|Retirer de l’historique|Le retrait conserve le fichier téléchargé.|Les fichiers restent sur le disque.",
+        "it": "Download automatico|Scarica ultimo episodio|Solo manuale|Cartella di download|Cartella di download…|Scarica|Download|Avanzamento|Riprova|In coda|Download in corso|Scaricato|Download non riuscito|Interrotto|Rimuovi dalla cronologia|La rimozione conserva il file scaricato.|I file restano sul disco.",
+        "pt": "Download automático|Baixar mais recente|Só manual|Pasta de downloads|Pasta de downloads…|Baixar|Downloads|Progresso|Tentar novamente|Na fila|Baixando|Baixado|Falha no download|Interrompido|Remover do histórico|Remover a entrada mantém o arquivo baixado.|Os arquivos ficam no disco.",
+        "ru": "Автозагрузка|Загрузить последний|Только вручную|Папка загрузок|Папка загрузок…|Загрузить|Загрузки|Ход выполнения|Повторить|В очереди|Загрузка|Загружено|Ошибка загрузки|Прервано|Убрать из истории|При удалении записи файл сохраняется.|Файлы остаются на диске.",
+        "zh": "自动下载|下载最新一集|仅手动|下载文件夹|下载文件夹…|下载|下载列表|进度|重试|已排队|正在下载|已下载|下载失败|已中断|从历史记录移除|移除记录会保留下载的文件。|文件保留在磁盘上。",
+        "ja": "自動ダウンロード|最新話をダウンロード|手動のみ|保存先フォルダー|保存先フォルダー…|ダウンロード|ダウンロード一覧|進行状況|再試行|待機中|ダウンロード中|ダウンロード済み|ダウンロード失敗|中断|履歴から削除|履歴から削除してもファイルは残ります。|ファイルはディスクに残ります。",
+        "ar": "تنزيل تلقائي|تنزيل الأحدث|يدوي فقط|مجلد التنزيل|مجلد التنزيل…|تنزيل|التنزيلات|التقدم|إعادة المحاولة|في الطابور|جارٍ التنزيل|تم التنزيل|فشل التنزيل|انقطع|إزالة من السجل|يبقى الملف المنزل عند إزالة السجل.|تبقى الملفات على القرص.",
+        "hi": "स्वतः डाउनलोड|नवीनतम डाउनलोड करें|केवल मैन्युअल|डाउनलोड फ़ोल्डर|डाउनलोड फ़ोल्डर…|डाउनलोड करें|डाउनलोड|प्रगति|फिर कोशिश करें|कतार में|डाउनलोड हो रहा है|डाउनलोड हो गया|डाउनलोड विफल|बाधित|इतिहास से हटाएँ|इतिहास से हटाने पर डाउनलोड की गई फ़ाइल बनी रहेगी।|फ़ाइलें डिस्क पर रहेंगी।",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Portable devices|Device folder|Add folder…|Forget|Forget this device? Files stay on disk.|Checked playlists|All except checked playlists|Selected tracks only|Selection changed. Preview again.|Sync selection|Include current queue|Transfer queue|Existing files stay on the device. Nothing is deleted.|Size|Copy|Copied|Checking files…",
+        "de": "Tragbare Geräte|Geräteordner|Ordner hinzufügen…|Vergessen|Gerät vergessen? Dateien bleiben erhalten.|Markierte Wiedergabelisten|Alle außer markierten Listen|Nur ausgewählte Titel|Auswahl geändert. Vorschau erneuern.|Auswahl synchronisieren|Aktuelle Warteschlange einbeziehen|Übertragungsliste|Vorhandene Dateien bleiben auf dem Gerät. Nichts wird gelöscht.|Größe|Kopieren|Kopiert|Dateien prüfen…",
+        "es": "Dispositivos portátiles|Carpeta del dispositivo|Añadir carpeta…|Olvidar|¿Olvidar dispositivo? Los archivos se conservan.|Listas marcadas|Todas salvo las marcadas|Solo pistas seleccionadas|La selección cambió. Repita la vista previa.|Sincronizar selección|Incluir la cola actual|Cola de transferencias|Los archivos se conservan en el dispositivo. No se elimina nada.|Tamaño|Copiar|Copiado|Verificando archivos…",
+        "fr": "Appareils portables|Dossier de l’appareil|Ajouter un dossier…|Oublier|Oublier cet appareil ? Les fichiers sont conservés.|Listes cochées|Toutes sauf les listes cochées|Titres sélectionnés uniquement|Sélection modifiée. Relancer l’aperçu.|Synchroniser la sélection|Inclure la file actuelle|File de transfert|Les fichiers restent sur l’appareil. Aucune suppression.|Taille|Copier|Copié|Vérification des fichiers…",
+        "it": "Dispositivi portatili|Cartella del dispositivo|Aggiungi cartella…|Dimentica|Dimenticare il dispositivo? I file restano sul disco.|Playlist spuntate|Tutte tranne quelle spuntate|Solo brani selezionati|Selezione cambiata. Ripeti l’anteprima.|Sincronizza selezione|Includi coda attuale|Coda di trasferimento|I file restano sul dispositivo. Nessun file verrà eliminato.|Dimensione|Copia|Copiato|Verifica dei file…",
+        "pt": "Dispositivos portáteis|Pasta do dispositivo|Adicionar pasta…|Esquecer|Esquecer este dispositivo? Os arquivos ficam no disco.|Listas marcadas|Todas exceto as marcadas|Somente faixas selecionadas|Seleção alterada. Visualize novamente.|Sincronizar seleção|Incluir fila atual|Fila de transferência|Os arquivos existentes ficam no dispositivo. Nada será excluído.|Tamanho|Copiar|Copiado|Verificando arquivos…",
+        "ru": "Переносные устройства|Папка устройства|Добавить папку…|Забыть|Забыть устройство? Файлы останутся на диске.|Отмеченные плейлисты|Все, кроме отмеченных|Только выбранные треки|Выбор изменён. Повторите просмотр.|Синхронизировать выбранное|Включить текущую очередь|Очередь передачи|Файлы останутся на устройстве. Ничего не удаляется.|Размер|Копировать|Скопировано|Проверка файлов…",
+        "zh": "便携设备|设备文件夹|添加文件夹…|忘记|忘记此设备？文件将保留在磁盘上。|勾选的播放列表|除勾选列表外的所有列表|仅选中的曲目|选择已更改，请重新预览。|同步所选内容|包含当前队列|传输队列|设备上的现有文件将保留，不会删除任何内容。|大小|复制|已复制|正在检查文件…",
+        "ja": "携帯機器|機器のフォルダー|フォルダーを追加…|登録解除|登録を解除しますか？ファイルは残ります。|チェックしたプレイリスト|チェックしたリスト以外すべて|選択した曲のみ|選択が変わりました。再度プレビューしてください。|選択内容を同期|現在のキューを含める|転送キュー|既存ファイルは機器に残ります。削除は行いません。|サイズ|コピー|コピー済み|ファイルを確認中…",
+        "ar": "أجهزة محمولة|مجلد الجهاز|إضافة مجلد…|نسيان|نسيان الجهاز؟ تبقى الملفات على القرص.|القوائم المؤشرة|الكل عدا القوائم المؤشرة|المقاطع المحددة فقط|تغير التحديد. أعد المعاينة.|مزامنة التحديد|تضمين الطابور الحالي|طابور النقل|تبقى الملفات الموجودة على الجهاز ولن يحذف شيء.|الحجم|نسخ|تم النسخ|جارٍ فحص الملفات…",
+        "hi": "पोर्टेबल उपकरण|उपकरण फ़ोल्डर|फ़ोल्डर जोड़ें…|भूलें|उपकरण भूलें? फ़ाइलें बनी रहेंगी।|चिह्नित प्लेलिस्ट|चिह्नित प्लेलिस्ट के अलावा सभी|केवल चुने ट्रैक|चयन बदला है। फिर पूर्वावलोकन करें।|चयन सिंक करें|मौजूदा कतार शामिल करें|स्थानांतरण कतार|उपकरण की मौजूदा फ़ाइलें रहेंगी। कुछ नहीं हटेगा।|आकार|कॉपी करें|कॉपी किया|फ़ाइलें जाँची जा रही हैं…",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Choose a mounted device folder.|Preview the files before copying.|Retry preview|Already on device|Device disconnected|Keep on device|Read-only folder|Source changed|Name conflict|Playlist incomplete|Not enough space|Transfer failed|pending|free|Static Modern skin|This skin requires scripts or unsupported features.",
+        "de": "Ordner auf einem eingebundenen Gerät wählen.|Vor dem Kopieren Vorschau prüfen.|Vorschau wiederholen|Bereits auf dem Gerät|Gerät getrennt|Auf Gerät behalten|Schreibgeschützter Ordner|Quelle geändert|Namenskonflikt|Unvollständige Wiedergabeliste|Nicht genug Speicherplatz|Übertragung fehlgeschlagen|ausstehend|frei|Statischer Modern-Skin|Dieser Skin benötigt Skripte oder nicht unterstützte Funktionen.",
+        "es": "Elija una carpeta de un dispositivo montado.|Revise los archivos antes de copiar.|Reintentar vista previa|Ya en el dispositivo|Dispositivo desconectado|Mantener en el dispositivo|Carpeta de solo lectura|Origen modificado|Conflicto de nombres|Lista incompleta|Espacio insuficiente|Error de transferencia|pendiente|libre|Tema Modern estático|Este tema requiere scripts o funciones no compatibles.",
+        "fr": "Choisir un dossier sur un appareil monté.|Vérifier les fichiers avant la copie.|Relancer l’aperçu|Déjà sur l’appareil|Appareil déconnecté|Garder sur l’appareil|Dossier en lecture seule|Source modifiée|Conflit de noms|Liste incomplète|Espace insuffisant|Échec du transfert|en attente|libre|Thème Modern statique|Ce thème nécessite des scripts ou fonctions non pris en charge.",
+        "it": "Scegli una cartella su un dispositivo montato.|Controlla i file prima di copiarli.|Ripeti anteprima|Già sul dispositivo|Dispositivo scollegato|Conserva sul dispositivo|Cartella in sola lettura|Origine modificata|Conflitto di nomi|Playlist incompleta|Spazio insufficiente|Trasferimento non riuscito|in attesa|libero|Tema Modern statico|Il tema richiede script o funzioni non supportate.",
+        "pt": "Escolha uma pasta em um dispositivo montado.|Confira os arquivos antes de copiar.|Repetir prévia|Já no dispositivo|Dispositivo desconectado|Manter no dispositivo|Pasta somente leitura|Origem alterada|Conflito de nomes|Lista incompleta|Espaço insuficiente|Falha na transferência|pendente|livre|Tema Modern estático|O tema requer scripts ou recursos não suportados.",
+        "ru": "Выберите папку на подключённом устройстве.|Проверьте файлы перед копированием.|Повторить просмотр|Уже на устройстве|Устройство отключено|Оставить на устройстве|Папка только для чтения|Источник изменён|Конфликт имён|Неполный плейлист|Недостаточно места|Ошибка передачи|ожидает|свободно|Статичная обложка Modern|Нужны скрипты или неподдерживаемые функции.",
+        "zh": "选择已挂载设备上的文件夹。|复制前请预览文件。|重新预览|设备已有|设备已断开|保留在设备上|只读文件夹|源已更改|名称冲突|播放列表不完整|空间不足|传输失败|待处理|可用|静态 Modern 皮肤|此皮肤需要脚本或尚不支持的功能。",
+        "ja": "マウント済み機器のフォルダーを選択してください。|コピー前にファイルを確認してください。|再プレビュー|機器に存在します|機器が切断されました|機器に残す|読み取り専用フォルダー|転送元が変更されました|名前の競合|不完全なプレイリスト|空き容量不足|転送失敗|保留中|空き|静的なModernスキン|このスキンにはスクリプトまたは未対応機能が必要です。",
+        "ar": "اختر مجلدًا على جهاز موصول ومركب.|عاين الملفات قبل النسخ.|إعادة المعاينة|موجود على الجهاز|انقطع اتصال الجهاز|احتفظ به على الجهاز|مجلد للقراءة فقط|تغير المصدر|تعارض أسماء|قائمة ناقصة|المساحة غير كافية|فشل النقل|معلق|متاح|مظهر Modern ثابت|يتطلب المظهر سكربتات أو مزايا غير مدعومة.",
+        "hi": "माउंट किए गए उपकरण का फ़ोल्डर चुनें।|कॉपी करने से पहले फ़ाइलें देखें।|फिर पूर्वावलोकन करें|उपकरण पर पहले से है|उपकरण का कनेक्शन टूट गया|उपकरण पर रखें|केवल पढ़ने वाला फ़ोल्डर|स्रोत बदल गया|नाम में टकराव|अधूरी प्लेलिस्ट|जगह कम है|स्थानांतरण विफल|लंबित|खाली|स्थिर Modern स्किन|इस स्किन के लिए स्क्रिप्ट या असमर्थित सुविधाएँ चाहिए।",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Global shortcuts|Enable custom shortcuts|Keyboard|Register media keys|Use Ctrl, Alt, Meta or a function key. Backspace clears a shortcut.|Shortcut unavailable|Desktop shortcut permission unavailable or declined|Some shortcuts were not assigned by the desktop",
+        "de": "Globale Tastenkürzel|Eigene Tastenkürzel aktivieren|Tastatur|Medientasten registrieren|Strg, Alt, Meta oder Funktionstaste verwenden. Rücktaste löscht das Kürzel.|Kürzel nicht verfügbar|Berechtigung für Desktop-Kürzel fehlt oder wurde verweigert|Einige Kürzel wurden vom Desktop nicht zugewiesen",
+        "es": "Atajos globales|Activar atajos personalizados|Teclado|Registrar teclas multimedia|Use Ctrl, Alt, Meta o una tecla de función. Retroceso borra el atajo.|Atajo no disponible|Permiso de atajos de escritorio no disponible o denegado|El escritorio no asignó algunos atajos",
+        "fr": "Raccourcis globaux|Activer les raccourcis personnalisés|Clavier|Enregistrer les touches multimédias|Utiliser Ctrl, Alt, Méta ou une touche de fonction. Retour arrière efface le raccourci.|Raccourci indisponible|Autorisation des raccourcis du bureau indisponible ou refusée|Le bureau n’a pas attribué certains raccourcis",
+        "it": "Scorciatoie globali|Abilita scorciatoie personalizzate|Tastiera|Registra tasti multimediali|Usa Ctrl, Alt, Meta o un tasto funzione. Cancella la scorciatoia con Backspace.|Scorciatoia non disponibile|Autorizzazione per scorciatoie desktop assente o negata|Il desktop non ha assegnato alcune scorciatoie",
+        "pt": "Atalhos globais|Ativar atalhos personalizados|Teclado|Registrar teclas multimídia|Use Ctrl, Alt, Meta ou uma tecla de função. Backspace apaga o atalho.|Atalho indisponível|Permissão para atalhos globais indisponível ou negada|O ambiente gráfico não atribuiu alguns atalhos",
+        "ru": "Глобальные сочетания|Включить свои сочетания клавиш|Клавиатура|Назначить медиаклавиши|Используйте Ctrl, Alt, Meta или функциональную клавишу. Backspace очищает сочетание.|Сочетание недоступно|Разрешение на глобальные сочетания отсутствует или отклонено|Среда рабочего стола не назначила некоторые сочетания",
+        "zh": "全局快捷键|启用自定义快捷键|键盘|注册媒体键|使用 Ctrl、Alt、Meta 或功能键。退格键清除快捷键。|快捷键不可用|桌面快捷键权限不可用或被拒绝|桌面未分配部分快捷键",
+        "ja": "グローバルショートカット|独自のショートカットを有効化|キーボード|メディアキーを登録|Ctrl、Alt、Meta またはファンクションキーを使います。Backspace で解除します。|ショートカットを使用できません|デスクトップのショートカット権限がないか拒否されました|一部のショートカットが割り当てられませんでした",
+        "ar": "اختصارات عامة|تفعيل اختصارات مخصصة|لوحة المفاتيح|تسجيل مفاتيح الوسائط|استخدم Ctrl أو Alt أو Meta أو مفتاح وظيفة. يمسح Backspace الاختصار.|الاختصار غير متاح|إذن اختصارات سطح المكتب غير متاح أو مرفوض|لم يعين سطح المكتب بعض الاختصارات",
+        "hi": "वैश्विक शॉर्टकट|कस्टम शॉर्टकट चालू करें|कीबोर्ड|मीडिया कुंजियाँ पंजीकृत करें|Ctrl, Alt, Meta या फ़ंक्शन कुंजी दबाएँ। Backspace से शॉर्टकट हटेगा।|शॉर्टकट उपलब्ध नहीं|डेस्कटॉप शॉर्टकट की अनुमति उपलब्ध नहीं या अस्वीकृत|डेस्कटॉप ने कुछ शॉर्टकट निर्धारित नहीं किए",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "Show video on the first frame|Keep the video window open after playback|Stop playback when closing video|Keep the screen awake during video|Load subtitles|Subtitle file too large|No readable subtitles|Remove subtitles|Subtitle delay|Exit full screen",
+        "de": "Video ab dem ersten Bild anzeigen|Videofenster nach Wiedergabe offen lassen|Beim Schließen des Videos stoppen|Bildschirm während des Videos aktiv halten|Untertitel laden|Untertiteldatei zu groß|Keine lesbaren Untertitel|Untertitel entfernen|Untertitelverzögerung|Vollbild verlassen",
+        "es": "Mostrar vídeo desde el primer fotograma|Mantener la ventana abierta al finalizar|Detener al cerrar el vídeo|Mantener la pantalla activa durante el vídeo|Cargar subtítulos|Archivo de subtítulos demasiado grande|No hay subtítulos legibles|Quitar subtítulos|Retardo de subtítulos|Salir de pantalla completa",
+        "fr": "Afficher la vidéo dès la première image|Garder la fenêtre vidéo ouverte après lecture|Arrêter la lecture à la fermeture de la vidéo|Garder l’écran allumé pendant la vidéo|Charger les sous-titres|Fichier de sous-titres trop volumineux|Aucun sous-titre lisible|Retirer les sous-titres|Décalage des sous-titres|Quitter le plein écran",
+        "it": "Mostra video dal primo fotogramma|Mantieni la finestra video aperta dopo la riproduzione|Interrompi alla chiusura del video|Mantieni lo schermo acceso durante il video|Carica sottotitoli|File dei sottotitoli troppo grande|Nessun sottotitolo leggibile|Rimuovi sottotitoli|Ritardo sottotitoli|Esci da schermo intero",
+        "pt": "Mostrar vídeo no primeiro quadro|Manter janela aberta após reprodução|Parar ao fechar o vídeo|Manter a tela ativa durante o vídeo|Carregar legendas|Arquivo de legendas muito grande|Nenhuma legenda legível|Remover legendas|Atraso das legendas|Sair da tela cheia",
+        "ru": "Показать видео с первого кадра|Оставить окно видео открытым после просмотра|Остановить при закрытии видео|Не отключать экран при просмотре|Загрузить субтитры|Слишком большой файл субтитров|Нет читаемых субтитров|Убрать субтитры|Задержка субтитров|Выйти из полноэкранного режима",
+        "zh": "从第一帧显示视频|播放结束后保持视频窗口打开|关闭视频时停止播放|播放视频时保持屏幕常亮|加载字幕|字幕文件过大|没有可读的字幕|移除字幕|字幕延迟|退出全屏",
+        "ja": "最初のフレームから映像を表示|再生後も映像ウィンドウを開いておく|映像を閉じたら再生を停止|映像再生中は画面を消さない|字幕を読み込む|字幕ファイルが大きすぎます|読める字幕がありません|字幕を削除|字幕の遅延|全画面を終了",
+        "ar": "عرض الفيديو من الإطار الأول|إبقاء نافذة الفيديو مفتوحة بعد التشغيل|إيقاف التشغيل عند إغلاق الفيديو|إبقاء الشاشة مضاءة أثناء الفيديو|تحميل الترجمة|ملف الترجمة كبير جدًا|لا توجد ترجمة مقروءة|إزالة الترجمة|تأخير الترجمة|الخروج من ملء الشاشة",
+        "hi": "पहले फ़्रेम से वीडियो दिखाएँ|चलने के बाद वीडियो विंडो खुली रखें|वीडियो बंद करने पर चलाना रोकें|वीडियो के दौरान स्क्रीन चालू रखें|उपशीर्षक लोड करें|उपशीर्षक फ़ाइल बहुत बड़ी है|पढ़ने योग्य उपशीर्षक नहीं मिले|उपशीर्षक हटाएँ|उपशीर्षक विलंब|पूर्ण स्क्रीन छोड़ें",
+    }
+)
+
+extend_catalog(
+    {
+        "en": "File manager actions|Add Play, Enqueue and Play next to Nautilus, Dolphin and Thunar.|Gapless playback|Mono output|Output buffer|Play consecutive local tracks without a gap when crossfade is off.|Apply to the next output stream on supported devices.|Portable device|Send to|Podcasts",
+        "de": "Dateimanager-Aktionen|Abspielen, Einreihen und Als Nächstes in Nautilus, Dolphin und Thunar hinzufügen.|Lückenlose Wiedergabe|Monoausgabe|Ausgabepuffer|Lokale Titel bei deaktivierter Überblendung lückenlos abspielen.|Gilt auf unterstützten Geräten ab dem nächsten Ausgabestream.|Tragbares Gerät|Senden an|Podcasts",
+        "es": "Acciones del gestor de archivos|Añadir Reproducir, Encolar y Reproducir después a Nautilus, Dolphin y Thunar.|Reproducción sin pausas|Salida mono|Búfer de salida|Reproducir pistas locales sin pausas al desactivar el fundido.|Se aplica al siguiente flujo en dispositivos compatibles.|Dispositivo portátil|Enviar a|Pódcasts",
+        "fr": "Actions du gestionnaire de fichiers|Ajouter Lire, Mettre en file et Lire ensuite à Nautilus, Dolphin et Thunar.|Lecture sans interruption|Sortie mono|Tampon de sortie|Enchaîner les pistes locales sans pause si le fondu est désactivé.|S’applique au flux suivant sur les appareils compatibles.|Appareil portable|Envoyer vers|Podcasts",
+        "it": "Azioni del gestore file|Aggiungi Riproduci, Accoda e Riproduci dopo a Nautilus, Dolphin e Thunar.|Riproduzione senza pause|Uscita mono|Buffer di uscita|Riproduci brani locali senza pause se la dissolvenza è disattivata.|Si applica al prossimo flusso sui dispositivi compatibili.|Dispositivo portatile|Invia a|Podcast",
+        "pt": "Ações do gerenciador de arquivos|Adicionar Reproduzir, Enfileirar e Reproduzir a seguir ao Nautilus, Dolphin e Thunar.|Reprodução sem pausas|Saída mono|Buffer de saída|Reproduzir faixas locais sem pausas quando a transição estiver desativada.|Aplicar ao próximo fluxo em dispositivos compatíveis.|Dispositivo portátil|Enviar para|Podcasts",
+        "ru": "Действия файлового менеджера|Добавить Воспроизвести, В очередь и Играть следующим в Nautilus, Dolphin и Thunar.|Воспроизведение без пауз|Моновыход|Буфер вывода|Играть местные треки без пауз при отключённом плавном переходе.|Применить к следующему потоку на совместимых устройствах.|Переносное устройство|Отправить на|Подкасты",
+        "zh": "文件管理器操作|为 Nautilus、Dolphin 和 Thunar 添加播放、加入队列及下一首播放。|无缝播放|单声道输出|输出缓冲区|关闭交叉淡化时连续播放本地曲目，不留间隔。|在支持的设备上对下一输出流生效。|便携设备|发送到|播客",
+        "ja": "ファイルマネージャーの操作|Nautilus、Dolphin、Thunar に再生、キューに追加、次に再生を追加します。|ギャップレス再生|モノラル出力|出力バッファー|クロスフェードが無効なときローカル曲を切れ目なく再生します。|対応機器で次の出力ストリームに適用します。|携帯機器|送信先|ポッドキャスト",
+        "ar": "إجراءات مدير الملفات|إضافة التشغيل والإدراج في الطابور والتشغيل تاليًا إلى Nautilus وDolphin وThunar.|تشغيل متصل|خرج أحادي|مخزن الخرج المؤقت|تشغيل المقاطع المحلية بلا فاصل عند تعطيل التلاشي المتداخل.|ينطبق على تدفق الخرج التالي في الأجهزة المدعومة.|جهاز محمول|إرسال إلى|بودكاست",
+        "hi": "फ़ाइल प्रबंधक क्रियाएँ|Nautilus, Dolphin और Thunar में चलाएँ, कतार में जोड़ें और अगला चलाएँ जोड़ें।|बिना विराम प्लेबैक|मोनो आउटपुट|आउटपुट बफ़र|क्रॉसफ़ेड बंद होने पर स्थानीय ट्रैक बिना विराम चलाएँ।|समर्थित उपकरणों पर अगली आउटपुट स्ट्रीम में लागू करें।|पोर्टेबल उपकरण|यहाँ भेजें|पॉडकास्ट",
+    }
+)

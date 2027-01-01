@@ -48,6 +48,7 @@ class TestModernShade(WindowCase):
         for key in ("Search", "Remaining time", "LCD"):
             with self.subTest(key=key):
                 box = main.controls[key][0]
+                box = QRect(box.topLeft() * main.scale, box.size() * main.scale)
                 idle = main.grab(box).toImage()
                 main.hover_control(key)
                 lit = main.grab(box).toImage()

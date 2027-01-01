@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.7.1"
+VERSION = "0.7.2"
 APP_TITLE = "LinxAmp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linxamp"
@@ -191,6 +191,8 @@ Usage
   linxamp --enable-tray-click    Enable single-click integration for GNOME AppIndicators
   linxamp --disable-tray-click   Restore GNOME's default tray behavior
   linxamp --status
+  linxamp --backup-profile FILE | --restore-profile FILE
+  linxamp --diagnostics
   linxamp --version
   linxamp --help
 

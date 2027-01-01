@@ -45,6 +45,8 @@ class StartupUpdates(QObject):
         self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.start)
         self.available = None
+        self.notes = ""
+        self.busy = False
 
     def start(self):
         w = self.window
@@ -72,12 +74,14 @@ class StartupUpdates(QObject):
 
     def ask(self, title, detail, yes, no, callback):
         t = self.window.t
-        box = QMessageBox(self.window)
+        box = QMessageBox(QApplication.activeModalWidget() or self.window)
         box.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         box.setWindowTitle("LinxAmp")
         box.setTextFormat(Qt.TextFormat.PlainText)
         box.setText(t(title))
         box.setInformativeText(t(detail))
+        if self.notes and title.startswith("LinxAmp "):
+            box.setDetailedText(self.notes)
         accept = box.addButton(t(yes), QMessageBox.ButtonRole.AcceptRole)
         cancel = box.addButton(t(no), QMessageBox.ButtonRole.RejectRole)
         box.setDefaultButton(cancel)
@@ -94,12 +98,25 @@ class StartupUpdates(QObject):
         if accepted:
             self.check()
 
-    def check(self):
+    def manual(self):
+        self.check(manual=True)
+
+    def check(self, manual=False):
+        if self.busy or self.window.shutting_down:
+            return
+
+        def failed():
+            if manual and not self.window.shutting_down:
+                self.window.error(self.window.t("Update failed."))
+
         try:
             from PyQt6.QtNetwork import QNetworkAccessManager, QNetworkRequest
         except ImportError:
+            failed()
             return
-        self.network = QNetworkAccessManager(self)
+        self.busy = True
+        if not hasattr(self, "network"):
+            self.network = QNetworkAccessManager(self)
         request = QNetworkRequest(QUrl(LATEST))
         request.setRawHeader(b"User-Agent", b"LinxAmp")
         request.setTransferTimeout(10000)
@@ -108,11 +125,35 @@ class StartupUpdates(QObject):
         reply.setReadBufferSize(LIMIT + 1)
 
         def finish():
+            self.busy = False
             reply.deleteLater()
-            if reply.error() != reply.NetworkError.NoError or reply.bytesAvailable() > LIMIT:
+            if self.window.shutting_down:
                 return
-            self.available = newer_release(bytes(reply.readAll()))
-            if self.available:
+            if reply.error() != reply.NetworkError.NoError or reply.bytesAvailable() > LIMIT:
+                failed()
+                return
+            data = bytes(reply.readAll())
+            try:
+                info = json.loads(data)
+            except (ValueError, RecursionError):
+                return failed()
+            if not isinstance(info, dict) or not re.fullmatch(
+                r"v[0-9]{1,9}\.[0-9]{1,9}\.[0-9]{1,9}", str(info.get("tag_name"))
+            ):
+                return failed()
+            self.available = newer_release(data)
+            body = info.get("body")
+            self.notes = body.strip()[:12000] if isinstance(body, str) else ""
+            if manual:
+                if self.available:
+                    self.offer(self.available)
+                else:
+                    QMessageBox.information(
+                        QApplication.activeModalWidget() or self.window,
+                        "LinxAmp",
+                        self.window.t("Up to date"),
+                    )
+            elif self.available:
                 self.start()
 
         reply.finished.connect(finish)
