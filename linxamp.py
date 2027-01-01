@@ -39,6 +39,10 @@ if __name__ == "__main__":
             import maintenance
 
             sys.exit(maintenance.run(sys.argv[1:]))
+        if sys.argv[1:2] == ["--library-tools"]:
+            import music_tools
+
+            sys.exit(music_tools.run(sys.argv[2:]))
         if sys.argv[1:2] == ["--direct-pcm"]:
             from sound_tools import direct_pcm
 

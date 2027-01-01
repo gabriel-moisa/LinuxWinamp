@@ -206,6 +206,10 @@ def chapters(src):
 def menu(w, parent):
     sub = parent.addMenu("DSP · A–B")
     sub.addAction("DSP · EQ 31", lambda: edit(w))
+    if w.src and not web(w.src):
+        from music_tools import show_lyrics
+
+        sub.addAction("LRC", lambda: show_lyrics(w))
     sub.addAction(w.t("Sleep timer"), lambda: sleep_timer(w))
     engine = w.engine
     if not engine.current or not engine.duration or web(w.src):

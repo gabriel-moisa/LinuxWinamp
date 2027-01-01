@@ -1,5 +1,6 @@
 """Playback, collection and queue state. All changes to the queue run on Qt's GUI thread."""
 
+import os
 from collections import UserDict
 from pathlib import Path
 from time import monotonic, time
@@ -757,6 +758,10 @@ class Player(QMainWindow):
     def count_play(self, src):
         if not remembers(self.s, src):
             return
+        if os.getenv("LINXAMP_SCROBBLE") and not web(src):
+            from music_tools import notify
+
+            notify(self.info(src).copy())
         entry = self.s["statistics"].setdefault(src, {})
         entry["plays"] = entry.get("plays", 0) + 1
         entry["last_played"] = int(time())
