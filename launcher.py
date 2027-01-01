@@ -6,7 +6,7 @@ import subprocess
 import sys
 from pathlib import Path
 
-VERSION = "0.13.0"
+VERSION = "0.14.0"
 APP_TITLE = "LinxAmp"
 PREVIEW = False
 BUS_NAME = "org.mpris.MediaPlayer2.linxamp"

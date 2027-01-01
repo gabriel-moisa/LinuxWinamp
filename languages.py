@@ -1181,3 +1181,20 @@ extend(
         "hi": "स्लीप टाइमर|गति ×|स्वर ±|स्टीरियो चौड़ाई ×|गूँज %|कंप्रेसर %|लिमिटर dB|शैली → EQ|स्थिर शक्ति क्रॉसफ़ेड",
     }
 )
+
+extend(
+    {
+        "en": "Brightness|Contrast|Saturation|Zoom %|Crop %|Rotation °|Software decoding",
+        "ro": "Luminozitate|Contrast|Saturație|Mărire %|Decupare %|Rotire °|Decodare software",
+        "de": "Helligkeit|Kontrast|Sättigung|Zoom %|Beschnitt %|Drehung °|Software-Dekodierung",
+        "es": "Brillo|Contraste|Saturación|Ampliación %|Recorte %|Rotación °|Decodificación por software",
+        "fr": "Luminosité|Contraste|Saturation|Zoom %|Recadrage %|Rotation °|Décodage logiciel",
+        "it": "Luminosità|Contrasto|Saturazione|Zoom %|Ritaglio %|Rotazione °|Decodifica software",
+        "pt": "Brilho|Contraste|Saturação|Ampliação %|Corte %|Rotação °|Decodificação por software",
+        "ru": "Яркость|Контраст|Насыщенность|Масштаб %|Обрезка %|Поворот °|Программное декодирование",
+        "zh": "亮度|对比度|饱和度|缩放 %|裁剪 %|旋转 °|软件解码",
+        "ja": "明るさ|コントラスト|彩度|ズーム %|切り抜き %|回転 °|ソフトウェアデコード",
+        "ar": "السطوع|التباين|التشبع|التكبير %|القص %|الدوران °|فك الترميز برمجيًا",
+        "hi": "चमक|कंट्रास्ट|संतृप्ति|ज़ूम %|कटाई %|घुमाव °|सॉफ़्टवेयर डिकोडिंग",
+    }
+)

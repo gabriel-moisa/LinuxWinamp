@@ -645,6 +645,12 @@ class Deck:
         self.video.props.drop = True
         self.video.props.wait_on_eos = False
         self.video.props.max_buffers = 1
+        self.balance_video = Gst.ElementFactory.make("videobalance")
+        if self.balance_video:
+            self.pipe.props.video_filter = self.balance_video
+        if settings.get("software_video") and not adaptive:
+            self.pipe.props.flags = int(self.pipe.props.flags) | 0x1000
+        self.adjust_video(settings)
         self.pipe.props.video_sink = self.video
         self.pipe.props.audio_sink = self.audio
         self.pending_streams = {}
@@ -669,6 +675,13 @@ class Deck:
         self.gain_probe = self.gain_pad.add_probe(
             Gst.PadProbeType.EVENT_DOWNSTREAM, self.gain_event
         )
+
+    def adjust_video(self, s):
+        if self.pipe.find_property("av-offset"):
+            self.pipe.props.av_offset = s.get("av_ms", 0) * Gst.MSECOND
+        if self.balance_video:
+            for name, default in (("brightness", 0), ("contrast", 100), ("saturation", 100)):
+                self.balance_video.set_property(name, s.get(name, default) / 100)
 
     def visuals(self, mode, stereo=False):
         # GStreamer's spectrum still runs FFTs with messages disabled. At

@@ -121,3 +121,41 @@ class TestVideoTools(WindowCase):
             register("/test/request")
             service.Close.assert_called_once()
             self.assertIsNone(lock.handle)
+
+    def test_ass_text_and_ssa_timing(self):
+        for extension in ("ass", "ssa"):
+            path = self.root / ("test." + extension)
+            path.write_text(
+                "[Events]\nFormat: Layer, Start, End, Style, Text\n"
+                "Dialogue: 0,0:00:01.25,0:00:03.50,Default,{\\i1}One, two\\NThree\n"
+                "Dialogue: 0,bad,0:00:04.25,Default,Ignore\n"
+            )
+            captions = Captions(path)
+            self.assertEqual(captions.at(1.24), "")
+            self.assertEqual(captions.at(1.25), "One, two\nThree")
+            self.assertEqual(captions.at(3.5), "")
+
+    def test_software_video_controls_and_pip_restore(self):
+        w = self.w
+        w.s.update(
+            software_video=True,
+            brightness=30,
+            contrast=120,
+            rotation=90,
+            zoom=140,
+            crop=10,
+            av_ms=30,
+        )
+        w.queue[:] = [DEMO]
+        w.start(0)
+        deck = w.engine.current
+        self.assertTrue(int(deck.pipe.props.flags) & 0x1000)
+        self.assertEqual(deck.pipe.props.av_offset, 30000000)
+        self.assertAlmostEqual(deck.balance_video.props.brightness, 0.3)
+        w.show_frame(self.frame)
+        original = w.video.size()
+        w.video_controls.pip()
+        self.assertIsNotNone(w.video_controls.pip_geometry)
+        self.assertFalse(w.video.grab().isNull())
+        w.video_controls.pip()
+        self.assertEqual(w.video.size(), original)

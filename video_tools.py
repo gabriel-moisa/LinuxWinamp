@@ -11,12 +11,14 @@ from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (
     QCheckBox,
     QFileDialog,
+    QFormLayout,
     QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
     QPushButton,
     QSlider,
+    QSpinBox,
 )
 
 from player import clock
@@ -48,6 +50,55 @@ def milliseconds(hours, minutes, seconds, ms):
     return int(hours or 0) * 3600000 + int(minutes) * 60000 + int(seconds) * 1000 + int(ms)
 
 
+def ass_cues(text):
+    """Read dialogue timing and plain text only, ignoring fonts, scripts and drawing tags."""
+    columns = [
+        "layer",
+        "start",
+        "end",
+        "style",
+        "name",
+        "marginl",
+        "marginr",
+        "marginv",
+        "effect",
+        "text",
+    ]
+    events = False
+
+    def timestamp(value):
+        m = re.fullmatch(r"(\d{1,3}):([0-5]\d):([0-5]\d)\.(\d{2})", value.strip())
+        if not m:
+            raise ValueError
+        return milliseconds(*m.groups()[:3], m[4] + "0")
+
+    for line in text.splitlines():
+        line = line.strip()
+        if line.startswith("["):
+            events = line.casefold() == "[events]"
+        elif events:
+            key, _, body = line.partition(":")
+            if key.lower() == "format":
+                columns = [x.strip().lower() for x in body.split(",", 32)]
+            elif key.lower() == "dialogue" and columns[-1] == "text":
+                fields = dict(zip(columns, body.split(",", len(columns) - 1)))
+                try:
+                    start = timestamp(fields["start"])
+                    end = timestamp(fields["end"])
+                    raw = fields["text"][:4096]
+                except (KeyError, ValueError):
+                    continue
+                cue = (
+                    re.sub(r"\{[^}]{0,512}\}", "", raw)
+                    .replace(r"\N", "\n")
+                    .replace(r"\n", "\n")
+                    .replace(r"\h", " ")
+                    .strip()
+                )
+                if cue and end > start:
+                    yield start, end, cue[:1500]
+
+
 class Captions:
     """Bounded text cues. Index overlapping intervals without scanning the full track."""
 
@@ -58,6 +109,9 @@ class Captions:
             raise ValueError("Subtitle file too large")
         text = raw.decode("utf-8-sig").replace("\r\n", "\n").replace("\r", "\n")
         cues = []
+        if path.suffix.casefold() in (".ass", ".ssa"):
+            cues = list(ass_cues(text))
+            text = ""
         for block in re.split(r"\n[ \t]*\n", text):
             lines = block.strip().splitlines()
             if lines and "-->" not in lines[0]:
@@ -156,6 +210,7 @@ class VideoControls(QObject):
         self.w = w
         self.video = w.video
         self.video.controls = self
+        self.pip_geometry = None
         self.lock = IdleLock()
         self.captions = None
         self.text = ""
@@ -333,7 +388,7 @@ class VideoControls(QObject):
             self.video if self.video.isVisible() else w,
             w.t("Load subtitles"),
             str(start),
-            "Subtitles (*.srt *.vtt *.SRT *.VTT)",
+            "Subtitles (*.srt *.vtt *.SRT *.VTT *.ass *.ssa *.ASS *.SSA)",
         )
         if not path or w.engine.current is not deck:
             return
@@ -364,7 +419,67 @@ class VideoControls(QObject):
             cues.offset = delay
             self.position(self.w.engine.position)
 
+    def pip(self):
+        video = self.video
+        self.w.show_video()
+        enable = self.pip_geometry is None
+        if enable:
+            if video.isFullScreen():
+                video.showNormal()
+            self.pip_geometry = (video.geometry(), video.windowFlags())
+            video.setWindowFlag(Qt.WindowType.WindowStaysOnTopHint, True)
+            area = video.screen().availableGeometry()
+            video.resize(min(area.width(), 360), min(area.height(), 210))
+            video.move(area.right() - video.width() - 12, area.bottom() - video.height() - 12)
+        else:
+            geometry, flags = self.pip_geometry
+            self.pip_geometry = None
+            video.setWindowFlags(flags)
+            video.setGeometry(geometry)
+        video.show()
+
+    def adjust(self, deck):
+        w = self.w
+        dlg, layout = w.dialog("Video")
+        form = QFormLayout(dlg.scrollable_fields())
+        fields = {}
+        for name, title, low, high, step in (
+            ("av_ms", "A/V · ms", -5000, 5000, 10),
+            ("brightness", "Brightness", -100, 100, 1),
+            ("contrast", "Contrast", 0, 200, 1),
+            ("saturation", "Saturation", 0, 200, 1),
+            ("zoom", "Zoom %", 100, 400, 5),
+            ("crop", "Crop %", 0, 40, 1),
+            ("rotation", "Rotation °", 0, 270, 90),
+        ):
+            field = QSpinBox()
+            field.setRange(low, high)
+            field.setSingleStep(step)
+            field.setValue(w.s[name])
+            form.addRow(w.t(title), field)
+            fields[name] = field
+        sw = QCheckBox(w.t("Software decoding"))
+        sw.setChecked(w.s["software_video"])
+        sw.setToolTip(w.t("Apply to the next output stream on supported devices."))
+        form.addRow(sw)
+        if w.accept_dialog(dlg, layout):
+            for name, field in fields.items():
+                w.s[name] = field.value()
+            w.s["rotation"] = w.s["rotation"] // 90 * 90
+            w.s["software_video"] = sw.isChecked()
+            if w.engine.current is deck:
+                deck.adjust_video(w.s)
+            self.video.update()
+            w.dirty()
+
     def menu(self, menu, deck):
+        from appearance_tools import monitor_menu
+
+        menu.addAction(self.w.t("Video") + " · A/V…", lambda: self.adjust(deck))
+        pip = menu.addAction("PiP", self.pip)
+        pip.setCheckable(True)
+        pip.setChecked(self.pip_geometry is not None)
+        monitor_menu(menu, lambda: self.video, lambda: self.video, self.w.t("Full screen"))
         menu.addSeparator()
         menu.addAction(self.w.t("Load subtitles") + "…", lambda: self.load(deck))
         if self.captions:

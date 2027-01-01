@@ -171,6 +171,14 @@ def defaults(*, fresh=True):
         "output_buffer": 0,
         "mono": False,
         "video_auto": True,
+        "av_ms": 0,
+        "brightness": 0,
+        "contrast": 100,
+        "saturation": 100,
+        "zoom": 100,
+        "crop": 0,
+        "rotation": 0,
+        "software_video": False,
         "video_keep": False,
         "video_stop": False,
         "video_awake": True,
@@ -449,6 +457,13 @@ def validate(raw):
     for key, low, high in (
         ("transparency", 0, 70),
         ("volume", 0, 100),
+        ("av_ms", -5000, 5000),
+        ("brightness", -100, 100),
+        ("contrast", 0, 200),
+        ("saturation", 0, 200),
+        ("zoom", 100, 400),
+        ("crop", 0, 40),
+        ("rotation", 0, 270),
         ("balance", -100, 100),
         ("fade", 0, 12),
         ("count_seconds", 1, 3600),
@@ -464,6 +479,7 @@ def validate(raw):
     columns = [field for field in COLUMNS if field in state["columns"]]
     state["columns"] = columns if set(columns) - {"number"} else list(DEFAULT_COLUMNS)
     state["conversion_profiles"] = saved_encoders(state["conversion_profiles"])
+    state["rotation"] = state["rotation"] // 90 * 90
     if state["output_buffer"] not in (0, 50, 100, 200, 500):
         state["output_buffer"] = 0
     output = state["audio_output"]

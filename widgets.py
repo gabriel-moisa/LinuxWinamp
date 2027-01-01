@@ -719,17 +719,25 @@ class Video(QWidget):
         p = QPainter(self)
         p.fillRect(self.rect(), Qt.GlobalColor.black)
         if not self.frame.isNull():
-            s = self.frame.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+            opts = self.controls.w.s if hasattr(self, "controls") else {}
+            rotation = opts.get("rotation", 0)
+            factor = opts.get("zoom", 100) / 100
+            crop = opts.get("crop", 0) / 100
+            source = QRectF(self.frame.rect())
+            dy = source.height() * crop
+            source.adjust(0, dy, 0, -dy)
+            size = self.size()
+            if rotation % 180:
+                size.transpose()
+            s = source.size().toSize().scaled(size, Qt.AspectRatioMode.KeepAspectRatio) * factor
+            p.save()
+            p.translate(self.width() / 2, self.height() / 2)
+            p.rotate(rotation)
             p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform)
             p.drawImage(
-                QRectF(
-                    (self.width() - s.width()) / 2,
-                    (self.height() - s.height()) / 2,
-                    s.width(),
-                    s.height(),
-                ),
-                self.frame,
+                QRectF(-s.width() / 2, -s.height() / 2, s.width(), s.height()), self.frame, source
             )
+            p.restore()
         if hasattr(self, "controls"):
             self.controls.paint(p, self.rect())
         if self.notice.isActive():
